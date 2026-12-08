@@ -45,11 +45,13 @@ public class CompteService {
     private final CloisonnementService cloisonnement;
     private final DroitsService droits;
     private final JournalAudit audit;
+    private final NotificationService notifications;
     private final Clock horloge;
 
     public CompteService(UtilisateurDepot utilisateurs, DirectionDepot directions, RoleDepot roles,
                          AttributionRoleDepot attributions, PasswordEncoder encodeur, PolitiqueMotDePasse politique,
-                         CloisonnementService cloisonnement, DroitsService droits, JournalAudit audit, Clock horloge) {
+                         CloisonnementService cloisonnement, DroitsService droits, JournalAudit audit,
+                         NotificationService notifications, Clock horloge) {
         this.utilisateurs = utilisateurs;
         this.directions = directions;
         this.roles = roles;
@@ -59,6 +61,7 @@ public class CompteService {
         this.cloisonnement = cloisonnement;
         this.droits = droits;
         this.audit = audit;
+        this.notifications = notifications;
         this.horloge = horloge;
     }
 
@@ -293,11 +296,16 @@ public class CompteService {
         }
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.ATTRIBUTION_ROLE,
                         "Attribution du rôle « " + role.getLibelle() + " » à « " + u.getIdentifiant() + " » ("
-                                + (portee == null ? "toute l'ARCA" : portee.getCode()) + ", du " + debut
-                                + (s.dateFin() == null ? "" : " au " + s.dateFin()) + ")")
+                                + (portee == null ? "toute l'ARCA" : portee.getCode()) + ", du " + jour(debut)
+                                + (s.dateFin() == null ? "" : " au " + jour(s.dateFin())) + ")")
                 .entite("utilisateur_role", a.getId())
                 .apres(instantane(a))
                 .construire());
+        notifications.notifier(u.getId(), Module.SOCLE, "ROLE_ATTRIBUE",
+                "Nouveau rôle : " + role.getLibelle(),
+                "Portée : " + (portee == null ? "toute l'ARCA" : portee.getLibelle())
+                        + (s.dateFin() == null ? "" : ", jusqu'au " + jour(s.dateFin())) + ".",
+                "/profil");
         return a;
     }
 
@@ -318,7 +326,7 @@ public class CompteService {
         exigerUnAdministrateurActif();
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
                         "Fin du rôle « " + a.getRole().getLibelle() + " » de « " + a.getUtilisateur().getIdentifiant()
-                                + " » fixée au " + (dateFin == null ? "(sans fin)" : dateFin))
+                                + " » fixée au " + (dateFin == null ? "(sans fin)" : jour(dateFin)))
                 .entite("utilisateur_role", a.getId())
                 .avant(avant)
                 .apres(instantane(a))
@@ -394,6 +402,11 @@ public class CompteService {
 
     private Utilisateur charger(Long id) {
         return utilisateurs.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Compte introuvable."));
+    }
+
+    /** Date au format français pour les résumés du journal et les notifications. */
+    static String jour(LocalDate d) {
+        return d.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 
     private static Long directionDe(Utilisateur u) {
