@@ -125,11 +125,15 @@ public class ConnexionService {
         connexion.franchir(EtapeConnexion.TOTP_A_SAISIR);
     }
 
-    /** Étape TOTP_A_CONFIGURER, 1re partie : un nouveau secret, gardé en session jusqu'à confirmation. */
+    /** Étape TOTP_A_CONFIGURER, 1re partie : un secret, gardé en session jusqu'à confirmation. */
     public ConfigurationTotp preparerTotp(ConnexionEnCours connexion) {
         exigerEtape(connexion, EtapeConnexion.TOTP_A_CONFIGURER);
-        String secret = Totp.nouveauSecret();
-        connexion.setSecretTotpProvisoire(secret);
+        // Même secret si l'écran est rechargé : le code QR déjà scanné reste valable.
+        String secret = connexion.secretTotpProvisoire();
+        if (secret == null) {
+            secret = Totp.nouveauSecret();
+            connexion.setSecretTotpProvisoire(secret);
+        }
         return new ConfigurationTotp(secret,
                 Totp.uriConfiguration(parametres.emetteurTotp(), connexion.identifiant(), secret));
     }
