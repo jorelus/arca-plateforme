@@ -163,3 +163,15 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   la demande, au bénéfice du service demandeur. Chaque étape notifie l'agent suivant et le demandeur.
   Vues : `?vue=MES_DEMANDES`, `A_VALIDER`, `A_SERVIR`, `TOUTES` ; la réponse détaillée donne les
   `actions` possibles pour l'agent connecté (le serveur revérifie toujours).
+- **Inventaires** (STK-05), `/api/stock/magasins/{id}/inventaires` puis `/api/stock/inventaires/{id}` :
+  à l'ouverture, la quantité théorique des articles du magasin est relevée ; tant que l'inventaire est
+  en cours, les entrées et les sorties du magasin sont refusées (`GardeInventaire`). Les comptages se
+  saisissent (`PUT .../comptages`) ou s'importent (`POST .../import`, CSV). À la validation, chaque
+  écart devient un mouvement `AJUSTEMENT` ; dans un inventaire périodique, tout article doit être
+  compté et tout écart justifié. L'abandon (motif obligatoire) ne change aucune quantité.
+- **Reprise de l'inventaire initial** (STK-06) : catalogue importé par `POST /api/stock/articles/import`
+  (CSV `code;libellé;catégorie;unité;seuil;description`, catégorie donnée par son code), puis un
+  inventaire de nature `REPRISE`, possible seulement tant que le magasin n'a aucun mouvement, dont les
+  comptages s'importent (CSV `code;quantité`). Les mouvements créés sont de type `REPRISE`.
+  Les fichiers CSV sont en UTF-8 avec « ; » (format d'Excel en français), en-tête facultatif, et
+  s'importent en tout ou rien : la réponse liste les lignes en erreur.

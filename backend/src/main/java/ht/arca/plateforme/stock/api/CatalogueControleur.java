@@ -84,6 +84,15 @@ public class CatalogueControleur {
         return ArticleVue.de(service.modifierArticle(id, s.versService(), s.version()));
     }
 
+    /** Reprise du catalogue depuis un fichier CSV (STK-06). */
+    @PostMapping(path = "/articles/import", consumes = "multipart/form-data")
+    @PreAuthorize("hasAuthority('STOCK_ARTICLE_GERER')")
+    public java.util.Map<String, Integer> importer(@org.springframework.web.bind.annotation.RequestParam("fichier")
+                                                   org.springframework.web.multipart.MultipartFile fichier)
+            throws java.io.IOException {
+        return java.util.Map.of("crees", service.importerArticles(fichier.getBytes()));
+    }
+
     public record SaisieCategorie(
             @NotBlank(message = "Le code est obligatoire.") String code,
             @NotBlank(message = "Le libellé est obligatoire.") @Size(max = 100, message = "100 caractères au plus.") String libelle,

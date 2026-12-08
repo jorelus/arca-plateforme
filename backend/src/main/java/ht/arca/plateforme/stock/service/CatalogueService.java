@@ -133,6 +133,54 @@ public class CatalogueService {
         return a;
     }
 
+    /**
+     * Reprise du catalogue (STK-06) depuis un fichier CSV « code ; libellé ; catégorie ; unité ;
+     * seuil ; description » (catégorie = son code). Tout ou rien : la moindre erreur annule l'import.
+     *
+     * @return le nombre d'articles créés
+     */
+    @Transactional
+    public int importerArticles(byte[] fichier) {
+        List<LecteurCsv.Ligne> lignes = LecteurCsv.lire(fichier, "code");
+        List<String> erreurs = new java.util.ArrayList<>();
+        java.util.Set<String> codes = new java.util.HashSet<>();
+        List<Article> nouveaux = new java.util.ArrayList<>();
+        for (LecteurCsv.Ligne l : lignes) {
+            String ou = "Ligne " + l.numero() + " : ";
+            try {
+                String code = code(l.valeur(0), 30);
+                if (!codes.add(code) || articles.trouverParCode(code).isPresent()) {
+                    erreurs.add(ou + "le code « " + code + " » existe déjà.");
+                    continue;
+                }
+                CategorieArticle c = categories.trouverParCode(l.valeur(2)).filter(CategorieArticle::isActif).orElse(null);
+                if (c == null) {
+                    erreurs.add(ou + "catégorie « " + l.valeur(2) + " » inconnue.");
+                    continue;
+                }
+                int seuil = l.valeur(4).isBlank() ? 0 : Integer.parseInt(l.valeur(4));
+                Article a = new Article(code, obligatoire(l.valeur(1), "Le libellé"), c, obligatoire(l.valeur(3), "L'unité"),
+                        seuil(seuil));
+                a.setDescription(Versions.nettoyer(l.valeur(5)));
+                nouveaux.add(a);
+            } catch (NumberFormatException e) {
+                erreurs.add(ou + "seuil « " + l.valeur(4) + " » invalide.");
+            } catch (ErreurMetier e) {
+                erreurs.add(ou + e.getMessage());
+            }
+        }
+        if (!erreurs.isEmpty()) {
+            throw LecteurCsv.erreurs(erreurs);
+        }
+        articles.saveAll(nouveaux);
+        audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.CREATION,
+                        "Import du catalogue : " + nouveaux.size() + " article(s) créé(s)")
+                .entite("article", null)
+                .apres(Map.of("codes", nouveaux.stream().map(Article::getCode).toList()))
+                .construire());
+        return nouveaux.size();
+    }
+
     private CategorieArticle categorie(Long id) {
         return categories.findById(id == null ? -1L : id).filter(CategorieArticle::isActif)
                 .orElseThrow(() -> new ErreurMetier("CATEGORIE_INCONNUE", "Choisissez une catégorie active."));

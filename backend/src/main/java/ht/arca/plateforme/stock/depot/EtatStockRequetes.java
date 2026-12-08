@@ -43,4 +43,19 @@ public class EtatStockRequetes {
                         rs.getInt("quantite")))
                 .list();
     }
+
+    public record Quantite(Long articleId, int quantite) {
+    }
+
+    /** Articles actifs déjà présents dans le magasin (même à zéro) : ceux qu'un inventaire doit compter. */
+    public List<Quantite> articlesDuMagasin(Long magasinId) {
+        return jdbc.sql("""
+                SELECT s.article_id, s.quantite
+                FROM stock.stock_article s JOIN stock.article a ON a.id = s.article_id
+                WHERE s.magasin_id = ? AND a.actif
+                ORDER BY a.libelle""")
+                .param(magasinId)
+                .query((rs, i) -> new Quantite(rs.getLong(1), rs.getInt(2)))
+                .list();
+    }
 }
