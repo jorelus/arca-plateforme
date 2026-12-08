@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import { api, ErreurApi } from '../api/client.ts'
 import { useAuth } from './useAuth.ts'
@@ -180,8 +180,11 @@ function ConfigurationTotp() {
   const [erreurConfig, setErreurConfig] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const { erreur, enCours, envoyer } = useEnvoi()
+  const demande = useRef(false)
 
   useEffect(() => {
+    if (demande.current) return
+    demande.current = true
     api
       .post<{ secret: string; uri: string }>('/api/auth/totp/configuration')
       .then(async (c) => {

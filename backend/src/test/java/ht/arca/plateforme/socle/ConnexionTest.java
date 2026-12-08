@@ -164,6 +164,8 @@ class ConnexionTest extends TestSocleBase {
                 .andReturn();
         JsonNode corps = json.readTree(config.getResponse().getContentAsString());
         String secret = corps.get("secret").asString();
+        // Écran rechargé : le même secret est renvoyé.
+        poster(session, "/api/auth/totp/configuration", "{}").andExpect(jsonPath("$.secret").value(secret));
 
         poster(session, "/api/auth/totp/activation", "{\"code\":\"000000\"}")
                 .andExpect(jsonPath("$.code").value("TOTP_INCORRECT"));
