@@ -152,7 +152,7 @@ describe('Module Stock', () => {
     })
     afficher('/stock/etat')
     expect(await screen.findByText('État du stock — Magasin central')).toBeInTheDocument()
-    expect(screen.getAllByText('à réapprovisionner')).toHaveLength(1)
+    expect(await screen.findAllByText('à réapprovisionner')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Enregistrer une livraison' })).not.toBeInTheDocument()
   })
 })
