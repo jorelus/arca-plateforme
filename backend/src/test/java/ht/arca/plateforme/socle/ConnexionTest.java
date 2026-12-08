@@ -120,17 +120,18 @@ class ConnexionTest extends TestSocleBase {
         mvc.perform(get("/api/quelque-chose").session(session)).andExpect(status().isUnauthorized());
 
         // Politique de mot de passe.
-        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"court1\"}")
+        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Court12\"}")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("MDP_TROP_COURT"));
+        // 8 caractères au moins (validé par Orelus).
         poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Provisoire-123\"}")
                 .andExpect(jsonPath("$.code").value("MDP_IDENTIQUE"));
 
-        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Personnel-2026\"}")
+        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Perso-26\"}")
                 .andExpect(jsonPath("$.connecte").value(true));
 
         assertThat(utilisateurs.trouverParIdentifiant(id).orElseThrow().isDoitChangerMotDePasse()).isFalse();
-        connecter(new MockHttpSession(), id, "Personnel-2026").andExpect(jsonPath("$.connecte").value(true));
+        connecter(new MockHttpSession(), id, "Perso-26").andExpect(jsonPath("$.connecte").value(true));
     }
 
     @Test
