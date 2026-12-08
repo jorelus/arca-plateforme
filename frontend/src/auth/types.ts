@@ -1,0 +1,24 @@
+export type EtapeConnexion = 'TOTP_A_SAISIR' | 'MOT_DE_PASSE_A_CHANGER' | 'TOTP_A_CONFIGURER'
+
+export interface UtilisateurSession {
+  id: number
+  identifiant: string
+  nomComplet: string
+  directionId: number | null
+  roles: string[]
+  permissions: string[]
+}
+
+export interface EtatSession {
+  connecte: boolean
+  etape: EtapeConnexion | null
+  utilisateur: UtilisateurSession | null
+  dureeInactiviteMax: number | null
+}
+
+export const DECONNECTE: EtatSession = {
+  connecte: false,
+  etape: null,
+  utilisateur: null,
+  dureeInactiviteMax: null,
+}

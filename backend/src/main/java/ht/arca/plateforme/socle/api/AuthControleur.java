@@ -1,0 +1,204 @@
+package ht.arca.plateforme.socle.api;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.socle.securite.Authentifications;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import ht.arca.plateforme.socle.service.ConnexionEnCours;
+import ht.arca.plateforme.socle.service.ConnexionService;
+import ht.arca.plateforme.socle.service.ConnexionService.ConfigurationTotp;
+import ht.arca.plateforme.socle.service.EtapeConnexion;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Connexion en plusieurs étapes : mot de passe, puis selon le compte code à 6 chiffres,
+ * remplacement du mot de passe provisoire et enregistrement de l'application d'authentification.
+ * Chaque réponse indique l'étape suivante ; l'utilisateur n'est connecté qu'à la fin.
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthControleur {
+
+    static final String ATTRIBUT_CONNEXION = "arca.connexion-en-cours";
+
+    private final ConnexionService connexions;
+    private final SecurityContextRepository depotContexte;
+
+    private final int dureeInactiviteMax;
+
+    public AuthControleur(ConnexionService connexions, SecurityContextRepository depotContexte,
+                          @Value("${server.servlet.session.timeout:30m}") Duration dureeSession) {
+        this.connexions = connexions;
+        this.depotContexte = depotContexte;
+        this.dureeInactiviteMax = (int) dureeSession.toSeconds();
+    }
+
+    /** État de la session ; sert aussi à obtenir le jeton CSRF au chargement de l'interface. */
+    @GetMapping("/session")
+    public EtatSession session(HttpServletRequest requete) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
+            return EtatSession.connecte(u, dureeInactiviteMax);
+        }
+        HttpSession session = requete.getSession(false);
+        ConnexionEnCours enCours = session == null ? null : (ConnexionEnCours) session.getAttribute(ATTRIBUT_CONNEXION);
+        return enCours == null ? EtatSession.deconnecte() : EtatSession.etape(enCours.etapeCourante());
+    }
+
+    @PostMapping("/connexion")
+    public EtatSession connexion(@Valid @RequestBody DemandeConnexion demande,
+                                 HttpServletRequest requete, HttpServletResponse reponse) {
+        ConnexionEnCours enCours = connexions.verifierMotDePasse(demande.identifiant(), demande.motDePasse());
+        // Toute connexion antérieure dans ce navigateur est abandonnée, et l'identifiant de
+        // session change après la vérification du mot de passe (fixation de session).
+        SecurityContextHolder.clearContext();
+        HttpSession session = requete.getSession(true);
+        session.removeAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        requete.changeSessionId();
+        session.setAttribute(ATTRIBUT_CONNEXION, enCours);
+        return avancer(enCours, requete, reponse);
+    }
+
+    @PostMapping("/totp/verification")
+    public EtatSession verifierTotp(@Valid @RequestBody DemandeCode demande,
+                                    HttpServletRequest requete, HttpServletResponse reponse) {
+        ConnexionEnCours enCours = connexionEnCours(requete);
+        connexions.verifierCodeTotp(enCours, demande.code());
+        return avancer(enCours, requete, reponse);
+    }
+
+    @PostMapping("/totp/configuration")
+    public ConfigurationTotp preparerTotp(HttpServletRequest requete) {
+        ConnexionEnCours enCours = connexionEnCours(requete);
+        ConfigurationTotp config = connexions.preparerTotp(enCours);
+        requete.getSession().setAttribute(ATTRIBUT_CONNEXION, enCours);
+        return config;
+    }
+
+    @PostMapping("/totp/activation")
+    public EtatSession activerTotp(@Valid @RequestBody DemandeCode demande,
+                                   HttpServletRequest requete, HttpServletResponse reponse) {
+        ConnexionEnCours enCours = connexionEnCours(requete);
+        connexions.activerTotp(enCours, demande.code());
+        return avancer(enCours, requete, reponse);
+    }
+
+    /**
+     * Pendant la connexion : remplace le mot de passe provisoire. Une fois connecté :
+     * changement volontaire, avec l'ancien mot de passe (SOC-13).
+     */
+    @PostMapping("/mot-de-passe")
+    public EtatSession changerMotDePasse(@Valid @RequestBody DemandeChangementMotDePasse demande,
+                                         HttpServletRequest requete, HttpServletResponse reponse) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
+            connexions.changerMotDePasse(u.id(), demande.ancien(), demande.nouveau());
+            return EtatSession.connecte(u, dureeInactiviteMax);
+        }
+        ConnexionEnCours enCours = connexionEnCours(requete);
+        connexions.remplacerMotDePasseProvisoire(enCours, demande.nouveau());
+        return avancer(enCours, requete, reponse);
+    }
+
+    @PostMapping("/deconnexion")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deconnexion(HttpServletRequest requete) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
+            connexions.tracerDeconnexion(u);
+        }
+        SecurityContextHolder.clearContext();
+        HttpSession session = requete.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+    }
+
+    private EtatSession avancer(ConnexionEnCours enCours, HttpServletRequest requete, HttpServletResponse reponse) {
+        HttpSession session = requete.getSession();
+        if (!enCours.estComplete()) {
+            session.setAttribute(ATTRIBUT_CONNEXION, enCours);
+            return EtatSession.etape(enCours.etapeCourante());
+        }
+        UtilisateurConnecte u = connexions.finaliser(enCours);
+        session.removeAttribute(ATTRIBUT_CONNEXION);
+        requete.changeSessionId();
+        SecurityContext contexte = SecurityContextHolder.createEmptyContext();
+        contexte.setAuthentication(Authentifications.pour(u));
+        SecurityContextHolder.setContext(contexte);
+        depotContexte.saveContext(contexte, requete, reponse);
+        return EtatSession.connecte(u, dureeInactiviteMax);
+    }
+
+    private static ConnexionEnCours connexionEnCours(HttpServletRequest requete) {
+        HttpSession session = requete.getSession(false);
+        Object enCours = session == null ? null : session.getAttribute(ATTRIBUT_CONNEXION);
+        if (enCours == null) {
+            throw new ErreurMetier("SESSION_EXPIREE", "La connexion a expiré. Recommencez.", HttpStatus.UNAUTHORIZED);
+        }
+        return (ConnexionEnCours) enCours;
+    }
+
+    public record DemandeConnexion(
+            @NotBlank(message = "L'identifiant est obligatoire.") String identifiant,
+            @NotBlank(message = "Le mot de passe est obligatoire.") String motDePasse) {
+    }
+
+    public record DemandeCode(@NotBlank(message = "Le code est obligatoire.") String code) {
+    }
+
+    public record DemandeChangementMotDePasse(
+            String ancien,
+            @NotBlank(message = "Le nouveau mot de passe est obligatoire.") String nouveau) {
+    }
+
+    /**
+     * État renvoyé à l'interface.
+     *
+     * @param etape                étape à franchir, si la connexion est commencée mais pas finie
+     * @param dureeInactiviteMax   en secondes : l'interface prévient avant l'expiration (ENF-03)
+     */
+    public record EtatSession(
+            boolean connecte,
+            EtapeConnexion etape,
+            Utilisateur utilisateur,
+            Integer dureeInactiviteMax) {
+
+        static EtatSession deconnecte() {
+            return new EtatSession(false, null, null, null);
+        }
+
+        static EtatSession etape(EtapeConnexion etape) {
+            return new EtatSession(false, etape, null, null);
+        }
+
+        static EtatSession connecte(UtilisateurConnecte u, int dureeInactiviteMax) {
+            return new EtatSession(true, null, new Utilisateur(u.id(), u.identifiant(), u.nomComplet(),
+                    u.directionId(), u.attributions().stream().map(UtilisateurConnecte.Portee::roleCode).distinct().toList(),
+                    u.permissions()), dureeInactiviteMax);
+        }
+
+        public record Utilisateur(Long id, String identifiant, String nomComplet, Long directionId,
+                                  List<String> roles, Set<String> permissions) {
+        }
+    }
+}

@@ -5,3 +5,11 @@ spring:
     password: ${ARCA_TEST_DB_PASSWORD:arca}
   flyway:
     clean-disabled: false
+arca:
+  securite:
+    cle-chiffrement: Y2xlLXRlc3QtYXJjYS0zMi1vY3RldHMtZXhhY3RzWFg=
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
