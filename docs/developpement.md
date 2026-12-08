@@ -150,3 +150,16 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
 - **Consultation** : `GET /api/stock/magasins/{id}/etat` (`sousSeuil=true` pour les articles à
   réapprovisionner), `.../mouvements`, `.../entrees`. `STOCK_CONSULTER` est donné en lecture à la DG, à
   l'auditeur interne et à l'administrateur (D-12).
+- **Demandes de fournitures** (STK-03, D-31, RG-15), `/api/stock/demandes` :
+  `SOUMISE` → (chef de service) `VALIDEE_CHEF` → (directeur) `VALIDEE` → (gestionnaire)
+  `PARTIELLEMENT_SERVIE` / `SERVIE`, ou `REFUSEE` (motif obligatoire), `ANNULEE` (par le demandeur,
+  avant tout service), `CLOTUREE` (le gestionnaire renonce au reste, motif obligatoire).
+  Le service demandeur (`direction_id`) désigne les valideurs : `STOCK_DEMANDE_VALIDER_SERVICE`
+  (rôle « Chef de service », limité à son service) puis `STOCK_DEMANDE_VALIDER_DIRECTION` (rôle
+  « Directeur », limité à sa direction). Personne ne valide sa propre demande : celle d'un chef de
+  service va directement au directeur, celle d'un directeur au magasin, et une demande faite au niveau
+  d'une direction (sans service) commence chez le directeur. L'historique (`stock.etape_demande`) le dit.
+  Le service peut se faire en plusieurs fois ; chaque article servi est une `SORTIE` liée à la ligne de
+  la demande, au bénéfice du service demandeur. Chaque étape notifie l'agent suivant et le demandeur.
+  Vues : `?vue=MES_DEMANDES`, `A_VALIDER`, `A_SERVIR`, `TOUTES` ; la réponse détaillée donne les
+  `actions` possibles pour l'agent connecté (le serveur revérifie toujours).
