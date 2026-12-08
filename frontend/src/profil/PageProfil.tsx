@@ -118,7 +118,7 @@ function ChangementMotDePasse() {
           required
         />
       </label>
-      <p className="aide">Au moins 10 caractères, avec au moins une lettre et un chiffre.</p>
+      <p className="aide">Au moins 8 caractères, avec au moins une lettre et un chiffre.</p>
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       {succes && <p className="alerte alerte-info" role="status">Mot de passe changé.</p>}
       <button type="submit">Changer le mot de passe</button>
