@@ -27,7 +27,8 @@ function lireCookie(nom: string): string | undefined {
 
 export async function requete<T>(methode: string, url: string, corps?: unknown): Promise<T> {
   const entetes: Record<string, string> = { Accept: 'application/json' }
-  if (corps !== undefined) entetes['Content-Type'] = 'application/json'
+  const fichier = corps instanceof FormData
+  if (corps !== undefined && !fichier) entetes['Content-Type'] = 'application/json'
   const jeton = lireCookie('XSRF-TOKEN')
   if (jeton && methode !== 'GET') entetes['X-XSRF-TOKEN'] = decodeURIComponent(jeton)
 
@@ -37,7 +38,7 @@ export async function requete<T>(methode: string, url: string, corps?: unknown):
       method: methode,
       headers: entetes,
       credentials: 'same-origin',
-      body: corps === undefined ? undefined : JSON.stringify(corps),
+      body: corps === undefined ? undefined : fichier ? corps : JSON.stringify(corps),
     })
   } catch {
     throw new ErreurApi(0, 'Le serveur ne répond pas. Vérifiez la connexion au réseau.')
@@ -70,4 +71,10 @@ export const api = {
   get: <T>(url: string) => requete<T>('GET', url),
   post: <T>(url: string, corps?: unknown) => requete<T>('POST', url, corps ?? {}),
   put: <T>(url: string, corps?: unknown) => requete<T>('PUT', url, corps ?? {}),
+  /** Envoie un fichier (champ « fichier ») en multipart/form-data. */
+  televerser: <T>(url: string, fichier: File) => {
+    const donnees = new FormData()
+    donnees.append('fichier', fichier)
+    return requete<T>('POST', url, donnees)
+  },
 }

@@ -12,11 +12,20 @@ import Gabarit from './mise-en-page/Gabarit.tsx'
 import Accueil from './pages/Accueil.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageProfil from './profil/PageProfil.tsx'
+import { ACCES_STOCK } from './stock/acces.ts'
+import PageCatalogue from './stock/PageCatalogue.tsx'
+import PageDemande from './stock/PageDemande.tsx'
+import PageDemandes from './stock/PageDemandes.tsx'
+import PageEtatStock from './stock/PageEtatStock.tsx'
+import PageInventaire from './stock/PageInventaire.tsx'
+import PageInventaires from './stock/PageInventaires.tsx'
+import PageMouvements from './stock/PageMouvements.tsx'
 
-/** Page réservée : sans la permission, elle n'existe pas (le serveur refuse de toute façon). */
-function Reserve({ permission, children }: { permission: string; children: ReactNode }) {
+/** Page réservée : sans l'une des permissions, elle n'existe pas (le serveur refuse de toute façon). */
+function Reserve({ permission, children }: { permission: string | string[]; children: ReactNode }) {
   const { aPermission } = useAuth()
-  return aPermission(permission) ? children : <PageIntrouvable />
+  const permissions = Array.isArray(permission) ? permission : [permission]
+  return permissions.some(aPermission) ? children : <PageIntrouvable />
 }
 
 export default function App() {
@@ -51,6 +60,13 @@ export default function App() {
             path="administration/journal"
             element={<Reserve permission="SOCLE_AUDIT_LIRE"><PageJournal /></Reserve>}
           />
+          <Route path="stock/demandes" element={<Reserve permission={ACCES_STOCK.demandes}><PageDemandes /></Reserve>} />
+          <Route path="stock/demandes/:id" element={<Reserve permission={ACCES_STOCK.demandes}><PageDemande /></Reserve>} />
+          <Route path="stock/etat" element={<Reserve permission={ACCES_STOCK.magasin}><PageEtatStock /></Reserve>} />
+          <Route path="stock/mouvements" element={<Reserve permission={ACCES_STOCK.magasin}><PageMouvements /></Reserve>} />
+          <Route path="stock/inventaires" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaires /></Reserve>} />
+          <Route path="stock/inventaires/:id" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaire /></Reserve>} />
+          <Route path="stock/articles" element={<Reserve permission={ACCES_STOCK.catalogue}><PageCatalogue /></Reserve>} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />
         </Route>

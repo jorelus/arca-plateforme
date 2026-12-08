@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_STOCK } from '../stock/acces.ts'
 
 /** Gabarit commun : en-tête, menu des modules et zone de contenu. */
 export default function Gabarit() {
@@ -11,6 +12,13 @@ export default function Gabarit() {
     { lien: '/administration/roles', libelle: 'Rôles', permission: 'SOCLE_ROLE_LIRE' },
     { lien: '/administration/journal', libelle: "Journal d'audit", permission: 'SOCLE_AUDIT_LIRE' },
   ].filter((e) => aPermission(e.permission))
+  const uneDes = (codes: string[]) => codes.some(aPermission)
+  const stock = [
+    { lien: '/stock/demandes', libelle: 'Demandes de fournitures', permissions: ACCES_STOCK.demandes },
+    { lien: '/stock/etat', libelle: 'État du stock', permissions: ACCES_STOCK.magasin },
+    { lien: '/stock/inventaires', libelle: 'Inventaires', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
+    { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
+  ].filter((e) => uneDes(e.permissions))
   return (
     <div className="gabarit">
       <header className="entete">
@@ -30,6 +38,12 @@ export default function Gabarit() {
         <NavLink to="/" end>
           Accueil
         </NavLink>
+        {stock.length > 0 && <span className="menu-section">Stock</span>}
+        {stock.map((e) => (
+          <NavLink key={e.lien} to={e.lien}>
+            {e.libelle}
+          </NavLink>
+        ))}
         {administration.length > 0 && <span className="menu-section">Administration</span>}
         {administration.map((e) => (
           <NavLink key={e.lien} to={e.lien}>
