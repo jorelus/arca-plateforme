@@ -105,7 +105,7 @@ function ChangementMotDePasse() {
       <h1>Choisissez votre mot de passe</h1>
       <p>
         Vous vous connectez avec un mot de passe provisoire. Choisissez un mot de passe personnel
-        d'au moins 10 caractères, avec au moins une lettre et un chiffre.
+        d'au moins 8 caractères, avec au moins une lettre et un chiffre.
       </p>
       <label>
         Nouveau mot de passe
