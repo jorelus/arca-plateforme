@@ -27,12 +27,12 @@ public class AttributionRole extends EntiteSuivie {
     @JoinColumn(name = "utilisateur_id")
     private Utilisateur utilisateur;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "role_id")
     private Role role;
 
     /** Vide : toute l'ARCA. */
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "direction_id")
     private Direction direction;
 
@@ -51,6 +51,12 @@ public class AttributionRole extends EntiteSuivie {
     @Column(length = 255)
     private String motif;
 
+    @Column(name = "retiree_le")
+    private java.time.Instant retireeLe;
+
+    @Column(name = "retiree_par")
+    private Long retireePar;
+
     protected AttributionRole() {
     }
 
@@ -61,10 +67,19 @@ public class AttributionRole extends EntiteSuivie {
         this.dateDebut = dateDebut;
     }
 
-    /** Vrai si l'attribution est en vigueur à la date donnée (bornes incluses). */
+    /** Vrai si l'attribution est en vigueur à la date donnée (bornes incluses) et n'a pas été retirée. */
     public boolean estActiveLe(LocalDate jour) {
-        return !dateDebut.isAfter(jour) && (dateFin == null || !dateFin.isBefore(jour));
+        return retireeLe == null && !dateDebut.isAfter(jour) && (dateFin == null || !dateFin.isBefore(jour));
     }
+
+    public void retirer(java.time.Instant le, Long par) {
+        this.retireeLe = le;
+        this.retireePar = par;
+    }
+
+    public boolean estRetiree() { return retireeLe != null; }
+    public java.time.Instant getRetireeLe() { return retireeLe; }
+    public Long getRetireePar() { return retireePar; }
 
     public Long getId() { return id; }
     public Utilisateur getUtilisateur() { return utilisateur; }
@@ -73,6 +88,7 @@ public class AttributionRole extends EntiteSuivie {
     public boolean isInclutSousDirections() { return inclutSousDirections; }
     public void setInclutSousDirections(boolean inclutSousDirections) { this.inclutSousDirections = inclutSousDirections; }
     public LocalDate getDateDebut() { return dateDebut; }
+    public void setDateDebut(LocalDate dateDebut) { this.dateDebut = dateDebut; }
     public LocalDate getDateFin() { return dateFin; }
     public void setDateFin(LocalDate dateFin) { this.dateFin = dateFin; }
     public Long getAttribuePar() { return attribuePar; }

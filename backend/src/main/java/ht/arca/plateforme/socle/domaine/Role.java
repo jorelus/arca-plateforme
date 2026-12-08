@@ -54,6 +54,8 @@ public class Role extends EntiteSuivie {
     protected Role() {
     }
 
+    public void setModule(Module module) { this.module = module; }
+
     public Role(String code, String libelle, Module module) {
         this.code = code;
         this.libelle = libelle;

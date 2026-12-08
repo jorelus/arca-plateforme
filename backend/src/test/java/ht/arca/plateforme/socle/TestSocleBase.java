@@ -80,6 +80,27 @@ public abstract class TestSocleBase {
         return attributions.save(a);
     }
 
+    @Autowired protected ht.arca.plateforme.socle.service.DroitsService droits;
+
+    /** Authentification de test pour MockMvc : l'utilisateur avec ses droits réels du jour. */
+    protected org.springframework.test.web.servlet.request.RequestPostProcessor en(Utilisateur u) {
+        Utilisateur recharge = utilisateurs.findById(u.getId()).orElseThrow();
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
+                .authentication(ht.arca.plateforme.socle.securite.Authentifications.pour(droits.charger(recharge)));
+    }
+
+    /** Administrateur de la plateforme, valable pour toute l'ARCA. */
+    protected Utilisateur administrateur() {
+        Utilisateur u = creerUtilisateur(identifiantUnique("admin"), "MotDePasse-2026", false);
+        attribuer(u, "ADMIN_PLATEFORME", null, LocalDate.now().minusDays(1), null);
+        return u;
+    }
+
+    protected Direction creerDirection(String prefixe, ht.arca.plateforme.socle.domaine.TypeDirection type, Direction parent) {
+        String code = (prefixe + "-" + UUID.randomUUID().toString().substring(0, 6)).toUpperCase();
+        return directions.save(new Direction(code, "Unité " + code, type, parent));
+    }
+
     protected long compterAudit(String identifiant, String action, String resultat) {
         return jdbc.sql("""
                 SELECT count(*) FROM socle.journal_audit

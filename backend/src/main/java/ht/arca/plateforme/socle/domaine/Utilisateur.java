@@ -45,7 +45,7 @@ public class Utilisateur extends EntiteSuivie {
     @Column(length = 150)
     private String fonction;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "direction_id")
     private Direction direction;
 

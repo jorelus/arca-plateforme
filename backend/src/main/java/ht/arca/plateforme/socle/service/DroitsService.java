@@ -55,7 +55,9 @@ public class DroitsService {
         List<UtilisateurConnecte.Portee> portees = actives.stream()
                 .map(a -> new UtilisateurConnecte.Portee(a.getRole().getCode(),
                         a.getDirection() == null ? null : a.getDirection().getId(),
-                        a.isInclutSousDirections()))
+                        a.isInclutSousDirections(),
+                        a.getRole().getPermissions().stream().map(Permission::getCode)
+                                .collect(java.util.stream.Collectors.toUnmodifiableSet())))
                 .toList();
         boolean exige2fa = actives.stream().anyMatch(a -> a.getRole().isExige2fa());
         return new UtilisateurConnecte(u.getId(), u.getIdentifiant(), u.getNomComplet(),

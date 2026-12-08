@@ -87,3 +87,29 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
 - Code, interface, messages et documentation en français.
 - Commits courts et explicites ; une demande de fusion par sujet.
 - Toute règle de gestion (RG-xx) a au moins un test automatisé.
+
+## Cloisonnement par direction (RG-05, annexe A.6)
+
+Une permission ne vaut que sur la portée du rôle qui l'apporte. `CloisonnementService` donne,
+pour l'utilisateur connecté et une permission, son `Perimetre` : toute l'ARCA, ou un ensemble
+de directions (sous-directions comprises si l'attribution les inclut). Chaque module :
+
+- filtre ses listes : `perimetre(permission)` puis `direction_id IN (...)` si `!touteLArca()` ;
+- contrôle chaque objet lu ou modifié : `exigerAcces(permission, objet.getDirectionId())`,
+  qui répond « introuvable » (404) hors périmètre, pour ne pas révéler l'existence de l'objet.
+
+Exemple dans le socle : la liste des comptes (`CompteService.rechercher`) est filtrée par la
+direction de rattachement des agents.
+
+## Administration du socle
+
+- Organigramme : `GET/POST /api/directions`, `PUT /api/directions/{id}`, `POST /api/directions/{id}/retrait`.
+  Niveaux imposés : DG → direction → service → unité. Retrait refusé tant que des sous-unités
+  actives ou des comptes y sont rattachés.
+- Comptes : `GET/POST /api/utilisateurs`, `GET/PUT /api/utilisateurs/{id}`, puis
+  `/mot-de-passe-provisoire`, `/deverrouillage`, `/double-authentification/reinitialisation`, `/statut`.
+  Le mot de passe provisoire n'est renvoyé qu'une fois, dans la réponse, jamais journalisé.
+- Rôles d'un compte : `POST /api/utilisateurs/{id}/roles`, `PUT .../roles/{a}/date-fin`,
+  `POST .../roles/{a}/retrait` (retrait immédiat, l'attribution reste dans l'historique).
+- Rôles : `GET/POST /api/roles`, `PUT /api/roles/{id}`, `GET /api/permissions`.
+- Garde-fou : aucune opération ne peut laisser la plateforme sans administrateur actif.
