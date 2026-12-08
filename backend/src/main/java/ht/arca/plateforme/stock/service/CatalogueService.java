@@ -1,0 +1,182 @@
+package ht.arca.plateforme.stock.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.stock.depot.ArticleDepot;
+import ht.arca.plateforme.stock.depot.CategorieArticleDepot;
+import ht.arca.plateforme.stock.domaine.Article;
+import ht.arca.plateforme.stock.domaine.CategorieArticle;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Catalogue des articles et de leurs catégories (STK-01), commun à toute l'ARCA.
+ * Un article ou une catégorie se désactive, il ne se supprime pas (RG-06).
+ */
+@Service
+public class CatalogueService {
+
+    private final ArticleDepot articles;
+    private final CategorieArticleDepot categories;
+    private final JournalAudit audit;
+
+    public CatalogueService(ArticleDepot articles, CategorieArticleDepot categories, JournalAudit audit) {
+        this.articles = articles;
+        this.categories = categories;
+        this.audit = audit;
+    }
+
+    public record SaisieCategorie(String code, String libelle, Boolean actif) {
+    }
+
+    public record SaisieArticle(String code, String libelle, String description, Long categorieId, String unite,
+                                Integer seuilAlerte, Boolean actif) {
+    }
+
+    // Catégories ------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public List<CategorieArticle> categories() {
+        return categories.findAllByOrderByLibelle();
+    }
+
+    @Transactional
+    public CategorieArticle creerCategorie(SaisieCategorie s) {
+        String code = code(s.code(), 20);
+        categories.trouverParCode(code).ifPresent(c -> {
+            throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
+        });
+        CategorieArticle c = categories.save(new CategorieArticle(code, obligatoire(s.libelle(), "Le libellé")));
+        audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.CREATION, "Création de la catégorie « " + c.getLibelle() + " »")
+                .entite("categorie_article", c.getId()).apres(instantane(c)).construire());
+        return c;
+    }
+
+    @Transactional
+    public CategorieArticle modifierCategorie(Long id, SaisieCategorie s, Integer version) {
+        CategorieArticle c = categories.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Catégorie introuvable."));
+        Versions.verifier(CategorieArticle.class, c.getVersion(), version);
+        Map<String, Object> avant = instantane(c);
+        String code = code(s.code(), 20);
+        categories.trouverParCode(code).filter(autre -> !autre.getId().equals(id)).ifPresent(autre -> {
+            throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
+        });
+        c.setCode(code);
+        c.setLibelle(obligatoire(s.libelle(), "Le libellé"));
+        if (s.actif() != null) {
+            c.setActif(s.actif());
+        }
+        audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.MODIFICATION, "Modification de la catégorie « " + c.getLibelle() + " »")
+                .entite("categorie_article", c.getId()).avant(avant).apres(instantane(c)).construire());
+        return c;
+    }
+
+    // Articles --------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Page<Article> rechercher(String q, Long categorieId, Boolean actif, Pageable page) {
+        String motif = q == null || q.isBlank() ? null : "%" + q.trim().toUpperCase(Locale.ROOT) + "%";
+        return articles.rechercher(motif, categorieId, actif, page);
+    }
+
+    @Transactional(readOnly = true)
+    public Article consulter(Long id) {
+        return articles.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Article introuvable."));
+    }
+
+    @Transactional
+    public Article creerArticle(SaisieArticle s) {
+        String code = code(s.code(), 30);
+        articles.trouverParCode(code).ifPresent(a -> {
+            throw new ErreurMetier("CODE_PRIS", "Le code article « " + code + " » est déjà utilisé.");
+        });
+        Article a = new Article(code, obligatoire(s.libelle(), "Le libellé"), categorie(s.categorieId()),
+                obligatoire(s.unite(), "L'unité"), seuil(s.seuilAlerte()));
+        a.setDescription(Versions.nettoyer(s.description()));
+        articles.save(a);
+        audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.CREATION, "Création de l'article « " + a.getLibelle() + " »")
+                .entite("article", a.getId()).apres(instantane(a)).construire());
+        return a;
+    }
+
+    @Transactional
+    public Article modifierArticle(Long id, SaisieArticle s, Integer version) {
+        Article a = consulter(id);
+        Versions.verifier(Article.class, a.getVersion(), version);
+        Map<String, Object> avant = instantane(a);
+        String code = code(s.code(), 30);
+        articles.trouverParCode(code).filter(autre -> !autre.getId().equals(id)).ifPresent(autre -> {
+            throw new ErreurMetier("CODE_PRIS", "Le code article « " + code + " » est déjà utilisé.");
+        });
+        a.setCode(code);
+        a.setLibelle(obligatoire(s.libelle(), "Le libellé"));
+        a.setDescription(Versions.nettoyer(s.description()));
+        if (!a.getCategorie().getId().equals(s.categorieId())) {
+            a.setCategorie(categorie(s.categorieId()));
+        }
+        a.setUnite(obligatoire(s.unite(), "L'unité"));
+        a.setSeuilAlerte(seuil(s.seuilAlerte()));
+        if (s.actif() != null) {
+            a.setActif(s.actif());
+        }
+        audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.MODIFICATION, "Modification de l'article « " + a.getLibelle() + " »")
+                .entite("article", a.getId()).avant(avant).apres(instantane(a)).construire());
+        return a;
+    }
+
+    private CategorieArticle categorie(Long id) {
+        return categories.findById(id == null ? -1L : id).filter(CategorieArticle::isActif)
+                .orElseThrow(() -> new ErreurMetier("CATEGORIE_INCONNUE", "Choisissez une catégorie active."));
+    }
+
+    private static int seuil(Integer seuil) {
+        if (seuil != null && seuil < 0) {
+            throw new ErreurMetier("SEUIL_INVALIDE", "Le seuil d'alerte ne peut pas être négatif.");
+        }
+        return seuil == null ? 0 : seuil;
+    }
+
+    private static String code(String code, int max) {
+        String c = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if (!c.matches("[A-Z0-9][A-Z0-9_.-]{0," + (max - 1) + "}")) {
+            throw new ErreurMetier("CODE_INVALIDE", "Le code s'écrit en majuscules, chiffres, point, - et _ ("
+                    + max + " caractères au plus).");
+        }
+        return c;
+    }
+
+    private static String obligatoire(String valeur, String champ) {
+        if (valeur == null || valeur.isBlank()) {
+            throw new ErreurMetier("CHAMP_VIDE", champ + " est obligatoire.");
+        }
+        return valeur.trim();
+    }
+
+    private static Map<String, Object> instantane(CategorieArticle c) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("code", c.getCode());
+        v.put("libelle", c.getLibelle());
+        v.put("actif", c.isActif());
+        return v;
+    }
+
+    static Map<String, Object> instantane(Article a) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("code", a.getCode());
+        v.put("libelle", a.getLibelle());
+        v.put("categorie", a.getCategorie().getCode());
+        v.put("unite", a.getUnite());
+        v.put("seuil_alerte", a.getSeuilAlerte());
+        v.put("actif", a.isActif());
+        return v;
+    }
+}

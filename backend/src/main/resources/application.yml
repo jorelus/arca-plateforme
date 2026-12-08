@@ -16,7 +16,7 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle
+    locations: classpath:db/migration/socle,classpath:db/migration/stock
     schemas: socle
     default-schema: socle
   jackson:
@@ -65,3 +65,6 @@ arca:
   admin-initial:
     identifiant: ${ARCA_ADMIN_IDENTIFIANT:admin}
     mot-de-passe: ${ARCA_ADMIN_MOT_DE_PASSE_INITIAL:}
+  stock:
+    # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
+    plusieurs-magasins: false

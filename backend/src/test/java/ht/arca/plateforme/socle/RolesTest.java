@@ -44,11 +44,14 @@ class RolesTest extends TestSocleBase {
     void lesPermissionsDeLAdministrateurNeChangentPas() throws Exception {
         Utilisateur admin = administrateur();
         Role r = roles.findByCode("ADMIN_PLATEFORME").orElseThrow();
+        // Les modules ajoutent leurs permissions de consultation à l'administrateur : on compte en base.
+        int avant = jdbc.sql("SELECT count(*) FROM socle.role_permission WHERE role_id = ?")
+                .param(r.getId()).query(Integer.class).single();
         mvc.perform(put("/api/roles/" + r.getId()).with(en(admin)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"libelle\":\"Administrateur de la plateforme\",\"permissionIds\":[],\"exige2fa\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exige2fa").value(true))
-                .andExpect(jsonPath("$.permissions.length()").value(9));
+                .andExpect(jsonPath("$.permissions.length()").value(avant));
     }
 
     @Test
