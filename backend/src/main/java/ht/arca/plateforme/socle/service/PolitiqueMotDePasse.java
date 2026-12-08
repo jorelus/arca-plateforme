@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PolitiqueMotDePasse {
 
-    public static final int LONGUEUR_MIN = 10;
+    public static final int LONGUEUR_MIN = 8;  // validé par Orelus le 8 déc. 2026
     /** Sans caractères ambigus (0/O, 1/l/I) pour être recopié facilement depuis un papier. */
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final SecureRandom ALEATOIRE = new SecureRandom();
