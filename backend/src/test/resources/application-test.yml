@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    url: ${ARCA_TEST_DB_URL:jdbc:postgresql://localhost:5432/arca_test}
+    username: ${ARCA_TEST_DB_USER:arca}
+    password: ${ARCA_TEST_DB_PASSWORD:arca}
+  flyway:
+    clean-disabled: false
