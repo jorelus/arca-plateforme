@@ -1,0 +1,428 @@
+package ht.arca.plateforme.socle.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
+import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.depot.RoleDepot;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.AttributionRole;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.domaine.Role;
+import ht.arca.plateforme.socle.domaine.StatutUtilisateur;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Comptes et attributions de rôles (processus 4.1 et 4.3 ; SOC-01, SOC-05, SOC-07 ;
+ * RG-01, RG-04, RG-06 ; D-06, D-13, D-14). Rien ne se supprime : un compte est suspendu ou
+ * désactivé, une attribution reçoit une date de fin ou est retirée.
+ */
+@Service
+public class CompteService {
+
+    private final UtilisateurDepot utilisateurs;
+    private final DirectionDepot directions;
+    private final RoleDepot roles;
+    private final AttributionRoleDepot attributions;
+    private final PasswordEncoder encodeur;
+    private final PolitiqueMotDePasse politique;
+    private final CloisonnementService cloisonnement;
+    private final DroitsService droits;
+    private final JournalAudit audit;
+    private final Clock horloge;
+
+    public CompteService(UtilisateurDepot utilisateurs, DirectionDepot directions, RoleDepot roles,
+                         AttributionRoleDepot attributions, PasswordEncoder encodeur, PolitiqueMotDePasse politique,
+                         CloisonnementService cloisonnement, DroitsService droits, JournalAudit audit, Clock horloge) {
+        this.utilisateurs = utilisateurs;
+        this.directions = directions;
+        this.roles = roles;
+        this.attributions = attributions;
+        this.encodeur = encodeur;
+        this.politique = politique;
+        this.cloisonnement = cloisonnement;
+        this.droits = droits;
+        this.audit = audit;
+        this.horloge = horloge;
+    }
+
+    public record Fiche(String identifiant, String nom, String prenom, String courriel, String telephone,
+                        String fonction, Long directionId) {
+    }
+
+    public record SaisieAttribution(Long roleId, Long directionId, Boolean inclutSousDirections,
+                                    LocalDate dateDebut, LocalDate dateFin, String motif) {
+    }
+
+    /** Compte créé et son mot de passe provisoire, affiché une seule fois à l'administrateur. */
+    public record CompteCree(Utilisateur utilisateur, String motDePasseProvisoire) {
+    }
+
+    // ---- Consultation (cloisonnée par la direction de rattachement) --------------------------
+
+    @Transactional(readOnly = true)
+    public Page<Utilisateur> rechercher(String texte, Long directionId, StatutUtilisateur statut, Pageable page) {
+        Perimetre perimetre = cloisonnement.perimetre(Permissions.UTILISATEUR_LIRE);
+        if (perimetre.estVide()) {
+            return Page.empty(page);
+        }
+        Specification<Utilisateur> spec = (racine, requete, cb) -> {
+            List<Predicate> conditions = new ArrayList<>();
+            if (!perimetre.touteLArca()) {
+                conditions.add(racine.get("direction").get("id").in(perimetre.directions()));
+            }
+            if (texte != null && !texte.isBlank()) {
+                String motif = "%" + texte.trim().toLowerCase() + "%";
+                conditions.add(cb.or(
+                        cb.like(cb.lower(racine.get("identifiant")), motif),
+                        cb.like(cb.lower(racine.get("nom")), motif),
+                        cb.like(cb.lower(racine.get("prenom")), motif),
+                        cb.like(cb.lower(racine.get("fonction")), motif)));
+            }
+            if (directionId != null) {
+                conditions.add(cb.equal(racine.get("direction").get("id"), directionId));
+            }
+            if (statut != null) {
+                conditions.add(cb.equal(racine.get("statut"), statut));
+            }
+            return cb.and(conditions.toArray(Predicate[]::new));
+        };
+        return utilisateurs.findAll(spec, page);
+    }
+
+    @Transactional(readOnly = true)
+    public Utilisateur consulter(Long id) {
+        Utilisateur u = charger(id);
+        cloisonnement.exigerAcces(Permissions.UTILISATEUR_LIRE, directionDe(u));
+        return u;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AttributionRole> historiqueRoles(Long utilisateurId) {
+        consulter(utilisateurId);
+        return attributions.historique(utilisateurId);
+    }
+
+    // ---- Création et modification -------------------------------------------------------------
+
+    /** RG-01 : seul un administrateur crée un compte, avec un mot de passe provisoire (SOC-02). */
+    @Transactional
+    public CompteCree creer(Fiche f, List<SaisieAttribution> rolesInitiaux) {
+        String identifiant = f.identifiant() == null ? "" : f.identifiant().trim();
+        if (!identifiant.matches("[A-Za-z0-9._-]{2,50}")) {
+            throw new ErreurMetier("IDENTIFIANT_INVALIDE",
+                    "L'identifiant contient de 2 à 50 caractères : lettres sans accent, chiffres, point, tiret.");
+        }
+        if (utilisateurs.trouverParIdentifiant(identifiant).isPresent()) {
+            throw new ErreurMetier("IDENTIFIANT_PRIS", "L'identifiant « " + identifiant + " » est déjà utilisé.");
+        }
+        cloisonnement.exigerAcces(Permissions.UTILISATEUR_GERER, f.directionId());
+        Utilisateur u = new Utilisateur(identifiant, f.nom().trim(), f.prenom().trim());
+        appliquerFiche(u, f);
+        String provisoire = politique.genererProvisoire();
+        u.setMotDePasseHash(encodeur.encode(provisoire));
+        u.setDoitChangerMotDePasse(true);
+        utilisateurs.save(u);
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CREATION,
+                        "Création du compte « " + identifiant + " » (" + u.getNomComplet() + ")")
+                .entite("utilisateur", u.getId())
+                .apres(instantane(u))
+                .construire());
+        if (rolesInitiaux != null) {
+            rolesInitiaux.forEach(r -> attribuer(u, r));
+        }
+        return new CompteCree(u, provisoire);
+    }
+
+    /** Modification de la fiche ; un changement de direction est une mutation (processus 4.3). */
+    @Transactional
+    public Utilisateur modifier(Long id, Fiche f, Integer version) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        OrganigrammeService.verifierVersion(u.getVersion(), version);
+        Map<String, Object> avant = instantane(u);
+        cloisonnement.exigerAcces(Permissions.UTILISATEUR_GERER, f.directionId());
+        u.setNom(f.nom().trim());
+        u.setPrenom(f.prenom().trim());
+        appliquerFiche(u, f);
+        Long ancienneDirection = (Long) avant.get("direction_id");
+        boolean mutation = ancienneDirection != null && !ancienneDirection.equals(directionDe(u));
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        (mutation ? "Mutation de « " : "Modification du compte « ") + u.getIdentifiant() + " »")
+                .entite("utilisateur", u.getId())
+                .avant(avant)
+                .apres(instantane(u))
+                .construire());
+        return u;
+    }
+
+    @Transactional
+    public String reinitialiserMotDePasse(Long id) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        if (u.getSourceAuth() != ht.arca.plateforme.socle.domaine.SourceAuth.LOCAL) {
+            throw new ErreurMetier("COMPTE_AD", "Le mot de passe de ce compte se gère dans Active Directory.");
+        }
+        String provisoire = politique.genererProvisoire();
+        u.setMotDePasseHash(encodeur.encode(provisoire));
+        u.setDoitChangerMotDePasse(true);
+        u.setTentativesEchouees(0);
+        u.setVerrouilleJusqua(null);
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Réinitialisation du mot de passe de « " + u.getIdentifiant() + " »")
+                .entite("utilisateur", u.getId())
+                .construire());
+        return provisoire;
+    }
+
+    @Transactional
+    public Utilisateur deverrouiller(Long id) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        u.setTentativesEchouees(0);
+        u.setVerrouilleJusqua(null);
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Déblocage du compte « " + u.getIdentifiant() + " »")
+                .entite("utilisateur", u.getId())
+                .construire());
+        return u;
+    }
+
+    /** Téléphone perdu ou changé : l'application sera réenregistrée à la prochaine connexion. */
+    @Transactional
+    public Utilisateur reinitialiserDoubleAuthentification(Long id) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        u.setTotpActif(false);
+        u.setTotpSecretChiffre(null);
+        u.setTotpDernierPas(null);
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Réinitialisation de la double authentification de « " + u.getIdentifiant() + " »")
+                .entite("utilisateur", u.getId())
+                .apres(Map.of("totp_actif", false))
+                .construire());
+        return u;
+    }
+
+    /** SOC-05 : suspension (temporaire), réactivation ou désactivation (départ). */
+    @Transactional
+    public Utilisateur changerStatut(Long id, StatutUtilisateur nouveau, String motif) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        if (moi != null && moi.id().equals(id) && nouveau != StatutUtilisateur.ACTIF) {
+            throw new ErreurMetier("SOI_MEME", "Vous ne pouvez pas suspendre ou désactiver votre propre compte.");
+        }
+        if (u.getStatut() == StatutUtilisateur.DESACTIVE && nouveau != StatutUtilisateur.DESACTIVE) {
+            throw new ErreurMetier("DESACTIVE",
+                    "Un compte désactivé ne se réactive pas : il correspond à un départ. Créez un nouveau compte.");
+        }
+        if (u.getStatut() == nouveau) {
+            return u;
+        }
+        StatutUtilisateur ancien = u.getStatut();
+        u.setStatut(nouveau);
+        utilisateurs.flush();
+        exigerUnAdministrateurActif();
+        String verbe = switch (nouveau) {
+            case ACTIF -> "Réactivation";
+            case SUSPENDU -> "Suspension";
+            case DESACTIVE -> "Désactivation";
+        };
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE,
+                        nouveau == StatutUtilisateur.DESACTIVE ? ActionAudit.DESACTIVATION : ActionAudit.MODIFICATION,
+                        verbe + " du compte « " + u.getIdentifiant() + " »" + (motif == null || motif.isBlank() ? "" : " : " + motif))
+                .entite("utilisateur", u.getId())
+                .avant(Map.of("statut", ancien.name()))
+                .apres(Map.of("statut", nouveau.name()))
+                .construire());
+        return u;
+    }
+
+    // ---- Attributions de rôles (D-14 : par l'administrateur) ------------------------------------
+
+    @Transactional
+    public AttributionRole attribuer(Long utilisateurId, SaisieAttribution s) {
+        return attribuer(chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER), s);
+    }
+
+    private AttributionRole attribuer(Utilisateur u, SaisieAttribution s) {
+        if (u.getStatut() == StatutUtilisateur.DESACTIVE) {
+            throw new ErreurMetier("DESACTIVE", "On n'attribue pas de rôle à un compte désactivé.");
+        }
+        Role role = roles.findById(s.roleId())
+                .orElseThrow(() -> new ErreurMetier("ROLE_INCONNU", "Rôle introuvable."));
+        if (!role.isActif()) {
+            throw new ErreurMetier("ROLE_INACTIF", "Le rôle « " + role.getLibelle() + " » est désactivé.");
+        }
+        Direction portee = null;
+        if (s.directionId() != null) {
+            portee = directions.findById(s.directionId())
+                    .orElseThrow(() -> new ErreurMetier("DIRECTION_INCONNUE", "Direction introuvable."));
+            if (!portee.isActif()) {
+                throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
+            }
+        }
+        LocalDate debut = s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut();
+        if (s.dateFin() != null && s.dateFin().isBefore(debut)) {
+            throw new ErreurMetier("DATES", "La date de fin ne peut pas précéder la date de début.");
+        }
+        AttributionRole a = new AttributionRole(u, role, portee, debut);
+        a.setDateFin(s.dateFin());
+        a.setInclutSousDirections(s.inclutSousDirections() == null || s.inclutSousDirections());
+        a.setMotif(s.motif() == null || s.motif().isBlank() ? null : s.motif().trim());
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        a.setAttribuePar(moi == null ? null : moi.id());
+        try {
+            attributions.saveAndFlush(a);
+        } catch (DataIntegrityViolationException e) {
+            // RG-04 : contrainte d'exclusion sur la période.
+            throw new ErreurMetier("CHEVAUCHEMENT", "« " + u.getIdentifiant() + " » a déjà le rôle « "
+                    + role.getLibelle() + " » sur cette portée pour une période qui chevauche celle-ci.");
+        }
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.ATTRIBUTION_ROLE,
+                        "Attribution du rôle « " + role.getLibelle() + " » à « " + u.getIdentifiant() + " » ("
+                                + (portee == null ? "toute l'ARCA" : portee.getCode()) + ", du " + debut
+                                + (s.dateFin() == null ? "" : " au " + s.dateFin()) + ")")
+                .entite("utilisateur_role", a.getId())
+                .apres(instantane(a))
+                .construire());
+        return a;
+    }
+
+    /** Raccourcir ou prolonger un intérim. */
+    @Transactional
+    public AttributionRole modifierDateFin(Long utilisateurId, Long attributionId, LocalDate dateFin) {
+        AttributionRole a = attributionDe(utilisateurId, attributionId);
+        if (dateFin != null && dateFin.isBefore(a.getDateDebut())) {
+            throw new ErreurMetier("DATES", "La date de fin ne peut pas précéder la date de début.");
+        }
+        Map<String, Object> avant = instantane(a);
+        a.setDateFin(dateFin);
+        try {
+            attributions.saveAndFlush(a);
+        } catch (DataIntegrityViolationException e) {
+            throw new ErreurMetier("CHEVAUCHEMENT", "Cette période chevauche une autre attribution du même rôle.");
+        }
+        exigerUnAdministrateurActif();
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Fin du rôle « " + a.getRole().getLibelle() + " » de « " + a.getUtilisateur().getIdentifiant()
+                                + " » fixée au " + (dateFin == null ? "(sans fin)" : dateFin))
+                .entite("utilisateur_role", a.getId())
+                .avant(avant)
+                .apres(instantane(a))
+                .construire());
+        return a;
+    }
+
+    /** Retrait immédiat : l'attribution reste dans l'historique, marquée retirée. */
+    @Transactional
+    public AttributionRole retirer(Long utilisateurId, Long attributionId, String motif) {
+        AttributionRole a = attributionDe(utilisateurId, attributionId);
+        if (a.estRetiree()) {
+            return a;
+        }
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        a.retirer(horloge.instant(), moi == null ? null : moi.id());
+        attributions.flush();
+        exigerUnAdministrateurActif();
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.RETRAIT_ROLE,
+                        "Retrait du rôle « " + a.getRole().getLibelle() + " » à « " + a.getUtilisateur().getIdentifiant()
+                                + " »" + (motif == null || motif.isBlank() ? "" : " : " + motif))
+                .entite("utilisateur_role", a.getId())
+                .avant(instantane(a))
+                .construire());
+        return a;
+    }
+
+    // ---- Outils -----------------------------------------------------------------------------------
+
+    /** On ne doit jamais se retrouver sans administrateur actif : personne ne pourrait plus rien gérer. */
+    private void exigerUnAdministrateurActif() {
+        if (attributions.compterTitulairesActifs(Permissions.ROLE_ADMIN, droits.aujourdhui()) == 0) {
+            throw new ErreurMetier("DERNIER_ADMIN",
+                    "Cette opération laisserait la plateforme sans administrateur actif.");
+        }
+    }
+
+    private void appliquerFiche(Utilisateur u, Fiche f) {
+        String courriel = f.courriel() == null || f.courriel().isBlank() ? null : f.courriel().trim().toLowerCase();
+        if (courriel != null && utilisateurs.courrielPris(courriel, u.getId())) {
+            throw new ErreurMetier("COURRIEL_PRIS", "Ce courriel est déjà utilisé par un autre compte.");
+        }
+        u.setCourriel(courriel);
+        u.setTelephone(f.telephone() == null || f.telephone().isBlank() ? null : f.telephone().trim());
+        u.setFonction(f.fonction() == null || f.fonction().isBlank() ? null : f.fonction().trim());
+        if (f.directionId() == null) {
+            throw new ErreurMetier("DIRECTION_OBLIGATOIRE", "Indiquez la direction ou le service de rattachement.");
+        }
+        Direction d = directions.findById(f.directionId())
+                .orElseThrow(() -> new ErreurMetier("DIRECTION_INCONNUE", "Direction introuvable."));
+        if (!d.isActif() && (u.getDirection() == null || !d.getId().equals(u.getDirection().getId()))) {
+            throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
+        }
+        u.setDirection(d);
+    }
+
+    private AttributionRole attributionDe(Long utilisateurId, Long attributionId) {
+        chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER);
+        AttributionRole a = attributions.findById(attributionId)
+                .orElseThrow(() -> ErreurMetier.introuvable("Attribution introuvable."));
+        if (!a.getUtilisateur().getId().equals(utilisateurId)) {
+            throw ErreurMetier.introuvable("Attribution introuvable.");
+        }
+        return a;
+    }
+
+    /** Compte que l'utilisateur connecté a le droit de gérer avec cette permission (cloisonnement). */
+    private Utilisateur chargerGere(Long id, String permission) {
+        Utilisateur u = charger(id);
+        cloisonnement.exigerAcces(permission, directionDe(u));
+        return u;
+    }
+
+    private Utilisateur charger(Long id) {
+        return utilisateurs.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Compte introuvable."));
+    }
+
+    private static Long directionDe(Utilisateur u) {
+        return u.getDirection() == null ? null : u.getDirection().getId();
+    }
+
+    private static Map<String, Object> instantane(Utilisateur u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("identifiant", u.getIdentifiant());
+        m.put("nom", u.getNom());
+        m.put("prenom", u.getPrenom());
+        m.put("courriel", u.getCourriel());
+        m.put("telephone", u.getTelephone());
+        m.put("fonction", u.getFonction());
+        m.put("direction_id", directionDe(u));
+        m.put("statut", u.getStatut().name());
+        return m;
+    }
+
+    private static Map<String, Object> instantane(AttributionRole a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("utilisateur_id", a.getUtilisateur().getId());
+        m.put("role", a.getRole().getCode());
+        m.put("direction_id", a.getDirection() == null ? null : a.getDirection().getId());
+        m.put("inclut_sous_directions", a.isInclutSousDirections());
+        m.put("date_debut", String.valueOf(a.getDateDebut()));
+        m.put("date_fin", a.getDateFin() == null ? null : String.valueOf(a.getDateFin()));
+        m.put("motif", a.getMotif());
+        m.put("retiree", a.estRetiree());
+        return m;
+    }
+}

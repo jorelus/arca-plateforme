@@ -16,8 +16,30 @@ public interface AttributionRoleDepot extends JpaRepository<AttributionRole, Lon
               left join fetch a.direction
             where a.utilisateur.id = ?1
               and r.actif = true
+              and a.retireeLe is null
               and a.dateDebut <= ?2
               and (a.dateFin is null or a.dateFin >= ?2)
             """)
     List<AttributionRole> trouverActives(Long utilisateurId, LocalDate jour);
+
+    /** Historique complet des attributions d'un utilisateur, y compris échues et retirées. */
+    @Query("""
+            select a from AttributionRole a
+              join fetch a.role
+              left join fetch a.direction
+            where a.utilisateur.id = ?1
+            order by a.dateDebut desc, a.id desc
+            """)
+    List<AttributionRole> historique(Long utilisateurId);
+
+    /** Nombre de comptes actifs ayant, ce jour, le rôle donné (protection du dernier administrateur). */
+    @Query("""
+            select count(distinct a.utilisateur.id) from AttributionRole a
+            where a.role.code = ?1
+              and a.retireeLe is null
+              and a.utilisateur.statut = ht.arca.plateforme.socle.domaine.StatutUtilisateur.ACTIF
+              and a.dateDebut <= ?2
+              and (a.dateFin is null or a.dateFin >= ?2)
+            """)
+    long compterTitulairesActifs(String codeRole, LocalDate jour);
 }

@@ -25,8 +25,12 @@ public record UtilisateurConnecte(
         Instant chargeLe,
         LocalDate jourDeCalcul) implements Serializable {
 
-    /** Portée d'une attribution : directionId vide = toute l'ARCA. */
-    public record Portee(String roleCode, Long directionId, boolean inclutSousDirections)
+    /**
+     * Portée d'une attribution : directionId vide = toute l'ARCA.
+     *
+     * @param permissions permissions apportées par ce rôle, sur cette portée seulement
+     */
+    public record Portee(String roleCode, Long directionId, boolean inclutSousDirections, Set<String> permissions)
             implements Serializable {
     }
 
