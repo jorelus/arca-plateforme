@@ -4,6 +4,7 @@ import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Departement;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
@@ -11,13 +12,14 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Organigramme saisi dans l'interface (D-07, SOC-06) : au plus quatre niveaux
- * (Direction générale, directions, services, unités). Une direction ne se supprime pas :
- * elle est retirée avec une date de fin et reste en base (RG-06, processus 4.3).
+ * (Direction générale ; directions et unités, de même rang ; services ; sections). Une entité ne se
+ * supprime pas : elle est retirée avec une date de fin et reste en base (RG-06, processus 4.3).
  */
 @Service
 public class OrganigrammeService {
@@ -36,7 +38,7 @@ public class OrganigrammeService {
     }
 
     public record Saisie(String code, String libelle, String sigle, TypeDirection type, Long parentId,
-                         Long responsableId, LocalDate dateDebut) {
+                         Long responsableId, LocalDate dateDebut, Departement departement, String localite) {
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +58,8 @@ public class OrganigrammeService {
         Direction parent = parentValide(s.type(), s.parentId());
         Direction d = new Direction(code, s.libelle().trim(), s.type(), parent);
         d.setSigle(vide(s.sigle()));
+        d.setDepartement(s.departement());
+        d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(s.responsableId()));
         d.setDateDebut(s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut());
         directions.save(d);
@@ -83,12 +87,16 @@ public class OrganigrammeService {
         d.setCode(code);
         d.setLibelle(s.libelle().trim());
         d.setSigle(vide(s.sigle()));
+        d.setDepartement(s.departement());
+        d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(s.responsableId()));
         if (d.getType() != TypeDirection.DIRECTION_GENERALE) {
             TypeDirection type = s.type() == null ? d.getType() : s.type();
-            if (type != d.getType() && directions.compterEnfantsActifs(id) > 0) {
+            // Une direction peut devenir une unité (et l'inverse) avec ses services : même rang.
+            boolean memeRang = type.estDeRangDirection() && d.getType().estDeRangDirection();
+            if (type != d.getType() && !memeRang && directions.compterEnfantsActifs(id) > 0) {
                 throw new ErreurMetier("TYPE_AVEC_ENFANTS",
-                        "Impossible de changer le niveau d'une unité qui a des sous-unités actives.");
+                        "Impossible de changer le niveau d'une entité qui a des entités rattachées actives.");
             }
             if (type == TypeDirection.DIRECTION_GENERALE) {
                 throw new ErreurMetier("DG_UNIQUE", "Il n'y a qu'une Direction générale.");
@@ -106,7 +114,7 @@ public class OrganigrammeService {
     }
 
     /**
-     * Retrait avec date d'effet. Refusé tant que des sous-unités sont actives ou que des comptes
+     * Retrait avec date d'effet. Refusé tant que des entités rattachées sont actives ou que des comptes
      * y sont rattachés : il faut d'abord les déplacer. Les données déjà créées restent rattachées
      * à la direction retirée jusqu'à un transfert explicite (A.6).
      */
@@ -118,11 +126,11 @@ public class OrganigrammeService {
             throw new ErreurMetier("DG_NON_RETIRABLE", "La Direction générale ne peut pas être retirée.");
         }
         if (!d.isActif()) {
-            throw new ErreurMetier("DEJA_RETIREE", "Cette unité est déjà retirée.");
+            throw new ErreurMetier("DEJA_RETIREE", "Cette entité est déjà retirée.");
         }
         if (directions.compterEnfantsActifs(id) > 0) {
             throw new ErreurMetier("ENFANTS_ACTIFS",
-                    "Retirez ou déplacez d'abord les sous-unités de « " + d.getLibelle() + " ».");
+                    "Retirez ou déplacez d'abord les entités rattachées à « " + d.getLibelle() + " ».");
         }
         long rattaches = utilisateurs.compterRattachesNonDesactives(id);
         if (rattaches > 0) {
@@ -145,31 +153,44 @@ public class OrganigrammeService {
         return d;
     }
 
-    /** Niveaux : DG → direction → service → unité. Garantit l'absence de cycle et 4 niveaux au plus. */
+    /**
+     * Niveaux : DG → direction ou unité → service → section. Garantit l'absence de cycle et quatre
+     * niveaux au plus.
+     */
     private Direction parentValide(TypeDirection type, Long parentId) {
         if (parentId == null) {
-            throw new ErreurMetier("PARENT_OBLIGATOIRE", "Indiquez l'unité de rattachement.");
+            throw new ErreurMetier("PARENT_OBLIGATOIRE", "Indiquez l'entité de rattachement.");
         }
         Direction parent = directions.findById(parentId)
-                .orElseThrow(() -> new ErreurMetier("PARENT_INCONNU", "Unité de rattachement introuvable."));
+                .orElseThrow(() -> new ErreurMetier("PARENT_INCONNU", "Entité de rattachement introuvable."));
         if (!parent.isActif()) {
-            throw new ErreurMetier("PARENT_RETIRE", "L'unité de rattachement est retirée.");
+            throw new ErreurMetier("PARENT_RETIRE", "L'entité de rattachement est retirée.");
         }
-        TypeDirection attendu = switch (type) {
-            case DIRECTION -> TypeDirection.DIRECTION_GENERALE;
-            case SERVICE -> TypeDirection.DIRECTION;
-            case UNITE -> TypeDirection.SERVICE;
-            case DIRECTION_GENERALE -> null;
-        };
-        if (parent.getType() != attendu) {
+        if (!type.accepteCommeParent(parent.getType())) {
             throw new ErreurMetier("NIVEAU_INVALIDE", switch (type) {
                 case DIRECTION -> "Une direction se rattache à la Direction générale.";
-                case SERVICE -> "Un service se rattache à une direction.";
-                case UNITE -> "Une unité se rattache à un service.";
+                case UNITE -> "Une unité se rattache à la Direction générale.";
+                case SERVICE -> "Un service se rattache à une direction ou à une unité.";
+                case SECTION -> "Une section se rattache à un service.";
                 case DIRECTION_GENERALE -> "La Direction générale n'a pas de rattachement.";
             });
         }
         return parent;
+    }
+
+    /**
+     * Entité de rang direction (direction ou unité) dont relève une entité : elle-même, ou l'ancêtre
+     * de ce rang pour un service ou une section. Vide pour la Direction générale. C'est le
+     * responsable de cette entité (directeur ou coordonnateur) que visent les circuits de validation
+     * qui parlent du « directeur ».
+     */
+    @Transactional(readOnly = true)
+    public Optional<Direction> entiteDeRangDirection(Long directionId) {
+        Direction d = charger(directionId);
+        while (d != null && !d.getType().estDeRangDirection()) {
+            d = d.getParent();
+        }
+        return Optional.ofNullable(d);
     }
 
     private Long responsableValide(Long responsableId) {
@@ -180,7 +201,7 @@ public class OrganigrammeService {
     }
 
     Direction charger(Long id) {
-        return directions.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Unité introuvable."));
+        return directions.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Entité introuvable."));
     }
 
     static void verifierVersion(int actuelle, Integer attendue) {
@@ -205,6 +226,8 @@ public class OrganigrammeService {
         m.put("type", d.getType().name());
         m.put("parent_id", d.getParent() == null ? null : d.getParent().getId());
         m.put("responsable_id", d.getResponsableId());
+        m.put("departement", d.getDepartement() == null ? null : d.getDepartement().name());
+        m.put("localite", d.getLocalite());
         m.put("actif", d.isActif());
         m.put("date_debut", String.valueOf(d.getDateDebut()));
         m.put("date_fin", d.getDateFin() == null ? null : String.valueOf(d.getDateFin()));

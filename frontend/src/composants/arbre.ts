@@ -1,6 +1,6 @@
 import type { DirectionVue } from '../administration/types.ts'
 
-/** Parcours en profondeur : chaque unité suivie de ses sous-unités. */
+/** Parcours en profondeur : chaque entité suivie des entités qui lui sont rattachées. */
 export function ordonnerEnArbre(directions: DirectionVue[]) {
   const enfants = new Map<number | null, DirectionVue[]>()
   for (const d of directions) {
