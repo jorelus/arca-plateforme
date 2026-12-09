@@ -13,7 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/** Une direction, un service ou une unité de l'organigramme (annexe A.2). */
+/** Une entité de l'organigramme : Direction générale, direction, unité, service ou section (annexe A.2). */
 @Entity
 @Table(name = "direction", schema = "socle")
 public class Direction extends EntiteSuivie {
@@ -42,6 +42,14 @@ public class Direction extends EntiteSuivie {
     @Column(name = "responsable_id")
     private Long responsableId;
 
+    /** Implantation hors du siège ; vide = celle de l'entité de rattachement. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Departement departement;
+
+    @Column(length = 100)
+    private String localite;
+
     @Column(nullable = false)
     private boolean actif = true;
 
@@ -52,6 +60,22 @@ public class Direction extends EntiteSuivie {
     private LocalDate dateFin;
 
     protected Direction() {
+    }
+
+    public Departement getDepartement() { return departement; }
+    public void setDepartement(Departement departement) { this.departement = departement; }
+    public String getLocalite() { return localite; }
+    public void setLocalite(String localite) { this.localite = localite; }
+
+    /** Département effectif : le sien, sinon celui de l'entité de rattachement (vide pour le siège). */
+    public Departement departementEffectif() {
+        // Accesseurs, pas les champs : le parent peut être un mandataire Hibernate.
+        for (Direction d = this; d != null; d = d.getParent()) {
+            if (d.getDepartement() != null) {
+                return d.getDepartement();
+            }
+        }
+        return null;
     }
 
     public Direction(String code, String libelle, TypeDirection type, Direction parent) {

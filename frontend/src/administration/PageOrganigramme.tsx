@@ -4,14 +4,28 @@ import { useAuth } from '../auth/useAuth.ts'
 import { ordonnerEnArbre } from '../composants/arbre.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
-import { LIBELLES_TYPE, TYPE_ENFANT, type DirectionVue, type TypeDirection } from './types.ts'
+import {
+  LIBELLES_DEPARTEMENT,
+  LIBELLES_NOUVEAU,
+  LIBELLES_TYPE,
+  TYPES_ENFANTS,
+  typesParents,
+  type Departement,
+  type DirectionVue,
+  type PageVue,
+  type TypeDirection,
+  type UtilisateurVue,
+} from './types.ts'
 
 type Edition =
   | { mode: 'creation'; parent: DirectionVue; type: TypeDirection }
   | { mode: 'modification'; direction: DirectionVue }
   | { mode: 'retrait'; direction: DirectionVue }
 
-/** Organigramme de l'ARCA (SOC-06) : directions, services et unités. */
+/**
+ * Organigramme de l'ARCA (SOC-06) : Direction générale ; directions et unités (même rang, une unité
+ * est dirigée par un coordonnateur) ; services ; sections.
+ */
 export default function PageOrganigramme() {
   const { aPermission } = useAuth()
   const peutGerer = aPermission('SOCLE_ORGANIGRAMME_GERER')
@@ -28,7 +42,7 @@ export default function PageOrganigramme() {
         <h1>Organigramme</h1>
         <label className="case">
           <input type="checkbox" checked={avecRetirees} onChange={(e) => setAvecRetirees(e.target.checked)} />
-          Afficher les unités retirées
+          Afficher les entités retirées
         </label>
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
@@ -37,17 +51,21 @@ export default function PageOrganigramme() {
           <li key={d.id} style={{ paddingLeft: niveau * 28 }} className={d.actif ? '' : 'retiree'}>
             <span className={`pastille pastille-${d.type.toLowerCase()}`}>{LIBELLES_TYPE[d.type]}</span>
             <strong>{d.libelle}</strong> <span className="discret">{d.code}</span>
+            {d.departement && (
+              <span className="discret">
+                {' '}
+                · {LIBELLES_DEPARTEMENT[d.departement]}
+                {d.localite && `, ${d.localite}`}
+              </span>
+            )}
             {!d.actif && <span className="discret"> · retirée le {dateFr(d.dateFin)}</span>}
             {peutGerer && d.actif && (
               <span className="actions-ligne">
-                {TYPE_ENFANT[d.type] && (
-                  <button
-                    className="lien"
-                    onClick={() => setEdition({ mode: 'creation', parent: d, type: TYPE_ENFANT[d.type]! })}
-                  >
-                    Ajouter {LIBELLES_TYPE[TYPE_ENFANT[d.type]!].toLowerCase()}
+                {TYPES_ENFANTS[d.type].map((t) => (
+                  <button key={t} className="lien" onClick={() => setEdition({ mode: 'creation', parent: d, type: t })}>
+                    Ajouter {LIBELLES_TYPE[t].toLowerCase()}
                   </button>
-                )}
+                ))}
                 <button className="lien" onClick={() => setEdition({ mode: 'modification', direction: d })}>
                   Modifier
                 </button>
@@ -97,10 +115,18 @@ function EditionDirection({
   const [dateFin, setDateFin] = useState(aujourdhuiIso)
   const [erreur, setErreur] = useState<string | null>(null)
 
-  const type = edition.mode === 'creation' ? edition.type : existante!.type
-  const typeParent: TypeDirection | null =
-    type === 'DIRECTION' ? 'DIRECTION_GENERALE' : type === 'SERVICE' ? 'DIRECTION' : type === 'UNITE' ? 'SERVICE' : null
-  const parentsPossibles = directions.filter((d) => d.actif && d.type === typeParent)
+  const [type, setType] = useState<TypeDirection>(edition.mode === 'creation' ? edition.type : existante!.type)
+  const [departement, setDepartement] = useState<Departement | null>(existante?.departement ?? null)
+  const [localite, setLocalite] = useState(existante?.localite ?? '')
+  const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
+  const niveauxParents = typesParents(type)
+  const parentsPossibles = directions.filter((d) => d.actif && niveauxParents.includes(d.type))
+  // Une direction peut devenir une unité (et l'inverse) : même rang.
+  const rangDirection = type === 'DIRECTION' || type === 'UNITE'
+  // Le responsable se choisit parmi les comptes actifs rattachés à l'entité.
+  const { donnees: agents } = useDonnees<PageVue<UtilisateurVue>>(
+    edition.mode === 'modification' ? `/api/utilisateurs?directionId=${existante!.id}&statut=ACTIF&taille=100` : null,
+  )
 
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
@@ -109,7 +135,7 @@ function EditionDirection({
       if (edition.mode === 'retrait') {
         await api.post(`/api/directions/${existante!.id}/retrait`, { dateFin, version: existante!.version })
       } else {
-        const corps = { code, libelle, sigle, type, parentId, version: existante?.version }
+        const corps = { code, libelle, sigle, type, parentId, responsableId, departement, localite, version: existante?.version }
         if (edition.mode === 'creation') await api.post('/api/directions', corps)
         else await api.put(`/api/directions/${existante!.id}`, corps)
       }
@@ -124,7 +150,7 @@ function EditionDirection({
       <Dialogue titre={`Retirer « ${existante!.libelle} »`} onFermer={onFermer}>
         <form onSubmit={soumettre}>
           <p>
-            L'unité reste dans l'historique avec sa date de fin. Ses sous-unités et les comptes qui y sont
+            L'entité reste dans l'historique avec sa date de fin. Les entités et les comptes qui y sont
             rattachés doivent d'abord être déplacés.
           </p>
           <label>
@@ -143,7 +169,7 @@ function EditionDirection({
 
   return (
     <Dialogue
-      titre={edition.mode === 'creation' ? `Nouvelle ${LIBELLES_TYPE[type].toLowerCase()}` : `Modifier « ${existante!.libelle} »`}
+      titre={edition.mode === 'creation' ? LIBELLES_NOUVEAU[type] : `Modifier « ${existante!.libelle} »`}
       onFermer={onFermer}
     >
       <form onSubmit={soumettre}>
@@ -159,13 +185,61 @@ function EditionDirection({
           Sigle (facultatif)
           <input value={sigle} onChange={(e) => setSigle(e.target.value)} maxLength={20} />
         </label>
-        {typeParent && (
+        {edition.mode === 'modification' && rangDirection && (
+          <label>
+            Niveau
+            <select value={type} onChange={(e) => setType(e.target.value as TypeDirection)}>
+              <option value="DIRECTION">Direction (dirigée par un directeur)</option>
+              <option value="UNITE">Unité (dirigée par un coordonnateur)</option>
+            </select>
+          </label>
+        )}
+        {niveauxParents.length > 0 && (
           <label>
             Rattachement
             <select value={parentId ?? ''} onChange={(e) => setParentId(Number(e.target.value))} required>
               {parentsPossibles.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.libelle} ({p.code})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Implantation
+          <select
+            value={departement ?? ''}
+            onChange={(e) => setDepartement(e.target.value ? (e.target.value as Departement) : null)}
+          >
+            <option value="">Comme l'entité de rattachement</option>
+            {(Object.keys(LIBELLES_DEPARTEMENT) as Departement[]).map((dep) => (
+              <option key={dep} value={dep}>
+                Département {LIBELLES_DEPARTEMENT[dep]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {departement && (
+          <label>
+            Ville ou commune (facultatif)
+            <input value={localite} onChange={(e) => setLocalite(e.target.value)} maxLength={100} />
+          </label>
+        )}
+        {edition.mode === 'modification' && (
+          <label>
+            {titreResponsable(type)}
+            <select
+              value={responsableId ?? ''}
+              onChange={(e) => setResponsableId(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">Non désigné</option>
+              {existante?.responsableId && !agents?.elements.some((a) => a.id === existante.responsableId) && (
+                <option value={existante.responsableId}>Responsable actuel (compte rattaché ailleurs)</option>
+              )}
+              {agents?.elements.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.prenom} {a.nom}
                 </option>
               ))}
             </select>
@@ -179,4 +253,15 @@ function EditionDirection({
       </form>
     </Dialogue>
   )
+}
+
+/** Intitulé du responsable selon le niveau (le serveur renvoie le même dans titreResponsable). */
+function titreResponsable(type: TypeDirection): string {
+  return {
+    DIRECTION_GENERALE: 'Directeur général',
+    DIRECTION: 'Directeur',
+    UNITE: 'Coordonnateur',
+    SERVICE: 'Chef de service',
+    SECTION: 'Chef de section',
+  }[type]
 }

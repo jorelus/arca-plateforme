@@ -2,7 +2,7 @@ package ht.arca.plateforme.socle;
 
 import static ht.arca.plateforme.socle.domaine.TypeDirection.DIRECTION;
 import static ht.arca.plateforme.socle.domaine.TypeDirection.SERVICE;
-import static ht.arca.plateforme.socle.domaine.TypeDirection.UNITE;
+import static ht.arca.plateforme.socle.domaine.TypeDirection.SECTION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ht.arca.plateforme.socle.domaine.AttributionRole;
@@ -26,7 +26,7 @@ class CloisonnementTest extends TestSocleBase {
     void organigramme() {
         daf = creerDirection("DAF", DIRECTION, dg());
         dafLogistique = creerDirection("SL", SERVICE, daf);
-        dafLogistiqueMagasin = creerDirection("MAG", UNITE, dafLogistique);
+        dafLogistiqueMagasin = creerDirection("MAG", SECTION, dafLogistique);
         dj = creerDirection("DJ", DIRECTION, dg());
     }
 

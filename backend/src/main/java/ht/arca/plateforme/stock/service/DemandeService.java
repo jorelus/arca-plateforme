@@ -12,6 +12,7 @@ import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.NotificationService;
+import ht.arca.plateforme.socle.service.OrganigrammeService;
 import ht.arca.plateforme.socle.service.Perimetre;
 import ht.arca.plateforme.stock.depot.ArticleDepot;
 import ht.arca.plateforme.stock.depot.DemandeDepot;
@@ -42,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Demandes de fournitures (STK-03, processus 4.5, séquence B.11).
  *
  * <p>Circuit (D-31, D-43, RG-15) : le chef du service demandeur valide, puis le directeur de la
- * direction demandeuse. Si le magasin relève d'une autre direction (la logistique de la DA, par
+ * direction demandeuse (le responsable de la direction ou de l'unité, D-44). Si le magasin relève d'une autre direction (la logistique de la DA, par
  * exemple), la validation finale revient au directeur de cette direction. Le gestionnaire du
  * magasin sert ensuite tout ou partie. Chaque étape notifie l'agent suivant et s'inscrit au journal
  * d'audit. Pour qu'aucune demande ne reste bloquée et que personne ne valide sa propre demande :
@@ -64,6 +65,7 @@ public class DemandeService {
     private final MagasinDepot magasinsDepot;
     private final MagasinService magasins;
     private final DirectionDepot directions;
+    private final OrganigrammeService organigramme;
     private final MouvementsStock stock;
     private final CloisonnementService cloisonnement;
     private final DroitsService droits;
@@ -72,7 +74,8 @@ public class DemandeService {
     private final Clock horloge;
 
     public DemandeService(DemandeDepot demandes, ArticleDepot articles, MagasinDepot magasinsDepot,
-                          MagasinService magasins, DirectionDepot directions, MouvementsStock stock,
+                          MagasinService magasins, DirectionDepot directions, OrganigrammeService organigramme,
+                          MouvementsStock stock,
                           CloisonnementService cloisonnement, DroitsService droits, NotificationService notifications,
                           JournalAudit audit, Clock horloge) {
         this.demandes = demandes;
@@ -80,6 +83,7 @@ public class DemandeService {
         this.magasinsDepot = magasinsDepot;
         this.magasins = magasins;
         this.directions = directions;
+        this.organigramme = organigramme;
         this.stock = stock;
         this.cloisonnement = cloisonnement;
         this.droits = droits;
@@ -136,7 +140,8 @@ public class DemandeService {
         }
         d.etape(NatureEtape.SOUMISSION, moi.id(), horloge.instant(), null);
 
-        boolean niveauService = service.getType() == TypeDirection.SERVICE || service.getType() == TypeDirection.UNITE;
+        // Un service ou une section (D-44) ; une direction ou une unité commence chez son responsable.
+        boolean niveauService = service.getType() == TypeDirection.SERVICE || service.getType() == TypeDirection.SECTION;
         if (niveauService && !aLaPermissionSur(moi, PermissionsStock.DEMANDE_VALIDER_SERVICE, directionId)) {
             d.setStatut(StatutDemande.SOUMISE);
         } else if (!aLaPermissionSur(moi, PermissionsStock.DEMANDE_VALIDER_DIRECTION, directionId)) {
@@ -389,13 +394,9 @@ public class DemandeService {
                 ? StatutDemande.VALIDEE : StatutDemande.VALIDEE_DIRECTION;
     }
 
-    /** Remonte l'organigramme jusqu'à la direction (ou la direction générale) qui contient l'entité. */
+    /** Direction ou unité dont relève l'entité (D-44) ; l'entité elle-même pour la Direction générale. */
     private Long directionDe(Long entiteId) {
-        Direction e = directions.findById(entiteId).orElse(null);
-        while (e != null && e.getType() != TypeDirection.DIRECTION && e.getType() != TypeDirection.DIRECTION_GENERALE) {
-            e = e.getParent();
-        }
-        return e == null ? entiteId : e.getId();
+        return organigramme.entiteDeRangDirection(entiteId).map(Direction::getId).orElse(entiteId);
     }
 
     private void exigerValideur(Demande d, UtilisateurConnecte moi, String permission) {

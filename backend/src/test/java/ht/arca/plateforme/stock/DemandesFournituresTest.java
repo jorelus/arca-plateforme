@@ -245,4 +245,19 @@ class DemandesFournituresTest extends TestStockBase {
                 .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
         assertThat(notificationsRecues(directeurDj, "DEMANDE_REFUSEE")).isEqualTo(1);
     }
+
+    @Test
+    void uneUniteEstTraiteeCommeUneDirection() throws Exception {
+        // D-44 : l'unité est de rang direction ; son coordonnateur valide pour elle, puis la DAF valide.
+        var unite = creerDirection("UCP", ht.arca.plateforme.socle.domaine.TypeDirection.UNITE, dg());
+        var serviceUnite = creerDirection("UCP-S", ht.arca.plateforme.socle.domaine.TypeDirection.SERVICE, unite);
+        Utilisateur demandeurUcp = avecRole("dem-ucp", "DEMANDEUR_FOURNITURES", serviceUnite);
+        Utilisateur chefUcp = avecRole("chef-ucp", "CHEF_SERVICE", serviceUnite);
+        Utilisateur coordonnateur = avecRole("coord", "DIRECTEUR", unite);
+        long id = soumettre(demandeurUcp, 1, 1);
+        envoyer(chefUcp, url(id, "validation"), Map.of()).andExpect(jsonPath("$.demande.statut").value("VALIDEE_CHEF"));
+        envoyer(coordonnateur, url(id, "validation"), Map.of())
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE_DIRECTION"));
+        envoyer(directeur, url(id, "validation"), Map.of()).andExpect(jsonPath("$.demande.statut").value("VALIDEE"));
+    }
 }

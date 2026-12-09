@@ -104,8 +104,15 @@ direction de rattachement des agents.
 ## Administration du socle
 
 - Organigramme : `GET/POST /api/directions`, `PUT /api/directions/{id}`, `POST /api/directions/{id}/retrait`.
-  Niveaux imposés : DG → direction → service → unité. Retrait refusé tant que des sous-unités
-  actives ou des comptes y sont rattachés.
+  Niveaux imposés : DG → direction ou unité (même rang) → service → section. Une unité est dirigée
+  par un coordonnateur ; `TypeDirection.titreResponsable()` donne l'intitulé du responsable.
+  Retrait refusé tant que des entités ou des comptes y sont rattachés.
+  Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
+  l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
+  directions régionales ; le cloisonnement reste celui de l'arbre.
+- Circuits de validation : quand une règle vise « le directeur », prendre le responsable de
+  `OrganigrammeService.entiteDeRangDirection(directionId)`, qui renvoie la direction ou l'unité
+  dont relève un service ou une section (le coordonnateur pour une unité).
 - Comptes : `GET/POST /api/utilisateurs`, `GET/PUT /api/utilisateurs/{id}`, puis
   `/mot-de-passe-provisoire`, `/deverrouillage`, `/double-authentification/reinitialisation`, `/statut`.
   Le mot de passe provisoire n'est renvoyé qu'une fois, dans la réponse, jamais journalisé.
