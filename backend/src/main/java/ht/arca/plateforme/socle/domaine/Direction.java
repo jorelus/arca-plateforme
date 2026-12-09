@@ -13,7 +13,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/** Une direction, un service ou une unité de l'organigramme (annexe A.2). */
+/** Une entité de l'organigramme : Direction générale, direction, unité, service ou section (annexe A.2). */
 @Entity
 @Table(name = "direction", schema = "socle")
 public class Direction extends EntiteSuivie {

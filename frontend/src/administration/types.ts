@@ -1,4 +1,5 @@
-export type TypeDirection = 'DIRECTION_GENERALE' | 'DIRECTION' | 'SERVICE' | 'UNITE'
+/** DG ; directions et unités (même rang) ; services ; sections. */
+export type TypeDirection = 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'SERVICE' | 'SECTION'
 export type Statut = 'ACTIF' | 'SUSPENDU' | 'DESACTIVE'
 
 export interface DirectionVue {
@@ -9,6 +10,8 @@ export interface DirectionVue {
   type: TypeDirection
   parentId: number | null
   responsableId: number | null
+  /** Directeur, Coordonnateur, Chef de service… selon le niveau. */
+  titreResponsable: string
   actif: boolean
   dateDebut: string
   dateFin: string | null
@@ -79,15 +82,31 @@ export interface PageVue<T> {
 export const LIBELLES_TYPE: Record<TypeDirection, string> = {
   DIRECTION_GENERALE: 'Direction générale',
   DIRECTION: 'Direction',
-  SERVICE: 'Service',
   UNITE: 'Unité',
+  SERVICE: 'Service',
+  SECTION: 'Section',
 }
 
-export const TYPE_ENFANT: Record<TypeDirection, TypeDirection | null> = {
-  DIRECTION_GENERALE: 'DIRECTION',
-  DIRECTION: 'SERVICE',
-  SERVICE: 'UNITE',
-  UNITE: null,
+export const LIBELLES_NOUVEAU: Record<TypeDirection, string> = {
+  DIRECTION_GENERALE: 'Nouvelle direction générale',
+  DIRECTION: 'Nouvelle direction',
+  UNITE: 'Nouvelle unité',
+  SERVICE: 'Nouveau service',
+  SECTION: 'Nouvelle section',
+}
+
+/** Ce qu'on peut rattacher à chaque niveau. */
+export const TYPES_ENFANTS: Record<TypeDirection, TypeDirection[]> = {
+  DIRECTION_GENERALE: ['DIRECTION', 'UNITE'],
+  DIRECTION: ['SERVICE'],
+  UNITE: ['SERVICE'],
+  SERVICE: ['SECTION'],
+  SECTION: [],
+}
+
+/** Niveaux auxquels une entité de ce type se rattache. */
+export function typesParents(type: TypeDirection): TypeDirection[] {
+  return (Object.keys(TYPES_ENFANTS) as TypeDirection[]).filter((t) => TYPES_ENFANTS[t].includes(type))
 }
 
 export const LIBELLES_STATUT: Record<Statut, string> = {

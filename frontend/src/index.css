@@ -112,6 +112,8 @@ legend { font-weight: 600; padding: 0 4px; }
 .pastille-direction_generale { background: var(--arca-bleu); color: #fff; }
 .pastille-direction { background: #d6e4f2; color: var(--arca-bleu); }
 .pastille-service { background: #e3f1e6; color: #24613a; }
+.pastille-unite { background: #e6dff3; color: #4a2f80; }
+.pastille-section { background: #f4efe0; color: #6b5414; }
 .pastille-sensible { background: #fdecec; color: #8a1c1c; margin-left: 6px; }
 
 .tableau { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--bordure); margin-bottom: 20px; }

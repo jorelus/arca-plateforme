@@ -22,6 +22,7 @@ const dir = (id: number, code: string, type: DirectionVue['type'], parentId: num
   type,
   parentId,
   responsableId: null,
+  titreResponsable: '',
   actif,
   dateDebut: '2026-01-01',
   dateFin: actif ? null : '2026-06-30',
@@ -63,7 +64,7 @@ describe('Administration', () => {
     expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument()
   })
 
-  it("range l'organigramme en arbre et masque les unités retirées", async () => {
+  it("range l'organigramme en arbre et masque les entités retirées", async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['SOCLE_ORGANIGRAMME_LIRE']) }),
       'GET /api/directions': () => ({ corps: DIRECTIONS }),
@@ -78,8 +79,22 @@ describe('Administration', () => {
     expect(screen.queryByText('Libellé ANC')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByLabelText('Afficher les unités retirées'))
+    await userEvent.click(screen.getByLabelText('Afficher les entités retirées'))
     expect(screen.getByText('Libellé ANC')).toBeInTheDocument()
+  })
+
+  it('propose une direction ou une unité sous la DG, et une section sous un service', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['SOCLE_ORGANIGRAMME_LIRE', 'SOCLE_ORGANIGRAMME_GERER']) }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+    })
+    afficher('/administration/organigramme')
+    const dg = (await screen.findByText('Libellé DG')).closest('li')!
+    expect(within(dg).getByRole('button', { name: 'Ajouter direction' })).toBeInTheDocument()
+    expect(within(dg).getByRole('button', { name: 'Ajouter unité' })).toBeInTheDocument()
+    const sl = screen.getByText('Libellé SL').closest('li')!
+    await userEvent.click(within(sl).getByRole('button', { name: 'Ajouter section' }))
+    expect(screen.getByRole('heading', { name: 'Nouvelle section' })).toBeInTheDocument()
   })
 
   it('montre une seule fois le mot de passe provisoire après la création du compte', async () => {
@@ -114,7 +129,7 @@ describe('Administration', () => {
 })
 
 describe('ordonnerEnArbre', () => {
-  it('donne le niveau de chaque unité', () => {
+  it('donne le niveau de chaque entité', () => {
     expect(ordonnerEnArbre(DIRECTIONS.filter((d) => d.actif)).map((e) => `${e.direction.code}:${e.niveau}`)).toEqual([
       'DG:0',
       'DAF:1',
