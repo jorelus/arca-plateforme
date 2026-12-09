@@ -38,6 +38,9 @@ Variables d'environnement lues par le backend :
 | `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` | Mot de passe provisoire du premier administrateur, utilisé seulement si la base n'a aucun compte | aucun (profil `dev` : `Admin-provisoire-2026`) |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
+Environnement de démonstration en ligne (Render, Vercel, Neon) : voir
+[deploiement-demo.md](deploiement-demo.md).
+
 En développement : `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`, puis
 `npm run dev` dans `frontend/` (Vite relaie `/api` vers le port 8080). Se connecter avec
 `admin` / `Admin-provisoire-2026` : la plateforme demande un nouveau mot de passe, puis
