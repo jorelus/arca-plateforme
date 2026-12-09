@@ -27,6 +27,7 @@ body { margin: 0; }
   background: var(--arca-bleu);
   color: #fff;
 }
+.entete-logo { display: block; width: 36px; height: 36px; flex: none; }
 .entete-titre { font-weight: 700; font-size: 1.2rem; letter-spacing: 0.05em; }
 .entete-sous-titre { opacity: 0.85; }
 
@@ -78,7 +79,11 @@ input, select, textarea {
 }
 .carte-connexion h1 { font-size: 1.35rem; margin-top: 0; }
 .carte-connexion button[type='submit'] { width: 100%; }
-.marque { display: flex; flex-direction: column; margin-bottom: 20px; color: var(--arca-bleu); }
+.marque {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  margin-bottom: 20px; color: var(--arca-bleu);
+}
+.marque-sceau { display: block; width: 112px; height: 112px; margin-bottom: 10px; }
 .marque-sigle { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; }
 .qr { display: block; margin: 0 auto 12px; }
 

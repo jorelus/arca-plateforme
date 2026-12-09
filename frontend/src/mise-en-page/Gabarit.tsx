@@ -24,6 +24,7 @@ export default function Gabarit() {
   return (
     <div className="gabarit">
       <header className="entete">
+        <img className="entete-logo" src="/logo/arca-simplifie.svg" alt="" width="36" height="36" />
         <span className="entete-titre">ARCA</span>
         <span className="entete-sous-titre">Plateforme de gestion interne</span>
         <span className="entete-utilisateur">
