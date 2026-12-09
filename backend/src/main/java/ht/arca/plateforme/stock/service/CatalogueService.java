@@ -39,7 +39,12 @@ public class CatalogueService {
     }
 
     public record SaisieArticle(String code, String libelle, String description, Long categorieId, String unite,
-                                Integer seuilAlerte, Boolean actif) {
+                                Integer seuilAlerte, Boolean actif, Boolean consigne,
+                                java.math.BigDecimal montantConsigne) {
+        public SaisieArticle(String code, String libelle, String description, Long categorieId, String unite,
+                             Integer seuilAlerte, Boolean actif) {
+            this(code, libelle, description, categorieId, unite, seuilAlerte, actif, null, null);
+        }
     }
 
     // Catégories ------------------------------------------------------------------------------
@@ -102,6 +107,7 @@ public class CatalogueService {
         Article a = new Article(code, obligatoire(s.libelle(), "Le libellé"), categorie(s.categorieId()),
                 obligatoire(s.unite(), "L'unité"), seuil(s.seuilAlerte()));
         a.setDescription(Versions.nettoyer(s.description()));
+        consigne(a, s);
         articles.save(a);
         audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.CREATION, "Création de l'article « " + a.getLibelle() + " »")
                 .entite("article", a.getId()).apres(instantane(a)).construire());
@@ -128,6 +134,7 @@ public class CatalogueService {
         if (s.actif() != null) {
             a.setActif(s.actif());
         }
+        consigne(a, s);
         audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.MODIFICATION, "Modification de l'article « " + a.getLibelle() + " »")
                 .entite("article", a.getId()).avant(avant).apres(instantane(a)).construire());
         return a;
@@ -181,6 +188,17 @@ public class CatalogueService {
         return nouveaux.size();
     }
 
+    /** Contenant consigné (D-47) : la consigne n'a de sens que pour un article consigné. */
+    private static void consigne(Article a, SaisieArticle s) {
+        if (s.montantConsigne() != null && s.montantConsigne().signum() < 0) {
+            throw new ErreurMetier("CONSIGNE_INVALIDE", "Le montant de la consigne ne peut pas être négatif.");
+        }
+        if (s.consigne() != null) {
+            a.setConsigne(s.consigne());
+        }
+        a.setMontantConsigne(a.isConsigne() ? s.montantConsigne() : null);
+    }
+
     private CategorieArticle categorie(Long id) {
         return categories.findById(id == null ? -1L : id).filter(CategorieArticle::isActif)
                 .orElseThrow(() -> new ErreurMetier("CATEGORIE_INCONNUE", "Choisissez une catégorie active."));
@@ -225,6 +243,10 @@ public class CatalogueService {
         v.put("unite", a.getUnite());
         v.put("seuil_alerte", a.getSeuilAlerte());
         v.put("actif", a.isActif());
+        v.put("consigne", a.isConsigne());
+        if (a.getMontantConsigne() != null) {
+            v.put("montant_consigne", a.getMontantConsigne());
+        }
         return v;
     }
 }

@@ -68,6 +68,7 @@ export default function PageCatalogue() {
                 <td>{a.code}</td>
                 <td>
                   {a.libelle}
+                  {a.consigne && <span className="pastille"> consigné</span>}
                   {a.description && <div className="discret">{a.description}</div>}
                 </td>
                 <td>{a.categorie.libelle}</td>
@@ -145,6 +146,10 @@ function EditionArticle({
   const [unite, setUnite] = useState(article?.unite ?? '')
   const [seuil, setSeuil] = useState(String(article?.seuilAlerte ?? 0))
   const [actif, setActif] = useState(article?.actif ?? true)
+  const [consigne, setConsigne] = useState(article?.consigne ?? false)
+  const [montantConsigne, setMontantConsigne] = useState(
+    article?.montantConsigne == null ? '' : String(article.montantConsigne),
+  )
   const [erreur, setErreur] = useState<string | null>(null)
 
   const soumettre = async (e: FormEvent) => {
@@ -158,6 +163,8 @@ function EditionArticle({
       unite,
       seuilAlerte: Number(seuil || 0),
       actif,
+      consigne,
+      montantConsigne: consigne && montantConsigne !== '' ? Number(montantConsigne) : null,
       version: article?.version,
     }
     try {
@@ -205,6 +212,22 @@ function EditionArticle({
           </label>
         </div>
         <p className="aide">Le gestionnaire est prévenu quand la quantité descend au seuil. 0 : pas d'alerte.</p>
+        <label className="case">
+          <input type="checkbox" checked={consigne} onChange={(e) => setConsigne(e.target.checked)} />
+          Contenant consigné (gros gallon d'eau) : les vides sont à rendre au fournisseur
+        </label>
+        {consigne && (
+          <label>
+            Consigne par contenant (facultatif)
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={montantConsigne}
+              onChange={(e) => setMontantConsigne(e.target.value)}
+            />
+          </label>
+        )}
         {article && (
           <label className="case">
             <input type="checkbox" checked={actif} onChange={(e) => setActif(e.target.checked)} />

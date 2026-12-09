@@ -43,6 +43,14 @@ public class Article extends EntiteSuivie {
     @Column(nullable = false)
     private boolean actif = true;
 
+    /** Contenant consigné (gros gallon d'eau) : les vides se rendent au fournisseur (D-47, RG-28). */
+    @Column(nullable = false)
+    private boolean consigne;
+
+    /** Montant de la consigne par contenant, facultatif (D-32). */
+    @Column(name = "montant_consigne", precision = 14, scale = 2)
+    private java.math.BigDecimal montantConsigne;
+
     protected Article() {
     }
 
@@ -69,4 +77,8 @@ public class Article extends EntiteSuivie {
     public void setSeuilAlerte(int seuilAlerte) { this.seuilAlerte = seuilAlerte; }
     public boolean isActif() { return actif; }
     public void setActif(boolean actif) { this.actif = actif; }
+    public boolean isConsigne() { return consigne; }
+    public void setConsigne(boolean consigne) { this.consigne = consigne; }
+    public java.math.BigDecimal getMontantConsigne() { return montantConsigne; }
+    public void setMontantConsigne(java.math.BigDecimal montantConsigne) { this.montantConsigne = montantConsigne; }
 }

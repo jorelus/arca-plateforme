@@ -32,6 +32,8 @@ const article: ArticleVue = {
   unite: 'rame',
   seuilAlerte: 10,
   actif: true,
+  consigne: false,
+  montantConsigne: null,
   version: 0,
 }
 
@@ -154,5 +156,56 @@ describe('Module Stock', () => {
     expect(await screen.findByText('État du stock — Magasin central')).toBeInTheDocument()
     expect(await screen.findAllByText('à réapprovisionner')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Enregistrer une livraison' })).not.toBeInTheDocument()
+  })
+
+  it('remet les dotations de la période et signale le stock insuffisant', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/dotations': () => ({
+        corps: [
+          { id: 3, magasinId: 1, directionId: 5, direction: 'Service juridique', articleId: 20, articleCode: 'EAU-BT',
+            articleLibelle: "Bouteilles d'eau", unite: 'caisse', quantite: 4, periodicite: 'MENSUELLE', actif: true,
+            version: 0, periode: '2026-12', quantiteRemise: null, enStock: 6 },
+        ],
+      }),
+      'POST /api/stock/magasins/1/dotations/distribution': () => ({
+        corps: [
+          { dotationId: 3, direction: 'Service juridique', article: "Bouteilles d'eau", resultat: 'DISTRIBUEE' },
+          { dotationId: 4, direction: 'DAF', article: 'Gallon', resultat: 'STOCK_INSUFFISANT' },
+        ],
+      }),
+    })
+    afficher('/stock/dotations')
+    expect(await screen.findByText('2026-12 : à remettre (6 en stock)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remettre les dotations de la période (1)' }))
+    expect(await screen.findByText('1 dotation(s) remise(s). Stock insuffisant pour : Gallon (DAF).')).toBeInTheDocument()
+    expect(appels.some((a) => a.cle === 'POST /api/stock/magasins/1/dotations/distribution')).toBe(true)
+  })
+
+  it('montre les vides consignés à rendre et enregistre un retour', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/consignes': () => ({
+        corps: [
+          { articleId: 21, code: 'EAU-GAL', libelle: "Gallon d'eau 5 gal", unite: 'gallon', montantConsigne: 150,
+            recus: 10, rendus: 0, detenus: 10, pleinsEnStock: 4, videsARendre: 6, consigneDetenue: 1500 },
+        ],
+      }),
+      'GET /api/stock/magasins/1/consignes/retours': () => ({ corps: { elements: [], page: 0, pages: 0, total: 0 } }),
+      'POST /api/stock/magasins/1/consignes/retours': () => ({ statut: 201, corps: {} }),
+    })
+    afficher('/stock/consignes')
+    expect(await screen.findByText('1 500,00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Rendre des vides' }))
+    await userEvent.type(screen.getByLabelText('Fournisseur'), 'Culligan')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le retour' }))
+    await screen.findByText('Gallons consignés — Magasin central')
+    expect(appels.find((a) => a.cle === 'POST /api/stock/magasins/1/consignes/retours')?.corps).toMatchObject({
+      articleId: 21,
+      quantite: 6,
+      fournisseur: 'Culligan',
+    })
   })
 })

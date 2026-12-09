@@ -57,6 +57,9 @@ public class Mouvement {
     @Column(name = "ligne_demande_id", updatable = false)
     private Long ligneDemandeId;
 
+    @Column(name = "distribution_dotation_id", updatable = false)
+    private Long distributionDotationId;
+
     @Column(name = "direction_beneficiaire_id", updatable = false)
     private Long directionBeneficiaireId;
 
@@ -99,6 +102,8 @@ public class Mouvement {
     public void setLigneDemandeId(Long ligneDemandeId) { this.ligneDemandeId = ligneDemandeId; }
     public Long getDirectionBeneficiaireId() { return directionBeneficiaireId; }
     public void setDirectionBeneficiaireId(Long id) { this.directionBeneficiaireId = id; }
+    public Long getDistributionDotationId() { return distributionDotationId; }
+    public void setDistributionDotationId(Long id) { this.distributionDotationId = id; }
     public String getMotif() { return motif; }
     public void setMotif(String motif) { this.motif = motif; }
     public Instant getDateMouvement() { return dateMouvement; }
