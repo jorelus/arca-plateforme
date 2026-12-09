@@ -1,5 +1,31 @@
 /** DG ; directions et unités (même rang) ; services ; sections. */
 export type TypeDirection = 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'SERVICE' | 'SECTION'
+export type Departement =
+  | 'ARTIBONITE'
+  | 'CENTRE'
+  | 'GRANDE_ANSE'
+  | 'NIPPES'
+  | 'NORD'
+  | 'NORD_EST'
+  | 'NORD_OUEST'
+  | 'OUEST'
+  | 'SUD'
+  | 'SUD_EST'
+
+/** Les dix départements d'Haïti, pour une entité implantée hors du siège. */
+export const LIBELLES_DEPARTEMENT: Record<Departement, string> = {
+  ARTIBONITE: 'Artibonite',
+  CENTRE: 'Centre',
+  GRANDE_ANSE: "Grand'Anse",
+  NIPPES: 'Nippes',
+  NORD: 'Nord',
+  NORD_EST: 'Nord-Est',
+  NORD_OUEST: 'Nord-Ouest',
+  OUEST: 'Ouest',
+  SUD: 'Sud',
+  SUD_EST: 'Sud-Est',
+}
+
 export type Statut = 'ACTIF' | 'SUSPENDU' | 'DESACTIVE'
 
 export interface DirectionVue {
@@ -12,6 +38,9 @@ export interface DirectionVue {
   responsableId: number | null
   /** Directeur, Coordonnateur, Chef de service… selon le niveau. */
   titreResponsable: string
+  /** Vide : même implantation que l'entité de rattachement. */
+  departement: Departement | null
+  localite: string | null
   actif: boolean
   dateDebut: string
   dateFin: string | null

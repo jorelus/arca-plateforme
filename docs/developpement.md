@@ -107,6 +107,9 @@ direction de rattachement des agents.
   Niveaux imposés : DG → direction ou unité (même rang) → service → section. Une unité est dirigée
   par un coordonnateur ; `TypeDirection.titreResponsable()` donne l'intitulé du responsable.
   Retrait refusé tant que des entités ou des comptes y sont rattachés.
+  Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
+  l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
+  directions régionales ; le cloisonnement reste celui de l'arbre.
 - Circuits de validation : quand une règle vise « le directeur », prendre le responsable de
   `OrganigrammeService.entiteDeRangDirection(directionId)`, qui renvoie la direction ou l'unité
   dont relève un service ou une section (le coordonnateur pour une unité).

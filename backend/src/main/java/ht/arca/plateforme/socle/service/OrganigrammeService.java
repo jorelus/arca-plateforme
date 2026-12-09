@@ -4,6 +4,7 @@ import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Departement;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
@@ -37,7 +38,7 @@ public class OrganigrammeService {
     }
 
     public record Saisie(String code, String libelle, String sigle, TypeDirection type, Long parentId,
-                         Long responsableId, LocalDate dateDebut) {
+                         Long responsableId, LocalDate dateDebut, Departement departement, String localite) {
     }
 
     @Transactional(readOnly = true)
@@ -57,6 +58,8 @@ public class OrganigrammeService {
         Direction parent = parentValide(s.type(), s.parentId());
         Direction d = new Direction(code, s.libelle().trim(), s.type(), parent);
         d.setSigle(vide(s.sigle()));
+        d.setDepartement(s.departement());
+        d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(s.responsableId()));
         d.setDateDebut(s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut());
         directions.save(d);
@@ -84,6 +87,8 @@ public class OrganigrammeService {
         d.setCode(code);
         d.setLibelle(s.libelle().trim());
         d.setSigle(vide(s.sigle()));
+        d.setDepartement(s.departement());
+        d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(s.responsableId()));
         if (d.getType() != TypeDirection.DIRECTION_GENERALE) {
             TypeDirection type = s.type() == null ? d.getType() : s.type();
@@ -221,6 +226,8 @@ public class OrganigrammeService {
         m.put("type", d.getType().name());
         m.put("parent_id", d.getParent() == null ? null : d.getParent().getId());
         m.put("responsable_id", d.getResponsableId());
+        m.put("departement", d.getDepartement() == null ? null : d.getDepartement().name());
+        m.put("localite", d.getLocalite());
         m.put("actif", d.isActif());
         m.put("date_debut", String.valueOf(d.getDateDebut()));
         m.put("date_fin", d.getDateFin() == null ? null : String.valueOf(d.getDateFin()));

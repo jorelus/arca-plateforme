@@ -5,10 +5,12 @@ import { ordonnerEnArbre } from '../composants/arbre.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import {
+  LIBELLES_DEPARTEMENT,
   LIBELLES_NOUVEAU,
   LIBELLES_TYPE,
   TYPES_ENFANTS,
   typesParents,
+  type Departement,
   type DirectionVue,
   type PageVue,
   type TypeDirection,
@@ -49,6 +51,13 @@ export default function PageOrganigramme() {
           <li key={d.id} style={{ paddingLeft: niveau * 28 }} className={d.actif ? '' : 'retiree'}>
             <span className={`pastille pastille-${d.type.toLowerCase()}`}>{LIBELLES_TYPE[d.type]}</span>
             <strong>{d.libelle}</strong> <span className="discret">{d.code}</span>
+            {d.departement && (
+              <span className="discret">
+                {' '}
+                · {LIBELLES_DEPARTEMENT[d.departement]}
+                {d.localite && `, ${d.localite}`}
+              </span>
+            )}
             {!d.actif && <span className="discret"> · retirée le {dateFr(d.dateFin)}</span>}
             {peutGerer && d.actif && (
               <span className="actions-ligne">
@@ -107,6 +116,8 @@ function EditionDirection({
   const [erreur, setErreur] = useState<string | null>(null)
 
   const [type, setType] = useState<TypeDirection>(edition.mode === 'creation' ? edition.type : existante!.type)
+  const [departement, setDepartement] = useState<Departement | null>(existante?.departement ?? null)
+  const [localite, setLocalite] = useState(existante?.localite ?? '')
   const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
   const niveauxParents = typesParents(type)
   const parentsPossibles = directions.filter((d) => d.actif && niveauxParents.includes(d.type))
@@ -124,7 +135,7 @@ function EditionDirection({
       if (edition.mode === 'retrait') {
         await api.post(`/api/directions/${existante!.id}/retrait`, { dateFin, version: existante!.version })
       } else {
-        const corps = { code, libelle, sigle, type, parentId, responsableId, version: existante?.version }
+        const corps = { code, libelle, sigle, type, parentId, responsableId, departement, localite, version: existante?.version }
         if (edition.mode === 'creation') await api.post('/api/directions', corps)
         else await api.put(`/api/directions/${existante!.id}`, corps)
       }
@@ -193,6 +204,26 @@ function EditionDirection({
                 </option>
               ))}
             </select>
+          </label>
+        )}
+        <label>
+          Implantation
+          <select
+            value={departement ?? ''}
+            onChange={(e) => setDepartement(e.target.value ? (e.target.value as Departement) : null)}
+          >
+            <option value="">Comme l'entité de rattachement</option>
+            {(Object.keys(LIBELLES_DEPARTEMENT) as Departement[]).map((dep) => (
+              <option key={dep} value={dep}>
+                Département {LIBELLES_DEPARTEMENT[dep]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {departement && (
+          <label>
+            Ville ou commune (facultatif)
+            <input value={localite} onChange={(e) => setLocalite(e.target.value)} maxLength={100} />
           </label>
         )}
         {edition.mode === 'modification' && (
