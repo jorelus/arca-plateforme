@@ -23,6 +23,7 @@ public class GestionnaireErreurs {
     ProblemDetail erreurMetier(ErreurMetier e) {
         ProblemDetail pb = ProblemDetail.forStatusAndDetail(e.getStatut(), e.getMessage());
         pb.setProperty("code", e.getCode());
+        e.getDetails().forEach(pb::setProperty);
         return pb;
     }
 
