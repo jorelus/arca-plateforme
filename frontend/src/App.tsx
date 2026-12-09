@@ -14,8 +14,10 @@ import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageProfil from './profil/PageProfil.tsx'
 import { ACCES_STOCK } from './stock/acces.ts'
 import PageCatalogue from './stock/PageCatalogue.tsx'
+import PageConsignes from './stock/PageConsignes.tsx'
 import PageDemande from './stock/PageDemande.tsx'
 import PageDemandes from './stock/PageDemandes.tsx'
+import PageDotations from './stock/PageDotations.tsx'
 import PageEtatStock from './stock/PageEtatStock.tsx'
 import PageInventaire from './stock/PageInventaire.tsx'
 import PageInventaires from './stock/PageInventaires.tsx'
@@ -64,6 +66,8 @@ export default function App() {
           <Route path="stock/demandes/:id" element={<Reserve permission={ACCES_STOCK.demandes}><PageDemande /></Reserve>} />
           <Route path="stock/etat" element={<Reserve permission={ACCES_STOCK.magasin}><PageEtatStock /></Reserve>} />
           <Route path="stock/mouvements" element={<Reserve permission={ACCES_STOCK.magasin}><PageMouvements /></Reserve>} />
+          <Route path="stock/dotations" element={<Reserve permission={ACCES_STOCK.magasin}><PageDotations /></Reserve>} />
+          <Route path="stock/consignes" element={<Reserve permission={ACCES_STOCK.magasin}><PageConsignes /></Reserve>} />
           <Route path="stock/inventaires" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaires /></Reserve>} />
           <Route path="stock/inventaires/:id" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaire /></Reserve>} />
           <Route path="stock/articles" element={<Reserve permission={ACCES_STOCK.catalogue}><PageCatalogue /></Reserve>} />

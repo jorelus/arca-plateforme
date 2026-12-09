@@ -111,9 +111,12 @@ public class CatalogueControleur {
             @NotBlank(message = "L'unité est obligatoire.") @Size(max = 30, message = "30 caractères au plus.") String unite,
             @PositiveOrZero(message = "Le seuil ne peut pas être négatif.") Integer seuilAlerte,
             Boolean actif,
+            Boolean consigne,
+            @PositiveOrZero(message = "La consigne ne peut pas être négative.") java.math.BigDecimal montantConsigne,
             Integer version) {
         CatalogueService.SaisieArticle versService() {
-            return new CatalogueService.SaisieArticle(code, libelle, description, categorieId, unite, seuilAlerte, actif);
+            return new CatalogueService.SaisieArticle(code, libelle, description, categorieId, unite, seuilAlerte, actif,
+                    consigne, montantConsigne);
         }
     }
 
@@ -124,10 +127,12 @@ public class CatalogueControleur {
     }
 
     public record ArticleVue(Long id, String code, String libelle, String description, CategorieVue categorie,
-                             String unite, int seuilAlerte, boolean actif, int version) {
+                             String unite, int seuilAlerte, boolean actif, boolean consigne,
+                             java.math.BigDecimal montantConsigne, int version) {
         static ArticleVue de(Article a) {
             return new ArticleVue(a.getId(), a.getCode(), a.getLibelle(), a.getDescription(),
-                    CategorieVue.de(a.getCategorie()), a.getUnite(), a.getSeuilAlerte(), a.isActif(), a.getVersion());
+                    CategorieVue.de(a.getCategorie()), a.getUnite(), a.getSeuilAlerte(), a.isActif(), a.isConsigne(),
+                    a.getMontantConsigne(), a.getVersion());
         }
     }
 }

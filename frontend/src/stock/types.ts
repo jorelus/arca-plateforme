@@ -24,6 +24,8 @@ export interface ArticleVue {
   unite: string
   seuilAlerte: number
   actif: boolean
+  consigne: boolean
+  montantConsigne: number | null
   version: number
 }
 
@@ -193,4 +195,68 @@ export interface InventaireDetail {
   lignes: LigneInventaireVue[]
   comptees: number
   ecarts: number
+}
+
+export type Periodicite = 'HEBDOMADAIRE' | 'MENSUELLE'
+
+export const LIBELLES_PERIODICITE: Record<Periodicite, string> = {
+  HEBDOMADAIRE: 'Chaque semaine',
+  MENSUELLE: 'Chaque mois',
+}
+
+export interface DotationVue {
+  id: number
+  magasinId: number
+  directionId: number
+  direction: string
+  articleId: number
+  articleCode: string
+  articleLibelle: string
+  unite: string
+  quantite: number
+  periodicite: Periodicite
+  actif: boolean
+  version: number
+  periode: string
+  quantiteRemise: number | null
+  enStock: number
+}
+
+export interface BilanDotation {
+  dotationId: number
+  direction: string
+  article: string
+  resultat: 'DISTRIBUEE' | 'DEJA_DISTRIBUEE' | 'STOCK_INSUFFISANT'
+}
+
+export interface BeneficiaireVue {
+  id: number
+  libelle: string
+  type: string
+}
+
+export interface ConsigneVue {
+  articleId: number
+  code: string
+  libelle: string
+  unite: string
+  montantConsigne: number | null
+  recus: number
+  rendus: number
+  detenus: number
+  pleinsEnStock: number
+  videsARendre: number
+  consigneDetenue: number | null
+}
+
+export interface RetourConsigneVue {
+  id: number
+  articleId: number
+  articleLibelle: string
+  unite: string
+  quantite: number
+  fournisseur: string
+  reference: string | null
+  dateRetour: string
+  observations: string | null
 }

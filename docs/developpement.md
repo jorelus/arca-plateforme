@@ -187,9 +187,23 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   comptages s'importent (CSV `code;quantité`). Les mouvements créés sont de type `REPRISE`.
   Les fichiers CSV sont en UTF-8 avec « ; » (format d'Excel en français), en-tête facultatif, et
   s'importent en tout ou rien : la réponse liste les lignes en erreur.
+- **Eau : dotations régulières** (D-50), `/api/stock/magasins/{id}/dotations` et `/api/stock/dotations/{id}` :
+  une dotation fixe, pour un service (ou une direction, une unité…), une quantité d'un article par semaine
+  ou par mois (`HEBDOMADAIRE`, `MENSUELLE`). Le gestionnaire la remet sans demande ni validation
+  (`POST .../distribution`), une seule fois par période (« 2026-12 » ou « 2026-S50 »,
+  `stock.distribution_dotation`) ; la sortie porte `distribution_dotation_id` et le bénéficiaire.
+  `POST /api/stock/magasins/{id}/dotations/distribution` remet en une fois toutes les dotations de la
+  période et signale celles que le stock ne couvre pas. Les besoins ponctuels en plus passent par une
+  demande de fournitures ordinaire. `GET /api/stock/beneficiaires` liste les entités actives.
+- **Gallons consignés** (D-47, STK-08, RG-28), `/api/stock/magasins/{id}/consignes` : un article marqué
+  `consigne` (montant de consigne facultatif) est suivi par magasin : reçus (entrées et reprise), rendus
+  (`stock.retour_consigne`), détenus (reçus − rendus), vides à rendre (détenus − pleins en stock).
+  `POST .../consignes/retours` enregistre un retour au fournisseur ; on ne rend jamais plus de vides
+  qu'il n'y en a, donc jamais plus que les pleins reçus.
 - **Interface** (`frontend/src/stock/`) : menu « Stock » selon les permissions (`stock/acces.ts`).
   Demandes (onglets Mes demandes, À valider, À servir, Toutes ; fiche avec articles, historique et
   boutons selon `actions`), État du stock (articles à réapprovisionner, livraisons), Mouvements,
-  Inventaires (comptage à l'écran ou par fichier, validation, abandon), Catalogue (articles, import).
+  Inventaires (comptage à l'écran ou par fichier, validation, abandon), Dotations, Gallons consignés,
+  Catalogue (articles, case « contenant consigné », import).
   Si aucun magasin n'existe, le gestionnaire l'ouvre depuis l'État du stock, rattaché à son service.
   Les liens des notifications (`/stock/demandes/{id}`, `/stock/etat?...&sousSeuil=true`) ouvrent ces pages.
