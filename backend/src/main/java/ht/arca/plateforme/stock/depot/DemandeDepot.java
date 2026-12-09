@@ -48,11 +48,14 @@ public interface DemandeDepot extends JpaRepository<Demande, Long> {
               and ((d.statut = ht.arca.plateforme.stock.domaine.StatutDemande.SOUMISE
                     and (?1 = true or d.directionId in ?2))
                 or (d.statut = ht.arca.plateforme.stock.domaine.StatutDemande.VALIDEE_CHEF
-                    and (?3 = true or d.directionId in ?4)))
+                    and (?3 = true or d.directionId in ?4))
+                or (d.statut = ht.arca.plateforme.stock.domaine.StatutDemande.VALIDEE_DIRECTION
+                    and (?3 = true or d.magasin.id in ?6)))
             order by d.soumiseLe, d.id
             """)
     Page<Demande> aValider(boolean chefPartout, Collection<Long> servicesChef, boolean directeurPartout,
-                           Collection<Long> directionsDirecteur, Long agentId, Pageable page);
+                           Collection<Long> directionsDirecteur, Long agentId, Collection<Long> magasinsDirecteur,
+                           Pageable page);
 
     @Query("""
             select d from Demande d

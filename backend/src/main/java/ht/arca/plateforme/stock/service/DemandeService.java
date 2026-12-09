@@ -41,14 +41,17 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Demandes de fournitures (STK-03, processus 4.5, séquence B.11).
  *
- * <p>Circuit (D-31, RG-15) : le chef du service demandeur valide, puis le directeur de la
- * direction, puis le gestionnaire du magasin sert tout ou partie. Chaque étape notifie l'agent
- * suivant et s'inscrit au journal d'audit. Deux cas particuliers, pour qu'aucune demande ne reste
- * bloquée et que personne ne valide sa propre demande :
+ * <p>Circuit (D-31, D-43, RG-15) : le chef du service demandeur valide, puis le directeur de la
+ * direction demandeuse. Si le magasin relève d'une autre direction (la logistique de la DA, par
+ * exemple), la validation finale revient au directeur de cette direction. Le gestionnaire du
+ * magasin sert ensuite tout ou partie. Chaque étape notifie l'agent suivant et s'inscrit au journal
+ * d'audit. Pour qu'aucune demande ne reste bloquée et que personne ne valide sa propre demande :
  * <ul>
  *   <li>une demande faite au niveau d'une direction (sans service) va directement au directeur ;</li>
  *   <li>l'étape dont le demandeur est lui-même le valideur est passée : la demande d'un chef de
- *       service va au directeur, celle d'un directeur au magasin. L'historique le dit.</li>
+ *       service va au directeur ; celle d'un directeur est validée d'office pour sa direction, puis
+ *       va au directeur de la direction du magasin s'il s'agit d'une autre direction. L'historique
+ *       le dit.</li>
  * </ul>
  */
 @Service
@@ -143,9 +146,9 @@ public class DemandeService {
                         "Demande du chef de service : étape passée.");
             }
         } else {
-            d.setStatut(StatutDemande.VALIDEE);
             d.etape(NatureEtape.VALIDATION_DIRECTEUR, moi.id(), horloge.instant(),
                     "Demande du directeur : validation de la direction acquise.");
+            d.setStatut(apresLaDirection(d));
         }
         demandes.save(d);
         audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.CREATION,
@@ -164,15 +167,25 @@ public class DemandeService {
         String permission = permissionDeValidation(d);
         exigerValideur(d, moi, permission);
         Direction service = directions.findById(d.getDirectionId()).orElseThrow();
-        if (d.getStatut() == StatutDemande.SOUMISE) {
-            d.setStatut(StatutDemande.VALIDEE_CHEF);
-            d.etape(NatureEtape.VALIDATION_CHEF, moi.id(), horloge.instant(), Versions.nettoyer(commentaire));
-        } else {
-            d.setStatut(StatutDemande.VALIDEE);
-            d.etape(NatureEtape.VALIDATION_DIRECTEUR, moi.id(), horloge.instant(), Versions.nettoyer(commentaire));
+        String par;
+        switch (d.getStatut()) {
+            case SOUMISE -> {
+                d.setStatut(StatutDemande.VALIDEE_CHEF);
+                d.etape(NatureEtape.VALIDATION_CHEF, moi.id(), horloge.instant(), Versions.nettoyer(commentaire));
+                par = " par le chef de service";
+            }
+            case VALIDEE_CHEF -> {
+                d.etape(NatureEtape.VALIDATION_DIRECTEUR, moi.id(), horloge.instant(), Versions.nettoyer(commentaire));
+                d.setStatut(apresLaDirection(d));
+                par = " par le directeur";
+            }
+            default -> {
+                d.setStatut(StatutDemande.VALIDEE);
+                d.etape(NatureEtape.VALIDATION_FINALE, moi.id(), horloge.instant(), Versions.nettoyer(commentaire));
+                par = " par le directeur de la direction du magasin (validation finale)";
+            }
         }
-        tracer(d, ActionAudit.MODIFICATION, "Validation de la demande n° " + d.getId()
-                + (d.getStatut() == StatutDemande.VALIDEE ? " par le directeur" : " par le chef de service"));
+        tracer(d, ActionAudit.MODIFICATION, "Validation de la demande n° " + d.getId() + par);
         notifierSuivant(d, service);
         return charge(d);
     }
@@ -199,8 +212,7 @@ public class DemandeService {
             exigerVisible(d, moi);
             throw ErreurMetier.interdit("Seul le demandeur peut annuler sa demande.");
         }
-        if (!(d.getStatut() == StatutDemande.SOUMISE || d.getStatut() == StatutDemande.VALIDEE_CHEF
-                || d.getStatut() == StatutDemande.VALIDEE)) {
+        if (!d.getStatut().annulable()) {
             throw new ErreurMetier("ETAT_INCOMPATIBLE", "Une demande déjà servie, close ou refusée ne s'annule plus.");
         }
         d.setStatut(StatutDemande.ANNULEE);
@@ -222,9 +234,8 @@ public class DemandeService {
         UtilisateurConnecte moi = connecte();
         exigerGestionnaire(d);
         if (!d.getStatut().aServir()) {
-            throw new ErreurMetier("NON_VALIDEE", d.getStatut() == StatutDemande.SOUMISE
-                    || d.getStatut() == StatutDemande.VALIDEE_CHEF
-                    ? "La demande doit être validée par le chef de service puis par le directeur avant d'être servie."
+            throw new ErreurMetier("NON_VALIDEE", d.getStatut().enValidation()
+                    ? "La demande doit avoir reçu toutes ses validations avant d'être servie."
                     : "Cette demande n'est plus à servir.");
         }
         Map<Long, LigneDemande> parId = new HashMap<>();
@@ -310,7 +321,7 @@ public class DemandeService {
                 Perimetre chef = cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_SERVICE);
                 Perimetre directeur = cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_DIRECTION);
                 yield demandes.aValider(chef.touteLArca(), nonVide(chef.directions()), directeur.touteLArca(),
-                        nonVide(directeur.directions()), moi.id(), p);
+                        nonVide(directeur.directions()), moi.id(), nonVide(magasinsCouverts(directeur)), p);
             }
             case A_SERVIR -> {
                 Perimetre gerer = cloisonnement.perimetre(PermissionsStock.GERER);
@@ -320,9 +331,10 @@ public class DemandeService {
                 Perimetre parDirection = union(cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_SERVICE),
                         cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_DIRECTION),
                         cloisonnement.perimetre(PermissionsStock.CONSULTER));
-                Perimetre gerer = cloisonnement.perimetre(PermissionsStock.GERER);
+                Perimetre parMagasin = union(cloisonnement.perimetre(PermissionsStock.GERER),
+                        cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_DIRECTION));
                 yield demandes.visibles(parDirection.touteLArca(), moi.id(), nonVide(parDirection.directions()),
-                        nonVide(magasinsCouverts(gerer)), filtre, directionId, p);
+                        nonVide(magasinsCouverts(parMagasin)), filtre, directionId, p);
             }
         };
         resultat.forEach(d -> d.getLignes().size());
@@ -333,14 +345,13 @@ public class DemandeService {
     public Actions actions(Demande d) {
         UtilisateurConnecte moi = connecte();
         boolean valideur = false;
-        if (d.getStatut() == StatutDemande.SOUMISE || d.getStatut() == StatutDemande.VALIDEE_CHEF) {
+        if (d.getStatut().enValidation()) {
             valideur = !d.getDemandeurId().equals(moi.id())
-                    && cloisonnement.perimetre(permissionDeValidation(d)).couvre(d.getDirectionId());
+                    && cloisonnement.perimetre(permissionDeValidation(d)).couvre(directionValidee(d));
         }
         boolean gestionnaire = d.getStatut().aServir()
                 && cloisonnement.perimetre(PermissionsStock.GERER).couvre(d.getMagasin().getDirectionId());
-        boolean annulable = d.getDemandeurId().equals(moi.id()) && (d.getStatut() == StatutDemande.SOUMISE
-                || d.getStatut() == StatutDemande.VALIDEE_CHEF || d.getStatut() == StatutDemande.VALIDEE);
+        boolean annulable = d.getDemandeurId().equals(moi.id()) && d.getStatut().annulable();
         return new Actions(valideur, valideur, gestionnaire, gestionnaire, annulable);
     }
 
@@ -357,17 +368,44 @@ public class DemandeService {
     private static String permissionDeValidation(Demande d) {
         return switch (d.getStatut()) {
             case SOUMISE -> PermissionsStock.DEMANDE_VALIDER_SERVICE;
-            case VALIDEE_CHEF -> PermissionsStock.DEMANDE_VALIDER_DIRECTION;
+            case VALIDEE_CHEF, VALIDEE_DIRECTION -> PermissionsStock.DEMANDE_VALIDER_DIRECTION;
             default -> throw new ErreurMetier("ETAT_INCOMPATIBLE", "Cette demande n'est plus en attente de validation.");
         };
     }
 
+    /** La direction sur laquelle porte l'étape en cours : la demandeuse, ou celle du magasin à la fin. */
+    private static Long directionValidee(Demande d) {
+        return d.getStatut() == StatutDemande.VALIDEE_DIRECTION ? d.getMagasin().getDirectionId() : d.getDirectionId();
+    }
+
+    /**
+     * Après la validation de la direction demandeuse : la demande est acquise si le magasin relève
+     * de la même direction, sinon elle attend le directeur de la direction du magasin (D-43).
+     */
+    private StatutDemande apresLaDirection(Demande d) {
+        Long demandeuse = directionDe(d.getDirectionId());
+        Long duMagasin = directionDe(d.getMagasin().getDirectionId());
+        return demandeuse != null && demandeuse.equals(duMagasin)
+                ? StatutDemande.VALIDEE : StatutDemande.VALIDEE_DIRECTION;
+    }
+
+    /** Remonte l'organigramme jusqu'à la direction (ou la direction générale) qui contient l'entité. */
+    private Long directionDe(Long entiteId) {
+        Direction e = directions.findById(entiteId).orElse(null);
+        while (e != null && e.getType() != TypeDirection.DIRECTION && e.getType() != TypeDirection.DIRECTION_GENERALE) {
+            e = e.getParent();
+        }
+        return e == null ? entiteId : e.getId();
+    }
+
     private void exigerValideur(Demande d, UtilisateurConnecte moi, String permission) {
-        if (!cloisonnement.perimetre(permission).couvre(d.getDirectionId())) {
+        if (!cloisonnement.perimetre(permission).couvre(directionValidee(d))) {
             exigerVisible(d, moi);
-            throw ErreurMetier.interdit(d.getStatut() == StatutDemande.SOUMISE
-                    ? "Cette demande attend la validation du chef du service demandeur."
-                    : "Cette demande attend la validation du directeur.");
+            throw ErreurMetier.interdit(switch (d.getStatut()) {
+                case SOUMISE -> "Cette demande attend la validation du chef du service demandeur.";
+                case VALIDEE_CHEF -> "Cette demande attend la validation du directeur.";
+                default -> "Cette demande attend la validation finale du directeur de la direction du magasin.";
+            });
         }
         if (d.getDemandeurId().equals(moi.id())) {
             throw ErreurMetier.interdit("Vous ne pouvez pas valider votre propre demande.");
@@ -387,7 +425,8 @@ public class DemandeService {
                 || cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_SERVICE).couvre(d.getDirectionId())
                 || cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_DIRECTION).couvre(d.getDirectionId())
                 || cloisonnement.perimetre(PermissionsStock.CONSULTER).couvre(d.getDirectionId())
-                || cloisonnement.perimetre(PermissionsStock.GERER).couvre(d.getMagasin().getDirectionId());
+                || cloisonnement.perimetre(PermissionsStock.GERER).couvre(d.getMagasin().getDirectionId())
+                || cloisonnement.perimetre(PermissionsStock.DEMANDE_VALIDER_DIRECTION).couvre(d.getMagasin().getDirectionId());
         if (!visible) {
             throw introuvable();
         }
@@ -408,6 +447,9 @@ public class DemandeService {
             case VALIDEE_CHEF -> notifications.notifierTous(sansDemandeur(d,
                             droits.titulaires(PermissionsStock.DEMANDE_VALIDER_DIRECTION, d.getDirectionId())),
                     Module.STOCK, "DEMANDE_A_VALIDER", "Demande de fournitures à valider (directeur)", quoi, lien(d));
+            case VALIDEE_DIRECTION -> notifications.notifierTous(sansDemandeur(d,
+                            droits.titulaires(PermissionsStock.DEMANDE_VALIDER_DIRECTION, d.getMagasin().getDirectionId())),
+                    Module.STOCK, "DEMANDE_A_VALIDER", "Demande de fournitures à valider (validation finale)", quoi, lien(d));
             case VALIDEE -> {
                 notifications.notifierTous(droits.titulaires(PermissionsStock.GERER, d.getMagasin().getDirectionId()),
                         Module.STOCK, "DEMANDE_A_SERVIR", "Demande de fournitures à servir", quoi, lien(d));
