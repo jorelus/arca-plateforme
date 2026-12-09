@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Organigramme : directions, services et unités (SOC-06). */
+/** Organigramme : directions, unités, services et sections (SOC-06). */
 @RestController
 @RequestMapping("/api/directions")
 public class OrganigrammeControleur {
@@ -75,11 +75,12 @@ public class OrganigrammeControleur {
     }
 
     public record DirectionVue(Long id, String code, String libelle, String sigle, TypeDirection type,
-                               Long parentId, Long responsableId, boolean actif, LocalDate dateDebut,
-                               LocalDate dateFin, int version) {
+                               Long parentId, Long responsableId, String titreResponsable, boolean actif,
+                               LocalDate dateDebut, LocalDate dateFin, int version) {
         static DirectionVue de(Direction d) {
             return new DirectionVue(d.getId(), d.getCode(), d.getLibelle(), d.getSigle(), d.getType(),
-                    d.getParent() == null ? null : d.getParent().getId(), d.getResponsableId(), d.isActif(),
+                    d.getParent() == null ? null : d.getParent().getId(), d.getResponsableId(),
+                    d.getType().titreResponsable(), d.isActif(),
                     d.getDateDebut(), d.getDateFin(), d.getVersion());
         }
     }

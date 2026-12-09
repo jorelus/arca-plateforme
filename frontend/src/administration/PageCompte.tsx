@@ -185,7 +185,7 @@ export default function PageCompte() {
                 <td>{a.roleLibelle}</td>
                 <td>
                   {a.directionLibelle ?? "Toute l'ARCA"}
-                  {a.directionId && !a.inclutSousDirections && <span className="discret"> (sans sous-unités)</span>}
+                  {a.directionId && !a.inclutSousDirections && <span className="discret"> (sans les entités rattachées)</span>}
                 </td>
                 <td>
                   du {dateFr(a.dateDebut)}
@@ -316,7 +316,7 @@ function AttributionRole({
         {directionId && (
           <label className="case">
             <input type="checkbox" checked={inclut} onChange={(e) => setInclut(e.target.checked)} />
-            Inclure les services et unités rattachés
+            Inclure les entités rattachées (services, sections)
           </label>
         )}
         <div className="grille-2">

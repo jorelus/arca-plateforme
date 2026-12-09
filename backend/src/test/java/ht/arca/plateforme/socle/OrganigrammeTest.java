@@ -1,5 +1,6 @@
 package ht.arca.plateforme.socle;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,18 +9,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.service.OrganigrammeService;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** SOC-06, D-07 : organigramme saisi dans l'interface, au plus 4 niveaux, rien ne se supprime. */
+/** SOC-06, D-07 : organigramme saisi dans l'interface, au plus 4 niveaux (DG ; directions et unités ; services ; sections), rien ne se supprime. */
 class OrganigrammeTest extends TestSocleBase {
 
     Utilisateur admin;
+
+    @Autowired OrganigrammeService organigramme;
 
     @BeforeEach
     void preparer() {
@@ -40,12 +45,14 @@ class OrganigrammeTest extends TestSocleBase {
     }
 
     @Test
-    void creeUneDirectionUnServiceEtUneUnite() throws Exception {
+    void creeUneDirectionUnServiceEtUneSection() throws Exception {
         String c1 = code("DAF");
         long daf = lireId(creer(c1, "DIRECTION", dg().getId()).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.code").value(c1)));
+                .andExpect(jsonPath("$.code").value(c1))
+                .andExpect(jsonPath("$.titreResponsable").value("Directeur")));
         long sl = lireId(creer(code("SL"), "SERVICE", daf).andExpect(status().isCreated()));
-        creer(code("MAG"), "UNITE", sl).andExpect(status().isCreated());
+        creer(code("MAG"), "SECTION", sl).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titreResponsable").value("Chef de section"));
 
         mvc.perform(get("/api/directions").with(en(admin)))
                 .andExpect(jsonPath("$[?(@.id == %d)].parentId".formatted(sl)).value((int) daf));
@@ -55,8 +62,40 @@ class OrganigrammeTest extends TestSocleBase {
     void respecteLesNiveaux() throws Exception {
         creer(code("X"), "SERVICE", dg().getId())
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction."));
+                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction ou à une unité."));
+        creer(code("X"), "SECTION", dg().getId())
+                .andExpect(jsonPath("$.detail").value("Une section se rattache à un service."));
         creer(code("X"), "DIRECTION_GENERALE", null).andExpect(jsonPath("$.code").value("DG_UNIQUE"));
+    }
+
+    /** Une unité est de rang direction : rattachée à la DG, dirigée par un coordonnateur, avec des services. */
+    @Test
+    void uneUniteEstDeRangDirectionEtComprendDesServices() throws Exception {
+        long ucp = lireId(creer(code("UCP"), "UNITE", dg().getId()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titreResponsable").value("Coordonnateur")));
+        long service = lireId(creer(code("SUI"), "SERVICE", ucp).andExpect(status().isCreated()));
+        long section = lireId(creer(code("SEC"), "SECTION", service).andExpect(status().isCreated()));
+        Direction daf = creerDirection("DAF", TypeDirection.DIRECTION, dg());
+        creer(code("X"), "UNITE", daf.getId())
+                .andExpect(jsonPath("$.detail").value("Une unité se rattache à la Direction générale."));
+
+        // Le « directeur » d'un circuit de validation est ici le coordonnateur de l'unité.
+        assertThat(organigramme.entiteDeRangDirection(section)).get().extracting(Direction::getId).isEqualTo(ucp);
+        assertThat(organigramme.entiteDeRangDirection(ucp)).get().extracting(Direction::getId).isEqualTo(ucp);
+        assertThat(organigramme.entiteDeRangDirection(dg().getId())).isEmpty();
+    }
+
+    @Test
+    void uneDirectionDevientUneUniteAvecSesServices() throws Exception {
+        Direction dir = creerDirection("DIR", TypeDirection.DIRECTION, dg());
+        creerDirection("SRV", TypeDirection.SERVICE, dir);
+        mvc.perform(put("/api/directions/" + dir.getId()).with(en(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"%s","libelle":"Unité","type":"UNITE","parentId":%d,"version":%d}"""
+                                .formatted(dir.getCode(), dg().getId(), dir.getVersion())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("UNITE"));
     }
 
     @Test
@@ -86,8 +125,8 @@ class OrganigrammeTest extends TestSocleBase {
         // Toujours en base (RG-06) et visible avec sa date de fin.
         mvc.perform(get("/api/directions").with(en(admin)))
                 .andExpect(jsonPath("$[?(@.id == %d)].actif".formatted(sl.getId())).value(false));
-        // On ne rattache plus rien à une unité retirée.
-        creer(code("U"), "UNITE", sl.getId()).andExpect(jsonPath("$.code").value("PARENT_RETIRE"));
+        // On ne rattache plus rien à une entité retirée.
+        creer(code("U"), "SECTION", sl.getId()).andExpect(jsonPath("$.code").value("PARENT_RETIRE"));
     }
 
     @Test
@@ -102,7 +141,7 @@ class OrganigrammeTest extends TestSocleBase {
                                 .formatted(sl.getCode(), dj.getId(), sl.getVersion())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.parentId").value(dj.getId()));
-        org.assertj.core.api.Assertions.assertThat(jdbc.sql("""
+        assertThat(jdbc.sql("""
                 SELECT count(*) FROM socle.journal_audit
                 WHERE entite_type = 'direction' AND entite_id = ? AND action = 'MODIFICATION'
                   AND valeurs_avant->>'parent_id' = ? AND valeurs_apres->>'parent_id' = ?""")
