@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ht.arca.plateforme.socle.domaine.Departement;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.service.OrganigrammeService;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
@@ -25,6 +26,7 @@ class OrganigrammeTest extends TestSocleBase {
     Utilisateur admin;
 
     @Autowired OrganigrammeService organigramme;
+    @Autowired org.springframework.transaction.support.TransactionTemplate transactions;
 
     @BeforeEach
     void preparer() {
@@ -83,6 +85,32 @@ class OrganigrammeTest extends TestSocleBase {
         assertThat(organigramme.entiteDeRangDirection(section)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(ucp)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(dg().getId())).isEmpty();
+    }
+
+    /** Des directions pourront s'ouvrir dans d'autres départements du pays. */
+    @Test
+    void uneEntitePeutEtreImplanteeDansUnDepartement() throws Exception {
+        long dr = lireId(mvc.perform(post("/api/directions").with(en(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"%s","libelle":"Direction régionale du Nord","type":"DIRECTION","parentId":%d,
+                                 "departement":"NORD","localite":"Cap-Haïtien"}""".formatted(code("DRN"), dg().getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.departement").value("NORD"))
+                .andExpect(jsonPath("$.localite").value("Cap-Haïtien")));
+        long service = lireId(creer(code("SRN"), "SERVICE", dr).andExpect(jsonPath("$.departement").isEmpty()));
+        // Un service sans implantation propre suit celle de sa direction.
+        Departement duService = transactions.execute(t -> directions.findById(service).orElseThrow().departementEffectif());
+        Departement duSiege = transactions.execute(t -> directions.findById(dg().getId()).orElseThrow().departementEffectif());
+        assertThat(duService).isEqualTo(Departement.NORD);
+        assertThat(duSiege).isNull();
+
+        mvc.perform(post("/api/directions").with(en(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"X","libelle":"x","type":"DIRECTION","parentId":%d,"departement":"LUNE"}"""
+                                .formatted(dg().getId())))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

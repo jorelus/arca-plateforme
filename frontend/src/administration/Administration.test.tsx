@@ -23,6 +23,8 @@ const dir = (id: number, code: string, type: DirectionVue['type'], parentId: num
   parentId,
   responsableId: null,
   titreResponsable: '',
+  departement: null,
+  localite: null,
   actif,
   dateDebut: '2026-01-01',
   dateFin: actif ? null : '2026-06-30',

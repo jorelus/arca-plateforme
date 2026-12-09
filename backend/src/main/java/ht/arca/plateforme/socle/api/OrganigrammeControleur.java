@@ -1,5 +1,6 @@
 package ht.arca.plateforme.socle.api;
 
+import ht.arca.plateforme.socle.domaine.Departement;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
 import ht.arca.plateforme.socle.service.OrganigrammeService;
@@ -64,10 +65,12 @@ public class OrganigrammeControleur {
             Long parentId,
             Long responsableId,
             LocalDate dateDebut,
+            Departement departement,
+            @Size(max = 100, message = "100 caractères au plus.") String localite,
             Integer version) {
 
         OrganigrammeService.Saisie versService() {
-            return new OrganigrammeService.Saisie(code, libelle, sigle, type, parentId, responsableId, dateDebut);
+            return new OrganigrammeService.Saisie(code, libelle, sigle, type, parentId, responsableId, dateDebut, departement, localite);
         }
     }
 
@@ -75,12 +78,14 @@ public class OrganigrammeControleur {
     }
 
     public record DirectionVue(Long id, String code, String libelle, String sigle, TypeDirection type,
-                               Long parentId, Long responsableId, String titreResponsable, boolean actif,
-                               LocalDate dateDebut, LocalDate dateFin, int version) {
+                               Long parentId, Long responsableId, String titreResponsable,
+                               Departement departement, String localite,
+                               boolean actif, LocalDate dateDebut, LocalDate dateFin, int version) {
         static DirectionVue de(Direction d) {
             return new DirectionVue(d.getId(), d.getCode(), d.getLibelle(), d.getSigle(), d.getType(),
                     d.getParent() == null ? null : d.getParent().getId(), d.getResponsableId(),
-                    d.getType().titreResponsable(), d.isActif(),
+                    d.getType().titreResponsable(), d.getDepartement(), d.getLocalite(),
+                    d.isActif(),
                     d.getDateDebut(), d.getDateFin(), d.getVersion());
         }
     }
