@@ -1,4 +1,5 @@
 -- Demandes de fournitures (STK-03), validées par le chef de service puis par le directeur (D-31, RG-15),
+-- puis, si le magasin relève d'une autre direction, par le directeur de celle-ci (D-43),
 -- servies en tout ou partie par le gestionnaire de stock.
 
 CREATE TABLE stock.demande (
@@ -8,7 +9,7 @@ CREATE TABLE stock.demande (
     magasin_id    bigint NOT NULL REFERENCES stock.magasin (id),
     objet         varchar(500),
     statut        varchar(25) NOT NULL
-                  CHECK (statut IN ('SOUMISE', 'VALIDEE_CHEF', 'VALIDEE', 'PARTIELLEMENT_SERVIE', 'SERVIE',
+                  CHECK (statut IN ('SOUMISE', 'VALIDEE_CHEF', 'VALIDEE_DIRECTION', 'VALIDEE', 'PARTIELLEMENT_SERVIE', 'SERVIE',
                                     'CLOTUREE', 'REFUSEE', 'ANNULEE')),
     soumise_le    timestamptz NOT NULL,
     cree_le       timestamptz NOT NULL DEFAULT now(),
@@ -37,7 +38,8 @@ CREATE TABLE stock.etape_demande (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     demande_id  bigint NOT NULL REFERENCES stock.demande (id),
     nature      varchar(25) NOT NULL
-                CHECK (nature IN ('SOUMISSION', 'VALIDATION_CHEF', 'VALIDATION_DIRECTEUR', 'REFUS', 'SERVICE',
+                CHECK (nature IN ('SOUMISSION', 'VALIDATION_CHEF', 'VALIDATION_DIRECTEUR', 'VALIDATION_FINALE', 'REFUS',
+                                  'SERVICE',
                                   'CLOTURE', 'ANNULATION')),
     auteur_id   bigint NOT NULL REFERENCES socle.utilisateur (id),
     date_etape  timestamptz NOT NULL,

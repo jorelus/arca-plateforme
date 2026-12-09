@@ -14,7 +14,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** STK-03, D-31, RG-14, RG-15 : demande, double validation, service total ou partiel. */
+/** STK-03, D-31, D-43, RG-14, RG-15 : demande, validations, service total ou partiel. */
 class DemandesFournituresTest extends TestStockBase {
 
     Utilisateur demandeur, chef, directeur, gestionnaire;
@@ -203,5 +203,46 @@ class DemandesFournituresTest extends TestStockBase {
         assertThat(notificationsRecues(autreGestionnaire, "DEMANDE_A_SERVIR")).isZero();
         mvc.perform(get("/api/stock/demandes").param("vue", "A_SERVIR").with(en(gestionnaire)))
                 .andExpect(jsonPath("$.elements[?(@.id == " + id + ")]").isNotEmpty());
+    }
+
+    @Test
+    void uneDemandeDUneAutreDirectionAttendLaValidationFinaleDuDirecteurDuMagasin() throws Exception {
+        // La DJ demande au magasin tenu par la logistique de la DAF (D-43).
+        Utilisateur demandeurDj = avecRole("dem-dj", "DEMANDEUR_FOURNITURES", autreDirection);
+        Utilisateur directeurDj = avecRole("dir-dj", "DIRECTEUR", autreDirection);
+        long id = soumettre(demandeurDj, 1, 1);
+        assertThat(notificationsRecues(directeurDj, "DEMANDE_A_VALIDER")).isEqualTo(1);
+        assertThat(notificationsRecues(directeur, "DEMANDE_A_VALIDER")).isZero();
+        // Le directeur du magasin ne passe pas avant celui de la direction demandeuse.
+        envoyer(directeur, url(id, "validation"), Map.of()).andExpect(status().isForbidden());
+
+        envoyer(directeurDj, url(id, "validation"), Map.of())
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE_DIRECTION"))
+                .andExpect(jsonPath("$.actions.valider").value(false));
+        assertThat(notificationsRecues(directeur, "DEMANDE_A_VALIDER")).isEqualTo(1);
+        envoyer(gestionnaire, url(id, "service"), Map.of("lignes", List.of(Map.of("ligneId", lignes(id).get(0), "quantite", 1))))
+                .andExpect(jsonPath("$.code").value("NON_VALIDEE"));
+        mvc.perform(get("/api/stock/demandes").param("vue", "A_VALIDER").with(en(directeur)))
+                .andExpect(jsonPath("$.elements[?(@.id == " + id + ")]").isNotEmpty());
+        envoyer(directeurDj, url(id, "validation"), Map.of()).andExpect(status().isForbidden());
+
+        envoyer(directeur, url(id, "validation"), Map.of("texte", "Accord DAF"))
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE"))
+                .andExpect(jsonPath("$.etapes[2].nature").value("VALIDATION_FINALE"));
+        assertThat(notificationsRecues(gestionnaire, "DEMANDE_A_SERVIR")).isEqualTo(1);
+        assertThat(notificationsRecues(demandeurDj, "DEMANDE_VALIDEE")).isEqualTo(1);
+    }
+
+    @Test
+    void laDemandeDUnDirecteurEstValideeDOfficePourSaDirectionSeulement() throws Exception {
+        Utilisateur directeurDj = avecRole("dir-dj", "DIRECTEUR", autreDirection);
+        long id = soumettre(directeurDj, 1, 1);
+        mvc.perform(get("/api/stock/demandes/" + id).with(en(directeurDj)))
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE_DIRECTION"))
+                .andExpect(jsonPath("$.etapes[1].nature").value("VALIDATION_DIRECTEUR"));
+        assertThat(notificationsRecues(directeur, "DEMANDE_A_VALIDER")).isEqualTo(1);
+        envoyer(directeur, url(id, "refus"), Map.of("texte", "Budget épuisé"))
+                .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
+        assertThat(notificationsRecues(directeurDj, "DEMANDE_REFUSEE")).isEqualTo(1);
     }
 }
