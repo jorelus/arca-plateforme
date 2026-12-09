@@ -76,6 +76,7 @@ export interface MouvementVue {
 export type StatutDemande =
   | 'SOUMISE'
   | 'VALIDEE_CHEF'
+  | 'VALIDEE_DIRECTION'
   | 'VALIDEE'
   | 'PARTIELLEMENT_SERVIE'
   | 'SERVIE'
@@ -86,6 +87,7 @@ export type StatutDemande =
 export const LIBELLES_STATUT_DEMANDE: Record<StatutDemande, string> = {
   SOUMISE: 'Attend le chef de service',
   VALIDEE_CHEF: 'Attend le directeur',
+  VALIDEE_DIRECTION: 'Attend la validation finale',
   VALIDEE: 'Validée, à servir',
   PARTIELLEMENT_SERVIE: 'Servie en partie',
   SERVIE: 'Servie',
@@ -98,6 +100,7 @@ export const LIBELLES_ETAPE: Record<string, string> = {
   SOUMISSION: 'Demande soumise',
   VALIDATION_CHEF: 'Validée par le chef de service',
   VALIDATION_DIRECTEUR: 'Validée par le directeur',
+  VALIDATION_FINALE: 'Validation finale (direction du magasin)',
   REFUS: 'Refusée',
   SERVICE: 'Fournitures servies',
   CLOTURE: 'Demande close',
