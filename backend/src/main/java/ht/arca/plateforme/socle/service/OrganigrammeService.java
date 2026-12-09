@@ -145,7 +145,7 @@ public class OrganigrammeService {
         d.setActif(false);
         d.setDateFin(fin);
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.DESACTIVATION,
-                        "Retrait de « " + d.getLibelle() + " » de l'organigramme au " + fin)
+                        "Retrait de « " + d.getLibelle() + " » de l'organigramme au " + CompteService.jour(fin))
                 .entite("direction", d.getId())
                 .avant(avant)
                 .apres(instantane(d))

@@ -64,6 +64,18 @@ public class JournalAudit {
                 .update();
     }
 
+    /**
+     * Trace la consultation d'une donnée sensible (SOC-11, D-16) : dossiers RH et registre des
+     * certificats en V1. À appeler par le module, à chaque ouverture de la fiche.
+     */
+    @Transactional
+    public void tracerConsultation(ht.arca.plateforme.socle.domaine.Module module, String entiteType, Object entiteId,
+                                   String resume) {
+        enregistrer(EvenementAudit.de(module, ht.arca.plateforme.socle.domaine.ActionAudit.CONSULTATION_SENSIBLE, resume)
+                .entite(entiteType, entiteId)
+                .construire());
+    }
+
     private String versJson(Map<String, Object> valeurs) {
         return valeurs == null ? null : json.writeValueAsString(valeurs);
     }

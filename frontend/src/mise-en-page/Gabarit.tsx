@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 
 /** Gabarit commun : en-tête, menu des modules et zone de contenu. */
@@ -8,6 +9,7 @@ export default function Gabarit() {
     { lien: '/administration/organigramme', libelle: 'Organigramme', permission: 'SOCLE_ORGANIGRAMME_LIRE' },
     { lien: '/administration/comptes', libelle: 'Comptes', permission: 'SOCLE_UTILISATEUR_LIRE' },
     { lien: '/administration/roles', libelle: 'Rôles', permission: 'SOCLE_ROLE_LIRE' },
+    { lien: '/administration/journal', libelle: "Journal d'audit", permission: 'SOCLE_AUDIT_LIRE' },
   ].filter((e) => aPermission(e.permission))
   return (
     <div className="gabarit">
@@ -15,7 +17,10 @@ export default function Gabarit() {
         <span className="entete-titre">ARCA</span>
         <span className="entete-sous-titre">Plateforme de gestion interne</span>
         <span className="entete-utilisateur">
-          {etat.utilisateur?.nomComplet}
+          <Cloche />
+          <Link to="/profil" className="lien-profil">
+            {etat.utilisateur?.nomComplet}
+          </Link>
           <button className="lien-entete" onClick={() => deconnecter()}>
             Se déconnecter
           </button>

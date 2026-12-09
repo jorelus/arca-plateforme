@@ -133,3 +133,29 @@ legend { font-weight: 600; padding: 0 4px; }
 .dialogue-entete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .dialogue-entete h2 { margin: 0; font-size: 1.2rem; }
 button.fermer { background: none; color: #44505c; font-size: 1.4rem; padding: 0 6px; }
+
+.lien-profil { color: #fff; }
+.cloche { position: relative; }
+.compteur {
+  display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 10px;
+  background: #e8a317; color: #1d2733; font-weight: 700; font-size: 0.8rem;
+}
+.panneau-notifications {
+  position: absolute; right: 0; top: 38px; width: 360px; max-height: 70vh; overflow: auto;
+  background: #fff; color: var(--texte); border: 1px solid var(--bordure); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15); z-index: 50; padding: 10px;
+}
+.panneau-entete { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.panneau-notifications ul { list-style: none; margin: 0; padding: 0; }
+.panneau-notifications li { border-top: 1px solid #eef1f4; }
+.panneau-notifications li.lue { opacity: 0.6; }
+button.notification {
+  background: none; color: var(--texte); width: 100%; text-align: left; padding: 8px 4px;
+  display: flex; flex-direction: column; gap: 2px;
+}
+a.bouton {
+  background: var(--arca-bleu); color: #fff; border-radius: 6px; padding: 9px 16px; text-decoration: none;
+}
+.ligne-echec td { background: #fff6f6; }
+.detail-json { white-space: pre-wrap; font-size: 0.8rem; background: #f6f8fa; padding: 8px; border-radius: 4px; }
+.formulaire-etroit { max-width: 420px; margin-top: 24px; }

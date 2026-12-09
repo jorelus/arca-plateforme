@@ -120,3 +120,18 @@ direction de rattachement des agents.
   `POST .../roles/{a}/retrait` (retrait immédiat, l'attribution reste dans l'historique).
 - Rôles : `GET/POST /api/roles`, `PUT /api/roles/{id}`, `GET /api/permissions`.
 - Garde-fou : aucune opération ne peut laisser la plateforme sans administrateur actif.
+
+## Notifications, profil et journal
+
+- `NotificationService.notifier(destinataire, module, type, titre, message, lien)` : à appeler
+  dans la transaction de l'action (demande à valider, seuil de stock, échéance…). Le socle
+  prévient déjà l'agent quand un rôle lui est attribué. L'interface recharge les notifications
+  à chaque changement de page, sans interrogation périodique, pour ne pas empêcher l'expiration
+  de la session après 30 minutes d'inactivité.
+- `JournalAudit.tracerConsultation(module, type, id, résumé)` : à appeler par les modules RH et
+  Certificats à chaque ouverture d'une fiche sensible (SOC-11, D-16).
+- `GET /api/profil`, `GET /api/notifications`, `POST /api/notifications/{id}/lue`,
+  `POST /api/notifications/lues` : espace personnel, sans permission particulière.
+- `GET /api/journal` (`SOCLE_AUDIT_LIRE`) et `GET /api/journal/export` (`SOCLE_AUDIT_EXPORTER`, CSV
+  « ; » en UTF-8, 50 000 lignes au plus, export lui-même tracé). Hors portée « toute l'ARCA »,
+  seules les lignes des agents des directions couvertes sont visibles.
