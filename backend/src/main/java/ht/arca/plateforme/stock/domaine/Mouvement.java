@@ -51,6 +51,9 @@ public class Mouvement {
     @Column(name = "entree_id", updatable = false)
     private Long entreeId;
 
+    @Column(name = "ligne_demande_id", updatable = false)
+    private Long ligneDemandeId;
+
     @Column(name = "direction_beneficiaire_id", updatable = false)
     private Long directionBeneficiaireId;
 
@@ -87,6 +90,8 @@ public class Mouvement {
     public void setPrixUnitaire(BigDecimal prixUnitaire) { this.prixUnitaire = prixUnitaire; }
     public Long getEntreeId() { return entreeId; }
     public void setEntreeId(Long entreeId) { this.entreeId = entreeId; }
+    public Long getLigneDemandeId() { return ligneDemandeId; }
+    public void setLigneDemandeId(Long ligneDemandeId) { this.ligneDemandeId = ligneDemandeId; }
     public Long getDirectionBeneficiaireId() { return directionBeneficiaireId; }
     public void setDirectionBeneficiaireId(Long id) { this.directionBeneficiaireId = id; }
     public String getMotif() { return motif; }
