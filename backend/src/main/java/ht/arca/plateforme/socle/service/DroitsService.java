@@ -1,6 +1,7 @@
 package ht.arca.plateforme.socle.service;
 
 import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
+import ht.arca.plateforme.socle.depot.OrganigrammeRequetes;
 import ht.arca.plateforme.socle.domaine.AttributionRole;
 import ht.arca.plateforme.socle.domaine.Permission;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
@@ -20,12 +21,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class DroitsService {
 
     private final AttributionRoleDepot attributions;
+    private final OrganigrammeRequetes organigramme;
     private final Clock horloge;
     private final ZoneId fuseau;
 
-    public DroitsService(AttributionRoleDepot attributions, Clock horloge,
+    public DroitsService(AttributionRoleDepot attributions, OrganigrammeRequetes organigramme, Clock horloge,
                          @Value("${arca.fuseau-affichage}") String fuseau) {
         this.attributions = attributions;
+        this.organigramme = organigramme;
         this.horloge = horloge;
         this.fuseau = ZoneId.of(fuseau);
     }
@@ -63,5 +66,15 @@ public class DroitsService {
         return new UtilisateurConnecte(u.getId(), u.getIdentifiant(), u.getNomComplet(),
                 u.getDirection() == null ? null : u.getDirection().getId(),
                 portees, Set.copyOf(permissions), exige2fa, horloge.instant(), jour);
+    }
+
+    /**
+     * Agents qui ont aujourd'hui la permission sur cette direction, par un rôle limité à une
+     * direction (chef de service, directeur, gestionnaire…). Sert aux circuits de validation et
+     * aux alertes des modules.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> titulaires(String permission, Long directionId) {
+        return directionId == null ? List.of() : organigramme.titulaires(permission, directionId, aujourdhui());
     }
 }

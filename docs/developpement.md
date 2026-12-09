@@ -135,3 +135,25 @@ direction de rattachement des agents.
 - `GET /api/journal` (`SOCLE_AUDIT_LIRE`) et `GET /api/journal/export` (`SOCLE_AUDIT_EXPORTER`, CSV
   « ; » en UTF-8, 50 000 lignes au plus, export lui-même tracé). Hors portée « toute l'ARCA »,
   seules les lignes des agents des directions couvertes sont visibles.
+
+## Module Stock (phase 3, dossier sections 4.5 et 5.3)
+
+Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
+
+- **Magasin** (D-30) : un seul magasin actif en V1 (`arca.stock.plusieurs-magasins: false`), mais chaque
+  quantité et chaque mouvement porte son magasin. Le magasin appartient au service qui le gère
+  (`direction_id`) : le rôle « Gestionnaire de stock » limité à ce service donne les droits sur ce magasin.
+  Il se crée dans l'interface (`POST /api/stock/magasins`, `STOCK_MAGASIN_GERER`).
+- **Catalogue** (STK-01) : catégories et articles communs à toute l'ARCA (`/api/stock/categories`,
+  `/api/stock/articles`). Code unique, unité, seuil d'alerte (0 = pas d'alerte). Rien ne se supprime.
+- **Quantités et mouvements** : tout changement de quantité passe par `MouvementsStock.appliquer(...)`,
+  qui verrouille la ligne `stock.stock_article`, refuse un stock négatif (RG-14, contrôlé aussi par la
+  base), inscrit un `stock.mouvement` (ajout seul, un déclencheur refuse `UPDATE`, `DELETE`, `TRUNCATE`)
+  et prévient les gestionnaires quand l'article atteint son seuil (STK-04). L'alerte part une fois, au
+  passage du seuil, et va aux titulaires de `STOCK_GERER` dont le rôle est limité au service du magasin
+  (`DroitsService.titulaires`) : les rôles « toute l'ARCA » (auditeur, DG) ne sont pas dérangés.
+- **Entrées** (STK-02) : `POST /api/stock/magasins/{id}/entrees` (fournisseur, bon de livraison, date de
+  réception, lignes). Prix unitaire facultatif (D-32).
+- **Consultation** : `GET /api/stock/magasins/{id}/etat` (`sousSeuil=true` pour les articles à
+  réapprovisionner), `.../mouvements`, `.../entrees`. `STOCK_CONSULTER` est donné en lecture à la DG, à
+  l'auditeur interne et à l'administrateur (D-12).
