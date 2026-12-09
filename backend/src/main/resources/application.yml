@@ -24,9 +24,16 @@ spring:
 
 server:
   port: ${ARCA_PORT:8080}
+  # Derrière Nginx : adresse IP réelle du poste pour le journal d'audit.
+  forward-headers-strategy: native
   servlet:
     session:
       timeout: 30m   # D-40 : session expirée après 30 minutes d'inactivité
+      cookie:
+        http-only: true
+        secure: ${ARCA_COOKIE_SECURE:true}
+        same-site: strict
+        name: ARCA_SESSION
 
 management:
   endpoints:
@@ -47,3 +54,14 @@ springdoc:
 arca:
   # Fuseau d'affichage (les dates sont stockées en UTC).
   fuseau-affichage: America/Port-au-Prince
+  securite:
+    tentatives-max: 5
+    duree-verrouillage: 15m
+    intervalle-droits: 5m
+    emetteur-totp: ARCA Plateforme
+    # Clé AES-256 en Base64 (32 octets) qui chiffre les secrets de double authentification.
+    # Obligatoire ; générer avec : openssl rand -base64 32
+    cle-chiffrement: ${ARCA_CLE_CHIFFREMENT:}
+  admin-initial:
+    identifiant: ${ARCA_ADMIN_IDENTIFIANT:admin}
+    mot-de-passe: ${ARCA_ADMIN_MOT_DE_PASSE_INITIAL:}

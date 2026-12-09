@@ -1,0 +1,11 @@
+# Profil de développement local (données fictives). Ne jamais utiliser en production.
+arca:
+  securite:
+    cle-chiffrement: Y2xlLWRldi1hcmNhLW5lLXBhcy11dGlsaXNlci1wcmQ=
+  admin-initial:
+    mot-de-passe: ${ARCA_ADMIN_MOT_DE_PASSE_INITIAL:Admin-provisoire-2026}
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false   # le serveur de développement Vite est en HTTP

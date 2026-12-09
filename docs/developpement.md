@@ -28,11 +28,47 @@ Une seule application Spring Boot, une seule base PostgreSQL, une interface Reac
 
 Variables d'environnement lues par le backend :
 
-| Variable | Défaut (développement) |
-|---|---|
-| `ARCA_DB_URL` | `jdbc:postgresql://localhost:5432/arca` |
-| `ARCA_DB_USER` / `ARCA_DB_PASSWORD` | `arca` / `arca` |
-| `ARCA_PORT` | `8080` |
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `ARCA_DB_URL` | Base PostgreSQL | `jdbc:postgresql://localhost:5432/arca` |
+| `ARCA_DB_USER` / `ARCA_DB_PASSWORD` | Compte de la base | `arca` / `arca` |
+| `ARCA_PORT` | Port HTTP | `8080` |
+| `ARCA_CLE_CHIFFREMENT` | Clé AES-256 (Base64, 32 octets) des secrets de double authentification. **Obligatoire.** `openssl rand -base64 32` | aucun (profil `dev` : clé de développement) |
+| `ARCA_ADMIN_IDENTIFIANT` | Identifiant du premier administrateur | `admin` |
+| `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` | Mot de passe provisoire du premier administrateur, utilisé seulement si la base n'a aucun compte | aucun (profil `dev` : `Admin-provisoire-2026`) |
+| `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
+
+En développement : `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`, puis
+`npm run dev` dans `frontend/` (Vite relaie `/api` vers le port 8080). Se connecter avec
+`admin` / `Admin-provisoire-2026` : la plateforme demande un nouveau mot de passe, puis
+l'enregistrement d'une application d'authentification (code à 6 chiffres, D-18).
+
+## Authentification (socle)
+
+Connexion en étapes, chacune renvoyée par le serveur dans `etape` :
+
+1. `POST /api/auth/connexion` : identifiant et mot de passe. 5 échecs consécutifs verrouillent
+   le compte 15 minutes (`arca.securite.*`).
+2. `TOTP_A_SAISIR` → `POST /api/auth/totp/verification` (rôle exigeant la double authentification
+   et application déjà enregistrée). Un code déjà utilisé est refusé.
+3. `MOT_DE_PASSE_A_CHANGER` → `POST /api/auth/mot-de-passe` (mot de passe provisoire, RG-03).
+4. `TOTP_A_CONFIGURER` → `POST /api/auth/totp/configuration` (code QR) puis `/totp/activation`.
+
+Tant qu'une étape reste, la session n'a accès à rien d'autre. Les droits gardés en session sont
+recalculés toutes les 5 minutes et à chaque changement de jour : un intérim échu ou un compte
+suspendu cesse d'agir sans attendre la déconnexion. Session de 30 minutes sans échange (D-40) ;
+l'interface prévient 2 minutes avant.
+
+Session dans le cookie `ARCA_SESSION` (HttpOnly, SameSite=Strict) ; jeton CSRF dans le cookie
+`XSRF-TOKEN`, renvoyé par l'interface dans l'en-tête `X-XSRF-TOKEN`.
+
+## Journal d'audit
+
+`JournalAudit.enregistrer(...)` écrit dans la transaction de l'action (ENF-05). La table
+`socle.journal_audit` est partitionnée par mois (partitions créées à l'avance par une tâche
+planifiée) et un déclencheur refuse `UPDATE`, `DELETE` et `TRUNCATE` (RG-07). En production,
+le compte applicatif n'a en plus que le droit `INSERT` sur cette table : voir
+`outils/roles-production.sql`.
 
 ## Tests
 

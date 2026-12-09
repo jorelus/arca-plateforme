@@ -46,3 +46,46 @@ body { margin: 0; }
 .menu a.active { background: var(--arca-bleu-clair); color: var(--arca-bleu); font-weight: 600; }
 
 .contenu { padding: 24px 32px; }
+
+.entete-utilisateur { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.lien-entete {
+  background: none; border: 1px solid rgba(255, 255, 255, 0.5); color: #fff;
+  padding: 4px 10px; border-radius: 4px; cursor: pointer;
+}
+
+button {
+  background: var(--arca-bleu); color: #fff; border: none; border-radius: 6px;
+  padding: 9px 16px; font: inherit; cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+button.secondaire { background: #fff; color: var(--arca-bleu); border: 1px solid var(--arca-bleu); }
+
+label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; font-weight: 500; }
+input, select, textarea {
+  font: inherit; padding: 8px 10px; border: 1px solid var(--bordure); border-radius: 6px; font-weight: 400;
+}
+
+.alerte { padding: 10px 12px; border-radius: 6px; margin: 0 0 14px; }
+.alerte-erreur { background: #fdecec; color: #8a1c1c; }
+.alerte-info { background: var(--arca-bleu-clair); color: var(--arca-bleu); }
+.aide { color: #5a6775; font-size: 0.9rem; }
+.chargement { padding: 40px; text-align: center; }
+
+.page-connexion { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.carte-connexion {
+  width: 100%; max-width: 420px; background: #fff; border: 1px solid var(--bordure);
+  border-radius: 10px; padding: 28px 32px;
+}
+.carte-connexion h1 { font-size: 1.35rem; margin-top: 0; }
+.carte-connexion button[type='submit'] { width: 100%; }
+.marque { display: flex; flex-direction: column; margin-bottom: 20px; color: var(--arca-bleu); }
+.marque-sigle { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; }
+.qr { display: block; margin: 0 auto 12px; }
+
+.voile {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4);
+  display: grid; place-items: center; z-index: 100;
+}
+.dialogue { background: #fff; border-radius: 10px; padding: 24px 28px; max-width: 420px; }
+.dialogue h2 { margin-top: 0; }
+.actions { display: flex; gap: 10px; justify-content: flex-end; }
