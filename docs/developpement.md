@@ -187,3 +187,9 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   comptages s'importent (CSV `code;quantité`). Les mouvements créés sont de type `REPRISE`.
   Les fichiers CSV sont en UTF-8 avec « ; » (format d'Excel en français), en-tête facultatif, et
   s'importent en tout ou rien : la réponse liste les lignes en erreur.
+- **Interface** (`frontend/src/stock/`) : menu « Stock » selon les permissions (`stock/acces.ts`).
+  Demandes (onglets Mes demandes, À valider, À servir, Toutes ; fiche avec articles, historique et
+  boutons selon `actions`), État du stock (articles à réapprovisionner, livraisons), Mouvements,
+  Inventaires (comptage à l'écran ou par fichier, validation, abandon), Catalogue (articles, import).
+  Si aucun magasin n'existe, le gestionnaire l'ouvre depuis l'État du stock, rattaché à son service.
+  Les liens des notifications (`/stock/demandes/{id}`, `/stock/etat?...&sousSeuil=true`) ouvrent ces pages.

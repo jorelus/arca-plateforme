@@ -1,0 +1,158 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App.tsx'
+import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { serveurFactice } from '../test/serveurFactice.ts'
+import type { ArticleVue, DemandeDetail } from './types.ts'
+
+const session = (permissions: string[]) => ({
+  connecte: true,
+  etape: null,
+  utilisateur: { id: 7, identifiant: 'agent', nomComplet: 'Agent ARCA', directionId: 4, roles: [], permissions },
+  dureeInactiviteMax: 1800,
+})
+
+function afficher(chemin: string) {
+  render(
+    <MemoryRouter initialEntries={[chemin]}>
+      <FournisseurAuth>
+        <App />
+      </FournisseurAuth>
+    </MemoryRouter>,
+  )
+}
+
+const article: ArticleVue = {
+  id: 11,
+  code: 'PAP-A4',
+  libelle: 'Papier A4',
+  description: null,
+  categorie: { id: 2, code: 'PAPIER', libelle: 'Papier et impression', actif: true, version: 0 },
+  unite: 'rame',
+  seuilAlerte: 10,
+  actif: true,
+  version: 0,
+}
+
+const demande = (statut: DemandeDetail['demande']['statut'], actions: Partial<DemandeDetail['actions']>): DemandeDetail => ({
+  demande: {
+    id: 42,
+    directionId: 4,
+    direction: 'Service de la comptabilité',
+    demandeurId: 9,
+    demandeur: 'Marie Joseph',
+    magasinId: 1,
+    objet: 'Fournitures du mois',
+    statut,
+    soumiseLe: '2026-12-08T14:00:00Z',
+    nombreArticles: 1,
+  },
+  magasin: 'Magasin central',
+  lignes: [{ id: 100, articleId: 11, code: 'PAP-A4', libelle: 'Papier A4', unite: 'rame', quantiteDemandee: 5, quantiteServie: 0, reste: 5 }],
+  etapes: [{ nature: 'SOUMISSION', auteurId: 9, auteur: 'Marie Joseph', date: '2026-12-08T14:00:00Z', commentaire: null }],
+  actions: { valider: false, refuser: false, servir: false, cloturer: false, annuler: false, ...actions },
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Module Stock', () => {
+  it('montre au demandeur les seules entrées du stock qui le concernent', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_CATALOGUE_LIRE', 'STOCK_DEMANDE_CREER']) }),
+    })
+    afficher('/')
+    const menu = await screen.findByRole('navigation', { name: 'Menu principal' })
+    expect(within(menu).getByRole('link', { name: 'Demandes de fournitures' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Catalogue' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'État du stock' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Inventaires' })).not.toBeInTheDocument()
+  })
+
+  it('soumet une demande avec les articles choisis dans le catalogue', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_CATALOGUE_LIRE', 'STOCK_DEMANDE_CREER']) }),
+      'GET /api/stock/demandes?vue=MES_DEMANDES&page=0&taille=25': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/stock/articles?actif=true&taille=10&q=pa': () => ({ corps: { elements: [article], total: 1, page: 0, pages: 1 } }),
+      'POST /api/stock/demandes': () => ({ statut: 201, corps: demande('SOUMISE', { annuler: true }) }),
+      'GET /api/stock/demandes/42': () => ({ corps: demande('SOUMISE', { annuler: true }) }),
+    })
+    afficher('/stock/demandes')
+    await userEvent.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    await userEvent.type(screen.getByLabelText('Ajouter un article'), 'pa')
+    await userEvent.click(await screen.findByRole('button', { name: 'Papier A4' }))
+    const quantite = screen.getByLabelText('Quantité de Papier A4')
+    await userEvent.clear(quantite)
+    await userEvent.type(quantite, '5')
+    await userEvent.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+
+    expect(await screen.findByRole('heading', { name: 'Demande de fournitures n° 42' })).toBeInTheDocument()
+    expect(screen.getByText('Attend le chef de service')).toBeInTheDocument()
+    expect(appels.find((a) => a.cle === 'POST /api/stock/demandes')?.corps).toEqual({
+      objet: '',
+      lignes: [{ articleId: 11, quantite: 5 }],
+    })
+  })
+
+  it("propose au chef de service de valider, et rien d'autre", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_DEMANDE_VALIDER_SERVICE']) }),
+      'GET /api/stock/demandes/42': () => ({ corps: demande('SOUMISE', { valider: true, refuser: true }) }),
+      'POST /api/stock/demandes/42/validation': () => ({ corps: demande('VALIDEE_CHEF', {}) }),
+    })
+    afficher('/stock/demandes/42')
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider' }))
+    expect(screen.queryByRole('button', { name: 'Servir' })).not.toBeInTheDocument()
+    expect(appels.some((a) => a.cle === 'POST /api/stock/demandes/42/validation')).toBe(true)
+  })
+
+  it('sert une demande validée en partie', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER']) }),
+      'GET /api/stock/demandes/42': () => ({ corps: demande('VALIDEE', { servir: true, cloturer: true }) }),
+      'POST /api/stock/demandes/42/service': () => ({ corps: demande('PARTIELLEMENT_SERVIE', {}) }),
+    })
+    afficher('/stock/demandes/42')
+    await userEvent.click(await screen.findByRole('button', { name: 'Servir' }))
+    const champ = screen.getByLabelText('Quantité servie de Papier A4')
+    expect(champ).toHaveValue(5)
+    await userEvent.clear(champ)
+    await userEvent.type(champ, '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer la sortie' }))
+    expect(appels.find((a) => a.cle === 'POST /api/stock/demandes/42/service')?.corps).toEqual({
+      lignes: [{ ligneId: 100, quantite: 3 }],
+    })
+  })
+
+  it("invite le gestionnaire à ouvrir le magasin s'il n'existe pas encore", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER', 'STOCK_MAGASIN_GERER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [] }),
+      'POST /api/stock/magasins': () => ({ statut: 201, corps: {} }),
+    })
+    afficher('/stock/etat')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir le magasin' }))
+    expect(appels.find((a) => a.cle === 'POST /api/stock/magasins')?.corps).toEqual({
+      code: 'MAG-CENTRAL',
+      libelle: 'Magasin central',
+      directionId: 4,
+    })
+  })
+
+  it('signale les articles à réapprovisionner', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_CONSULTER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/etat?sousSeuil=false': () => ({
+        corps: [
+          { articleId: 11, code: 'PAP-A4', libelle: 'Papier A4', categorie: 'Papier', unite: 'rame', seuilAlerte: 10, quantite: 4, sousSeuil: true },
+          { articleId: 12, code: 'STY', libelle: 'Stylo', categorie: 'Bureau', unite: 'boîte', seuilAlerte: 0, quantite: 30, sousSeuil: false },
+        ],
+      }),
+    })
+    afficher('/stock/etat')
+    expect(await screen.findByText('État du stock — Magasin central')).toBeInTheDocument()
+    expect(await screen.findAllByText('à réapprovisionner')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Enregistrer une livraison' })).not.toBeInTheDocument()
+  })
+})
