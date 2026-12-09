@@ -1,0 +1,12 @@
+# Profil de démonstration : Render (backend), Vercel (interface), Neon (base).
+# Données fictives uniquement. La production reste dans les locaux de l'ARCA.
+# Les secrets (base, clé de chiffrement, mot de passe admin) viennent des variables d'environnement.
+spring:
+  datasource:
+    hikari:
+      # Petite instance Render (512 Mo) et offre gratuite de Neon : peu de connexions.
+      maximum-pool-size: 5
+      minimum-idle: 1
+      # Neon met la base en veille : on recycle les connexions avant qu'elle ne les coupe.
+      max-lifetime: 240000
+      keepalive-time: 60000

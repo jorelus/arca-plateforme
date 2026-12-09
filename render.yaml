@@ -1,0 +1,35 @@
+# Blueprint Render : backend de démonstration (Spring Boot dans Docker).
+# Render > New > Blueprint, puis choisir ce dépôt. Voir docs/deploiement-demo.md.
+services:
+  - type: web
+    name: arca-plateforme-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    region: virginia
+    branch: main
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      - key: ARCA_PORT
+        value: "8080"
+      - key: PORT
+        value: "8080"
+      - key: ARCA_COOKIE_SECURE
+        value: "true"
+      # Clé AES-256 en Base64 (32 octets), générée par Render. Ne plus la changer ensuite :
+      # les secrets de double authentification déjà enregistrés deviendraient illisibles.
+      - key: ARCA_CLE_CHIFFREMENT
+        generateValue: true
+      - key: ARCA_ADMIN_IDENTIFIANT
+        value: admin
+      # Valeurs à saisir dans le tableau de bord Render (connexion Neon et mot de passe provisoire).
+      - key: ARCA_DB_URL
+        sync: false
+      - key: ARCA_DB_USER
+        sync: false
+      - key: ARCA_DB_PASSWORD
+        sync: false
+      - key: ARCA_ADMIN_MOT_DE_PASSE_INITIAL
+        sync: false
