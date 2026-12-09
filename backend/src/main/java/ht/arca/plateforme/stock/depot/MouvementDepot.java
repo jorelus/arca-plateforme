@@ -33,4 +33,6 @@ public interface MouvementDepot extends JpaRepository<Mouvement, Long> {
 
     @Query("select m from Mouvement m join fetch m.article where m.entreeId = ?1 order by m.id")
     List<Mouvement> deLEntree(Long entreeId);
+
+    boolean existsByMagasinId(Long magasinId);
 }

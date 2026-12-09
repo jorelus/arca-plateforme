@@ -51,6 +51,9 @@ public class Mouvement {
     @Column(name = "entree_id", updatable = false)
     private Long entreeId;
 
+    @Column(name = "inventaire_id", updatable = false)
+    private Long inventaireId;
+
     @Column(name = "ligne_demande_id", updatable = false)
     private Long ligneDemandeId;
 
@@ -90,6 +93,8 @@ public class Mouvement {
     public void setPrixUnitaire(BigDecimal prixUnitaire) { this.prixUnitaire = prixUnitaire; }
     public Long getEntreeId() { return entreeId; }
     public void setEntreeId(Long entreeId) { this.entreeId = entreeId; }
+    public Long getInventaireId() { return inventaireId; }
+    public void setInventaireId(Long inventaireId) { this.inventaireId = inventaireId; }
     public Long getLigneDemandeId() { return ligneDemandeId; }
     public void setLigneDemandeId(Long ligneDemandeId) { this.ligneDemandeId = ligneDemandeId; }
     public Long getDirectionBeneficiaireId() { return directionBeneficiaireId; }
