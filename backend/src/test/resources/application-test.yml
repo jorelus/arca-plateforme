@@ -11,6 +11,9 @@ arca:
   stock:
     # Chaque test ouvre son propre magasin ; la règle D-30 est vérifiée à part (UnSeulMagasinTest).
     plusieurs-magasins: true
+  agrement:
+    sysadec:
+      planification: "-"
 server:
   servlet:
     session:

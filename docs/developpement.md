@@ -36,6 +36,9 @@ Variables d'environnement lues par le backend :
 | `ARCA_CLE_CHIFFREMENT` | Clé AES-256 (Base64, 32 octets) des secrets de double authentification. **Obligatoire.** `openssl rand -base64 32` | aucun (profil `dev` : clé de développement) |
 | `ARCA_ADMIN_IDENTIFIANT` | Identifiant du premier administrateur | `admin` |
 | `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` | Mot de passe provisoire du premier administrateur, utilisé seulement si la base n'a aucun compte | aucun (profil `dev` : `Admin-provisoire-2026`) |
+| `ARCA_SYSADEC_URL` | Adresse de l'API REST de SYSADEC (réplique locale) ; vide = bouchon de démonstration | vide |
+| `ARCA_SYSADEC_UTILISATEUR` / `ARCA_SYSADEC_MOT_DE_PASSE` | Compte en lecture seule de SYSADEC (authentification Basic) | vide |
+| `ARCA_SYSADEC_PLANIFICATION` | Heure de l'import de la nuit (cron Spring, heure d'Haïti) ; `-` le désactive | `0 30 2 * * *` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
 Environnement de démonstration en ligne (Render, Vercel, Neon) : voir
@@ -266,6 +269,19 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
   d'émission) : chaque recherche et chaque ouverture d'un certificat sont tracées (D-16).
   `GET /api/agrement/certificats/export` (`AGREMENT_REGISTRE_EXPORTER`) : CSV « ; » en UTF-8, 50 000 lignes au plus,
   export tracé, formules neutralisées.
+- **Reprise SYSADEC** (CER-01, section 8.4), `/api/agrement/sysadec` (`AGREMENT_COMPAGNIE_GERER`) : chaque nuit
+  à 2 h 30 et à la demande (`POST .../imports`), `SourceCompagnies` lit `GET {ARCA_SYSADEC_URL}/api/compagnies`
+  (`SysadecClient`, liste ou page, noms de champs usuels acceptés) ou, sans adresse, un bouchon de cinq compagnies
+  fictives. La lecture compare SYSADEC au registre par l'identifiant SYSADEC gardé sur chaque fiche et produit des
+  **écarts** (`agrement.ecart_sysadec`) : `NOUVELLE`, `CHANGEMENT` (nom, sigle, identifiant, coordonnées, type) ou
+  `DISPARUE` (inactive ou absente). Rien n'est écrit dans le registre sans un agent : `POST .../ecarts/{id}/acceptation`
+  (`typeId` si SYSADEC ne donne pas de type reconnu, `rattacherA` pour relier une fiche déjà saisie du même nom au lieu
+  de créer un doublon) ou `.../rejet` (motif). Un écart rejeté ne revient pas tant que SYSADEC ne change pas.
+  `DISPARUE` n'entraîne jamais de retrait : celui-ci s'enregistre avec sa décision. Reprise initiale :
+  `POST .../ecarts/acceptation-groupee` crée les fiches « à contrôler » (`fiche_controlee = false`), contrôlées une par
+  une (`POST /api/agrement/compagnies/{id}/controle`) ; pas de certificat avant ce contrôle. Chaque lot
+  (`agrement.import_sysadec`) garde ses compteurs, et son message en cas d'échec, pour la supervision ; les agents des
+  directions qui gèrent déjà des compagnies sont notifiés des nouveaux écarts.
 - **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
   (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
   et administrateur consultent ; l'auditeur exporte aussi le registre.
