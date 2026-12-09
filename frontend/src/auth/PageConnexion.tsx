@@ -11,6 +11,7 @@ export default function PageConnexion() {
     <div className="page-connexion">
       <div className="carte-connexion">
         <div className="marque">
+          <img className="marque-sceau" src="/logo/arca-sceau.svg" alt="Sceau de l'ARCA" width="112" height="112" />
           <span className="marque-sigle">ARCA</span>
           <span>Plateforme de gestion interne</span>
         </div>
