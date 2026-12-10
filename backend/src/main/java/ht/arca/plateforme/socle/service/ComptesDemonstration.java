@@ -21,9 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
-import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -43,8 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @Profile("demo")
-@Order(2)
-public class ComptesDemonstration implements ApplicationRunner {
+public class ComptesDemonstration {
 
     private static final Logger LOG = LoggerFactory.getLogger(ComptesDemonstration.class);
 
@@ -121,7 +118,7 @@ public class ComptesDemonstration implements ApplicationRunner {
         this.motDePasse = motDePasse;
     }
 
-    @Override
+    /** Appelé au démarrage par {@link LancementComptesDemonstration}, qui en rattrape les erreurs. */
     @Transactional
     public void run(ApplicationArguments args) {
         if (Arrays.stream(environnement.getActiveProfiles())
@@ -135,7 +132,10 @@ public class ComptesDemonstration implements ApplicationRunner {
             return;
         }
         Map<String, Direction> entites = new LinkedHashMap<>();
-        Direction dg = directions.findByCode("DG").orElseThrow();
+        Direction dg = directions.findByCode("DG")
+                .or(() -> directions.toutes().stream()
+                        .filter(d -> d.getType() == TypeDirection.DIRECTION_GENERALE).findFirst())
+                .orElseThrow(() -> new IllegalStateException("aucune Direction générale dans l'organigramme"));
         entites.put("DG", dg);
         for (EntiteDemo e : ENTITES) {
             entites.put(e.code(), directions.findByCode(e.code()).orElseGet(() -> creerEntite(e, entites, dg)));
@@ -164,9 +164,10 @@ public class ComptesDemonstration implements ApplicationRunner {
                 });
             }
         }
-        if (crees > 0) {
-            LOG.info("{} compte(s) de démonstration créé(s) ; mot de passe provisoire : ARCA_DEMO_MOT_DE_PASSE.", crees);
-        }
+        long presents = COMPTES.stream()
+                .filter(c -> utilisateurs.trouverParIdentifiant(c.identifiant()).isPresent()).count();
+        LOG.info("Comptes de démonstration : {} créé(s) à ce démarrage, {} présent(s) sur {} prévus "
+                + "(mot de passe provisoire : ARCA_DEMO_MOT_DE_PASSE).", crees, presents, COMPTES.size());
     }
 
     private Direction creerEntite(EntiteDemo e, Map<String, Direction> entites, Direction dg) {

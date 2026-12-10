@@ -252,6 +252,18 @@ button.lien, button.fermer, button.notification, button.bouton-oeil { min-height
 .champ-mot-de-passe button.bouton-oeil:hover,
 .champ-mot-de-passe button.bouton-oeil[aria-pressed='true'] { color: var(--arca-bleu); }
 
+/* Boutons à icône de la barre du haut (cloche, déconnexion) */
+.bouton-icone {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; min-height: 40px; padding: 0;
+  background: #fff; color: var(--texte); border: 1px solid var(--bordure); border-radius: 10px;
+}
+.bouton-icone:hover { background: var(--arca-bleu-clair); color: var(--arca-bleu); }
+.bouton-icone .compteur {
+  position: absolute; top: -6px; right: -6px; margin: 0;
+  min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; text-align: center; font-size: 0.7rem;
+}
+
 /* Patrimoine : planche d'étiquettes à code QR (INF-09) et licences. */
 .planche-etiquettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(62mm, 1fr)); gap: 4mm; }
 .etiquette { display: flex; align-items: center; gap: 3mm; border: 1px dashed var(--bordure); border-radius: 4px; padding: 2mm; background: #fff; font-size: 0.75rem; break-inside: avoid; }
