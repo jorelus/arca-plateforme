@@ -265,6 +265,44 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   Si aucun magasin n'existe, le gestionnaire l'ouvre depuis l'État du stock, rattaché à son service.
   Les liens des notifications (`/stock/demandes/{id}`, `/stock/etat?...&sousSeuil=true`) ouvrent ces pages.
 
+## Module Certificats d'agrément (phase 3, dossier sections 4.4 et 5.2)
+
+Schéma `agrement`, migrations `V2_xx`, paquetage `ht.arca.plateforme.agrement`. Les migrations `V2_xx`
+arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true` pour les accepter.
+
+- **Compagnies** (CER-03), `/api/agrement/compagnies` : la plateforme n'instruit pas les dossiers, elle
+  enregistre une compagnie déjà approuvée, avec la référence et la date de la décision (`POST`, corps
+  `{ compagnie, approbation }`). La fiche appartient à la direction en charge de l'agrément (`direction_id`,
+  par défaut la direction de l'agent) : le cloisonnement suit cette direction. Statuts : `AGREEE`,
+  `SUSPENDUE`, `RETIREE`, `ANNULEE` (fiche saisie par erreur, motif obligatoire).
+- **Décisions** (D-26), `POST /api/agrement/compagnies/{id}/decisions` : `APPROBATION` (nouvel agrément
+  après un retrait, ou approbation d'une fiche reprise de SYSADEC), `SUSPENSION`, `LEVEE_SUSPENSION`,
+  `RETRAIT`, jamais datées dans le futur. Table `agrement.decision_agrement` en ajout seul (déclencheur).
+  L'« approbation en vigueur » est la dernière approbation sans retrait après elle : c'est elle qui permet
+  de générer un certificat (RG-09). Les autres parties du module réagissent aux décisions par
+  `ObservateurDecision` et peuvent refuser l'annulation d'une fiche par `GardeAnnulationFiche`.
+- **Noms** (RG-08, D-27) : `NormalisationNom` met le nom en majuscules, retire accents, ponctuation
+  (les points sont supprimés : « S.A. » devient « SA ») et formes juridiques (SA, SARL, SAS, CIE, « & Cie »,
+  « Société anonyme »…), puis ramène les espaces à un seul. Deux fiches non annulées ne portent jamais le
+  même nom normalisé ni le même identifiant légal (index uniques partiels) ; une fiche suspendue ou
+  retirée garde son nom. En cas de doublon, la réponse 409 liste les fiches en cause (`doublons`).
+- **Disponibilité d'un nom** (CER-02), `GET /api/agrement/disponibilite?nom=` : `DISPONIBLE`,
+  `INDISPONIBLE` (même nom normalisé) ou `A_VERIFIER` (noms proches). La ressemblance se mesure par
+  trigrammes (`Similarite`, même définition que pg_trgm, calculée en Java : aucune extension PostgreSQL
+  n'est nécessaire), comparée au seuil réglable (0,50 par défaut). Toutes les directions sont comparées.
+- **Consultations tracées** (D-16) : chaque ouverture d'une fiche (`GET /api/agrement/compagnies/{id}`)
+  écrit une ligne `CONSULTATION_SENSIBLE` au journal.
+- **Paramétrage** (CER-05, CER-06), permission `AGREMENT_PARAMETRER` : types de compagnie
+  (`/api/agrement/types`, chaque nouveau type reçoit un modèle à adapter), modèles de certificat
+  (`/api/agrement/modeles`, un actif par type, champs entre accolades listés par
+  `/api/agrement/modeles/champs` ; un champ inconnu est refusé ; un passage entre crochets,
+  comme `[, représentée par {representant}]`, n'est imprimé que si tous ses champs ont une valeur), paramètres (`/api/agrement/parametres` :
+  nom et fonction du signataire, seuil de ressemblance, format du numéro avec `{AAAA}` ou `{AA}` et `{NNNN}`).
+  Un modèle est livré pour chaque type (assureur, courtier, agent général ; pas de réassureur en Haïti) ; il reste modifiable.
+- **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
+  (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
+  et administrateur consultent ; l'auditeur exporte aussi le registre.
+
 ## Module Ressources humaines (phase 6, dossier sections 4.7 et 5.5)
 
 Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.

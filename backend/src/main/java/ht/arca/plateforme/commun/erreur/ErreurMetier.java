@@ -9,6 +9,7 @@ public class ErreurMetier extends RuntimeException {
 
     private final String code;
     private final HttpStatus statut;
+    private final transient java.util.Map<String, Object> details = new java.util.LinkedHashMap<>();
 
     public ErreurMetier(String code, String message) {
         this(code, message, HttpStatus.UNPROCESSABLE_CONTENT);
@@ -28,6 +29,13 @@ public class ErreurMetier extends RuntimeException {
         return new ErreurMetier("INTERDIT", message, HttpStatus.FORBIDDEN);
     }
 
+    /** Ajoute une propriété à la réponse d'erreur (par exemple les fiches en doublon). */
+    public ErreurMetier avec(String nom, Object valeur) {
+        details.put(nom, valeur);
+        return this;
+    }
+
+    public java.util.Map<String, Object> getDetails() { return details; }
     public String getCode() { return code; }
     public HttpStatus getStatut() { return statut; }
 }
