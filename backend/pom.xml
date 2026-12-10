@@ -107,6 +107,15 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <plugin>
+                <!-- Les tests comptent les jours en heure d'Haïti, comme l'application
+                     (arca.fuseau-affichage) : sinon ils échouent entre 0 h et 5 h UTC. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-Duser.timezone=America/Port-au-Prince</argLine>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
