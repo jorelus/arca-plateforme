@@ -1,6 +1,11 @@
 # Profil de démonstration : Render (backend), Vercel (interface), Neon (base).
 # Données fictives uniquement. La production reste dans les locaux de l'ARCA.
 # Les secrets (base, clé de chiffrement, mot de passe admin) viennent des variables d'environnement.
+arca:
+  securite:
+    # Démo seulement : « Se souvenir de cet appareil » évite le code de double authentification
+    # pendant 7 jours sur ce navigateur (le mot de passe reste demandé).
+    appareil-confiance: 7d
 spring:
   datasource:
     hikari:

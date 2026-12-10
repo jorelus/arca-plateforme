@@ -188,6 +188,10 @@ class ConnexionTest extends TestSocleBase {
         mvc.perform(get("/api/quelque-chose").session(session2)).andExpect(status().isUnauthorized());
         poster(session2, "/api/auth/totp/verification", "{\"code\":\"" + code + "\"}")
                 .andExpect(status().isUnauthorized());
+        // Hors démo, la fonction « appareil de confiance » est désactivée : rien n'est proposé.
+        mvc.perform(get("/api/auth/session").session(session2))
+                .andExpect(jsonPath("$.etape").value("TOTP_A_SAISIR"))
+                .andExpect(jsonPath("$.appareilConfianceJours").doesNotExist());
 
         horloge.avancer(Duration.ofSeconds(30));
         String codeSuivant = Totp.code(secret, Totp.pas(horloge.instant()));
