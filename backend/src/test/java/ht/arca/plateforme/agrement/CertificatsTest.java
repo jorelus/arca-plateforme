@@ -150,7 +150,7 @@ class CertificatsTest extends TestAgrementBase {
             signataire();
         }
         envoyer(agent, "/api/agrement/compagnies/" + id + "/decisions", Map.of("nature", "RETRAIT",
-                "reference", "R", "dateDecision", LocalDate.now().toString())).andExpect(status().isCreated());
+                "reference", "R", "dateDecision", LocalDate.now().minusDays(1).toString())).andExpect(status().isCreated());
         envoyer(agent, "/api/agrement/certificats", Map.of("compagnieId", id))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("COMPAGNIE_NON_AGREEE"));
