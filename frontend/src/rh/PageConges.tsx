@@ -1,0 +1,271 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { api, requete } from '../api/client.ts'
+import { useAuth } from '../auth/useAuth.ts'
+import Dialogue from '../composants/Dialogue.tsx'
+import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { ACCES_RH } from './acces.ts'
+import {
+  LIBELLES_STATUT_CONGE,
+  type AgentCourt,
+  type DemandeDetail,
+  type DemandeResume,
+  type PieceVue,
+  type Simulation,
+  type TypeConge,
+} from './types.ts'
+
+type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES'
+
+/** Demandes de congé (RH-02) : les miennes, celles que je dois traiter, toutes celles que je vois. */
+export default function PageConges() {
+  const { aPermission } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const [creation, setCreation] = useState(false)
+  const navigate = useNavigate()
+  const traite = ACCES_RH.traitement.some(aPermission)
+  const onglets: { vue: Vue; libelle: string; visible: boolean }[] = [
+    { vue: 'MES_DEMANDES', libelle: 'Mes demandes', visible: true },
+    { vue: 'A_TRAITER', libelle: 'À traiter', visible: traite },
+    { vue: 'TOUTES', libelle: 'Toutes', visible: traite || aPermission('RH_CONGE_SAISIR_POUR_AUTRUI') },
+  ]
+  const visibles = onglets.filter((o) => o.visible)
+  const vue = visibles.find((o) => o.vue === params.get('vue'))?.vue ?? visibles[0].vue
+  const { donnees, erreur } = useDonnees<DemandeResume[]>(`/api/rh/conges?vue=${vue}`)
+
+  return (
+    <section>
+      <div className="titre-page">
+        <h1>Congés</h1>
+        <button onClick={() => setCreation(true)}>Nouvelle demande</button>
+      </div>
+      {visibles.length > 1 && (
+        <div className="barre-actions" role="tablist">
+          {visibles.map((o) => (
+            <button
+              key={o.vue}
+              role="tab"
+              aria-selected={o.vue === vue}
+              className={o.vue === vue ? '' : 'secondaire'}
+              onClick={() => setParams({ vue: o.vue })}
+            >
+              {o.libelle}
+            </button>
+          ))}
+        </div>
+      )}
+      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {donnees && donnees.length === 0 && <p className="discret">Aucune demande.</p>}
+      {donnees && donnees.length > 0 && (
+        <table className="tableau">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Type</th>
+              <th>Période</th>
+              <th>Jours</th>
+              <th>État</th>
+            </tr>
+          </thead>
+          <tbody>
+            {donnees.map((d) => (
+              <tr key={d.id}>
+                <td>
+                  <Link to={`/rh/conges/${d.id}`}>{d.agent}</Link>
+                  <div className="discret">{d.direction}</div>
+                </td>
+                <td>{d.type}</td>
+                <td>
+                  du {dateFr(d.dateDebut)} au {dateFr(d.dateFin)}
+                </td>
+                <td>{d.joursOuvrables}</td>
+                <td>
+                  {LIBELLES_STATUT_CONGE[d.statut]}
+                  {d.etapeEnAttente && <div className="discret">{d.etapeEnAttente}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {creation && (
+        <NouvelleDemande
+          pourAutrui={aPermission('RH_CONGE_SAISIR_POUR_AUTRUI')}
+          onFermer={() => setCreation(false)}
+          onCree={(id) => navigate(`/rh/conges/${id}`)}
+        />
+      )}
+    </section>
+  )
+}
+
+function NouvelleDemande({
+  pourAutrui,
+  onFermer,
+  onCree,
+}: {
+  pourAutrui: boolean
+  onFermer: () => void
+  onCree: (id: number) => void
+}) {
+  const { donnees: types } = useDonnees<TypeConge[]>('/api/rh/conges/types')
+  const { donnees: sansCompte } = useDonnees<AgentCourt[]>(pourAutrui ? '/api/rh/conges/agents-sans-compte' : null)
+  const [agentId, setAgentId] = useState<number | null>(null)
+  const [typeId, setTypeId] = useState<number | null>(null)
+  const [dateDebut, setDateDebut] = useState('')
+  const [dateFin, setDateFin] = useState('')
+  const [motif, setMotif] = useState('')
+  const [fichier, setFichier] = useState<File | null>(null)
+  const [simulation, setSimulation] = useState<Simulation | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+
+  const actifs = types?.filter((t) => t.actif) ?? []
+  const type = actifs.find((t) => t.id === typeId) ?? actifs[0]
+  const corps = { agentId, typeId: type?.id, dateDebut, dateFin, motif: motif || null }
+
+  useEffect(() => {
+    if (!type || !dateDebut || !dateFin || dateFin < dateDebut) return
+    let annule = false
+    api
+      .post<Simulation>('/api/rh/conges/simulation', { agentId, typeId: type.id, dateDebut, dateFin })
+      .then((s) => {
+        if (!annule) {
+          setSimulation(s)
+          setErreur(null)
+        }
+      })
+      .catch((e) => {
+        if (!annule) {
+          setSimulation(null)
+          setErreur(messageErreur(e))
+        }
+      })
+    return () => {
+      annule = true
+    }
+  }, [agentId, type, dateDebut, dateFin])
+
+  const soumettre = async (e: FormEvent) => {
+    e.preventDefault()
+    setErreur(null)
+    if (agentId && !fichier) {
+      setErreur("Joignez le formulaire de demande signé par l'agent.")
+      return
+    }
+    setEnvoi(true)
+    try {
+      let pieceJointeId: number | null = null
+      if (fichier) {
+        const donnees = new FormData()
+        donnees.append('fichier', fichier)
+        const suffixe = agentId ? `?agentId=${agentId}` : ''
+        pieceJointeId = (await requete<PieceVue>('POST', `/api/rh/conges/justificatifs${suffixe}`, donnees)).id
+      }
+      const d = await api.post<DemandeDetail>('/api/rh/conges', { ...corps, pieceJointeId })
+      onCree(d.demande.id)
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+      setEnvoi(false)
+    }
+  }
+
+  const solde = simulation?.solde
+  const depasse = solde && simulation && simulation.joursOuvrables > solde.restant - solde.enAttente
+
+  return (
+    <Dialogue titre="Nouvelle demande de congé" onFermer={onFermer}>
+      <form onSubmit={soumettre}>
+        {pourAutrui && (
+          <label>
+            Pour
+            <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Moi-même</option>
+              {sansCompte?.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nomComplet} ({a.matricule}), sans compte
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {agentId && (
+          <p className="alerte alerte-info">
+            Saisie pour le compte d'un agent sans compte : joignez son formulaire de demande signé. La saisie est
+            tracée à votre nom et la demande suit le circuit habituel.
+          </p>
+        )}
+        <label>
+          Type de congé
+          <select value={type?.id ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
+            {actifs.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Du
+          <input type="date" required value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} />
+        </label>
+        <label>
+          Au (inclus)
+          <input type="date" required value={dateFin} min={dateDebut} onChange={(e) => setDateFin(e.target.value)} />
+        </label>
+        <label>
+          Motif ou précisions
+          <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+        </label>
+        <label>
+          {agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
+          <input
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+            onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
+          />
+        </label>
+        {type?.justificatifRequis && !agentId && (
+          <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
+        )}
+        {simulation && (
+          <dl className="fiche">
+            <dt>Jours ouvrables</dt>
+            <dd>{simulation.joursOuvrables}</dd>
+            <dt>Reprise du travail</dt>
+            <dd>{dateFr(simulation.dateReprise)}</dd>
+            <dt>Exercice</dt>
+            <dd>{simulation.libelleExercice}</dd>
+            {solde && (
+              <>
+                <dt>Solde restant</dt>
+                <dd>
+                  {solde.restant} jour{solde.restant > 1 ? 's' : ''}
+                  {solde.enAttente > 0 && ` (dont ${solde.enAttente} déjà demandés, en attente)`}
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+        {depasse && (
+          <p className="alerte alerte-info">
+            La demande dépasse le solde restant : la DRH devra accorder une dérogation motivée.
+          </p>
+        )}
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <div className="actions">
+          <button type="button" className="secondaire" onClick={onFermer}>
+            Annuler
+          </button>
+          <button type="submit" disabled={envoi}>
+            Soumettre la demande
+          </button>
+        </div>
+      </form>
+    </Dialogue>
+  )
+}

@@ -261,8 +261,11 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   composant `rh.service.BiensAffectes` ; RH les interroge tous sans dépendre d'eux.
 - **Congés** (RH-02, RG-18, D-41), `/api/rh/conges` : l'agent demande pour lui-même ; pour un employé
   sans compte, son chef de service (ou son directeur) ou la RH saisit « pour son compte »
-  (`agentId`, `RH_CONGE_SAISIR_POUR_AUTRUI`), formulaire papier signé joint au dossier (décision d'Orelus,
-  10 déc.). `POST /api/rh/conges/simulation` donne jours ouvrables, date de reprise, exercice et solde.
+  (`agentId`, `RH_CONGE_SAISIR_POUR_AUTRUI`), formulaire papier signé obligatoire (décision d'Orelus,
+  10 déc. ; sinon `FORMULAIRE_OBLIGATOIRE`). Le justificatif se dépose d'abord par
+  `POST /api/rh/conges/justificatifs` (multipart, `agentId` facultatif ; rangé dans le dossier de l'agent,
+  nature « Congé »), puis son `id` passe en `pieceJointeId`. Ceux qui voient la demande, circuit d'avis
+  compris, l'ouvrent par `GET /api/rh/conges/{id}/justificatif` (ouverture tracée). `POST /api/rh/conges/simulation` donne jours ouvrables, date de reprise, exercice et solde.
   Le circuit suit les étapes de `rh.etape_circuit_conge`, dans l'ordre : avis du supérieur immédiat
   (portée SERVICE), du directeur (DIRECTION, D-44), du DGA (rôle `DGA`), contrôle et approbation de la
   DRH (`RH_CONGE_CONTROLER`), décision de la DG (`RH_CONGE_DECIDER`, seule écriture de la DG, D-41).
@@ -288,3 +291,8 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   JJ/MM/AAAA) en tout ou rien ; une arrivée après `ARCA_RH_HEURE_LIMITE_ARRIVEE` (défaut 08:15) est un
   retard. `GET .../recapitulatif?mois=AAAA-MM` : jours par statut, jours de congé, jours ouvrables et jours
   non renseignés, par agent. `GET /api/rh/agents/{id}/presences?du=&au=` : l'agent voit les siennes.
+- **Écrans** (`frontend/src/rh`), menu « Ressources humaines » : « Mon dossier » et « Congés » pour tous
+  les agents ; « Personnel » (`RH_DOSSIER_LIRE`, gestion avec `RH_DOSSIER_GERER`), « Présences »
+  (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.
+  `GET /api/rh/entites` fournit l'organigramme aux listes de choix du module, et
+  `GET /api/rh/conges/agents-sans-compte` les agents pour qui l'on peut saisir.

@@ -57,7 +57,16 @@ public class PieceService {
     @Transactional
     public PieceJointe ajouter(Long agentId, CategoriePiece categorie, String libelle, String nomFichier,
                                String typeMime, InputStream contenu) {
-        Agent a = dossiers.gerable(agentId);
+        return enregistrer(dossiers.gerable(agentId), categorie, libelle, nomFichier, typeMime, contenu);
+    }
+
+    /**
+     * Range une pièce dans le dossier d'un agent dont l'accès a déjà été vérifié par l'appelant
+     * (justificatif d'une demande de congé, par exemple).
+     */
+    @Transactional
+    public PieceJointe enregistrer(Agent a, CategoriePiece categorie, String libelle, String nomFichier,
+                                   String typeMime, InputStream contenu) {
         if (categorie == null || Textes.nettoyer(libelle) == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "La nature et l'intitulé de la pièce sont obligatoires.");
         }
@@ -93,7 +102,12 @@ public class PieceService {
 
     @Transactional
     public Fichier ouvrir(Long agentId, Long pieceId) {
-        Agent a = dossiers.visible(agentId);
+        return ouvrir(dossiers.visible(agentId), pieceId);
+    }
+
+    /** Ouvre une pièce d'un agent dont l'accès a déjà été vérifié par l'appelant ; tracé comme le dossier. */
+    @Transactional
+    public Fichier ouvrir(Agent a, Long pieceId) {
         PieceJointe p = piece(a, pieceId);
         if (!DossierService.estLuiMeme(a, DossierService.connecte())) {
             audit.tracerConsultation(Module.RH, "piece_jointe", p.getId(),
