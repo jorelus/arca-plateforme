@@ -60,10 +60,20 @@ class ComptesDemonstrationTest extends TestSocleBase {
         assertThat(directions.findByCode("DEMO-DA").orElseThrow().getResponsableId())
                 .isEqualTo(utilisateurs.trouverParIdentifiant("demo.directeur").orElseThrow().getId());
 
-        // Un nouveau démarrage ne recrée rien et ne touche pas aux comptes existants.
+        // Le module servi figure dans le nom affiché et dans la fonction.
+        assertThat(magasinier.getNomComplet()).isEqualTo("Gestionnaire de stock (démo Stock)");
+        assertThat(magasinier.getFonction()).startsWith("Compte de démonstration – Stock : ");
+
+        // Un compte créé avant cette mise à jour reçoit son module dans le nom...
+        magasinier.setNom("Démo");
+        utilisateurs.save(magasinier);
+        // ... et un nouveau démarrage ne recrée rien, ni ne touche au mot de passe.
         int avant = comptes.size();
         transaction.executeWithoutResult(s -> chargeur("demo", "Autre-mot-de-passe-1").run(null));
         assertThat(comptesDemo()).hasSize(avant);
+        Utilisateur relu = utilisateurs.trouverParIdentifiant("demo.magasinier").orElseThrow();
+        assertThat(relu.getNom()).isEqualTo("(démo Stock)");
+        assertThat(encodeur.matches(MOT_DE_PASSE, relu.getMotDePasseHash())).isTrue();
     }
 
     private static MockEnvironment envAvec(String... profils) {
