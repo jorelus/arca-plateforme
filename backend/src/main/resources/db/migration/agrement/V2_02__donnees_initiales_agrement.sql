@@ -3,9 +3,9 @@
 
 INSERT INTO agrement.type_compagnie (code, libelle) VALUES
     ('ASSUREUR',      'Compagnie d''assurance'),
-    ('REASSUREUR',    'Compagnie de réassurance'),
     ('COURTIER',      'Courtier d''assurance'),
     ('AGENT_GENERAL', 'Agent général d''assurance');
+-- Pas de réassureur en Haïti (Orelus, 10 déc. 2026) : le type s'ajoute dans l'interface au besoin.
 
 -- Modèles de certificat conçus pour l'ARCA (un par type). Un passage entre crochets
 -- [ … ] n'est imprimé que si tous ses champs sont renseignés.
@@ -18,15 +18,6 @@ JOIN (VALUES
    || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, siège social : {adresse}]'
    || '[, représentée par {representant}], est agréée en qualité de compagnie d''assurance et autorisée '
    || 'à pratiquer des opérations d''assurance sur le territoire de la République d''Haïti, '
-   || 'en vertu de la décision n° {reference_decision} du {date_decision}.'
-   || E'\n\n'
-   || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '
-   || 'tant que l''agrément n''a été ni suspendu ni retiré.'),
-  ('REASSUREUR', 'CERTIFICAT D''AGRÉMENT',
-   'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que la société '
-   || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, siège social : {adresse}]'
-   || '[, représentée par {representant}], est agréée en qualité de compagnie de réassurance et autorisée '
-   || 'à pratiquer des opérations de réassurance sur le territoire de la République d''Haïti, '
    || 'en vertu de la décision n° {reference_decision} du {date_decision}.'
    || E'\n\n'
    || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '

@@ -2,7 +2,7 @@
 -- Principes : la plateforme n'instruit pas les dossiers, elle enregistre une décision déjà prise
 -- (section 4.4). Rien ne se supprime : une fiche saisie par erreur est annulée, jamais effacée.
 
--- CER-05 : assureur, réassureur, courtier, agent général ; modifiables sans toucher au code.
+-- CER-05 : assureur, courtier, agent général ; modifiables sans toucher au code.
 CREATE TABLE agrement.type_compagnie (
     id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code         varchar(30)  NOT NULL UNIQUE,
