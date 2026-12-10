@@ -39,6 +39,9 @@ Variables d'environnement lues par le backend :
 | `ARCA_SYSADEC_URL` | Adresse de l'API REST de SYSADEC (réplique locale) ; vide = bouchon de démonstration | vide |
 | `ARCA_SYSADEC_UTILISATEUR` / `ARCA_SYSADEC_MOT_DE_PASSE` | Courriel et mot de passe du compte de service SYSADEC (connexion `POST /auth/login`, jeton JWT). Rôle `VERIFICATEUR_UCSA` ou `ADMINISTRATEUR` requis par SYSADEC ; le compte ne doit pas être soumis au code par courriel | vide |
 | `ARCA_SYSADEC_PLANIFICATION` | Heure de l'import de la nuit (cron Spring, heure d'Haïti) ; `-` le désactive | `0 30 2 * * *` |
+| `ARCA_SITE_URL` | Adresse du site web qui reçoit la liste des noms chaque nuit (CER-10) ; vide : liste préparée, pas envoyée | vide |
+| `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
+| `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
 | `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
@@ -339,6 +342,11 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
   une (`POST /api/agrement/compagnies/{id}/controle`) ; pas de certificat avant ce contrôle. Chaque lot
   (`agrement.import_sysadec`) garde ses compteurs, et son message en cas d'échec, pour la supervision ; les agents des
   directions qui gèrent déjà des compagnies sont notifiés des nouveaux écarts.
+- **Site web** (CER-10, D-28), `/api/agrement/site-web` (`AGREMENT_COMPAGNIE_GERER`) : chaque nuit à 3 h,
+  la liste des noms bloqués (raison sociale, sigle, nom normalisé, type, statut ; rien d'autre) part vers le site
+  par `PUT` signé (HMAC-SHA256). Envoi immédiat (`POST /publications`), historique (`GET /publications`, table
+  `agrement.publication_site`, audit `EXPORT`), aperçu du fichier (`GET /liste`). Format et règles de recherche
+  à reproduire sur le site : [site-web-noms.md](site-web-noms.md).
 - **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
   (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
   et administrateur consultent ; l'auditeur exporte aussi le registre.

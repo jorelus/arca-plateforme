@@ -130,4 +130,22 @@ describe('Module Certificats d\'agrément', () => {
     const options = within(screen.getByLabelText('Décision')).getAllByRole('option').map((o) => o.textContent)
     expect(options).toEqual(['Suspension', "Retrait de l'agrément"])
   })
+
+  it("envoie la liste des noms au site web et signale l'adresse non réglée", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(AGENT) }),
+      'GET /api/agrement/site-web/publications': () => ({
+        corps: { destination: 'Aucune (adresse du site non réglée)', configuree: false, nombreActuel: 12, publications: [] },
+      }),
+      'POST /api/agrement/site-web/publications': () => ({
+        corps: { id: 1, debut: '2026-12-10T08:00:00Z', fin: '2026-12-10T08:00:01Z', statut: 'NON_CONFIGUREE',
+          destination: 'Aucune', nombre: 12, empreinteSha256: 'a'.repeat(64), message: null, lancePar: 7 },
+      }),
+    })
+    afficher('/agrement/site-web')
+    expect(await screen.findByText(/adresse du site n'est pas encore réglée/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer maintenant' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('12 nom(s)')
+    expect(appels.some((a) => a.cle === 'POST /api/agrement/site-web/publications')).toBe(true)
+  })
 })

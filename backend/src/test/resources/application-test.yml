@@ -14,6 +14,8 @@ arca:
   agrement:
     sysadec:
       planification: "-"
+    site:
+      planification: "-"
   fichiers:
     repertoire: ${java.io.tmpdir}/arca-test-fichiers
 server:
