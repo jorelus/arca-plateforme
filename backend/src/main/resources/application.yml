@@ -65,6 +65,9 @@ arca:
   admin-initial:
     identifiant: ${ARCA_ADMIN_IDENTIFIANT:admin}
     mot-de-passe: ${ARCA_ADMIN_MOT_DE_PASSE_INITIAL:}
+  demo:
+    # Profil demo seulement : mot de passe provisoire commun des comptes demo.* (un par rôle).
+    mot-de-passe: ${ARCA_DEMO_MOT_DE_PASSE:}
   stock:
     # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
     plusieurs-magasins: false
