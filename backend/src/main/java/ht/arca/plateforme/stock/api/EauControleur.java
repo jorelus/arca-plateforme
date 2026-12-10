@@ -51,6 +51,7 @@ public class EauControleur {
     @PreAuthorize(GERER)
     public List<BeneficiaireVue> beneficiaires() {
         return directions.findAll().stream().filter(Direction::isActif)
+                .filter(d -> d.getType().accueilleDesComptes())  // pas le Conseil d'administration (D-55)
                 .sorted(java.util.Comparator.comparing(Direction::getLibelle))
                 .map(d -> new BeneficiaireVue(d.getId(), d.getLibelle(), d.getType())).toList();
     }

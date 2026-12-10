@@ -64,6 +64,18 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Patrimoine : import des inventaires Excel (INF-10, D-23) et étiquettes QR (INF-09, D-24) -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.4</version>
+        </dependency>
+
         <!-- Documentation de l'API (OpenAPI) -->
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -108,8 +120,9 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
             <plugin>
-                <!-- Les tests comptent les jours en heure d'Haïti, comme l'application
-                     (arca.fuseau-affichage) : sinon ils échouent entre 0 h et 5 h UTC. -->
+                <!-- Les tests comptent les jours à l'heure d'Haïti, comme l'application (arca.fuseau-affichage).
+                     Sans cela, entre 19 h et minuit à Port-au-Prince, la machine (en UTC) est déjà au lendemain
+                     et les rôles attribués « aujourd'hui » ne sont pas encore valides. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>

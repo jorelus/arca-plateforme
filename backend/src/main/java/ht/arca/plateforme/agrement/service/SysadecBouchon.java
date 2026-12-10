@@ -16,15 +16,15 @@ public class SysadecBouchon implements SourceCompagnies {
     @Override
     public List<CompagnieSysadec> lire() {
         return List.of(
-                new CompagnieSysadec("DEMO-001", "Compagnie Exemple d'Assurances S.A.", "CEA", "ASSUREUR",
+                new CompagnieSysadec("C-DEMO-1", "Compagnie Exemple d'Assurances S.A.", "CEA", "ASSUREUR",
                         "000-000-001", "Port-au-Prince", null, null, true),
-                new CompagnieSysadec("DEMO-002", "Assurances du Nord Exemple S.A.", "ANE", "ASSUREUR",
+                new CompagnieSysadec("C-DEMO-2", "Assurances du Nord Exemple S.A.", "ANE", "ASSUREUR",
                         "000-000-002", "Port-au-Prince", null, null, true),
-                new CompagnieSysadec("DEMO-003", "Cabinet de Courtage Exemple", null, "COURTIER",
+                new CompagnieSysadec("I-DEMO-3", "Cabinet de Courtage Exemple", null, "COURTIER",
                         "000-000-003", "Pétion-Ville", null, null, true),
-                new CompagnieSysadec("DEMO-004", "Agence Générale Exemple", null, "AGENT_GENERAL",
+                new CompagnieSysadec("I-DEMO-4", "Agence Générale Exemple", null, "AGENT_GENERAL",
                         "000-000-004", "Cap-Haïtien", null, null, true),
-                new CompagnieSysadec("DEMO-005", "Ancienne Compagnie Exemple", null, "ASSUREUR",
+                new CompagnieSysadec("C-DEMO-5", "Ancienne Compagnie Exemple", null, "ASSUREUR",
                         "000-000-005", "Port-au-Prince", null, null, false));
     }
 }

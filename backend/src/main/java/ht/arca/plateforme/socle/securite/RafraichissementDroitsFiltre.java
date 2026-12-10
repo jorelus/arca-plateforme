@@ -50,7 +50,10 @@ public class RafraichissementDroitsFiltre extends OncePerRequestFilter {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u && aRafraichir(u)) {
             Optional<Utilisateur> compte = utilisateurs.findById(u.id());
-            if (compte.isEmpty() || compte.get().getStatut() != StatutUtilisateur.ACTIF) {
+            // En aperçu, le compte de l'administrateur qui regarde doit lui aussi rester actif.
+            boolean administrateurActif = !u.enApercu() || utilisateurs.findById(u.apercu().administrateurId())
+                    .filter(a -> a.getStatut() == StatutUtilisateur.ACTIF).isPresent();
+            if (compte.isEmpty() || compte.get().getStatut() != StatutUtilisateur.ACTIF || !administrateurActif) {
                 SecurityContextHolder.clearContext();
                 HttpSession session = requete.getSession(false);
                 if (session != null) {
@@ -58,7 +61,7 @@ public class RafraichissementDroitsFiltre extends OncePerRequestFilter {
                 }
             } else {
                 SecurityContext contexte = SecurityContextHolder.createEmptyContext();
-                contexte.setAuthentication(Authentifications.pour(droits.charger(compte.get())));
+                contexte.setAuthentication(Authentifications.pour(droits.charger(compte.get()).avecApercu(u.apercu())));
                 SecurityContextHolder.setContext(contexte);
                 depotContexte.saveContext(contexte, requete, reponse);
             }
