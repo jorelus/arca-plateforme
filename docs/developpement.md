@@ -280,3 +280,11 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   chaque année : `/api/rh/conges/jours-feries`, `RH_CONGE_PARAMETRER`). Les types de congé et les étapes
   d'avis se modifient aussi (`/api/rh/conges/types`, `/api/rh/conges/circuit`) ; le contrôle DRH et la
   décision DG ne se désactivent pas.
+- **Présences** (RH-03, D-36), `/api/rh/presences` : feuille du jour (`?date=`, `directionId` facultatif)
+  avec, pour chaque agent en activité, sa présence saisie ou le congé accordé qui couvre le jour.
+  La RH saisit (`PUT`, `RH_PRESENCE_SAISIR`) ; chefs de service et directeurs consultent leur périmètre
+  (`RH_PRESENCE_CONSULTER`). Pas de saisie pour un jour à venir ; une absence justifiée a un motif.
+  Import de pointeuse (`POST .../import`, CSV `matricule;date;arrivée;départ`, date AAAA-MM-JJ ou
+  JJ/MM/AAAA) en tout ou rien ; une arrivée après `ARCA_RH_HEURE_LIMITE_ARRIVEE` (défaut 08:15) est un
+  retard. `GET .../recapitulatif?mois=AAAA-MM` : jours par statut, jours de congé, jours ouvrables et jours
+  non renseignés, par agent. `GET /api/rh/agents/{id}/presences?du=&au=` : l'agent voit les siennes.

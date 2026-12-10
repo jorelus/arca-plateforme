@@ -32,4 +32,15 @@ public interface AgentDepot extends JpaRepository<Agent, Long> {
             """)
     Page<Agent> rechercher(boolean toutes, Collection<Long> directions, Collection<StatutAgent> statuts,
                            Long directionId, String texte, Pageable page);
+
+    /** Agents en activité (ou en départ) d'un ensemble d'entités ; {@code toutes} lève le filtre. */
+    @Query("""
+            select a from Agent a
+            where a.statut <> ht.arca.plateforme.rh.domaine.StatutAgent.SORTI
+              and (?1 = true or a.directionId in ?2)
+            order by lower(a.nom), lower(a.prenom), a.id
+            """)
+    java.util.List<Agent> enActivite(boolean toutes, Collection<Long> directions);
+
+    Optional<Agent> findByMatriculeIgnoreCase(String matricule);
 }

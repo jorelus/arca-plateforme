@@ -9,6 +9,8 @@ public final class PermissionsRh {
     public static final String CONGE_CONTROLER = "RH_CONGE_CONTROLER";
     public static final String CONGE_DECIDER = "RH_CONGE_DECIDER";
     public static final String CONGE_PARAMETRER = "RH_CONGE_PARAMETRER";
+    public static final String PRESENCE_SAISIR = "RH_PRESENCE_SAISIR";
+    public static final String PRESENCE_CONSULTER = "RH_PRESENCE_CONSULTER";
 
     private PermissionsRh() {
     }
