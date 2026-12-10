@@ -80,6 +80,14 @@ arca:
   stock:
     # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
     plusieurs-magasins: false
+  agrement:
+    sysadec:
+      # API REST de SYSADEC sur sa réplique locale (section 8.4). Vide : bouchon de démonstration.
+      url: ${ARCA_SYSADEC_URL:}
+      utilisateur: ${ARCA_SYSADEC_UTILISATEUR:}
+      mot-de-passe: ${ARCA_SYSADEC_MOT_DE_PASSE:}
+      # Import de la nuit (heure d'Haïti). « - » le désactive.
+      planification: ${ARCA_SYSADEC_PLANIFICATION:0 30 2 * * *}
   rh:
     # Début de l'exercice des congés (MM-JJ) : 10-01 pour l'exercice fiscal, 01-01 pour l'année civile.
     debut-exercice: ${ARCA_RH_DEBUT_EXERCICE:10-01}

@@ -203,6 +203,20 @@ public class CompagnieService {
         return c;
     }
 
+    /** Fiche reprise de SYSADEC contrôlée par l'agent (doublons vérifiés, fiche complétée). */
+    @Transactional
+    public Compagnie marquerControlee(Long id, Integer version) {
+        Compagnie c = geree(id);
+        ParametrageService.verifierVersion(Compagnie.class, c.getVersion(), version);
+        if (!c.isFicheControlee()) {
+            c.setFicheControlee(true);
+            audit.enregistrer(EvenementAudit.de(Module.AGREMENT, ActionAudit.MODIFICATION,
+                            "Fiche « " + c.getRaisonSociale() + " » contrôlée après reprise")
+                    .entite("compagnie", c.getId()).apres(Map.of("fiche_controlee", true)).construire());
+        }
+        return c;
+    }
+
     /**
      * Annule une fiche saisie par erreur (motif obligatoire) : elle reste au registre, mais son
      * nom redevient disponible. Impossible si un certificat a été délivré (voir les observateurs).

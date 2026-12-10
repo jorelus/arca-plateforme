@@ -87,6 +87,12 @@ public class CompagnieControleur {
         return fiche(service.geree(id));
     }
 
+    @PostMapping("/{id}/controle")
+    @PreAuthorize(GERER)
+    public FicheVue controler(@PathVariable Long id, @RequestBody(required = false) SaisieVersion s) {
+        return fiche(service.marquerControlee(id, s == null ? null : s.version()));
+    }
+
     @PostMapping("/{id}/annulation")
     @PreAuthorize(GERER)
     public FicheVue annuler(@PathVariable Long id, @Valid @RequestBody SaisieMotif s) {
@@ -100,6 +106,9 @@ public class CompagnieControleur {
             actions.add("MODIFIER");
             actions.add("DECISION");
             actions.add("ANNULER_FICHE");
+            if (!c.isFicheControlee()) {
+                actions.add("CONTROLER");
+            }
         }
         FicheVue v = new FicheVue(CompagnieVue.de(c),
                 service.decisions(c.getId()).stream().map(DecisionVue::de).toList(),
@@ -143,6 +152,9 @@ public class CompagnieControleur {
 
     public record SaisieCreation(@NotNull @Valid SaisieCompagnie compagnie,
                                  @NotNull(message = "La décision d'approbation est obligatoire.") @Valid SaisieDecision approbation) {
+    }
+
+    public record SaisieVersion(Integer version) {
     }
 
     public record SaisieMotif(@NotBlank(message = "Le motif est obligatoire.") @Size(max = 500, message = "500 caractères au plus.") String motif,
