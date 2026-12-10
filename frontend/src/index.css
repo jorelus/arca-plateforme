@@ -114,6 +114,7 @@ legend { font-weight: 600; padding: 0 4px; }
 .arbre li:last-child { border-bottom: none; }
 .actions-ligne { margin-left: auto; display: flex; gap: 4px; }
 .pastille { font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: #eef1f4; color: #44505c; white-space: nowrap; }
+.pastille-conseil_administration { background: #1f2a44; color: #fff; }
 .pastille-direction_generale { background: var(--arca-bleu); color: #fff; }
 .pastille-direction { background: #d6e4f2; color: var(--arca-bleu); }
 .pastille-service { background: #e3f1e6; color: #24613a; }
