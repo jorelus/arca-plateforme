@@ -67,7 +67,7 @@ arca:
     intervalle-droits: 5m
     # « Se souvenir de cet appareil » : désactivé ici (production). Le profil demo l'active.
     appareil-confiance: 0s
-    emetteur-totp: ARCA Plateforme
+    emetteur-totp: SIGA ARCA
     # Clé AES-256 en Base64 (32 octets) qui chiffre les secrets de double authentification.
     # Obligatoire ; générer avec : openssl rand -base64 32
     cle-chiffrement: ${ARCA_CLE_CHIFFREMENT:}
