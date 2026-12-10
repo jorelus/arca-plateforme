@@ -4,6 +4,7 @@ import { api } from '../api/client.ts'
 import type { EtatSession } from '../auth/types.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import ChoixDirection from '../composants/ChoixDirection.tsx'
+import ChoixPhoto from '../composants/ChoixPhoto.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import FormulaireCompte from './FormulaireCompte.tsx'
@@ -21,6 +22,7 @@ import {
 interface Detail {
   utilisateur: UtilisateurVue
   roles: AttributionVue[]
+  photoVersion: number | null
 }
 
 /** Fiche d'un compte : informations, actions de l'administrateur et rôles (SOC-05, SOC-07). */
@@ -85,6 +87,15 @@ export default function PageCompte() {
       {message && <p className="alerte alerte-info">{message}</p>}
       {erreurAction && <p className="alerte alerte-erreur" role="alert">{erreurAction}</p>}
 
+      <ChoixPhoto
+        id={u.id}
+        prenom={u.prenom}
+        nom={u.nom}
+        version={donnees.photoVersion}
+        url={`/api/utilisateurs/${u.id}/photo`}
+        modifiable={gerer && u.statut !== 'DESACTIVE'}
+        onModifiee={recharger}
+      />
       <dl className="fiche">
         <dt>Identifiant</dt>
         <dd>

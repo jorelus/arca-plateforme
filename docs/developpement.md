@@ -141,6 +141,14 @@ direction de rattachement des agents.
   Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
   l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
   directions régionales ; le cloisonnement reste celui de l'arbre.
+- Organigramme de l'ARCA (D-56) : `GET /api/organigramme`, ouvert à tout agent connecté (aucune
+  permission) : entités actives et, pour chacune, nom, fonction et version de la photo du responsable.
+  La liste d'administration (`/api/directions`) reste réservée.
+- Photos (D-56) : table `utilisateur_photo` (JPEG, PNG ou WebP, 1 Mo au plus, type vérifié sur les
+  premiers octets). `GET /api/utilisateurs/{id}/photo` pour tout agent connecté ; l'agent pose ou
+  retire la sienne (`POST`/`DELETE /api/profil/photo`), l'administrateur celle d'un agent de son
+  périmètre (`/api/utilisateurs/{id}/photo`, `SOCLE_UTILISATEUR_GERER`). L'interface recadre et
+  réduit l'image (400 px, JPEG) avant l'envoi ; l'adresse porte `?v=<photoVersion>`.
 - Circuits de validation : quand une règle vise « le directeur », prendre le responsable de
   `OrganigrammeService.entiteDeRangDirection(directionId)`, qui renvoie la direction ou l'unité
   dont relève un service ou une section (le coordonnateur pour une unité).
