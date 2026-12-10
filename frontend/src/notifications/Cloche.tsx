@@ -54,7 +54,8 @@ export default function Cloche() {
   return (
     <div className="cloche">
       <button
-        className="lien-entete"
+        className="bouton-icone"
+        title="Notifications"
         aria-label={`Notifications${nonLues ? ` (${nonLues} non lues)` : ''}`}
         aria-expanded={ouvert}
         onClick={() => {
@@ -62,7 +63,12 @@ export default function Cloche() {
           setOuvert(!ouvert)
         }}
       >
-        Notifications{nonLues > 0 && <span className="compteur">{nonLues}</span>}
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
+          <path d="M10 20a2 2 0 0 0 4 0" />
+        </svg>
+        {nonLues > 0 && <span className="compteur" aria-hidden="true">{nonLues > 99 ? '99+' : nonLues}</span>}
       </button>
       {ouvert && (
         <div className="panneau-notifications" role="region" aria-label="Notifications">
