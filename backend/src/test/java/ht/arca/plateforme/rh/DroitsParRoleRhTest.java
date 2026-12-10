@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class DroitsParRoleRhTest extends TestRhBase {
 
     static final List<String> ROLES = List.of("ADMIN_PLATEFORME", "DIRECTION_GENERALE", "AUDITEUR_INTERNE",
-            "CHEF_SERVICE", "DIRECTEUR", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH");
+            "CHEF_SERVICE", "DIRECTEUR", "DGA", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH");
 
     static final String TOUS = String.join(" ", ROLES);
 
@@ -40,20 +40,63 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("relier un compte à un dossier", "GESTIONNAIRE_RH"),
             ligne("déposer une pièce", "GESTIONNAIRE_RH"),
             ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH"),
-            ligne("ouvrir un départ", "GESTIONNAIRE_RH"));
+            ligne("ouvrir un départ", "GESTIONNAIRE_RH"),
+            // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
+            ligne("demander un congé pour soi", TOUS),
+            ligne("saisir un congé pour un agent sans compte", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
+            ligne("donner l'avis du supérieur immédiat", "CHEF_SERVICE"),
+            ligne("donner l'avis du directeur", "DIRECTEUR"),
+            ligne("donner l'avis du DGA", "DGA"),
+            ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH"),
+            ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
+            ligne("ajuster le droit à congé d'un agent", "GESTIONNAIRE_RH"),
+            ligne("ajouter un jour férié", "GESTIONNAIRE_RH"));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
     }
 
-    Utilisateur gestionnaire;
+    Utilisateur gestionnaire, chefFixe, directeurFixe, dgaFixe, employe;
     long dossier;
+    long annuel;
 
     @BeforeEach
     void preparer() throws Exception {
         organigramme();
         gestionnaire = avecRole("rh", "GESTIONNAIRE_RH", null);
         dossier = creerDossier(gestionnaire, comptabilite);
+        annuel = jdbc.sql("SELECT id FROM rh.type_conge WHERE code = 'ANNUEL'").query(Long.class).single();
+    }
+
+    private int semaine = 0;
+
+    /** Demande de l'employé, avancée jusqu'à l'étape voulue par les titulaires fixes. */
+    private long demandeA(String etape) throws Exception {
+        // Titulaires fixes de chaque étape et employé demandeur, créés seulement pour les cas de congé.
+        chefFixe = avecRole("chef", "CHEF_SERVICE", comptabilite);
+        directeurFixe = avecRole("dir", "DIRECTEUR", da);
+        dgaFixe = avecRole("dga", "DGA", null);
+        employe = agent("employe", comptabilite);
+        remplacer(gestionnaire, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", employe.getId()));
+        LocalDate lundi = LocalDate.of(2027, 1, 4).plusWeeks(semaine++);
+        String r = envoyer(employe, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", lundi.toString(),
+                "dateFin", lundi.plusDays(1).toString())).andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.demande.id")).longValue();
+        List<Utilisateur> avant = switch (etape) {
+            case "AVIS_SUPERIEUR" -> List.of();
+            case "AVIS_DIRECTEUR" -> List.of(chefFixe);
+            case "AVIS_DGA" -> List.of(chefFixe, directeurFixe);
+            case "CONTROLE_DRH" -> List.of(chefFixe, directeurFixe, dgaFixe);
+            default -> List.of(chefFixe, directeurFixe, dgaFixe, gestionnaire);
+        };
+        for (Utilisateur u : avant) {
+            envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
+        }
+        return id;
+    }
+
+    private ResultActions avis(Utilisateur u, long id) throws Exception {
+        return envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
     }
 
     @ParameterizedTest(name = "{1} · {0} · autorisé : {2}")
@@ -95,6 +138,23 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
             case "ouvrir un départ" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/depart",
                     Map.of("date", "2027-01-31", "motif", "DEMISSION"));
+            case "demander un congé pour soi" -> {
+                long sien = creerDossier(gestionnaire, comptabilite);
+                remplacer(gestionnaire, "/api/rh/agents/" + sien + "/compte", Map.of("utilisateurId", u.getId()));
+                yield envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+            }
+            case "saisir un congé pour un agent sans compte" -> envoyer(u, "/api/rh/conges", Map.of("agentId",
+                    creerDossier(gestionnaire, comptabilite), "typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+            case "donner l'avis du supérieur immédiat" -> avis(u, demandeA("AVIS_SUPERIEUR"));
+            case "donner l'avis du directeur" -> avis(u, demandeA("AVIS_DIRECTEUR"));
+            case "donner l'avis du DGA" -> avis(u, demandeA("AVIS_DGA"));
+            case "contrôler et approuver un congé (DRH)" -> avis(u, demandeA("CONTROLE_DRH"));
+            case "décider d'un congé (DG)" -> avis(u, demandeA("DECISION_DG"));
+            case "ajuster le droit à congé d'un agent" -> remplacer(u, "/api/rh/agents/" + dossier + "/soldes",
+                    Map.of("typeId", annuel, "exercice", 2026, "joursAcquis", 18, "joursReport", 0));
+            case "ajouter un jour férié" -> envoyer(u, "/api/rh/conges/jours-feries", Map.of(
+                    "date", LocalDate.of(2100, 1, 1).plusDays(System.nanoTime() % 300000).toString(),
+                    "libelle", "Jour chômé exceptionnel"));
             default -> throw new IllegalArgumentException("Action sans requête : " + action);
         };
     }

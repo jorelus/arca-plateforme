@@ -76,7 +76,8 @@ public class ComptesDemonstration implements ApplicationRunner {
             new CompteDemo("demo.agent-certificats", "Agent Certificats", "DEMO-AGR", "AGENT_CERTIFICATS", "DEMO-AGR"),
             new CompteDemo("demo.resp-agrement", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
             // Ressources humaines : la DRH tient les dossiers de toute l'ARCA.
-            new CompteDemo("demo.rh", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null));
+            new CompteDemo("demo.rh", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null),
+            new CompteDemo("demo.dga", "Directeur général adjoint", "DG", "DGA", null));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
