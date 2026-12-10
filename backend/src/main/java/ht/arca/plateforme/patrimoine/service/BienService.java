@@ -232,6 +232,12 @@ public class BienService {
         return b;
     }
 
+    /** Bien sans contrôle d'accès, pour un autre service qui a déjà vérifié les droits. */
+    @Transactional(readOnly = true)
+    public Bien trouver(Long id) {
+        return biens.findById(id).orElseThrow(BienService::introuvable);
+    }
+
     public boolean peutGerer(Bien b) {
         return cloisonnement.perimetre(PermissionsPatrimoine.gerer(b.getCategorie().getDomaine())).couvre(b.getDirectionId());
     }

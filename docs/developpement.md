@@ -396,5 +396,12 @@ informatique » élargi à tous les biens durables (D-20).
 - **Maintenances** (INF-06) : `POST /api/patrimoine/biens/{id}/maintenances` (préventive ou corrective,
   prestataire facultatif, coût, demande liée). Une maintenance en cours met le bien `EN_REPARATION` ;
   `POST /api/patrimoine/maintenances/{id}/fin` le remet `EN_SERVICE` quand plus rien n'est en cours.
-- À venir : pièces de rechange prises au Stock (INF-06), import Excel (INF-10, D-23), étiquettes QR
-  (INF-09, D-24).
+- **Pièces de rechange** (INF-06, décision d'Orelus du 10 déc.) : le gestionnaire du bien les demande
+  depuis une maintenance en cours (`POST /api/patrimoine/maintenances/{id}/pieces`, article du catalogue
+  du Stock choisi par `GET /api/patrimoine/articles?q=`). Le gestionnaire de stock du magasin principal
+  est prévenu, voit `GET /api/patrimoine/pieces-a-servir` (`STOCK_GERER`) et sert
+  (`POST /api/patrimoine/pieces/{id}/service`, tout ou partie) ou refuse avec un motif
+  (`.../refus`), sans validation du chef ni du directeur. Le service passe par `MouvementsStock` : sortie
+  inscrite (motif « Maintenance n° … du bien … »), jamais de stock négatif (RG-14), seuil d'alerte
+  surveillé. Le demandeur est prévenu.
+- À venir : import Excel (INF-10, D-23), étiquettes QR (INF-09, D-24).
