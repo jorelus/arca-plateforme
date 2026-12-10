@@ -17,3 +17,6 @@ Thumbs.db
 # Secrets locaux
 .env
 *.local
+
+# Pièces jointes stockées en local (développement)
+backend/donnees/

@@ -40,6 +40,8 @@ export default function PageCompte() {
   if (!donnees) return <p>Chargement…</p>
   const u = donnees.utilisateur
   const soiMeme = etat.utilisateur?.id === u.id
+  // Personne ne modifie ses propres rôles : un autre administrateur doit le faire.
+  const modifierRoles = attribuer && !soiMeme
 
   const agir = async (action: () => Promise<unknown>, succes: string) => {
     setMessage(null)
@@ -163,8 +165,11 @@ export default function PageCompte() {
 
       <div className="titre-page">
         <h2>Rôles</h2>
-        {attribuer && u.statut !== 'DESACTIVE' && <button onClick={() => setAjoutRole(true)}>Attribuer un rôle</button>}
+        {modifierRoles && u.statut !== 'DESACTIVE' && <button onClick={() => setAjoutRole(true)}>Attribuer un rôle</button>}
       </div>
+      {attribuer && soiMeme && (
+        <p className="discret">Vos propres rôles ne peuvent être modifiés que par un autre administrateur.</p>
+      )}
       <table className="tableau">
         <thead>
           <tr>
@@ -172,7 +177,7 @@ export default function PageCompte() {
             <th>Portée</th>
             <th>Période</th>
             <th>Motif</th>
-            {attribuer && <th />}
+            {modifierRoles && <th />}
           </tr>
         </thead>
         <tbody>
@@ -194,7 +199,7 @@ export default function PageCompte() {
                   {echue && !a.retiree && <span className="discret"> · terminé</span>}
                 </td>
                 <td>{a.motif}</td>
-                {attribuer && (
+                {modifierRoles && (
                   <td>
                     {!inactive && (
                       <button
