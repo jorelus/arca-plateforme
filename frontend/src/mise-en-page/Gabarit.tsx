@@ -5,6 +5,7 @@ import type { EtatSession } from '../auth/types.ts'
 import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_AGREMENT } from '../agrement/acces.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
@@ -30,6 +31,13 @@ export default function Gabarit() {
     { lien: '/administration/journal', libelle: "Journal d'audit", permission: 'SOCLE_AUDIT_LIRE' },
   ].filter((e) => aPermission(e.permission))
   const uneDes = (codes: string[]) => codes.some(aPermission)
+  const agrement = [
+    { lien: '/agrement/disponibilite', libelle: "Disponibilité d'un nom", permissions: ACCES_AGREMENT.disponibilite },
+    { lien: '/agrement/compagnies', libelle: 'Compagnies', permissions: ACCES_AGREMENT.compagnies },
+    { lien: '/agrement/certificats', libelle: 'Registre des certificats', permissions: ACCES_AGREMENT.registre },
+    { lien: '/agrement/sysadec', libelle: 'Reprise SYSADEC', permissions: ACCES_AGREMENT.sysadec },
+    { lien: '/agrement/parametres', libelle: 'Paramètres', permissions: ACCES_AGREMENT.parametres },
+  ].filter((e) => uneDes(e.permissions))
   const stock = [
     { lien: '/stock/demandes', libelle: 'Demandes de fournitures', permissions: ACCES_STOCK.demandes },
     { lien: '/stock/etat', libelle: 'État du stock', permissions: ACCES_STOCK.magasin },
@@ -87,6 +95,12 @@ export default function Gabarit() {
           Accueil
         </NavLink>
         <NavLink to="/organigramme">Organigramme de l'ARCA</NavLink>
+        {agrement.length > 0 && <span className="menu-section">Certificats d'agrément</span>}
+        {agrement.map((e) => (
+          <NavLink key={e.lien} to={e.lien}>
+            {e.libelle}
+          </NavLink>
+        ))}
         {stock.length > 0 && <span className="menu-section">Stock</span>}
         {stock.map((e) => (
           <NavLink key={e.lien} to={e.lien}>
