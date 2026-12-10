@@ -120,6 +120,7 @@ public class DossierControleur {
             + "'RH_CONGE_SAISIR_POUR_AUTRUI')")
     public List<EntiteVue> entites() {
         return directions.findAll().stream().filter(Direction::isActif)
+                .filter(d -> d.getType().accueilleDesComptes())  // pas le Conseil d'administration (D-55)
                 .map(d -> new EntiteVue(d.getId(), d.getCode(), d.getLibelle(), d.getType().name(),
                         d.getParent() == null ? null : d.getParent().getId()))
                 .toList();

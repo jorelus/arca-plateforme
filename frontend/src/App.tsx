@@ -11,6 +11,7 @@ import { useAuth } from './auth/useAuth.ts'
 import Gabarit from './mise-en-page/Gabarit.tsx'
 import Accueil from './pages/Accueil.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
+import PageOrganigrammeArca from './organigramme/PageOrganigrammeArca.tsx'
 import PageProfil from './profil/PageProfil.tsx'
 import { ACCES_RH } from './rh/acces.ts'
 import PageConge from './rh/PageConge.tsx'
@@ -50,6 +51,7 @@ export default function App() {
       <Routes>
         <Route element={<Gabarit />}>
           <Route index element={<Accueil />} />
+          <Route path="organigramme" element={<PageOrganigrammeArca />} />
           <Route
             path="administration/organigramme"
             element={<Reserve permission="SOCLE_ORGANIGRAMME_LIRE"><PageOrganigramme /></Reserve>}
