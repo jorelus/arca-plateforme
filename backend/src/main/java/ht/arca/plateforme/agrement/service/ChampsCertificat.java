@@ -7,7 +7,11 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Champs utilisables dans le texte d'un modèle de certificat, entre accolades. */
+/**
+ * Champs utilisables dans le texte d'un modèle de certificat, entre accolades. Un passage entre
+ * crochets, par exemple « [, représentée par {representant}] », n'est imprimé que si tous les
+ * champs qu'il contient ont une valeur.
+ */
 public final class ChampsCertificat {
 
     public static final Map<String, String> CHAMPS;
@@ -28,6 +32,7 @@ public final class ChampsCertificat {
     }
 
     private static final Pattern CHAMP = Pattern.compile("\\{([a-z_]+)}");
+    private static final Pattern FACULTATIF = Pattern.compile("\\[([^\\[\\]]*)]");
 
     private ChampsCertificat() {
     }
@@ -44,11 +49,31 @@ public final class ChampsCertificat {
         return inconnus;
     }
 
-    /** Remplace les champs par leurs valeurs ; un champ sans valeur devient vide. */
+    /**
+     * Remplace les champs par leurs valeurs ; un champ sans valeur devient vide, et un passage
+     * entre crochets disparaît si l'un de ses champs est sans valeur.
+     */
     public static String remplir(String texte, Map<String, String> valeurs) {
         if (texte == null) {
             return null;
         }
+        Matcher f = FACULTATIF.matcher(texte);
+        StringBuilder sansVides = new StringBuilder();
+        while (f.find()) {
+            String passage = f.group(1);
+            Matcher c = CHAMP.matcher(passage);
+            boolean complet = true;
+            while (c.find()) {
+                String v = valeurs.get(c.group(1));
+                complet &= v != null && !v.isBlank();
+            }
+            f.appendReplacement(sansVides, Matcher.quoteReplacement(complet ? passage : ""));
+        }
+        f.appendTail(sansVides);
+        return remplacer(sansVides.toString(), valeurs);
+    }
+
+    private static String remplacer(String texte, Map<String, String> valeurs) {
         Matcher m = CHAMP.matcher(texte);
         StringBuilder sb = new StringBuilder();
         while (m.find()) {

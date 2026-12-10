@@ -2,11 +2,14 @@ package ht.arca.plateforme.agrement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ht.arca.plateforme.agrement.service.ChampsCertificat;
 import ht.arca.plateforme.agrement.service.NormalisationNom;
 import ht.arca.plateforme.agrement.service.NumerotationCertificats;
 import ht.arca.plateforme.agrement.service.Similarite;
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import org.assertj.core.api.Assertions;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** D-27 : comparaison des noms sans accents, ponctuation ni formes juridiques. */
@@ -47,5 +50,16 @@ class NormalisationEtSimilariteTest {
                 .isInstanceOf(ErreurMetier.class);
         Assertions.assertThatThrownBy(() -> NumerotationCertificats.verifierFormat("{AAAA}-{NN}-{NN}"))
                 .isInstanceOf(ErreurMetier.class);
+    }
+
+    @Test
+    void unPassageEntreCrochetsDisparaitSiUnDeSesChampsEstVide() {
+        String texte = "{raison_sociale}[ ({sigle})][, représentée par {representant}], agréée.";
+        Map<String, String> valeurs = new HashMap<>(Map.of("raison_sociale", "Alliance", "sigle", "AA"));
+        valeurs.put("representant", null);
+        assertThat(ChampsCertificat.remplir(texte, valeurs)).isEqualTo("Alliance (AA), agréée.");
+        valeurs.put("representant", "Jean Pierre");
+        assertThat(ChampsCertificat.remplir(texte, valeurs)).isEqualTo("Alliance (AA), représentée par Jean Pierre, agréée.");
+        assertThat(ChampsCertificat.inconnus("[ {sigl}]")).containsExactly("sigl");
     }
 }
