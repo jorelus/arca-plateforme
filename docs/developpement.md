@@ -241,9 +241,10 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
 - **Paramétrage** (CER-05, CER-06), permission `AGREMENT_PARAMETRER` : types de compagnie
   (`/api/agrement/types`, chaque nouveau type reçoit un modèle à adapter), modèles de certificat
   (`/api/agrement/modeles`, un actif par type, champs entre accolades listés par
-  `/api/agrement/modeles/champs` ; un champ inconnu est refusé), paramètres (`/api/agrement/parametres` :
+  `/api/agrement/modeles/champs` ; un champ inconnu est refusé ; un passage entre crochets,
+  comme `[, représentée par {representant}]`, n'est imprimé que si tous ses champs ont une valeur), paramètres (`/api/agrement/parametres` :
   nom et fonction du signataire, seuil de ressemblance, format du numéro avec `{AAAA}` ou `{AA}` et `{NNNN}`).
-  Les modèles livrés sont provisoires, en attendant les textes validés par l'ARCA.
+  Un modèle est livré pour chaque type (assureur, réassureur, courtier, agent général) ; il reste modifiable.
 - **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
   (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
   et administrateur consultent ; l'auditeur exporte aussi le registre.

@@ -41,7 +41,7 @@ class DisponibiliteEtParametresTest extends TestAgrementBase {
     void unNomRetireResteIndisponible_D26() throws Exception {
         long id = enregistrer(suffixe + " Retirée", "COURTIER");
         envoyer(agent, "/api/agrement/compagnies/" + id + "/decisions", Map.of("nature", "RETRAIT",
-                "reference", "R", "dateDecision", java.time.LocalDate.now().toString()))
+                "reference", "R", "dateDecision", java.time.LocalDate.now().minusDays(1).toString()))
                 .andExpect(status().isCreated());
         mvc.perform(get("/api/agrement/disponibilite").param("nom", suffixe + " Retiree").with(en(agent)))
                 .andExpect(jsonPath("$.resultat").value("INDISPONIBLE"))
