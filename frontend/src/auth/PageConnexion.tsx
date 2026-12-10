@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { api, ErreurApi } from '../api/client.ts'
 import { useAuth } from './useAuth.ts'
 import type { EtatSession } from './types.ts'
+import { ChampMotDePasse } from '../composants/ChampMotDePasse'
 
 /** Écran de connexion : affiche l'étape attendue par le serveur. */
 export default function PageConnexion() {
@@ -12,13 +13,13 @@ export default function PageConnexion() {
       <div className="carte-connexion">
         <div className="marque">
           <img className="marque-sceau" src="/logo/arca-sceau.svg" alt="Sceau de l'ARCA" width="112" height="112" />
-          <span className="marque-sigle">ARCA</span>
-          <span>Plateforme de gestion interne</span>
+          <span className="marque-sigle">SIGA</span>
+          <span>Système intégré de gestion de l'ARCA</span>
         </div>
         {message && <p className="alerte alerte-info">{message}</p>}
         {etat.etape === 'MOT_DE_PASSE_A_CHANGER' && <ChangementMotDePasse />}
         {etat.etape === 'TOTP_A_CONFIGURER' && <ConfigurationTotp />}
-        {etat.etape === 'TOTP_A_SAISIR' && <SaisieCode />}
+        {etat.etape === 'TOTP_A_SAISIR' && <SaisieCode jours={etat.appareilConfianceJours ?? null} />}
         {etat.etape === null && <FormulaireConnexion />}
       </div>
     </div>
@@ -68,8 +69,7 @@ function FormulaireConnexion() {
       </label>
       <label>
         Mot de passe
-        <input
-          type="password"
+        <ChampMotDePasse
           value={motDePasse}
           onChange={(e) => setMotDePasse(e.target.value)}
           autoComplete="current-password"
@@ -110,8 +110,7 @@ function ChangementMotDePasse() {
       </p>
       <label>
         Nouveau mot de passe
-        <input
-          type="password"
+        <ChampMotDePasse
           value={nouveau}
           onChange={(e) => setNouveau(e.target.value)}
           autoComplete="new-password"
@@ -121,8 +120,7 @@ function ChangementMotDePasse() {
       </label>
       <label>
         Confirmation
-        <input
-          type="password"
+        <ChampMotDePasse
           value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)}
           autoComplete="new-password"
@@ -155,18 +153,25 @@ function ChampCode({ code, setCode }: { code: string; setCode: (c: string) => vo
   )
 }
 
-function SaisieCode() {
+function SaisieCode({ jours }: { jours: number | null }) {
   const [code, setCode] = useState('')
+  const [seSouvenir, setSeSouvenir] = useState(false)
   const { erreur, enCours, envoyer } = useEnvoi()
   const soumettre = (e: FormEvent) => {
     e.preventDefault()
-    envoyer('/api/auth/totp/verification', { code })
+    envoyer('/api/auth/totp/verification', jours ? { code, seSouvenir } : { code })
   }
   return (
     <form onSubmit={soumettre}>
       <h1>Double authentification</h1>
       <p>Saisissez le code affiché par votre application d'authentification.</p>
       <ChampCode code={code} setCode={setCode} />
+      {jours && (
+        <label className="case">
+          <input type="checkbox" checked={seSouvenir} onChange={(e) => setSeSouvenir(e.target.checked)} />
+          Se souvenir de cet appareil pendant {jours} jours (le mot de passe restera demandé)
+        </label>
+      )}
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       <button type="submit" disabled={enCours || code.length !== 6}>
         Valider

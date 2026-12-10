@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -147,6 +148,9 @@ public class CompteService {
                 .entite("utilisateur", u.getId())
                 .apres(instantane(u))
                 .construire());
+        alerterControle(u, "CONTROLE_COMPTE_CREE", "Compte créé : " + u.getIdentifiant(),
+                parQui() + " a créé le compte « " + identifiant + " » (" + u.getNomComplet() + ", "
+                        + u.getDirection().getLibelle() + ").");
         if (rolesInitiaux != null) {
             rolesInitiaux.forEach(r -> attribuer(u, r));
         }
@@ -257,6 +261,7 @@ public class CompteService {
 
     @Transactional
     public AttributionRole attribuer(Long utilisateurId, SaisieAttribution s) {
+        exigerAutreCompteQueLeSien(utilisateurId);
         return attribuer(chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER), s);
     }
 
@@ -275,6 +280,10 @@ public class CompteService {
                     .orElseThrow(() -> new ErreurMetier("DIRECTION_INCONNUE", "Direction introuvable."));
             if (!portee.isActif()) {
                 throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
+            }
+            if (!portee.getType().accueilleDesComptes()) {
+                throw new ErreurMetier("SANS_COMPTE", "Aucun rôle ne porte sur le Conseil d'administration : "
+                        + "choisissez la Direction générale ou une autre entité.");
             }
         }
         LocalDate debut = s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut();
@@ -306,6 +315,11 @@ public class CompteService {
                 "Portée : " + (portee == null ? "toute l'ARCA" : portee.getLibelle())
                         + (s.dateFin() == null ? "" : ", jusqu'au " + jour(s.dateFin())) + ".",
                 "/profil");
+        alerterControle(u, "CONTROLE_ROLE_ATTRIBUE", "Rôle attribué : " + role.getLibelle(),
+                parQui() + " a attribué le rôle « " + role.getLibelle() + " » à « " + u.getIdentifiant() + " » ("
+                        + u.getNomComplet() + ") ; portée : "
+                        + (portee == null ? "toute l'ARCA" : portee.getLibelle()) + ", du " + jour(debut)
+                        + (s.dateFin() == null ? ", sans fin" : " au " + jour(s.dateFin())) + ".");
         return a;
     }
 
@@ -317,6 +331,7 @@ public class CompteService {
             throw new ErreurMetier("DATES", "La date de fin ne peut pas précéder la date de début.");
         }
         Map<String, Object> avant = instantane(a);
+        LocalDate ancienneFin = a.getDateFin();
         a.setDateFin(dateFin);
         try {
             attributions.saveAndFlush(a);
@@ -331,6 +346,13 @@ public class CompteService {
                 .avant(avant)
                 .apres(instantane(a))
                 .construire());
+        boolean prolongation = ancienneFin != null && (dateFin == null || dateFin.isAfter(ancienneFin));
+        if (prolongation) {
+            alerterControle(a.getUtilisateur(), "CONTROLE_ROLE_PROLONGE", "Rôle prolongé : " + a.getRole().getLibelle(),
+                    parQui() + " a prolongé le rôle « " + a.getRole().getLibelle() + " » de « "
+                            + a.getUtilisateur().getIdentifiant() + " » jusqu'au "
+                            + (dateFin == null ? "(sans fin)" : jour(dateFin)) + " (fin prévue : " + jour(ancienneFin) + ").");
+        }
         return a;
     }
 
@@ -356,6 +378,50 @@ public class CompteService {
 
     // ---- Outils -----------------------------------------------------------------------------------
 
+    /**
+     * Séparation des tâches : personne ne modifie ses propres rôles (attribution, prolongation,
+     * retrait). Un administrateur qui veut un rôle le demande à un autre administrateur.
+     */
+    private static void exigerAutreCompteQueLeSien(Long utilisateurId) {
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        if (moi != null && moi.id().equals(utilisateurId)) {
+            throw new ErreurMetier("SOI_MEME",
+                    "Vous ne pouvez pas modifier vos propres rôles : demandez-le à un autre administrateur.",
+                    HttpStatus.FORBIDDEN);
+        }
+    }
+
+    /**
+     * Contrôle des comptes : la Direction générale et l'auditeur interne sont prévenus de chaque
+     * création de compte et de chaque attribution ou prolongation de rôle, en plus du journal
+     * d'audit. Ni l'auteur de l'opération ni l'agent concerné ne reçoivent cette alerte. Le lien
+     * vers la fiche n'est donné qu'à qui peut consulter les comptes (l'auditeur, pas la DG).
+     */
+    private void alerterControle(Utilisateur concerne, String type, String titre, String message) {
+        LocalDate aujourdhui = droits.aujourdhui();
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        Long auteur = moi == null ? null : moi.id();
+        java.util.Set<Long> destinataires = new java.util.LinkedHashSet<>();
+        destinataires.addAll(attributions.titulairesActifs(Permissions.ROLE_DIRECTION_GENERALE, aujourdhui));
+        destinataires.addAll(attributions.titulairesActifs(Permissions.ROLE_AUDITEUR_INTERNE, aujourdhui));
+        if (auteur != null) {
+            destinataires.remove(auteur);
+        }
+        destinataires.remove(concerne.getId()); // l'agent concerné reçoit déjà sa propre notification
+        String lien = "/administration/comptes/" + concerne.getId();
+        for (Long d : destinataires) {
+            boolean peutOuvrir = attributions.trouverActives(d, aujourdhui).stream()
+                    .anyMatch(x -> x.getRole().getPermissions().stream()
+                            .anyMatch(p -> Permissions.UTILISATEUR_LIRE.equals(p.getCode())));
+            notifications.notifier(d, Module.SOCLE, type, titre, message, peutOuvrir ? lien : null);
+        }
+    }
+
+    private static String parQui() {
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        return moi == null ? "La plateforme" : "« " + moi.identifiant() + " »";
+    }
+
     /** On ne doit jamais se retrouver sans administrateur actif : personne ne pourrait plus rien gérer. */
     private void exigerUnAdministrateurActif() {
         if (attributions.compterTitulairesActifs(Permissions.ROLE_ADMIN, droits.aujourdhui()) == 0) {
@@ -380,10 +446,15 @@ public class CompteService {
         if (!d.isActif() && (u.getDirection() == null || !d.getId().equals(u.getDirection().getId()))) {
             throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
         }
+        if (!d.getType().accueilleDesComptes()) {
+            throw new ErreurMetier("SANS_COMPTE", "Les membres du Conseil d'administration n'ont pas de compte : "
+                    + "rattachez l'agent à la Direction générale ou à une autre entité.");
+        }
         u.setDirection(d);
     }
 
     private AttributionRole attributionDe(Long utilisateurId, Long attributionId) {
+        exigerAutreCompteQueLeSien(utilisateurId);
         chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER);
         AttributionRole a = attributions.findById(attributionId)
                 .orElseThrow(() -> ErreurMetier.introuvable("Attribution introuvable."));

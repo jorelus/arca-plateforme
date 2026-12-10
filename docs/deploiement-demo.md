@@ -35,7 +35,9 @@ Les schémas (`socle`, `stock`, ...) et les tables sont créés par Flyway au pr
    - `ARCA_DB_URL` : l'URL JDBC de Neon ci-dessus ;
    - `ARCA_DB_USER` / `ARCA_DB_PASSWORD` : le compte Neon ;
    - `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` : mot de passe provisoire du compte `admin`
-     (8 caractères au moins, une lettre et un chiffre).
+     (8 caractères au moins, une lettre et un chiffre) ;
+   - `ARCA_DEMO_MOT_DE_PASSE` : mot de passe provisoire commun des comptes de démonstration
+     (même règle). Vide : aucun compte de démonstration n'est créé.
    `ARCA_CLE_CHIFFREMENT` est générée par Render : ne plus la changer ensuite, sinon les
    applications d'authentification déjà enregistrées ne fonctionnent plus.
 3. Attendre la fin du déploiement, puis vérifier
@@ -43,7 +45,10 @@ Les schémas (`socle`, `stock`, ...) et les tables sont créés par Flyway au pr
 
 Si Render attribue une autre adresse (nom déjà pris), la reporter dans `frontend/vercel.json`.
 
-Chaque fusion dans `main` redéploie le backend.
+Chaque fusion dans `main` redéploie le backend, à condition que l'auto-deploy soit actif : sur
+Render, Settings > Build & Deploy > Auto-Deploy = « On Commit ». Sinon, onglet Events : la dernière
+version déployée reste ancienne ; corriger le réglage puis Manual Deploy > Deploy latest commit.
+Chaque démarrage écrit dans les logs une ligne « Comptes de démonstration : … présent(s) sur … ».
 
 ## 3. Interface sur Vercel
 
@@ -56,8 +61,47 @@ Chaque fusion dans `main` redéploie le backend.
 
 Ouvrir l'adresse Vercel et se connecter avec `admin` et le mot de passe provisoire.
 La plateforme demande un nouveau mot de passe, puis l'enregistrement d'une application
-d'authentification (Google Authenticator ou équivalent, D-18). Créer ensuite les directions,
-services et comptes de démonstration depuis l'administration.
+d'authentification (Google Authenticator ou équivalent, D-18). Aux connexions suivantes, cocher
+« Se souvenir de cet appareil pendant 7 jours » à l'étape du code : ce navigateur ne le redemandera
+plus pendant 7 jours (le mot de passe, si). Cette case n'existe que sur la démo.
+
+## 5. Comptes de démonstration (un par rôle)
+
+Avec le profil `demo` et `ARCA_DEMO_MOT_DE_PASSE` renseignée, le démarrage crée ce qui manque :
+quelques entités marquées « (démo) » dans l'organigramme, puis un compte par rôle, chacun avec ce
+seul rôle. Mot de passe provisoire commun, à changer à la première connexion. Le module servi figure
+dans le nom affiché (ex. « Gestionnaire de stock (démo Stock) ») et dans la fonction. Au démarrage
+suivant, un compte existant ne voit changer que ce nom et cette fonction : son mot de passe et ses
+rôles restent ceux qu'on lui a donnés. Ce chargement n'existe pas en production : il est lié au profil `demo` et refusé si un
+profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôle métier.
+
+| Identifiant | Module | Rôle | Portée | Pour essayer |
+|---|---|---|---|---|
+| `demo.dg` | Direction (tous modules) | Direction générale | toute l'ARCA | lecture seule ; alertes de contrôle des comptes ; accorde les congés |
+| `demo.auditeur` | Contrôle (journal, comptes) | Auditeur interne | toute l'ARCA | journal d'audit, comptes, alertes de contrôle |
+| `demo.demandeur` | Stock | Demandeur de fournitures | Service comptabilité (démo) | faire une demande |
+| `demo.chef` | Stock et Congés | Chef de service | Service comptabilité (démo) | 1re validation des demandes ; avis sur les congés |
+| `demo.directeur` | Stock et Congés | Directeur | Direction administrative (démo) | 2e validation des demandes ; avis sur les congés |
+| `demo.magasinier` | Stock | Gestionnaire de stock | Service logistique (démo) | magasin, entrées, service des demandes, inventaires |
+| `demo.guichet` | Certificats | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
+| `demo.agent-certificats` | Certificats | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
+| `demo.resp-agrement` | Certificats | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
+| `demo.rh` | RH | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
+| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
+| `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
+| `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
+
+Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
+base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique
+(démo) et enregistre une entrée ; `demo.demandeur` fait une demande ; `demo.chef` puis
+`demo.directeur` la valident ; `demo.magasinier` la sert. Scénario Congés : `demo.rh` crée un
+dossier pour `demo.demandeur` et y relie son compte ; `demo.demandeur` demande un congé ;
+`demo.chef`, `demo.directeur` et `demo.dga` donnent leur avis ; `demo.rh` contrôle et approuve ;
+`demo.dg` accorde. Un rôle qui exige la double
+authentification demande l'enregistrement d'une application à la première connexion.
+
+Pour remettre un compte de démonstration à son état de départ, l'administrateur réinitialise son
+mot de passe depuis sa fiche.
 
 ## Limites de l'offre gratuite
 
@@ -72,4 +116,4 @@ services et comptes de démonstration depuis l'administration.
 
 Dans Neon, créer une nouvelle branche vide (ou supprimer puis recréer la base `arca`), mettre à
 jour `ARCA_DB_URL` sur Render et redémarrer le service : Flyway recrée les tables et le compte
-`admin` est recréé avec le mot de passe provisoire.
+`admin` et les comptes de démonstration sont recréés avec leurs mots de passe provisoires.

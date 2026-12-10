@@ -38,13 +38,14 @@ public class ConnexionService {
     private final JournalAudit audit;
     private final Chiffreur chiffreur;
     private final ParametresSecurite parametres;
+    private final AppareilsDeConfiance appareils;
     private final Clock horloge;
     /** Empreinte factice : le temps de réponse ne révèle pas si un identifiant existe. */
     private final String empreinteFactice;
 
     public ConnexionService(UtilisateurDepot utilisateurs, PasswordEncoder encodeur, PolitiqueMotDePasse politique,
                             DroitsService droits, JournalAudit audit, Chiffreur chiffreur,
-                            ParametresSecurite parametres, Clock horloge) {
+                            ParametresSecurite parametres, AppareilsDeConfiance appareils, Clock horloge) {
         this.utilisateurs = utilisateurs;
         this.encodeur = encodeur;
         this.politique = politique;
@@ -52,6 +53,7 @@ public class ConnexionService {
         this.audit = audit;
         this.chiffreur = chiffreur;
         this.parametres = parametres;
+        this.appareils = appareils;
         this.horloge = horloge;
         this.empreinteFactice = encodeur.encode("mot-de-passe-factice-0");
     }
@@ -59,6 +61,15 @@ public class ConnexionService {
     /** Première étape : identifiant et mot de passe. */
     @Transactional(noRollbackFor = ErreurMetier.class)
     public ConnexionEnCours verifierMotDePasse(String identifiant, String motDePasse) {
+        return verifierMotDePasse(identifiant, motDePasse, null);
+    }
+
+    /**
+     * @param jetonAppareil cookie « appareil de confiance », s'il existe : valable, il dispense du
+     *                      code de double authentification (jamais du mot de passe)
+     */
+    @Transactional(noRollbackFor = ErreurMetier.class)
+    public ConnexionEnCours verifierMotDePasse(String identifiant, String motDePasse, String jetonAppareil) {
         Instant maintenant = horloge.instant();
         Optional<Utilisateur> trouve = utilisateurs.trouverParIdentifiant(identifiant == null ? "" : identifiant.trim());
         if (trouve.isEmpty()) {
@@ -92,7 +103,8 @@ public class ConnexionService {
 
         boolean exige2fa = droits.exige2fa(u.getId());
         List<EtapeConnexion> etapes = new ArrayList<>();
-        if (exige2fa && u.isTotpActif()) {
+        boolean reconnu = exige2fa && u.isTotpActif() && appareils.reconnait(jetonAppareil, u);
+        if (exige2fa && u.isTotpActif() && !reconnu) {
             etapes.add(EtapeConnexion.TOTP_A_SAISIR);
         }
         if (u.isDoitChangerMotDePasse()) {
@@ -101,7 +113,16 @@ public class ConnexionService {
         if (exige2fa && !u.isTotpActif()) {
             etapes.add(EtapeConnexion.TOTP_A_CONFIGURER);
         }
-        return new ConnexionEnCours(u.getId(), u.getIdentifiant(), etapes);
+        ConnexionEnCours connexion = new ConnexionEnCours(u.getId(), u.getIdentifiant(), etapes);
+        connexion.setAppareilDeConfiance(reconnu);
+        return connexion;
+    }
+
+    /** Jeton « appareil de confiance » après un code correct ; vide si la fonction est désactivée. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> jetonAppareil(ConnexionEnCours connexion) {
+        return appareils.actif() ? java.util.Optional.of(appareils.emettre(charger(connexion.utilisateurId())))
+                : java.util.Optional.empty();
     }
 
     /** Étape TOTP_A_SAISIR : code de l'application d'authentification. */
@@ -209,7 +230,8 @@ public class ConnexionService {
         }
         Utilisateur u = charger(connexion.utilisateurId());
         u.setDerniereConnexion(horloge.instant());
-        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CONNEXION, "Connexion de " + u.getIdentifiant())
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CONNEXION, "Connexion de " + u.getIdentifiant()
+                        + (connexion.appareilDeConfiance() ? " (appareil de confiance : code non demandé)" : ""))
                 .entite("utilisateur", u.getId())
                 .auteur(u.getId(), u.getIdentifiant())
                 .construire());

@@ -208,4 +208,49 @@ describe('Module Stock', () => {
       fournisseur: 'Culligan',
     })
   })
+
+  it('ajoute une catégorie au catalogue', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_ARTICLE_GERER']) }),
+      'GET /api/stock/articles?page=0&taille=50': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/stock/categories': () => ({ corps: [article.categorie] }),
+      'POST /api/stock/categories': () => ({ statut: 201, corps: { id: 9, code: 'CARBURANT', libelle: 'Carburant', actif: true, version: 0 } }),
+    })
+    afficher('/stock/articles')
+    await userEvent.click(await screen.findByRole('button', { name: 'Catégories' }))
+    await userEvent.type(screen.getByLabelText('Code de la catégorie'), 'carburant')
+    await userEvent.type(screen.getByLabelText('Libellé de la catégorie'), 'Carburant')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter la catégorie' }))
+    await vi.waitFor(() =>
+      expect(appels.find((a) => a.cle === 'POST /api/stock/categories')?.corps).toEqual({ code: 'CARBURANT', libelle: 'Carburant' }),
+    )
+  })
+
+  it('crée un article absent du catalogue pendant la saisie d\'une livraison', async () => {
+    const nouveau = { ...article, id: 30, code: 'TONER-X', libelle: 'Toner X' }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER', 'STOCK_ARTICLE_GERER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/etat?sousSeuil=false': () => ({ corps: [] }),
+      'GET /api/stock/categories': () => ({ corps: [article.categorie] }),
+      'POST /api/stock/articles': () => ({ statut: 201, corps: nouveau }),
+      'POST /api/stock/magasins/1/entrees': () => ({ statut: 201, corps: {} }),
+    })
+    afficher('/stock/etat')
+    await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer une livraison' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Créer un nouvel article' }))
+    const dialogue = await screen.findByRole('dialog', { name: 'Nouvel article' })
+    await userEvent.type(within(dialogue).getByLabelText('Code'), 'toner-x')
+    await userEvent.type(within(dialogue).getByLabelText('Libellé'), 'Toner X')
+    await userEvent.type(within(dialogue).getByLabelText('Unité'), 'cartouche')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText('Toner X')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Fournisseur'), 'Bureautique SA')
+    await userEvent.click(screen.getByRole('button', { name: "Enregistrer l'entrée" }))
+    await vi.waitFor(() =>
+      expect(appels.find((a) => a.cle === 'POST /api/stock/magasins/1/entrees')?.corps).toMatchObject({
+        lignes: [{ articleId: 30, quantite: 1 }],
+      }),
+    )
+  })
 })

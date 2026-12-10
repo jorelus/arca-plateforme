@@ -42,6 +42,19 @@ describe('Connexion', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Identifiant ou mot de passe incorrect.')
   })
 
+  it("l'œil affiche puis masque le mot de passe", async () => {
+    serveurFactice({ 'GET /api/auth/session': () => ({ corps: DECONNECTE }) })
+    afficher()
+    const champ = await screen.findByLabelText('Mot de passe')
+    await userEvent.type(champ, 'Secret-1')
+    expect(champ).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Afficher le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'text')
+    expect(champ).toHaveValue('Secret-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Masquer le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'password')
+  })
+
   it('enchaîne mot de passe provisoire puis accueil', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: DECONNECTE }),
@@ -77,6 +90,26 @@ describe('Connexion', () => {
     expect(champ).toHaveValue('123456')
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
     expect(await screen.findByRole('heading', { name: 'Bienvenue, Marie Joseph' })).toBeInTheDocument()
+  })
+
+  it("propose de se souvenir de l'appareil quand le serveur le permet (démo)", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: { ...etape('TOTP_A_SAISIR'), appareilConfianceJours: 7 } }),
+      'POST /api/auth/totp/verification': () => ({ corps: CONNECTE }),
+    })
+    afficher()
+    await userEvent.type(await screen.findByLabelText('Code à 6 chiffres'), '123456')
+    await userEvent.click(screen.getByLabelText(/Se souvenir de cet appareil pendant 7 jours/))
+    await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    expect(await screen.findByRole('heading', { name: 'Bienvenue, Marie Joseph' })).toBeInTheDocument()
+    expect(appels.find((a) => a.cle === 'POST /api/auth/totp/verification')?.corps).toEqual({ code: '123456', seSouvenir: true })
+  })
+
+  it("ne propose pas de se souvenir de l'appareil hors démo", async () => {
+    serveurFactice({ 'GET /api/auth/session': () => ({ corps: etape('TOTP_A_SAISIR') }) })
+    afficher()
+    await screen.findByLabelText('Code à 6 chiffres')
+    expect(screen.queryByLabelText(/Se souvenir de cet appareil/)).not.toBeInTheDocument()
   })
 
   it("affiche le code QR pour enregistrer l'application", async () => {

@@ -31,8 +31,11 @@ public class ProfilControleur {
     private final AttributionRoleDepot attributions;
     private final NotificationService notifications;
 
+    private final ht.arca.plateforme.socle.service.PhotoService photos;
+
     public ProfilControleur(UtilisateurDepot utilisateurs, AttributionRoleDepot attributions,
-                            NotificationService notifications) {
+                            NotificationService notifications, ht.arca.plateforme.socle.service.PhotoService photos) {
+        this.photos = photos;
         this.utilisateurs = utilisateurs;
         this.attributions = attributions;
         this.notifications = notifications;
@@ -49,7 +52,8 @@ public class ProfilControleur {
                 .filter(a -> a.getDateFin() == null || !a.getDateFin().isBefore(moi.jourDeCalcul()))
                 .map(AttributionVue::de)
                 .toList();
-        return new Profil(fiche, roles, moi.permissions().stream().sorted().toList());
+        return new Profil(fiche, roles, moi.permissions().stream().sorted().toList(),
+                photos.versions(List.of(moi.id())).get(moi.id()));
     }
 
     @GetMapping("/api/notifications")
@@ -80,7 +84,8 @@ public class ProfilControleur {
     }
 
     /** Rôles en cours ou à venir (les rôles échus ou retirés n'y figurent pas). */
-    public record Profil(UtilisateurVue utilisateur, List<AttributionVue> roles, List<String> permissions) {
+    public record Profil(UtilisateurVue utilisateur, List<AttributionVue> roles, List<String> permissions,
+                         Long photoVersion) {
     }
 
     public record Notifications(long nonLues, List<NotificationVue> dernieres) {
