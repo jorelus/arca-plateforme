@@ -5,8 +5,9 @@ import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixArticles, { type LigneSaisie } from './ChoixArticles.tsx'
+import { EditionArticle } from './PageCatalogue.tsx'
 import MagasinCourant from './MagasinCourant.tsx'
-import type { LigneEtatVue, MagasinVue } from './types.ts'
+import type { CategorieVue, LigneEtatVue, MagasinVue } from './types.ts'
 
 /** Quantités en stock et articles à réapprovisionner (STK-04) ; saisie des livraisons (STK-02). */
 export default function PageEtatStock() {
@@ -101,6 +102,10 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
   const [observations, setObservations] = useState('')
   const [lignes, setLignes] = useState<LigneSaisie[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
+  const { aPermission } = useAuth()
+  const peutCreerArticle = aPermission('STOCK_ARTICLE_GERER')
+  const [creation, setCreation] = useState(false)
+  const { donnees: categories } = useDonnees<CategorieVue[]>(creation ? '/api/stock/categories' : null)
 
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
@@ -128,33 +133,52 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
   }
 
   return (
-    <Dialogue titre="Enregistrer une livraison" onFermer={onFermer}>
-      <form onSubmit={soumettre}>
-        <div className="grille-2">
-          <label>
-            Fournisseur
-            <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} required />
-          </label>
-          <label>
-            N° du bon de livraison
-            <input value={bon} onChange={(e) => setBon(e.target.value)} />
-          </label>
-          <label>
-            Date de réception
-            <input type="date" value={date} max={aujourdhuiIso()} onChange={(e) => setDate(e.target.value)} required />
-          </label>
-          <label>
-            Observations
-            <input value={observations} onChange={(e) => setObservations(e.target.value)} />
-          </label>
-        </div>
-        <ChoixArticles lignes={lignes} onChange={setLignes} avecPrix />
-        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
-        <div className="actions">
-          <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
-          <button type="submit">Enregistrer l'entrée</button>
-        </div>
-      </form>
-    </Dialogue>
+    <>
+      <Dialogue titre="Enregistrer une livraison" onFermer={onFermer}>
+        <form onSubmit={soumettre}>
+          <div className="grille-2">
+            <label>
+              Fournisseur
+              <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} required />
+            </label>
+            <label>
+              N° du bon de livraison
+              <input value={bon} onChange={(e) => setBon(e.target.value)} />
+            </label>
+            <label>
+              Date de réception
+              <input type="date" value={date} max={aujourdhuiIso()} onChange={(e) => setDate(e.target.value)} required />
+            </label>
+            <label>
+              Observations
+              <input value={observations} onChange={(e) => setObservations(e.target.value)} />
+            </label>
+          </div>
+          <ChoixArticles lignes={lignes} onChange={setLignes} avecPrix />
+          {peutCreerArticle && (
+            <p className="aide">
+              Article absent du catalogue ?{' '}
+              <button type="button" className="lien" onClick={() => setCreation(true)}>Créer un nouvel article</button>
+            </p>
+          )}
+          {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+          <div className="actions">
+            <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
+            <button type="submit">Enregistrer l'entrée</button>
+          </div>
+        </form>
+      </Dialogue>
+      {creation && categories && (
+        <EditionArticle
+          article={null}
+          categories={categories.filter((c) => c.actif)}
+          onFermer={() => setCreation(false)}
+          onEnregistre={(a) => {
+            setCreation(false)
+            setLignes([...lignes, { article: a, quantite: '1' }])
+          }}
+        />
+      )}
+    </>
   )
 }

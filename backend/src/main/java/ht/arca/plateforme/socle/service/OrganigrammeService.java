@@ -17,9 +17,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Organigramme saisi dans l'interface (D-07, SOC-06) : au plus quatre niveaux
- * (Direction générale ; directions et unités, de même rang ; services ; sections). Une entité ne se
- * supprime pas : elle est retirée avec une date de fin et reste en base (RG-06, processus 4.3).
+ * Organigramme saisi dans l'interface (D-07, SOC-06) : le Conseil d'administration à la racine
+ * (D-55), puis la Direction générale ; directions et unités, de même rang ; services ; sections.
+ * Une entité ne se supprime pas : elle est retirée avec une date de fin et reste en base (RG-06,
+ * processus 4.3).
  */
 @Service
 public class OrganigrammeService {
@@ -53,14 +54,18 @@ public class OrganigrammeService {
             throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
         }
         if (s.type() == TypeDirection.DIRECTION_GENERALE) {
-            throw new ErreurMetier("DG_UNIQUE", "La Direction générale existe déjà : elle est la racine de l'organigramme.");
+            throw new ErreurMetier("DG_UNIQUE", "La Direction générale existe déjà.");
+        }
+        if (s.type() == TypeDirection.CONSEIL_ADMINISTRATION) {
+            throw new ErreurMetier("CA_UNIQUE",
+                    "Le Conseil d'administration existe déjà : il est la racine de l'organigramme.");
         }
         Direction parent = parentValide(s.type(), s.parentId());
         Direction d = new Direction(code, s.libelle().trim(), s.type(), parent);
         d.setSigle(vide(s.sigle()));
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
-        d.setResponsableId(responsableValide(s.responsableId()));
+        d.setResponsableId(responsableValide(s.type(), s.responsableId()));
         d.setDateDebut(s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut());
         directions.save(d);
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CREATION,
@@ -89,8 +94,9 @@ public class OrganigrammeService {
         d.setSigle(vide(s.sigle()));
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
-        d.setResponsableId(responsableValide(s.responsableId()));
-        if (d.getType() != TypeDirection.DIRECTION_GENERALE) {
+        d.setResponsableId(responsableValide(d.getType(), s.responsableId()));
+        // Le conseil et la DG gardent leur niveau et leur place dans l'arbre.
+        if (!d.getType().estFixe()) {
             TypeDirection type = s.type() == null ? d.getType() : s.type();
             // Une direction peut devenir une unité (et l'inverse) avec ses services : même rang.
             boolean memeRang = type.estDeRangDirection() && d.getType().estDeRangDirection();
@@ -100,6 +106,9 @@ public class OrganigrammeService {
             }
             if (type == TypeDirection.DIRECTION_GENERALE) {
                 throw new ErreurMetier("DG_UNIQUE", "Il n'y a qu'une Direction générale.");
+            }
+            if (type == TypeDirection.CONSEIL_ADMINISTRATION) {
+                throw new ErreurMetier("CA_UNIQUE", "Il n'y a qu'un Conseil d'administration.");
             }
             d.setType(type);
             d.setParent(parentValide(type, s.parentId()));
@@ -124,6 +133,9 @@ public class OrganigrammeService {
         verifierVersion(d.getVersion(), version);
         if (d.getType() == TypeDirection.DIRECTION_GENERALE) {
             throw new ErreurMetier("DG_NON_RETIRABLE", "La Direction générale ne peut pas être retirée.");
+        }
+        if (d.getType() == TypeDirection.CONSEIL_ADMINISTRATION) {
+            throw new ErreurMetier("CA_NON_RETIRABLE", "Le Conseil d'administration ne peut pas être retiré.");
         }
         if (!d.isActif()) {
             throw new ErreurMetier("DEJA_RETIREE", "Cette entité est déjà retirée.");
@@ -154,8 +166,8 @@ public class OrganigrammeService {
     }
 
     /**
-     * Niveaux : DG → direction ou unité → service → section. Garantit l'absence de cycle et quatre
-     * niveaux au plus.
+     * Niveaux : conseil → DG → direction ou unité → service → section. Garantit l'absence de cycle
+     * et quatre niveaux au plus sous la DG.
      */
     private Direction parentValide(TypeDirection type, Long parentId) {
         if (parentId == null) {
@@ -172,7 +184,8 @@ public class OrganigrammeService {
                 case UNITE -> "Une unité se rattache à la Direction générale.";
                 case SERVICE -> "Un service se rattache à une direction ou à une unité.";
                 case SECTION -> "Une section se rattache à un service.";
-                case DIRECTION_GENERALE -> "La Direction générale n'a pas de rattachement.";
+                case DIRECTION_GENERALE -> "La Direction générale se rattache au Conseil d'administration.";
+                case CONSEIL_ADMINISTRATION -> "Le Conseil d'administration n'a pas de rattachement.";
             });
         }
         return parent;
@@ -180,7 +193,8 @@ public class OrganigrammeService {
 
     /**
      * Entité de rang direction (direction ou unité) dont relève une entité : elle-même, ou l'ancêtre
-     * de ce rang pour un service ou une section. Vide pour la Direction générale. C'est le
+     * de ce rang pour un service ou une section. Vide pour la Direction générale et le Conseil
+     * d'administration. C'est le
      * responsable de cette entité (directeur ou coordonnateur) que visent les circuits de validation
      * qui parlent du « directeur ».
      */
@@ -193,7 +207,11 @@ public class OrganigrammeService {
         return Optional.ofNullable(d);
     }
 
-    private Long responsableValide(Long responsableId) {
+    private Long responsableValide(TypeDirection type, Long responsableId) {
+        if (responsableId != null && type != null && !type.accueilleDesComptes()) {
+            throw new ErreurMetier("SANS_COMPTE",
+                    "Les membres du Conseil d'administration n'ont pas de compte : pas de responsable à désigner.");
+        }
         if (responsableId != null && !utilisateurs.existsById(responsableId)) {
             throw new ErreurMetier("RESPONSABLE_INCONNU", "Responsable introuvable.");
         }

@@ -1,17 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import type { AttributionVue, UtilisateurVue } from '../administration/types.ts'
+import ChoixPhoto from '../composants/ChoixPhoto.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { ChampMotDePasse } from '../composants/ChampMotDePasse'
 
 interface Profil {
   utilisateur: UtilisateurVue
   roles: AttributionVue[]
   permissions: string[]
+  photoVersion: number | null
 }
 
 /** Mon profil : fiche, rôles en cours ou à venir, changement du mot de passe (SOC-13). */
 export default function PageProfil() {
-  const { donnees, erreur } = useDonnees<Profil>('/api/profil')
+  const { donnees, erreur, recharger } = useDonnees<Profil>('/api/profil')
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!donnees) return <p>Chargement…</p>
   const u = donnees.utilisateur
@@ -19,6 +22,15 @@ export default function PageProfil() {
   return (
     <section>
       <h1>Mon profil</h1>
+      <ChoixPhoto
+        id={u.id}
+        prenom={u.prenom}
+        nom={u.nom}
+        version={donnees.photoVersion}
+        url="/api/profil/photo"
+        modifiable
+        onModifiee={recharger}
+      />
       <dl className="fiche">
         <dt>Nom</dt>
         <dd>
@@ -102,16 +114,15 @@ function ChangementMotDePasse() {
       <h2>Changer mon mot de passe</h2>
       <label>
         Mot de passe actuel
-        <input type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
+        <ChampMotDePasse value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
       </label>
       <label>
         Nouveau mot de passe
-        <input type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+        <ChampMotDePasse value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
       </label>
       <label>
         Confirmation
-        <input
-          type="password"
+        <ChampMotDePasse
           value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)}
           autoComplete="new-password"
