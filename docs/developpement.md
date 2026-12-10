@@ -146,6 +146,14 @@ direction de rattachement des agents.
   `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
   rôle le demande à un autre administrateur. L'administrateur ne reçoit aucun rôle métier : on crée
   un compte dédié.
+- **Voir comme cet agent** (aperçu) : `POST /api/utilisateurs/{id}/apercu` (`SOCLE_UTILISATEUR_GERER`,
+  compte actif, pas soi-même, dans le périmètre) remplace les droits de la session par ceux de l'agent,
+  sans son mot de passe ; `POST /api/apercu/fin` rend ceux de l'administrateur. Pendant l'aperçu,
+  `ApercuLectureSeuleFiltre` refuse toute requête autre que GET/HEAD/OPTIONS (`403 APERCU_LECTURE_SEULE`),
+  sauf la sortie et la déconnexion ; `GET /api/auth/session` renvoie `apercuPar` et l'interface affiche
+  un bandeau. Début et fin (`DEBUT_APERCU`, `FIN_APERCU`, migration V1_06) et toute ligne du journal
+  écrite pendant l'aperçu (consultations tracées comprises) sont au nom de l'administrateur, avec la
+  mention « [aperçu comme « agent »] ». Une expiration de session pendant l'aperçu n'écrit pas de fin.
 - Contrôle des comptes : chaque création de compte, attribution de rôle et prolongation d'un rôle
   (date de fin repoussée ou supprimée) envoie une notification aux titulaires actifs des rôles
   Direction générale et Auditeur interne (types `CONTROLE_COMPTE_CREE`, `CONTROLE_ROLE_ATTRIBUE`,
