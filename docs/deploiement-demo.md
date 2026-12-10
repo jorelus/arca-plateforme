@@ -66,24 +66,25 @@ plus pendant 7 jours (le mot de passe, si). Cette case n'existe que sur la démo
 
 Avec le profil `demo` et `ARCA_DEMO_MOT_DE_PASSE` renseignée, le démarrage crée ce qui manque :
 quatre entités marquées « (démo) » dans l'organigramme, puis un compte par rôle, chacun avec ce
-seul rôle. Mot de passe provisoire commun, à changer à la première connexion. Un compte existant
-n'est jamais modifié au démarrage suivant (son mot de passe et ses rôles restent ceux qu'on lui a
-donnés). Ce chargement n'existe pas en production : il est lié au profil `demo` et refusé si un
+seul rôle. Mot de passe provisoire commun, à changer à la première connexion. Le module servi figure
+dans le nom affiché (ex. « Gestionnaire de stock (démo Stock) ») et dans la fonction. Au démarrage
+suivant, un compte existant ne voit changer que ce nom et cette fonction : son mot de passe et ses
+rôles restent ceux qu'on lui a donnés. Ce chargement n'existe pas en production : il est lié au profil `demo` et refusé si un
 profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôle métier.
 
-| Identifiant | Rôle | Portée | Pour essayer |
-|---|---|---|---|
-| `demo.dg` | Direction générale | toute l'ARCA | lecture seule ; alertes de contrôle des comptes |
-| `demo.auditeur` | Auditeur interne | toute l'ARCA | journal d'audit, comptes, alertes de contrôle |
-| `demo.demandeur` | Demandeur de fournitures | Service comptabilité (démo) | faire une demande |
-| `demo.chef` | Chef de service | Service comptabilité (démo) | 1re validation |
-| `demo.directeur` | Directeur | Direction administrative (démo) | 2e validation |
-| `demo.magasinier` | Gestionnaire de stock | Service logistique (démo) | magasin, entrées, service des demandes, inventaires |
-| `demo.guichet` | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
-| `demo.agent-certificats` | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
-| `demo.resp-agrement` | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
-| `demo.rh` | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
-| `demo.dga` | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
+| Identifiant | Module | Rôle | Portée | Pour essayer |
+|---|---|---|---|---|
+| `demo.dg` | Direction (tous modules) | Direction générale | toute l'ARCA | lecture seule ; alertes de contrôle des comptes ; accorde les congés |
+| `demo.auditeur` | Contrôle (journal, comptes) | Auditeur interne | toute l'ARCA | journal d'audit, comptes, alertes de contrôle |
+| `demo.demandeur` | Stock | Demandeur de fournitures | Service comptabilité (démo) | faire une demande |
+| `demo.chef` | Stock et Congés | Chef de service | Service comptabilité (démo) | 1re validation des demandes ; avis sur les congés |
+| `demo.directeur` | Stock et Congés | Directeur | Direction administrative (démo) | 2e validation des demandes ; avis sur les congés |
+| `demo.magasinier` | Stock | Gestionnaire de stock | Service logistique (démo) | magasin, entrées, service des demandes, inventaires |
+| `demo.guichet` | Certificats | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
+| `demo.agent-certificats` | Certificats | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
+| `demo.resp-agrement` | Certificats | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
+| `demo.rh` | RH | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
+| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique
