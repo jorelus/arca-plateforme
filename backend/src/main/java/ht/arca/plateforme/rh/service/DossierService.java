@@ -4,6 +4,7 @@ import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
@@ -74,7 +75,8 @@ public class DossierService {
     public record Saisie(String matricule, String nom, String prenom, String sexe, LocalDate dateNaissance,
                          String lieuNaissance, String nif, String nin, String telephone, String courriel,
                          String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
-                         Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree) {
+                         Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree, NiveauEtude niveauEtude,
+                         String diplome, Integer congeAnnuelContrat) {
     }
 
     public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -312,6 +314,12 @@ public class DossierService {
         if (s.statutEmploi() == null || s.dateEntree() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le statut d'emploi et la date d'entrée sont obligatoires.");
         }
+        if (s.congeAnnuelContrat() != null && (s.congeAnnuelContrat() < 0 || s.congeAnnuelContrat() > 60)) {
+            throw new ErreurMetier("CONGE_CONTRAT_INVALIDE", "Congé annuel du contrat : de 0 à 60 jours ouvrables.");
+        }
+        if (s.diplome() != null && s.diplome().trim().length() > 200) {
+            throw new ErreurMetier("TEXTE_TROP_LONG", "Diplôme : 200 caractères au plus.");
+        }
         if (s.sexe() != null && !s.sexe().isBlank() && !s.sexe().equals("F") && !s.sexe().equals("M")) {
             throw new ErreurMetier("SEXE_INVALIDE", "Sexe : F ou M.");
         }
@@ -345,6 +353,10 @@ public class DossierService {
         a.setPersonneAPrevenir(Textes.nettoyer(s.personneAPrevenir()));
         a.setTelephoneUrgence(Textes.nettoyer(s.telephoneUrgence()));
         a.setPoste(Textes.nettoyer(s.poste()));
+        a.setNiveauEtude(s.niveauEtude());
+        a.setDiplome(Textes.nettoyer(s.diplome()));
+        // Le droit du contrat ne vaut que pour un consultant.
+        a.setCongeAnnuelContrat(s.statutEmploi() == StatutEmploi.CONSULTANT ? s.congeAnnuelContrat() : null);
     }
 
     private static void appliquer(PeriodeService p, SaisiePeriode s) {
@@ -374,6 +386,9 @@ public class DossierService {
         v.put("direction_id", a.getDirectionId());
         v.put("statut_emploi", a.getStatutEmploi());
         v.put("date_entree", a.getDateEntree());
+        v.put("niveau_etude", a.getNiveauEtude());
+        v.put("diplome", a.getDiplome());
+        v.put("conge_annuel_contrat", a.getCongeAnnuelContrat());
         return v;
     }
 

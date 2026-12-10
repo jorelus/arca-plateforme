@@ -66,6 +66,17 @@ public class Agent extends EntiteSuivie {
     @Column(length = 150)
     private String poste;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "niveau_etude", length = 20)
+    private NiveauEtude niveauEtude;
+
+    @Column(length = 200)
+    private String diplome;
+
+    /** Jours de congé annuel par exercice prévus au contrat d'un consultant. */
+    @Column(name = "conge_annuel_contrat")
+    private Integer congeAnnuelContrat;
+
     /** Entité d'affectation : borne le cloisonnement (RG-05). */
     @Column(name = "direction_id", nullable = false)
     private Long directionId;
@@ -146,6 +157,12 @@ public class Agent extends EntiteSuivie {
     public void setTelephoneUrgence(String telephoneUrgence) { this.telephoneUrgence = telephoneUrgence; }
     public String getPoste() { return poste; }
     public void setPoste(String poste) { this.poste = poste; }
+    public NiveauEtude getNiveauEtude() { return niveauEtude; }
+    public void setNiveauEtude(NiveauEtude niveauEtude) { this.niveauEtude = niveauEtude; }
+    public String getDiplome() { return diplome; }
+    public void setDiplome(String diplome) { this.diplome = diplome; }
+    public Integer getCongeAnnuelContrat() { return congeAnnuelContrat; }
+    public void setCongeAnnuelContrat(Integer congeAnnuelContrat) { this.congeAnnuelContrat = congeAnnuelContrat; }
     public Long getDirectionId() { return directionId; }
     public void setDirectionId(Long directionId) { this.directionId = directionId; }
     public StatutEmploi getStatutEmploi() { return statutEmploi; }

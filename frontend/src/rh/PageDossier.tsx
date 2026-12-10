@@ -29,7 +29,7 @@ type Fenetre = 'identite' | 'periode' | 'piece' | 'compte' | 'solde' | 'depart' 
 export default function PageDossier() {
   const { id } = useParams()
   const { aPermission } = useAuth()
-  const { donnees: charge, erreur } = useDonnees<DossierVue>(`/api/rh/agents/${id}`)
+  const { donnees: charge, erreur, recharger } = useDonnees<DossierVue>(`/api/rh/agents/${id}`)
   const [modifie, setModifie] = useState<DossierVue | null>(null)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [retrait, setRetrait] = useState<PieceVue | null>(null)
@@ -83,6 +83,11 @@ export default function PageDossier() {
         dossier={dossier}
         versionPieces={versionPieces}
         versionSoldes={versionSoldes}
+        photoModifiable={gerer}
+        onPhotoModifiee={() => {
+          setModifie(null)
+          recharger()
+        }}
         actionsIdentite={bouton('Modifier', 'identite')}
         actionsCarriere={bouton('Ajouter une période', 'periode')}
         actionsPieces={bouton('Ajouter une pièce', 'piece')}

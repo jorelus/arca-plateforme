@@ -1,7 +1,7 @@
-export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'AUTRE'
+export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
-export type CategoriePiece = 'IDENTITE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
+export type CategoriePiece = 'IDENTITE' | 'ACTE_NAISSANCE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
 export type StatutConge = 'EN_COURS' | 'ACCORDEE' | 'REFUSEE' | 'ANNULEE'
 export type Avis = 'FAVORABLE' | 'DEFAVORABLE'
 export type NatureEtape = 'AVIS' | 'CONTROLE' | 'DECISION'
@@ -17,7 +17,17 @@ export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
   FONCTIONNAIRE: 'Fonctionnaire',
   CONTRACTUEL: 'Contractuel',
   STAGIAIRE: 'Stagiaire',
+  CONSULTANT: 'Consultant',
   AUTRE: 'Autre',
+}
+export type NiveauEtude = 'FONDAMENTAL' | 'SECONDAIRE' | 'TECHNIQUE' | 'LICENCE' | 'MASTER' | 'DOCTORAT'
+export const LIBELLES_NIVEAU_ETUDE: Record<NiveauEtude, string> = {
+  FONDAMENTAL: 'Fondamental',
+  SECONDAIRE: 'Secondaire (baccalauréat)',
+  TECHNIQUE: 'Technique ou professionnel',
+  LICENCE: 'Licence',
+  MASTER: 'Master ou maîtrise',
+  DOCTORAT: 'Doctorat',
 }
 export const LIBELLES_STATUT_AGENT: Record<StatutAgent, string> = {
   ACTIF: 'En activité',
@@ -34,8 +44,9 @@ export const LIBELLES_MOTIF_DEPART: Record<MotifDepart, string> = {
   AUTRE: 'Autre',
 }
 export const LIBELLES_CATEGORIE_PIECE: Record<CategoriePiece, string> = {
-  IDENTITE: "Pièce d'identité",
-  DIPLOME: 'Diplôme',
+  IDENTITE: "Carte d'identité (CIN) ou passeport",
+  ACTE_NAISSANCE: 'Acte ou extrait de naissance',
+  DIPLOME: 'Diplôme ou relevé de notes',
   CONTRAT: 'Contrat',
   NOMINATION: 'Nomination',
   EVALUATION: 'Évaluation',
@@ -120,6 +131,10 @@ export interface AgentDetail {
   departClotureLe: string | null
   utilisateurId: number | null
   compte: string | null
+  niveauEtude: NiveauEtude | null
+  diplome: string | null
+  congeAnnuelContrat: number | null
+  photoVersion: number | null
   version: number
 }
 

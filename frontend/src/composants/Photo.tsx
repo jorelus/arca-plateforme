@@ -11,12 +11,15 @@ export default function Photo({
   nom,
   version,
   taille = 56,
+  adresse,
 }: {
   id: number
   prenom: string
   nom: string
   version: number | null
   taille?: number
+  /** Adresse de l'image, sans la version ; par défaut celle du compte. */
+  adresse?: string
 }) {
   const [echec, setEchec] = useState(false)
   const style = { width: taille, height: taille, fontSize: Math.round(taille / 2.6) }
@@ -31,7 +34,7 @@ export default function Photo({
     <img
       className="photo"
       style={style}
-      src={`/api/utilisateurs/${id}/photo?v=${version}`}
+      src={`${adresse ?? `/api/utilisateurs/${id}/photo`}?v=${version}`}
       alt={`Photo de ${prenom} ${nom}`}
       onError={() => setEchec(true)}
     />

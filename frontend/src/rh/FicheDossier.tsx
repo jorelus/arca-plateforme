@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import ChoixPhoto from '../composants/ChoixPhoto.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_MOTIF_DEPART,
+  LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_AGENT,
   LIBELLES_STATUT_EMPLOI,
   type DossierVue,
@@ -21,6 +23,8 @@ export default function FicheDossier({
   actionsSoldes,
   versionPieces = 0,
   versionSoldes = 0,
+  photoModifiable = false,
+  onPhotoModifiee = () => {},
 }: {
   dossier: DossierVue
   actionsIdentite?: ReactNode
@@ -30,6 +34,8 @@ export default function FicheDossier({
   actionsSoldes?: ReactNode
   versionPieces?: number
   versionSoldes?: number
+  photoModifiable?: boolean
+  onPhotoModifiee?: () => void
 }) {
   const a = dossier.agent
   const { donnees: soldes } = useDonnees<Solde[]>(`/api/rh/agents/${a.id}/soldes?v=${versionSoldes}`)
@@ -42,6 +48,17 @@ export default function FicheDossier({
           <h2>Identité et affectation</h2>
           {actionsIdentite}
         </div>
+        <ChoixPhoto
+          id={a.id}
+          prenom={a.prenom}
+          nom={a.nom}
+          version={a.photoVersion}
+          url={`/api/rh/agents/${a.id}/photo`}
+          image={`/api/rh/agents/${a.id}/photo`}
+          modifiable={photoModifiable}
+          onModifiee={onPhotoModifiee}
+          aide="Photo du dossier, visible de l'agent et des gestionnaires RH. JPEG, PNG ou WebP."
+        />
         <dl className="fiche">
           <dt>Matricule</dt>
           <dd>{a.matricule}</dd>
@@ -71,7 +88,16 @@ export default function FicheDossier({
           <dt>Affectation</dt>
           <dd>{a.direction}</dd>
           <dt>Statut d'emploi</dt>
-          <dd>{LIBELLES_STATUT_EMPLOI[a.statutEmploi]}</dd>
+          <dd>
+            {LIBELLES_STATUT_EMPLOI[a.statutEmploi]}
+            {a.statutEmploi === 'CONSULTANT' &&
+              ` ; congé annuel du contrat : ${a.congeAnnuelContrat ?? 0} jour${(a.congeAnnuelContrat ?? 0) > 1 ? 's' : ''} par exercice`}
+          </dd>
+          <dt>Niveau d'étude</dt>
+          <dd>
+            {a.niveauEtude ? LIBELLES_NIVEAU_ETUDE[a.niveauEtude] : <span className="discret">Non renseigné</span>}
+            {a.diplome && ` – ${a.diplome}`}
+          </dd>
           <dt>Entrée à l'ARCA</dt>
           <dd>{dateFr(a.dateEntree)}</dd>
           <dt>Ancienneté</dt>

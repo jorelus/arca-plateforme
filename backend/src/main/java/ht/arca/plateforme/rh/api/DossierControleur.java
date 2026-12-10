@@ -1,8 +1,10 @@
 package ht.arca.plateforme.rh.api;
 
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.CategoriePiece;
 import ht.arca.plateforme.rh.domaine.MotifDepart;
+import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
@@ -11,6 +13,7 @@ import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.BiensAffectes;
 import ht.arca.plateforme.rh.service.DepartService;
 import ht.arca.plateforme.rh.service.DossierService;
+import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.rh.service.PieceService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
@@ -22,6 +25,7 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -29,12 +33,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,9 +69,11 @@ public class DossierControleur {
     private final DepartService departs;
     private final DirectionDepot directions;
     private final UtilisateurDepot utilisateurs;
+    private final PhotoAgentService photos;
 
     public DossierControleur(DossierService dossiers, PieceService pieces, DepartService departs,
-                             DirectionDepot directions, UtilisateurDepot utilisateurs) {
+                             DirectionDepot directions, UtilisateurDepot utilisateurs, PhotoAgentService photos) {
+        this.photos = photos;
         this.dossiers = dossiers;
         this.pieces = pieces;
         this.departs = departs;
@@ -166,6 +174,33 @@ public class DossierControleur {
 
     // Pièces ------------------------------------------------------------------------------------
 
+    // Photo du dossier ---------------------------------------------------------------------------
+
+    @GetMapping("/agents/{id}/photo")
+    public ResponseEntity<byte[]> photo(@PathVariable Long id) {
+        PhotoAgentService.Photo p = photos.lire(id).orElseThrow(() -> ErreurMetier.introuvable("Pas de photo."));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(p.typeMime()))
+                // L'adresse change avec la photo (?v=…) : le navigateur peut la garder une journée.
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(p.contenu());
+    }
+
+    @PostMapping(path = "/agents/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(GERER)
+    public void poserPhoto(@PathVariable Long id, @RequestParam("fichier") MultipartFile fichier) throws IOException {
+        photos.poser(id, fichier.getBytes());
+    }
+
+    @DeleteMapping("/agents/{id}/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(GERER)
+    public void retirerPhoto(@PathVariable Long id) {
+        photos.retirer(id);
+    }
+
     @GetMapping("/agents/{id}/pieces")
     public List<PieceVue> pieces(@PathVariable Long id) {
         return pieces.lister(id).stream().map(PieceVue::de).toList();
@@ -239,11 +274,12 @@ public class DossierControleur {
                               @Size(max = 150) String courriel, @Size(max = 300) String adresse,
                               @Size(max = 200) String personneAPrevenir, @Size(max = 30) String telephoneUrgence,
                               @Size(max = 150) String poste, Long directionId, StatutEmploi statutEmploi,
-                              LocalDate dateEntree) {
+                              LocalDate dateEntree, NiveauEtude niveauEtude, @Size(max = 200) String diplome,
+                              Integer congeAnnuelContrat) {
         DossierService.Saisie versService() {
             return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, nin,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
-                    statutEmploi, dateEntree);
+                    statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat);
         }
     }
 
@@ -285,7 +321,8 @@ public class DossierControleur {
                               Long directionId, String direction, StatutEmploi statutEmploi, LocalDate dateEntree,
                               StatutAgent statut, LocalDate dateDepart, MotifDepart motifDepart,
                               String observationsDepart, Instant departClotureLe, Long utilisateurId,
-                              String compte, int version) {
+                              String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat,
+                              Long photoVersion, int version) {
     }
 
     public record PeriodeVue(Long id, StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -318,6 +355,7 @@ public class DossierControleur {
                 a.getAdresse(), a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 noms.get(a.getDirectionId()), a.getStatutEmploi(), a.getDateEntree(), a.getStatut(), a.getDateDepart(),
                 a.getMotifDepart(), a.getObservationsDepart(), a.getDepartClotureLe(), a.getUtilisateurId(), compte,
+                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), photos.version(a.getId()),
                 a.getVersion());
         return new DossierVue(detail, d.periodes().stream().map(p -> PeriodeVue.de(p, noms)).toList(),
                 d.anciennete(), d.modifiable());

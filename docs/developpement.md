@@ -285,6 +285,13 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
+  Natures : carte d'identité (CIN) ou passeport, acte ou extrait de naissance, diplôme ou relevé de notes,
+  contrat, nomination, évaluation, congé, autre.
+- **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
+  agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
+- **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
+  annuel de son contrat (`conge_annuel_contrat`, 0 si vide), choix d'Orelus du 10 déc. **Niveau d'étude**
+  (fondamental à doctorat) et diplôme le plus élevé.
 - **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
   `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
   en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de

@@ -3,7 +3,15 @@ import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
-import { LIBELLES_STATUT_EMPLOI, type AgentDetail, type DossierVue, type EntiteVue, type StatutEmploi } from './types.ts'
+import {
+  LIBELLES_NIVEAU_ETUDE,
+  LIBELLES_STATUT_EMPLOI,
+  type AgentDetail,
+  type DossierVue,
+  type EntiteVue,
+  type NiveauEtude,
+  type StatutEmploi,
+} from './types.ts'
 
 type Saisie = Record<
   | 'matricule'
@@ -20,7 +28,9 @@ type Saisie = Record<
   | 'personneAPrevenir'
   | 'telephoneUrgence'
   | 'poste'
-  | 'dateEntree',
+  | 'dateEntree'
+  | 'diplome'
+  | 'congeAnnuelContrat',
   string
 >
 
@@ -41,6 +51,8 @@ function initiale(a?: AgentDetail): Saisie {
     telephoneUrgence: a?.telephoneUrgence ?? '',
     poste: a?.poste ?? '',
     dateEntree: a?.dateEntree ?? '',
+    diplome: a?.diplome ?? '',
+    congeAnnuelContrat: a?.congeAnnuelContrat == null ? '' : String(a.congeAnnuelContrat),
   }
 }
 
@@ -57,6 +69,7 @@ export default function FormulaireAgent({
   const [s, setS] = useState<Saisie>(initiale(agent))
   const [directionId, setDirectionId] = useState<number | null>(agent?.directionId ?? null)
   const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(agent?.statutEmploi ?? 'FONCTIONNAIRE')
+  const [niveauEtude, setNiveauEtude] = useState<NiveauEtude | ''>(agent?.niveauEtude ?? '')
   const [erreur, setErreur] = useState<string | null>(null)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
 
@@ -71,10 +84,15 @@ export default function FormulaireAgent({
     e.preventDefault()
     setErreur(null)
     const corps = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]))
+    const complet = {
+      ...corps,
+      niveauEtude: niveauEtude || null,
+      congeAnnuelContrat: corps.congeAnnuelContrat === null ? null : Number(corps.congeAnnuelContrat),
+    }
     try {
       const d = agent
-        ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...corps, directionId, statutEmploi })
-        : await api.post<DossierVue>('/api/rh/agents', { ...corps, directionId, statutEmploi })
+        ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...complet, directionId, statutEmploi })
+        : await api.post<DossierVue>('/api/rh/agents', { ...complet, directionId, statutEmploi })
       onEnregistre(d)
     } catch (ex) {
       setErreur(messageErreur(ex))
@@ -116,7 +134,25 @@ export default function FormulaireAgent({
             ))}
           </select>
         </label>
+        {statutEmploi === 'CONSULTANT' && (
+          <>
+            {champ('congeAnnuelContrat', 'Congé annuel prévu au contrat (jours ouvrables par exercice)', 'number')}
+            <p className="aide">Laissez vide si le contrat n'en prévoit pas : le consultant n'aura aucun jour.</p>
+          </>
+        )}
         {champ('dateEntree', "Date d'entrée à l'ARCA", 'date', true)}
+        <label>
+          Niveau d'étude
+          <select value={niveauEtude} onChange={(e) => setNiveauEtude(e.target.value as NiveauEtude | '')}>
+            <option value="">Non renseigné</option>
+            {Object.entries(LIBELLES_NIVEAU_ETUDE).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}

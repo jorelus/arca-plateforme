@@ -204,4 +204,31 @@ describe('Module RH', () => {
     const envoi = appels.find((a) => a.cle === 'PUT /api/rh/presences')?.corps as { lignes: unknown[] }
     expect(envoi.lignes).toEqual([{ agentId: 5, statut: 'RETARD', heureArrivee: '08:40', heureDepart: null, motif: null }])
   })
+
+  it("demande au consultant le congé prévu à son contrat et enregistre le niveau d'étude", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents?page=0': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/rh/entites': () => ({ corps: [{ id: 4, code: 'CPT', libelle: 'Comptabilité', type: 'SERVICE', parentId: null }] }),
+      'POST /api/rh/agents': () => ({ statut: 400, corps: { detail: 'Arrêt du test.' } }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/personnel')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau dossier' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    expect(fenetre.queryByLabelText(/Congé annuel prévu au contrat/)).not.toBeInTheDocument()
+    await u.selectOptions(screen.getByLabelText("Statut d'emploi"), 'CONSULTANT')
+    await u.type(screen.getByLabelText(/Congé annuel prévu au contrat/), '12')
+    await u.type(screen.getByLabelText('Matricule'), 'C-001')
+    await u.type(screen.getByLabelText('Nom'), 'Jean')
+    await u.type(screen.getByLabelText('Prénom'), 'Luc')
+    await fenetre.findByRole('option', { name: 'Comptabilité' })
+    await u.selectOptions(fenetre.getByLabelText('Affectation'), '4')
+    await u.type(screen.getByLabelText("Date d'entrée à l'ARCA"), '2026-01-05')
+    await u.selectOptions(screen.getByLabelText("Niveau d'étude"), 'MASTER')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await screen.findByText('Arrêt du test.')
+    const envoi = appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps as Record<string, unknown>
+    expect(envoi).toMatchObject({ statutEmploi: 'CONSULTANT', congeAnnuelContrat: 12, niveauEtude: 'MASTER', diplome: null })
+  })
 })
