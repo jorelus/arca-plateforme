@@ -6,7 +6,7 @@ export default function Accueil() {
     <section>
       <h1>Bienvenue, {etat.utilisateur?.nomComplet}</h1>
       <p>
-        ARCA Gestion, la plateforme de gestion interne de l'Autorité de Régulation et de Contrôle des Assurances.
+        SIGA, le système intégré de gestion de l'Autorité de Régulation et de Contrôle des Assurances.
       </p>
     </section>
   )

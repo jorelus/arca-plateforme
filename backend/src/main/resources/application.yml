@@ -58,7 +58,7 @@ arca:
     tentatives-max: 5
     duree-verrouillage: 15m
     intervalle-droits: 5m
-    emetteur-totp: ARCA Gestion
+    emetteur-totp: SIGA ARCA
     # Clé AES-256 en Base64 (32 octets) qui chiffre les secrets de double authentification.
     # Obligatoire ; générer avec : openssl rand -base64 32
     cle-chiffrement: ${ARCA_CLE_CHIFFREMENT:}

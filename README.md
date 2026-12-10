@@ -1,6 +1,6 @@
-# ARCA Gestion
+# SIGA – Système intégré de gestion de l'ARCA
 
-**ARCA Gestion** est la plateforme de gestion interne de l'Autorité de Régulation et de Contrôle
+**SIGA** est la plateforme de gestion interne de l'Autorité de Régulation et de Contrôle
 des Assurances (ARCA). Le nom a été retenu le 10 décembre 2026 (décision D-54 du dossier de conception) ;
 le dépôt (`arca-plateforme`) et les paquetages Java (`ht.arca.plateforme`) gardent leur nom technique.
 
@@ -8,8 +8,8 @@ Monolithe modulaire : un socle commun (organigramme, comptes, rôles, audit, not
 et des modules métier (certificats d'agrément, stock, véhicules, patrimoine et équipements,
 ressources humaines, archives).
 
-La conception de référence est le *Dossier de conception – ARCA Gestion*
-(v0.18). Les références D-xx, SOC-xx, RG-xx et ENF-xx citées dans le code renvoient à ce dossier.
+La conception de référence est le *Dossier de conception – SIGA*
+(v0.19). Les références D-xx, SOC-xx, RG-xx et ENF-xx citées dans le code renvoient à ce dossier.
 
 ## Organisation du dépôt
 

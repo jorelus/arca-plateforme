@@ -12,8 +12,8 @@ export default function PageConnexion() {
       <div className="carte-connexion">
         <div className="marque">
           <img className="marque-sceau" src="/logo/arca-sceau.svg" alt="Sceau de l'ARCA" width="112" height="112" />
-          <span className="marque-sigle">ARCA Gestion</span>
-          <span>Plateforme de gestion interne de l'ARCA</span>
+          <span className="marque-sigle">SIGA</span>
+          <span>Système intégré de gestion de l'ARCA</span>
         </div>
         {message && <p className="alerte alerte-info">{message}</p>}
         {etat.etape === 'MOT_DE_PASSE_A_CHANGER' && <ChangementMotDePasse />}
