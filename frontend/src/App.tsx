@@ -12,6 +12,14 @@ import Gabarit from './mise-en-page/Gabarit.tsx'
 import Accueil from './pages/Accueil.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageProfil from './profil/PageProfil.tsx'
+import { ACCES_RH } from './rh/acces.ts'
+import PageConge from './rh/PageConge.tsx'
+import PageConges from './rh/PageConges.tsx'
+import PageDossier from './rh/PageDossier.tsx'
+import PageMonDossier from './rh/PageMonDossier.tsx'
+import PageParametresConges from './rh/PageParametresConges.tsx'
+import PagePersonnel from './rh/PagePersonnel.tsx'
+import PagePresences from './rh/PagePresences.tsx'
 import { ACCES_STOCK } from './stock/acces.ts'
 import PageCatalogue from './stock/PageCatalogue.tsx'
 import PageConsignes from './stock/PageConsignes.tsx'
@@ -71,6 +79,16 @@ export default function App() {
           <Route path="stock/inventaires" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaires /></Reserve>} />
           <Route path="stock/inventaires/:id" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaire /></Reserve>} />
           <Route path="stock/articles" element={<Reserve permission={ACCES_STOCK.catalogue}><PageCatalogue /></Reserve>} />
+          <Route path="rh/mon-dossier" element={<PageMonDossier />} />
+          <Route path="rh/conges" element={<PageConges />} />
+          <Route
+            path="rh/conges/parametres"
+            element={<Reserve permission={ACCES_RH.parametres}><PageParametresConges /></Reserve>}
+          />
+          <Route path="rh/conges/:id" element={<PageConge />} />
+          <Route path="rh/personnel" element={<Reserve permission={ACCES_RH.dossiers}><PagePersonnel /></Reserve>} />
+          <Route path="rh/personnel/:id" element={<Reserve permission={ACCES_RH.dossiers}><PageDossier /></Reserve>} />
+          <Route path="rh/presences" element={<Reserve permission={ACCES_RH.presences}><PagePresences /></Reserve>} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />
         </Route>

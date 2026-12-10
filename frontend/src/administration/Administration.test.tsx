@@ -32,7 +32,8 @@ const dir = (id: number, code: string, type: DirectionVue['type'], parentId: num
 })
 
 const DIRECTIONS = [
-  dir(1, 'DG', 'DIRECTION_GENERALE', null),
+  dir(10, 'CA', 'CONSEIL_ADMINISTRATION', null),
+  dir(1, 'DG', 'DIRECTION_GENERALE', 10),
   dir(3, 'DJ', 'DIRECTION', 1),
   dir(2, 'DAF', 'DIRECTION', 1),
   dir(4, 'SL', 'SERVICE', 2),
@@ -74,10 +75,11 @@ describe('Administration', () => {
     afficher('/administration/organigramme')
     await screen.findByText('Libellé DAF')
     const lignes = screen.getAllByRole('listitem').map((l) => l.textContent)
-    expect(lignes[0]).toContain('Libellé DG')
-    expect(lignes[1]).toContain('Libellé DAF')
-    expect(lignes[2]).toContain('Libellé SL')
-    expect(lignes[3]).toContain('Libellé DJ')
+    expect(lignes[0]).toContain('Libellé CA')
+    expect(lignes[1]).toContain('Libellé DG')
+    expect(lignes[2]).toContain('Libellé DAF')
+    expect(lignes[3]).toContain('Libellé SL')
+    expect(lignes[4]).toContain('Libellé DJ')
     expect(screen.queryByText('Libellé ANC')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument()
 
@@ -94,6 +96,12 @@ describe('Administration', () => {
     const dg = (await screen.findByText('Libellé DG')).closest('li')!
     expect(within(dg).getByRole('button', { name: 'Ajouter direction' })).toBeInTheDocument()
     expect(within(dg).getByRole('button', { name: 'Ajouter unité' })).toBeInTheDocument()
+    // Le conseil et la DG ne se retirent pas ; rien ne s'ajoute sous le conseil (D-55).
+    const ca = screen.getByText('Libellé CA').closest('li')!
+    expect(within(ca).queryByRole('button', { name: /Ajouter/ })).not.toBeInTheDocument()
+    expect(within(ca).queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
+    expect(within(ca).getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
+    expect(within(dg).queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
     const sl = screen.getByText('Libellé SL').closest('li')!
     await userEvent.click(within(sl).getByRole('button', { name: 'Ajouter section' }))
     expect(screen.getByRole('heading', { name: 'Nouvelle section' })).toBeInTheDocument()
@@ -117,6 +125,8 @@ describe('Administration', () => {
     await userEvent.type(within(dialogue).getByLabelText('Nom'), 'Joseph')
     await userEvent.type(within(dialogue).getByLabelText('Prénom'), 'Marie')
     await userEvent.type(within(dialogue).getByLabelText('Identifiant de connexion'), 'mjoseph')
+    // Aucun compte ne se rattache au Conseil d'administration (D-55).
+    expect(within(dialogue).getByRole('option', { name: /Libellé CA/ })).toBeDisabled()
     await userEvent.selectOptions(within(dialogue).getByLabelText('Rattachement'), '4')
     await userEvent.click(within(dialogue).getByRole('button', { name: 'Créer le compte' }))
 
@@ -203,10 +213,11 @@ describe('Administration', () => {
 describe('ordonnerEnArbre', () => {
   it('donne le niveau de chaque entité', () => {
     expect(ordonnerEnArbre(DIRECTIONS.filter((d) => d.actif)).map((e) => `${e.direction.code}:${e.niveau}`)).toEqual([
-      'DG:0',
-      'DAF:1',
-      'SL:2',
-      'DJ:1',
+      'CA:0',
+      'DG:1',
+      'DAF:2',
+      'SL:3',
+      'DJ:2',
     ])
   })
 })

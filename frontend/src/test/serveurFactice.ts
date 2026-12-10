@@ -7,7 +7,7 @@ export function serveurFactice(routes: Record<string, Gestionnaire>) {
   const appels: { cle: string; corps: unknown }[] = []
   const fetchFactice = vi.fn(async (url: string, init?: RequestInit) => {
     const cle = `${init?.method ?? 'GET'} ${url}`
-    const corps = init?.body ? JSON.parse(init.body as string) : undefined
+    const corps = init?.body instanceof FormData ? init.body : init?.body ? JSON.parse(init.body as string) : undefined
     appels.push({ cle, corps })
     const gestionnaire = routes[cle]
     if (!gestionnaire) return new Response(null, { status: 404 })

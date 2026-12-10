@@ -82,11 +82,16 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.guichet` | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
 | `demo.agent-certificats` | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
 | `demo.resp-agrement` | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
+| `demo.rh` | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
+| `demo.dga` | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique
 (démo) et enregistre une entrée ; `demo.demandeur` fait une demande ; `demo.chef` puis
-`demo.directeur` la valident ; `demo.magasinier` la sert. Un rôle qui exige la double
+`demo.directeur` la valident ; `demo.magasinier` la sert. Scénario Congés : `demo.rh` crée un
+dossier pour `demo.demandeur` et y relie son compte ; `demo.demandeur` demande un congé ;
+`demo.chef`, `demo.directeur` et `demo.dga` donnent leur avis ; `demo.rh` contrôle et approuve ;
+`demo.dg` accorde. Un rôle qui exige la double
 authentification demande l'enregistrement d'une application à la première connexion.
 
 Pour remettre un compte de démonstration à son état de départ, l'administrateur réinitialise son
