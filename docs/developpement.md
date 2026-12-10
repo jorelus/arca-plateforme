@@ -299,6 +299,28 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
   comme `[, représentée par {representant}]`, n'est imprimé que si tous ses champs ont une valeur), paramètres (`/api/agrement/parametres` :
   nom et fonction du signataire, seuil de ressemblance, format du numéro avec `{AAAA}` ou `{AA}` et `{NNNN}`).
   Un modèle est livré pour chaque type (assureur, courtier, agent général ; pas de réassureur en Haïti) ; il reste modifiable.
+- **Certificats** (CER-04, RG-09, RG-10), `POST /api/agrement/certificats` `{ compagnieId }` : pour l'approbation
+  en vigueur d'une compagnie agréée et contrôlée, avec un signataire paramétré. Le numéro vient de
+  `agrement.compteur_certificat` (une ligne par année, verrouillée par `UPDATE … RETURNING` jusqu'à la fin de la
+  transaction : pas de trou, jamais réutilisé). Le certificat garde une copie du texte rempli, du titre et du
+  signataire : une réimpression reproduit l'original. Une approbation n'a qu'un certificat en cours (index unique
+  partiel) ; un déclencheur refuse la suppression et toute modification du contenu imprimé.
+- **PDF** (`CertificatPdf`, Apache PDFBox) : page A4, logo et nom de l'ARCA, numéro, titre, texte, date
+  d'émission, fonction et nom du signataire, cadre pour la signature et le sceau apposés à la main. La génération
+  et la réimpression renvoient directement le PDF (`application/pdf`, en-têtes `X-Certificat-Id` et
+  `X-Certificat-Numero`) : il n'y a pas de lien de téléchargement, donc chaque exemplaire remis est une ligne de
+  `agrement.impression` (empreinte SHA-256, auteur, heure) et une ligne `IMPRESSION` ou `REIMPRESSION` au journal.
+- **Réimpression** (CER-07), `POST /api/agrement/certificats/{id}/reimpression` `{ motif }` : certificat `VALIDE`
+  seulement, mention et filigrane DUPLICATA, même numéro. **Annulation** (CER-08, RG-11),
+  `POST .../{id}/annulation` `{ motif }` : le certificat reste au registre (`ANNULE`), son numéro n'est jamais
+  réattribué, et l'approbation peut recevoir un nouveau certificat. Une fiche qui a reçu un certificat non annulé
+  ne s'annule plus.
+- **Suivi des décisions** (B.12) : suspension → `SUSPENDU`, levée → `VALIDE`, retrait → `RETIRE`. Un nouvel
+  agrément après retrait demande une nouvelle approbation, puis un nouveau certificat.
+- **Registre** (CER-09), `GET /api/agrement/certificats` (texte : nom ou numéro, compagnie, type, statut, période
+  d'émission) : chaque recherche et chaque ouverture d'un certificat sont tracées (D-16).
+  `GET /api/agrement/certificats/export` (`AGREMENT_REGISTRE_EXPORTER`) : CSV « ; » en UTF-8, 50 000 lignes au plus,
+  export tracé, formules neutralisées.
 - **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
   (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
   et administrateur consultent ; l'auditeur exporte aussi le registre.
