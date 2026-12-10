@@ -80,6 +80,7 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.guichet` | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
 | `demo.agent-certificats` | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
 | `demo.resp-agrement` | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
+| `demo.rh` | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique

@@ -11,6 +11,8 @@ arca:
   stock:
     # Chaque test ouvre son propre magasin ; la règle D-30 est vérifiée à part (UnSeulMagasinTest).
     plusieurs-magasins: true
+  fichiers:
+    repertoire: ${java.io.tmpdir}/arca-test-fichiers
 server:
   servlet:
     session:

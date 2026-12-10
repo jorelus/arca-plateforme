@@ -59,7 +59,8 @@ public class ComptesDemonstration implements ApplicationRunner {
             new EntiteDemo("DEMO-DA", "Direction administrative (démo)", TypeDirection.DIRECTION, null, "demo.directeur"),
             new EntiteDemo("DEMO-DA-LOG", "Service logistique (démo)", TypeDirection.SERVICE, "DEMO-DA", "demo.magasinier"),
             new EntiteDemo("DEMO-DA-CPT", "Service comptabilité (démo)", TypeDirection.SERVICE, "DEMO-DA", "demo.chef"),
-            new EntiteDemo("DEMO-AGR", "Direction des agréments (démo)", TypeDirection.DIRECTION, null, "demo.resp-agrement"));
+            new EntiteDemo("DEMO-AGR", "Direction des agréments (démo)", TypeDirection.DIRECTION, null, "demo.resp-agrement"),
+            new EntiteDemo("DEMO-DRH", "Direction des ressources humaines (démo)", TypeDirection.DIRECTION, null, "demo.rh"));
 
     static final List<CompteDemo> COMPTES = List.of(
             // Socle : lecture seule et contrôle.
@@ -73,7 +74,9 @@ public class ComptesDemonstration implements ApplicationRunner {
             // Certificats d'agrément (créés dès que le module est en base).
             new CompteDemo("demo.guichet", "Agent au guichet", "DEMO-AGR", "AGENT_GUICHET_AGREMENT", "DEMO-AGR"),
             new CompteDemo("demo.agent-certificats", "Agent Certificats", "DEMO-AGR", "AGENT_CERTIFICATS", "DEMO-AGR"),
-            new CompteDemo("demo.resp-agrement", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"));
+            new CompteDemo("demo.resp-agrement", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
+            // Ressources humaines : la DRH tient les dossiers de toute l'ARCA.
+            new CompteDemo("demo.rh", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
