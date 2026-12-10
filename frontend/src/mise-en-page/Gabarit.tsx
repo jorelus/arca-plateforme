@@ -50,8 +50,8 @@ export default function Gabarit() {
     <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
       <header className="entete">
         <img className="entete-logo" src="/logo/arca-simplifie.svg" alt="" width="36" height="36" />
-        <span className="entete-titre">ARCA</span>
-        <span className="entete-sous-titre">Plateforme de gestion interne</span>
+        <span className="entete-titre">SIGA</span>
+        <span className="entete-sous-titre">Système intégré de gestion de l'ARCA</span>
         <span className="entete-utilisateur">
           <Cloche />
           <Link to="/profil" className="lien-profil">
