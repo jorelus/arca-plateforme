@@ -96,6 +96,8 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
 - Code, interface, messages et documentation en français.
 - Commits courts et explicites ; une demande de fusion par sujet.
 - Toute règle de gestion (RG-xx) a au moins un test automatisé.
+- Droits rôle par rôle du module Certificats : `agrement/DroitsParRoleAgrementTest` (matrice
+  `MatriceDroits` : pour chaque action, les rôles autorisés ; tous les autres doivent être refusés).
 
 ## Cloisonnement par direction (RG-05, annexe A.6)
 

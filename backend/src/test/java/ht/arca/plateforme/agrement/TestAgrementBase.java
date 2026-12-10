@@ -13,7 +13,6 @@ import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -41,7 +40,14 @@ public abstract class TestAgrementBase extends TestSocleBase {
         dca = creerDirection("DCA", TypeDirection.DIRECTION, dg());
         autreDirection = creerDirection("DAF", TypeDirection.DIRECTION, dg());
         agent = avecRole("cert", "AGENT_CERTIFICATS", dca);
-        suffixe = UUID.randomUUID().toString().substring(0, 8).toUpperCase().replaceAll("[0-9]", "Q");
+        // Huit lettres tirées au hasard (A à Z) : avec l'ancien tirage (chiffres remplacés par Q),
+        // « QQQQQQQQ » sortait une fois sur 40 et des noms revenaient (409 inattendus).
+        java.util.concurrent.ThreadLocalRandom hasard = java.util.concurrent.ThreadLocalRandom.current();
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            s.append((char) ('A' + hasard.nextInt(26)));
+        }
+        suffixe = s.toString();
     }
 
     protected Utilisateur avecRole(String prefixe, String role, Direction portee) {
