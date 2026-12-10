@@ -50,7 +50,10 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH"),
             ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
             ligne("ajuster le droit à congé d'un agent", "GESTIONNAIRE_RH"),
-            ligne("ajouter un jour férié", "GESTIONNAIRE_RH"));
+            ligne("ajouter un jour férié", "GESTIONNAIRE_RH"),
+            // Présences (RH-03)
+            ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
+            ligne("saisir les présences", "GESTIONNAIRE_RH"));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
@@ -155,6 +158,10 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "ajouter un jour férié" -> envoyer(u, "/api/rh/conges/jours-feries", Map.of(
                     "date", LocalDate.of(2100, 1, 1).plusDays(System.nanoTime() % 300000).toString(),
                     "libelle", "Jour chômé exceptionnel"));
+            case "consulter la feuille de présence" -> mvc.perform(get("/api/rh/presences")
+                    .param("date", "2026-12-07").with(en(u)));
+            case "saisir les présences" -> remplacer(u, "/api/rh/presences", Map.of("date", "2026-12-07",
+                    "lignes", List.of(Map.of("agentId", dossier, "statut", "PRESENT", "heureArrivee", "08:00"))));
             default -> throw new IllegalArgumentException("Action sans requête : " + action);
         };
     }

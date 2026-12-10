@@ -37,4 +37,12 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
 
     @Query("select d from DemandeConge d where d.directionId in ?1 or ?2 = true order by d.soumiseLe desc, d.id desc")
     List<DemandeConge> desDirections(Collection<Long> directions, boolean toutes);
+
+    /** Congés accordés qui couvrent au moins un jour de la période, pour les agents donnés. */
+    @Query("""
+            select d from DemandeConge d
+            where d.statut = ht.arca.plateforme.rh.domaine.StatutConge.ACCORDEE
+              and d.agentId in ?1 and d.dateDebut <= ?3 and d.dateFin >= ?2
+            """)
+    List<DemandeConge> accordeesSur(Collection<Long> agentIds, LocalDate du, LocalDate au);
 }
