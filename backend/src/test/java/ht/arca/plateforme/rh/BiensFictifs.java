@@ -7,7 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Biens affectés fictifs, en attendant les modules Patrimoine et Véhicules (RG-26) : un test
+ * Biens affectés fictifs, en attendant le module Véhicules (RG-26) : un test
  * déclare les biens d'un agent, la clôture du départ doit attendre qu'ils soient rendus.
  */
 @Component

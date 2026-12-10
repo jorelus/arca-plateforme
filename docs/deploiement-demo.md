@@ -65,7 +65,7 @@ plus pendant 7 jours (le mot de passe, si). Cette case n'existe que sur la démo
 ## 5. Comptes de démonstration (un par rôle)
 
 Avec le profil `demo` et `ARCA_DEMO_MOT_DE_PASSE` renseignée, le démarrage crée ce qui manque :
-quatre entités marquées « (démo) » dans l'organigramme, puis un compte par rôle, chacun avec ce
+quelques entités marquées « (démo) » dans l'organigramme, puis un compte par rôle, chacun avec ce
 seul rôle. Mot de passe provisoire commun, à changer à la première connexion. Le module servi figure
 dans le nom affiché (ex. « Gestionnaire de stock (démo Stock) ») et dans la fonction. Au démarrage
 suivant, un compte existant ne voit changer que ce nom et cette fonction : son mot de passe et ses
@@ -85,6 +85,8 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.resp-agrement` | Certificats | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
 | `demo.rh` | RH | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
 | `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
+| `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
+| `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique

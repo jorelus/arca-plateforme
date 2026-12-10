@@ -16,7 +16,7 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh
+    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
     schemas: socle
     default-schema: socle
     # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre

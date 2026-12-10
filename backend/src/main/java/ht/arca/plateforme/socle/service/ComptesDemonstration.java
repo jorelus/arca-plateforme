@@ -70,6 +70,7 @@ public class ComptesDemonstration implements ApplicationRunner {
             new EntiteDemo("DEMO-DA", "Direction administrative (démo)", TypeDirection.DIRECTION, null, "demo.directeur"),
             new EntiteDemo("DEMO-DA-LOG", "Service logistique (démo)", TypeDirection.SERVICE, "DEMO-DA", "demo.magasinier"),
             new EntiteDemo("DEMO-DA-CPT", "Service comptabilité (démo)", TypeDirection.SERVICE, "DEMO-DA", "demo.chef"),
+            new EntiteDemo("DEMO-DA-INF", "Service informatique (démo)", TypeDirection.SERVICE, "DEMO-DA", "demo.informatique"),
             new EntiteDemo("DEMO-AGR", "Direction des agréments (démo)", TypeDirection.DIRECTION, null, "demo.resp-agrement"),
             new EntiteDemo("DEMO-DRH", "Direction des ressources humaines (démo)", TypeDirection.DIRECTION, null, "demo.rh"));
 
@@ -88,7 +89,12 @@ public class ComptesDemonstration implements ApplicationRunner {
             new CompteDemo("demo.resp-agrement", "Certificats", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
             // Ressources humaines : la DRH tient les dossiers de toute l'ARCA.
             new CompteDemo("demo.rh", "RH", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null),
-            new CompteDemo("demo.dga", "Congés", "Directeur général adjoint", "DG", "DGA", null));
+            new CompteDemo("demo.dga", "Congés", "Directeur général adjoint", "DG", "DGA", null),
+            // Patrimoine et équipements (D-25) : l'informatique gère son matériel, la logistique le reste.
+            new CompteDemo("demo.informatique", "Patrimoine", "Gestionnaire du parc informatique", "DEMO-DA-INF",
+                    "GESTIONNAIRE_PARC_INFORMATIQUE", "DEMO-DA-INF"),
+            new CompteDemo("demo.patrimoine", "Patrimoine", "Gestionnaire du patrimoine", "DEMO-DA-LOG",
+                    "GESTIONNAIRE_PATRIMOINE", "DEMO-DA-LOG"));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
