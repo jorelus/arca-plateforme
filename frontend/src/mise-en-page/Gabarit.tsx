@@ -41,6 +41,7 @@ export default function Gabarit() {
         <NavLink to="/" end>
           Accueil
         </NavLink>
+        <NavLink to="/organigramme">Organigramme de l'ARCA</NavLink>
         {stock.length > 0 && <span className="menu-section">Stock</span>}
         {stock.map((e) => (
           <NavLink key={e.lien} to={e.lien}>

@@ -165,3 +165,46 @@ a.bouton {
 .ligne-echec td { background: #fff6f6; }
 .detail-json { white-space: pre-wrap; font-size: 0.8rem; background: #f6f8fa; padding: 8px; border-radius: 4px; }
 .formulaire-etroit { max-width: 420px; margin-top: 24px; }
+
+/* Organigramme de l'ARCA (D-56) : arbre dessiné jusqu'aux directions et unités, services empilés. */
+.org-defilement { overflow-x: auto; padding: 8px 0 24px; }
+.org-arbre, .org-arbre ul { display: flex; justify-content: center; margin: 0; padding: 20px 0 0; position: relative; }
+.org-arbre { padding-top: 0; min-width: max-content; }
+.org-arbre li { list-style: none; position: relative; padding: 20px 6px 0; display: flex; flex-direction: column; align-items: center; }
+.org-arbre > li { padding-top: 0; }
+.org-arbre li::before, .org-arbre li::after {
+  content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 20px; border-top: 2px solid #b8c4d6;
+}
+.org-arbre li::after { right: auto; left: 50%; border-left: 2px solid #b8c4d6; }
+.org-arbre li:only-child::before, .org-arbre li:only-child::after { display: none; }
+.org-arbre li:only-child { padding-top: 0; }
+.org-arbre li:first-child::before, .org-arbre li:last-child::after { border: 0 none; }
+.org-arbre li:last-child::before { border-right: 2px solid #b8c4d6; border-radius: 0 6px 0 0; }
+.org-arbre li:first-child::after { border-radius: 6px 0 0 0; }
+.org-arbre ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 20px; border-left: 2px solid #b8c4d6; }
+.org-arbre > li::before, .org-arbre > li::after { display: none; }
+.org-arbre .org-pile { width: 230px; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; padding: 8px 0 0 14px; margin: 0; border-left: 2px solid #d6dde8; }
+.org-arbre .org-pile::before { display: none; }
+.org-arbre .org-pile li { padding: 6px 0 0; align-items: stretch; }
+.org-arbre .org-pile li::before, .org-arbre .org-pile li::after { display: none; }
+.org-carte {
+  display: flex; align-items: center; gap: 10px; text-align: left; background: #fff; border: 1px solid #d6dde8;
+  border-top: 4px solid #d6e4f2; border-radius: 8px; padding: 10px 12px; width: 230px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.org-carte.org-compacte { width: auto; box-sizing: border-box; padding: 6px 8px; border-top-width: 1px; border-left: 4px solid #e3f1e6; font-size: 0.9em; }
+.org-carte.org-section { border-left-color: #f4efe0; }
+.org-carte.org-conseil_administration { border-top-color: #1f2a44; background: #f4f6fa; }
+.org-carte.org-direction_generale { border-top-color: var(--arca-bleu); }
+.org-carte.org-unite { border-top-color: #e6dff3; }
+.org-texte { display: flex; flex-direction: column; min-width: 0; }
+.org-entite { font-weight: 600; }
+.org-nom { margin-top: 2px; }
+.photo { border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.photo-initiales { display: inline-flex; align-items: center; justify-content: center; background: #d6e4f2; color: var(--arca-bleu); font-weight: 600; }
+.choix-photo { display: flex; gap: 16px; align-items: flex-start; margin: 12px 0 20px; }
+.choix-photo .lien { margin-left: 12px; }
+@media print {
+  .menu, .entete, .titre-page button { display: none !important; }
+  .org-defilement { overflow: visible; }
+}
+.org-arbre .org-pile .org-pile { width: auto; }
