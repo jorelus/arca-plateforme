@@ -208,3 +208,12 @@ a.bouton {
   .org-defilement { overflow: visible; }
 }
 .org-arbre .org-pile .org-pile { width: auto; }
+/* Champ de mot de passe avec bouton « œil » */
+.champ-mot-de-passe { position: relative; display: flex; }
+.champ-mot-de-passe input { flex: 1; padding-right: 44px; }
+.champ-mot-de-passe button.bouton-oeil {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  background: none; color: #44505c; padding: 4px 8px; line-height: 0;
+}
+.champ-mot-de-passe button.bouton-oeil:hover,
+.champ-mot-de-passe button.bouton-oeil[aria-pressed='true'] { color: var(--arca-bleu); }

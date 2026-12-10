@@ -288,9 +288,19 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   pas (agent rattaché à une direction), si le demandeur en est titulaire, ou si personne ne l'est ; le
   contrôle et la décision ne se passent jamais. Nul ne traite sa propre demande. Historique en ajout
   seul (`rh.etape_demande_conge`, déclencheur).
-- **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = `jours_par_exercice`
-  du type (15 jours, à confirmer), ajustable par agent (`PUT /api/rh/agents/{id}/soldes`, droit et
-  report). Pris = demandes accordées. RG-18 : au contrôle, une demande qui dépasse le solde restant exige
+- **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = échelle
+  `rh.droit_conge` selon le statut d'emploi et les années de service accomplies au début de l'exercice
+  (décret du 17 mai 2005, art. 110 : 15 jours ouvrables les 5 premières années, 20 de la 6e à la 10e,
+  25 ensuite ; même échelle pour les contractuels, aucun jour pour les stagiaires, décisions d'Orelus du
+  10 déc.), à défaut `jours_par_exercice` du type. L'échelle se règle par `GET|PUT /api/rh/conges/droits`
+  et `DELETE /api/rh/conges/droits/{id}` (`RH_CONGE_PARAMETRER`). Ajustable par agent
+  (`PUT /api/rh/agents/{id}/soldes`, droit et report). Sans aucun jour acquis, la demande est refusée
+  (`SANS_DROIT`).
+- **Types** (art. 107 à 126) : annuel ; maladie (22 jours ouvrables par exercice, art. 120) ; maternité
+  (60 jours ouvrables, 12 semaines) ; paternité et présence parentale (5 jours par demande) ; formation ;
+  autorisation d'absence, déduite du congé annuel (`impute_sur_id`, art. 109) ; sans solde. Un plafond
+  (`plafond_jours`, par demande ou par exercice) est vérifié à la simulation et à l'envoi
+  (`PLAFOND_DEPASSE`). Pris = demandes accordées. RG-18 : au contrôle, une demande qui dépasse le solde restant exige
   une `derogation` motivée. Exercice : `ARCA_RH_DEBUT_EXERCICE` (MM-JJ, défaut `10-01`, exercice fiscal).
 - **Jours ouvrables** : lundi au vendredi, hors `rh.jour_ferie` (fériés 2026 et 2027 fournis, à compléter
   chaque année : `/api/rh/conges/jours-feries`, `RH_CONGE_PARAMETRER`). Les types de congé et les étapes

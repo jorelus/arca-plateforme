@@ -3,9 +3,12 @@ package ht.arca.plateforme.rh.domaine;
 import ht.arca.plateforme.socle.domaine.EntiteSuivie;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /** Type de congé paramétrable (Q18, D-35). */
@@ -35,6 +38,17 @@ public class TypeConge extends EntiteSuivie {
     @Column(nullable = false)
     private boolean actif = true;
 
+    /** Type dont le solde est débité (autorisation d'absence imputée sur le congé annuel, art. 109). */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "impute_sur_id")
+    private TypeConge imputeSur;
+
+    @Column(name = "plafond_jours")
+    private Integer plafondJours;
+
+    @Column(name = "plafond_par_exercice", nullable = false)
+    private boolean plafondParExercice;
+
     protected TypeConge() {
     }
 
@@ -55,4 +69,15 @@ public class TypeConge extends EntiteSuivie {
     public void setJustificatifRequis(boolean justificatifRequis) { this.justificatifRequis = justificatifRequis; }
     public boolean isActif() { return actif; }
     public void setActif(boolean actif) { this.actif = actif; }
+    public TypeConge getImputeSur() { return imputeSur; }
+    public void setImputeSur(TypeConge imputeSur) { this.imputeSur = imputeSur; }
+    public Integer getPlafondJours() { return plafondJours; }
+    public void setPlafondJours(Integer plafondJours) { this.plafondJours = plafondJours; }
+    public boolean isPlafondParExercice() { return plafondParExercice; }
+    public void setPlafondParExercice(boolean plafondParExercice) { this.plafondParExercice = plafondParExercice; }
+
+    /** Le type dont le solde porte ce congé : lui-même s'il est à solde, celui qu'il débite, sinon aucun. */
+    public TypeConge typeSolde() {
+        return decompteSolde ? this : imputeSur;
+    }
 }

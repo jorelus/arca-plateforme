@@ -2,9 +2,12 @@ package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.DemandeCongeDepot;
+import ht.arca.plateforme.rh.depot.DroitCongeDepot;
+import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.depot.SoldeCongeDepot;
 import ht.arca.plateforme.rh.depot.TypeCongeDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DroitConge;
 import ht.arca.plateforme.rh.domaine.SoldeConge;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.rh.domaine.TypeConge;
@@ -19,8 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Soldes de congé par exercice (RH-02, RG-18). Le droit d'un agent est celui du type de congé, sauf
- * ajustement par la DRH (droit particulier, report d'un exercice précédent). Les jours pris sont ceux
+ * Soldes de congé par exercice (RH-02, RG-18). Le droit d'un agent vient de l'échelle du type selon
+ * son statut et ses années de service au début de l'exercice (décret de 2005, art. 110), à défaut du
+ * droit du type ; la DRH peut l'ajuster (droit particulier, report d'un exercice précédent). Les jours pris sont ceux
  * des demandes accordées ; les jours en attente, ceux des demandes encore dans le circuit.
  */
 @Service
@@ -33,9 +37,14 @@ public class SoldeService {
     private final CalendrierConges calendrier;
     private final JournalAudit audit;
     private final DroitsService droits;
+    private final DroitCongeDepot echelle;
+    private final PeriodeServiceDepot periodes;
 
     public SoldeService(SoldeCongeDepot soldes, TypeCongeDepot types, DemandeCongeDepot demandes,
-                        DossierService dossiers, CalendrierConges calendrier, JournalAudit audit, DroitsService droits) {
+                        DossierService dossiers, CalendrierConges calendrier, JournalAudit audit, DroitsService droits,
+                        DroitCongeDepot echelle, PeriodeServiceDepot periodes) {
+        this.echelle = echelle;
+        this.periodes = periodes;
         this.soldes = soldes;
         this.types = types;
         this.demandes = demandes;
@@ -51,7 +60,7 @@ public class SoldeService {
     }
 
     public Solde calculer(Agent a, TypeConge t, int exercice) {
-        int acquis = t.getJoursParExercice() == null ? 0 : t.getJoursParExercice();
+        int acquis = droitParDefaut(a, t, exercice);
         int report = 0;
         var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice);
         if (s.isPresent()) {
@@ -62,6 +71,16 @@ public class SoldeService {
         int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
         return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
                 pris, attente, acquis + report - pris);
+    }
+
+    /** Droit selon l'échelle (statut, années de service accomplies au début de l'exercice), sinon celui du type. */
+    public int droitParDefaut(Agent a, TypeConge t, int exercice) {
+        int annees = Anciennete.calculer(a.getDateEntree(), a.getDateDepart(),
+                periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId()), calendrier.debutExercice(exercice)).annees();
+        return echelle.findFirstByTypeCongeIdAndStatutEmploiAndAnneesMinLessThanEqualOrderByAnneesMinDesc(
+                        t.getId(), a.getStatutEmploi(), annees)
+                .map(DroitConge::getJours)
+                .orElse(t.getJoursParExercice() == null ? 0 : t.getJoursParExercice());
     }
 
     /** Soldes de l'agent pour l'exercice, pour chaque type à solde. Visible par l'agent et la RH. */

@@ -1,0 +1,111 @@
+package ht.arca.plateforme.rh;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Droits à congé selon le statut et l'ancienneté, plafonds et imputations (décret de 2005, art. 107 à 126). */
+class DroitsCongesTest extends TestRhBase {
+
+    Utilisateur rh;
+
+    @BeforeEach
+    void preparer() throws Exception {
+        organigramme();
+        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+    }
+
+    private long type(String code) {
+        return jdbc.sql("SELECT id FROM rh.type_conge WHERE code = ?").params(code).query(Long.class).single();
+    }
+
+    private long agent(String statut, String entree) throws Exception {
+        Map<String, Object> m = saisieAgent(comptabilite);
+        m.put("statutEmploi", statut);
+        m.put("dateEntree", entree);
+        String r = envoyer(rh, "/api/rh/agents", m).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString();
+        return ((Number) JsonPath.read(r, "$.agent.id")).longValue();
+    }
+
+    private ResultActions simuler(long agent, String code, String debut, String fin) throws Exception {
+        return envoyer(rh, "/api/rh/conges/simulation",
+                Map.of("agentId", agent, "typeId", type(code), "dateDebut", debut, "dateFin", fin));
+    }
+
+    private ResultActions demander(long agent, String code, String debut, String fin) throws Exception {
+        Map<String, Object> m = new HashMap<>(Map.of("agentId", agent, "typeId", type(code), "dateDebut", debut,
+                "dateFin", fin));
+        m.put("pieceJointeId", justificatif(rh, agent));
+        return envoyer(rh, "/api/rh/conges", m);
+    }
+
+    @Test
+    void le_conge_annuel_depend_du_statut_et_des_annees_de_service() throws Exception {
+        // Exercice 2026-2027, ouvert le 1er octobre 2026 : années accomplies à cette date.
+        simuler(agent("FONCTIONNAIRE", "2024-10-01"), "ANNUEL", "2027-03-01", "2027-03-05")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.solde.acquis").value(15));
+        simuler(agent("FONCTIONNAIRE", "2020-10-01"), "ANNUEL", "2027-03-01", "2027-03-05")
+                .andExpect(jsonPath("$.solde.acquis").value(20));
+        simuler(agent("FONCTIONNAIRE", "2015-10-01"), "ANNUEL", "2027-03-01", "2027-03-05")
+                .andExpect(jsonPath("$.solde.acquis").value(25));
+        // Même échelle pour les contractuels.
+        simuler(agent("CONTRACTUEL", "2018-10-01"), "ANNUEL", "2027-03-01", "2027-03-05")
+                .andExpect(jsonPath("$.solde.acquis").value(20));
+        // Le stagiaire n'a pas de congé annuel, mais garde le congé de maladie.
+        long stagiaire = agent("STAGIAIRE", "2026-09-01");
+        simuler(stagiaire, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("SANS_DROIT"));
+        simuler(stagiaire, "MALADIE", "2027-03-01", "2027-03-05").andExpect(status().isOk());
+    }
+
+    @Test
+    void la_drh_modifie_l_echelle_dans_les_parametres() throws Exception {
+        // Statut et seuil propres au test : l'échelle est partagée par toute la base de test.
+        long agent = agent("AUTRE", "2018-10-01");
+        String r = remplacer(rh, "/api/rh/conges/droits", Map.of("typeId", type("ANNUEL"), "statutEmploi", "AUTRE",
+                "anneesMin", 7, "jours", 18)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long ligne = ((Number) JsonPath.read(r, "$.id")).longValue();
+        try {
+            simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.solde.acquis").value(18));
+            Utilisateur chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
+            remplacer(chef, "/api/rh/conges/droits", Map.of("typeId", type("ANNUEL"), "statutEmploi", "AUTRE",
+                    "anneesMin", 7, "jours", 30)).andExpect(status().isForbidden());
+        } finally {
+            mvc.perform(delete("/api/rh/conges/droits/" + ligne).with(en(rh)).with(csrf()))
+                    .andExpect(status().isNoContent());
+        }
+        simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.solde.acquis").value(15));
+    }
+
+    @Test
+    void les_conges_plafonnes_par_demande_et_par_exercice() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2024-10-01");
+        // Paternité : 5 jours ouvrables (art. 122.1).
+        simuler(agent, "PATERNITE", "2027-03-01", "2027-03-08").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PLAFOND_DEPASSE"));
+        simuler(agent, "PATERNITE", "2027-03-01", "2027-03-05").andExpect(status().isOk());
+        // Maladie : 22 jours ouvrables par exercice (art. 120), demandes en cours comprises.
+        demander(agent, "MALADIE", "2027-04-05", "2027-04-23").andExpect(status().isCreated());
+        demander(agent, "MALADIE", "2027-05-03", "2027-05-14").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PLAFOND_DEPASSE"));
+    }
+
+    @Test
+    void l_autorisation_d_absence_se_deduit_du_conge_annuel() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2024-10-01");
+        demander(agent, "EXCEPTIONNEL", "2027-03-01", "2027-03-02").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.solde.type").value("Congé annuel"))
+                .andExpect(jsonPath("$.solde.enAttente").value(2));
+        simuler(agent, "ANNUEL", "2027-03-08", "2027-03-12").andExpect(jsonPath("$.solde.enAttente").value(2));
+    }
+}

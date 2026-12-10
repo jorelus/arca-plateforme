@@ -51,6 +51,11 @@ public class CalendrierConges {
         return MonthDay.from(date).isBefore(debutExercice) ? date.getYear() - 1 : date.getYear();
     }
 
+    /** Premier jour de l'exercice. */
+    public LocalDate debutExercice(int exercice) {
+        return debutExercice.atYear(exercice);
+    }
+
     /** Libellé de l'exercice : « 2026 » si l'exercice suit l'année civile, sinon « 2026-2027 ». */
     public String libelleExercice(int exercice) {
         return debutExercice.equals(MonthDay.of(1, 1)) ? String.valueOf(exercice) : exercice + "-" + (exercice + 1);
