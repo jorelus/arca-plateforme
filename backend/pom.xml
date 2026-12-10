@@ -63,6 +63,18 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Patrimoine : import des inventaires Excel (INF-10, D-23) et étiquettes QR (INF-09, D-24) -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.4</version>
+        </dependency>
+
         <!-- Documentation de l'API (OpenAPI) -->
         <dependency>
             <groupId>org.springdoc</groupId>
