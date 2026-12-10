@@ -101,8 +101,9 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
             <plugin>
-                <!-- Les tests comptent les jours en heure d'Haïti, comme l'application
-                     (arca.fuseau-affichage) : sinon ils échouent entre 0 h et 5 h UTC. -->
+                <!-- Les tests comptent les jours à l'heure d'Haïti, comme l'application (arca.fuseau-affichage).
+                     Sans cela, entre 19 h et minuit à Port-au-Prince, la machine (en UTC) est déjà au lendemain
+                     et les rôles attribués « aujourd'hui » ne sont pas encore valides. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>

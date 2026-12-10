@@ -14,13 +14,14 @@ export default function PageCatalogue() {
   const [page, setPage] = useState(0)
   const [edition, setEdition] = useState<ArticleVue | 'nouveau' | null>(null)
   const [import_, setImport] = useState(false)
+  const [gestionCategories, setGestionCategories] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const requete = new URLSearchParams({ page: String(page), taille: '50' })
   if (texte.trim()) requete.set('q', texte.trim())
   if (categorieId) requete.set('categorieId', categorieId)
   if (!peutGerer) requete.set('actif', 'true')
   const { donnees, erreur, recharger } = useDonnees<PageVue<ArticleVue>>(`/api/stock/articles?${requete}`)
-  const { donnees: categories } = useDonnees<CategorieVue[]>('/api/stock/categories')
+  const { donnees: categories, recharger: rechargerCategories } = useDonnees<CategorieVue[]>('/api/stock/categories')
 
   return (
     <section>
@@ -28,6 +29,7 @@ export default function PageCatalogue() {
         <h1>Catalogue des articles</h1>
         {peutGerer && (
           <span className="actions-ligne">
+            <button className="secondaire" onClick={() => setGestionCategories(true)}>Catégories</button>
             <button className="secondaire" onClick={() => setImport(true)}>Importer un fichier</button>
             <button onClick={() => setEdition('nouveau')}>Nouvel article</button>
           </span>
@@ -102,6 +104,16 @@ export default function PageCatalogue() {
           }}
         />
       )}
+      {gestionCategories && categories && (
+        <GestionCategories
+          categories={categories}
+          onFermer={() => setGestionCategories(false)}
+          onChange={() => {
+            rechargerCategories()
+            recharger()
+          }}
+        />
+      )}
       {import_ && (
         <ImportFichier
           titre="Importer le catalogue"
@@ -128,7 +140,96 @@ export default function PageCatalogue() {
   )
 }
 
-function EditionArticle({
+/** Catégories du catalogue (STK-01) : création, libellé, retrait. Une catégorie ne se supprime pas (RG-06). */
+function GestionCategories({
+  categories,
+  onFermer,
+  onChange,
+}: {
+  categories: CategorieVue[]
+  onFermer: () => void
+  onChange: () => void
+}) {
+  const [edition, setEdition] = useState<CategorieVue | null>(null)
+  const [code, setCode] = useState('')
+  const [libelle, setLibelle] = useState('')
+  const [actif, setActif] = useState(true)
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  const choisir = (c: CategorieVue | null) => {
+    setEdition(c)
+    setCode(c?.code ?? '')
+    setLibelle(c?.libelle ?? '')
+    setActif(c?.actif ?? true)
+    setErreur(null)
+  }
+
+  const soumettre = async (e: FormEvent) => {
+    e.preventDefault()
+    setErreur(null)
+    try {
+      if (edition) await api.put(`/api/stock/categories/${edition.id}`, { code, libelle, actif, version: edition.version })
+      else await api.post('/api/stock/categories', { code, libelle })
+      choisir(null)
+      onChange()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+
+  return (
+    <Dialogue titre="Catégories d'articles" onFermer={onFermer}>
+      <table className="tableau">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Libellé</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {categories.map((c) => (
+            <tr key={c.id} className={c.actif ? '' : 'retiree'}>
+              <td>{c.code}</td>
+              <td>{c.libelle}{!c.actif && ' (retirée)'}</td>
+              <td>
+                <button className="lien" onClick={() => choisir(c)} aria-label={`Modifier la catégorie ${c.libelle}`}>
+                  Modifier
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form onSubmit={soumettre}>
+        <h3>{edition ? `Modifier « ${edition.libelle} »` : 'Nouvelle catégorie'}</h3>
+        <div className="grille-2">
+          <label>
+            Code de la catégorie
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CARBURANT" required />
+          </label>
+          <label>
+            Libellé de la catégorie
+            <input value={libelle} onChange={(e) => setLibelle(e.target.value)} required />
+          </label>
+        </div>
+        {edition && (
+          <label className="case">
+            <input type="checkbox" checked={actif} onChange={(e) => setActif(e.target.checked)} />
+            Catégorie proposée pour les nouveaux articles
+          </label>
+        )}
+        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+        <div className="actions">
+          {edition && <button type="button" className="secondaire" onClick={() => choisir(null)}>Annuler la modification</button>}
+          <button type="submit">{edition ? 'Enregistrer' : 'Ajouter la catégorie'}</button>
+        </div>
+      </form>
+    </Dialogue>
+  )
+}
+
+export function EditionArticle({
   article,
   categories,
   onFermer,
@@ -137,7 +238,7 @@ function EditionArticle({
   article: ArticleVue | null
   categories: CategorieVue[]
   onFermer: () => void
-  onEnregistre: () => void
+  onEnregistre: (article: ArticleVue) => void
 }) {
   const [code, setCode] = useState(article?.code ?? '')
   const [libelle, setLibelle] = useState(article?.libelle ?? '')
@@ -168,9 +269,11 @@ function EditionArticle({
       version: article?.version,
     }
     try {
-      if (article) await api.put(`/api/stock/articles/${article.id}`, corps)
-      else await api.post('/api/stock/articles', corps)
-      onEnregistre()
+      onEnregistre(
+        article
+          ? await api.put<ArticleVue>(`/api/stock/articles/${article.id}`, corps)
+          : await api.post<ArticleVue>('/api/stock/articles', corps),
+      )
     } catch (ex) {
       setErreur(messageErreur(ex))
     }
