@@ -21,12 +21,17 @@ import ht.arca.plateforme.socle.domaine.Utilisateur;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,8 +41,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /** Congés : demandes, circuit d'avis, soldes et paramètres (RH-02, RG-18, D-41). */
 @RestController
@@ -93,6 +100,33 @@ public class CongeControleur {
     @PostMapping("/conges/{id}/annulation")
     public DemandeDetail annuler(@PathVariable Long id, @RequestBody(required = false) Commentaire c) {
         return detail(conges.annuler(id, c == null ? null : c.texte()));
+    }
+
+    /** Dépose un justificatif (formulaire signé, certificat) à joindre ensuite à une demande. */
+    @PostMapping(path = "/conges/justificatifs", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public DossierControleur.PieceVue deposerJustificatif(@RequestParam(required = false) Long agentId,
+                                                         @RequestPart("fichier") MultipartFile fichier)
+            throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return DossierControleur.PieceVue.de(conges.deposerJustificatif(agentId, fichier.getOriginalFilename(),
+                    fichier.getContentType(), in));
+        }
+    }
+
+    @GetMapping("/conges/{id}/justificatif")
+    public ResponseEntity<Resource> justificatif(@PathVariable Long id) {
+        return DossierControleur.telecharger(conges.justificatif(id));
+    }
+
+    @GetMapping("/conges/agents-sans-compte")
+    @PreAuthorize("hasAuthority('RH_CONGE_SAISIR_POUR_AUTRUI')")
+    public List<AgentCourt> agentsSansCompte() {
+        return conges.agentsSansCompte().stream()
+                .map(a -> new AgentCourt(a.getId(), a.getMatricule(), a.getNomComplet())).toList();
+    }
+
+    public record AgentCourt(Long id, String matricule, String nomComplet) {
     }
 
     // Soldes ------------------------------------------------------------------------------------

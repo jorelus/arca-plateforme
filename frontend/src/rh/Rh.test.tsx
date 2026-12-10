@@ -1,0 +1,207 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App.tsx'
+import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { serveurFactice } from '../test/serveurFactice.ts'
+import type { DemandeDetail, LignePresence, Simulation, TypeConge } from './types.ts'
+
+const session = (permissions: string[]) => ({
+  connecte: true,
+  etape: null,
+  utilisateur: { id: 7, identifiant: 'agent', nomComplet: 'Agent ARCA', directionId: 4, roles: [], permissions },
+  dureeInactiviteMax: 1800,
+})
+
+function afficher(chemin: string) {
+  render(
+    <MemoryRouter initialEntries={[chemin]}>
+      <FournisseurAuth>
+        <App />
+      </FournisseurAuth>
+    </MemoryRouter>,
+  )
+}
+
+const types: TypeConge[] = [
+  { id: 1, code: 'ANNUEL', libelle: 'Congé annuel', decompteSolde: true, joursParExercice: 15, justificatifRequis: false, actif: true },
+  { id: 2, code: 'MALADIE', libelle: 'Congé de maladie', decompteSolde: false, joursParExercice: null, justificatifRequis: true, actif: true },
+]
+
+const simulation: Simulation = {
+  joursOuvrables: 5,
+  dateReprise: '2027-01-18',
+  exercice: 2026,
+  libelleExercice: '2026-2027',
+  solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15 },
+}
+
+const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): DemandeDetail => ({
+  demande: {
+    id: 31,
+    agentId: 5,
+    agent: 'Marie Pierre',
+    matricule: 'M-001',
+    poste: 'Comptable',
+    direction: 'Service de la comptabilité',
+    type: 'Congé annuel',
+    dateDebut: '2027-01-11',
+    dateFin: '2027-01-15',
+    dateReprise: '2027-01-18',
+    joursOuvrables,
+    exercice: '2026-2027',
+    statut: 'EN_COURS',
+    etapeEnAttente: 'Contrôle de la DRH',
+    pourLeCompte: false,
+    soumiseLe: '2026-12-10T14:00:00Z',
+  },
+  motif: null,
+  derogation: null,
+  pieceJointeId: null,
+  saisiePar: 'Marie Pierre',
+  historique: [{ etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
+  solde: { ...simulation.solde!, restant: 3, enAttente: joursOuvrables },
+  actions,
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Module RH', () => {
+  it("ouvre à tout agent son dossier et ses congés, et le reste selon ses droits", async () => {
+    serveurFactice({ 'GET /api/auth/session': () => ({ corps: session([]) }) })
+    afficher('/')
+    const menu = await screen.findByRole('navigation', { name: 'Menu principal' })
+    expect(within(menu).getByRole('link', { name: 'Mon dossier' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Congés' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Personnel' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Présences' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Paramètres des congés' })).not.toBeInTheDocument()
+  })
+
+  it('montre au gestionnaire RH le personnel, les présences et les paramètres', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER', 'RH_PRESENCE_SAISIR', 'RH_CONGE_PARAMETRER']),
+      }),
+    })
+    afficher('/')
+    const menu = await screen.findByRole('navigation', { name: 'Menu principal' })
+    expect(within(menu).getByRole('link', { name: 'Personnel' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Présences' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Paramètres des congés' })).toBeInTheDocument()
+  })
+
+  it("prévient l'agent dont le compte n'est relié à aucun dossier", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/mon-dossier': () => ({ statut: 204 }),
+    })
+    afficher('/rh/mon-dossier')
+    expect(await screen.findByText(/relié à aucun dossier du personnel/)).toBeInTheDocument()
+  })
+
+  it('simule puis soumet une demande de congé pour soi', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges?vue=MES_DEMANDES': () => ({ corps: [] }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation': () => ({ corps: simulation }),
+      'POST /api/rh/conges': () => ({ statut: 201, corps: demande({ traiter: null, annuler: true }) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges')
+    await u.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    expect(screen.queryByLabelText('Pour')).not.toBeInTheDocument()
+    await screen.findByRole('option', { name: 'Congé annuel' })
+    await u.type(screen.getByLabelText('Du'), '2027-01-11')
+    await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-15')
+    expect(await screen.findByText('18/01/2027')).toBeInTheDocument()
+    expect(screen.getByText('15 jours')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    expect(await screen.findByRole('heading', { name: /Congé annuel de Marie Pierre/ })).toBeInTheDocument()
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges')?.corps).toEqual({
+      agentId: null,
+      typeId: 1,
+      dateDebut: '2027-01-11',
+      dateFin: '2027-01-15',
+      motif: null,
+      pieceJointeId: null,
+    })
+  })
+
+  it("joint le formulaire signé quand le chef saisit pour un agent sans compte", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_SAISIR_POUR_AUTRUI', 'RH_CONGE_AVIS_SERVICE']) }),
+      'GET /api/rh/conges?vue=MES_DEMANDES': () => ({ corps: [] }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'GET /api/rh/conges/agents-sans-compte': () => ({ corps: [{ id: 5, matricule: 'M-001', nomComplet: 'Marie Pierre' }] }),
+      'POST /api/rh/conges/simulation': () => ({ corps: simulation }),
+      'POST /api/rh/conges/justificatifs?agentId=5': () => ({ statut: 201, corps: { id: 77 } }),
+      'POST /api/rh/conges': () => ({ statut: 201, corps: demande({ traiter: 'AVIS', annuler: true }) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: 'AVIS', annuler: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges')
+    await u.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    await screen.findByRole('option', { name: /Marie Pierre/ })
+    await u.selectOptions(screen.getByLabelText('Pour'), '5')
+    expect(screen.getByText(/joignez son formulaire de demande signé/)).toBeInTheDocument()
+    await u.type(screen.getByLabelText('Du'), '2027-01-11')
+    await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-15')
+    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Joignez le formulaire de demande signé')
+    await u.upload(screen.getByLabelText('Formulaire signé'), new File(['%PDF'], 'formulaire.pdf', { type: 'application/pdf' }))
+    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    await screen.findByRole('heading', { name: /Congé annuel de Marie Pierre/ })
+    const envoi = appels.find((a) => a.cle === 'POST /api/rh/conges')?.corps as Record<string, unknown>
+    expect(envoi.agentId).toBe(5)
+    expect(envoi.pieceJointeId).toBe(77)
+  })
+
+  it('demande une dérogation à la DRH quand la demande dépasse le solde', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_CONTROLER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: 'CONTROLE', annuler: false }) }),
+      'POST /api/rh/conges/31/traitement': () => ({ corps: demande({ traiter: null, annuler: false }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Contrôle de la DRH' }))
+    const derogation = screen.getByLabelText(/Dérogation au solde \(obligatoire/)
+    expect(derogation).toBeRequired()
+    await u.type(derogation, 'Reliquat de 2025 validé par la DG')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/traitement')?.corps).toEqual({
+      avis: 'FAVORABLE',
+      commentaire: null,
+      derogation: 'Reliquat de 2025 validé par la DG',
+    })
+  })
+
+  it('enregistre la feuille de présence du jour', async () => {
+    const lignes: LignePresence[] = [
+      { agentId: 5, matricule: 'M-001', nom: 'Pierre', prenom: 'Marie', directionId: 4, presence: null, conge: null },
+      { agentId: 6, matricule: 'M-002', nom: 'Joseph', prenom: 'Paul', directionId: 4, presence: null, conge: 'Congé annuel' },
+    ]
+    const routes: Parameters<typeof serveurFactice>[0] = {
+      'GET /api/auth/session': () => ({ corps: session(['RH_PRESENCE_SAISIR']) }),
+      'GET /api/rh/entites': () => ({ corps: [] }),
+      'PUT /api/rh/presences': () => ({ corps: { enregistrees: 1 } }),
+    }
+    const appels = serveurFactice(
+      new Proxy(routes, {
+        get: (cible, cle: string) => cible[cle] ?? (cle.startsWith('GET /api/rh/presences?date=') ? () => ({ corps: lignes }) : undefined),
+      }),
+    )
+    const u = userEvent.setup()
+    afficher('/rh/presences')
+    expect(await screen.findByText('En congé (Congé annuel)')).toBeInTheDocument()
+    await u.selectOptions(screen.getByLabelText('Situation de Pierre Marie'), 'RETARD')
+    await u.type(screen.getByLabelText('Arrivée de Pierre Marie'), '08:40')
+    await u.click(screen.getByRole('button', { name: /Enregistrer la feuille/ }))
+    expect(await screen.findByText('1 ligne enregistrée.')).toBeInTheDocument()
+    const envoi = appels.find((a) => a.cle === 'PUT /api/rh/presences')?.corps as { lignes: unknown[] }
+    expect(envoi.lignes).toEqual([{ agentId: 5, statut: 'RETARD', heureArrivee: '08:40', heureDepart: null, motif: null }])
+  })
+})

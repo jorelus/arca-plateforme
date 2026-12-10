@@ -1,0 +1,291 @@
+export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'AUTRE'
+export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
+export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
+export type CategoriePiece = 'IDENTITE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
+export type StatutConge = 'EN_COURS' | 'ACCORDEE' | 'REFUSEE' | 'ANNULEE'
+export type Avis = 'FAVORABLE' | 'DEFAVORABLE'
+export type NatureEtape = 'AVIS' | 'CONTROLE' | 'DECISION'
+export type StatutPresence =
+  | 'PRESENT'
+  | 'RETARD'
+  | 'ABSENCE_JUSTIFIEE'
+  | 'ABSENCE_NON_JUSTIFIEE'
+  | 'MISSION'
+  | 'FORMATION'
+
+export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
+  FONCTIONNAIRE: 'Fonctionnaire',
+  CONTRACTUEL: 'Contractuel',
+  AUTRE: 'Autre',
+}
+export const LIBELLES_STATUT_AGENT: Record<StatutAgent, string> = {
+  ACTIF: 'En activité',
+  DEPART_EN_COURS: 'Départ en cours',
+  SORTI: 'Sorti',
+}
+export const LIBELLES_MOTIF_DEPART: Record<MotifDepart, string> = {
+  DEMISSION: 'Démission',
+  RETRAITE: 'Retraite',
+  FIN_CONTRAT: 'Fin de contrat',
+  REVOCATION: 'Révocation',
+  DECES: 'Décès',
+  MUTATION_EXTERNE: 'Mutation hors ARCA',
+  AUTRE: 'Autre',
+}
+export const LIBELLES_CATEGORIE_PIECE: Record<CategoriePiece, string> = {
+  IDENTITE: "Pièce d'identité",
+  DIPLOME: 'Diplôme',
+  CONTRAT: 'Contrat',
+  NOMINATION: 'Nomination',
+  EVALUATION: 'Évaluation',
+  CONGE: 'Congé',
+  AUTRE: 'Autre',
+}
+export const LIBELLES_STATUT_CONGE: Record<StatutConge, string> = {
+  EN_COURS: 'En cours',
+  ACCORDEE: 'Accordé',
+  REFUSEE: 'Refusé',
+  ANNULEE: 'Annulé',
+}
+export const LIBELLES_PRESENCE: Record<StatutPresence, string> = {
+  PRESENT: 'Présent',
+  RETARD: 'En retard',
+  ABSENCE_JUSTIFIEE: 'Absence justifiée',
+  ABSENCE_NON_JUSTIFIEE: 'Absence non justifiée',
+  MISSION: 'En mission',
+  FORMATION: 'En formation',
+}
+export const LIBELLES_HISTORIQUE: Record<string, string> = {
+  SOUMISSION: 'Demande',
+  AVIS: 'Avis',
+  CONTROLE: 'Contrôle DRH',
+  DECISION: 'Décision',
+  ETAPE_PASSEE: 'Étape passée',
+  ANNULATION: 'Annulation',
+}
+
+export interface EntiteVue {
+  id: number
+  code: string
+  libelle: string
+  type: string
+  parentId: number | null
+}
+
+export interface PageVue<T> {
+  elements: T[]
+  total: number
+  page: number
+  pages: number
+}
+
+export interface AgentResume {
+  id: number
+  matricule: string
+  nom: string
+  prenom: string
+  poste: string | null
+  directionId: number
+  direction: string | null
+  statutEmploi: StatutEmploi
+  statut: StatutAgent
+  aUnCompte: boolean
+}
+
+export interface AgentDetail {
+  id: number
+  matricule: string
+  nom: string
+  prenom: string
+  sexe: string | null
+  dateNaissance: string | null
+  lieuNaissance: string | null
+  nif: string | null
+  nin: string | null
+  telephone: string | null
+  courriel: string | null
+  adresse: string | null
+  personneAPrevenir: string | null
+  telephoneUrgence: string | null
+  poste: string | null
+  directionId: number
+  direction: string | null
+  statutEmploi: StatutEmploi
+  dateEntree: string
+  statut: StatutAgent
+  dateDepart: string | null
+  motifDepart: MotifDepart | null
+  observationsDepart: string | null
+  departClotureLe: string | null
+  utilisateurId: number | null
+  compte: string | null
+  version: number
+}
+
+export interface PeriodeVue {
+  id: number
+  statutEmploi: StatutEmploi
+  dateDebut: string
+  dateFin: string | null
+  poste: string | null
+  directionId: number | null
+  direction: string | null
+  acte: string | null
+  observations: string | null
+  version: number
+}
+
+export interface DossierVue {
+  agent: AgentDetail
+  periodes: PeriodeVue[]
+  anciennete: Anciennete
+  modifiable: boolean
+}
+
+export interface Anciennete {
+  annees: number
+  mois: number
+}
+
+export interface CompteVue {
+  id: number
+  identifiant: string
+  nomComplet: string
+  direction: string | null
+}
+
+export interface Bien {
+  module: string
+  reference: string
+  libelle: string
+}
+
+export interface FerieVue {
+  id: number
+  date: string
+  libelle: string
+}
+
+export interface EtapeVue {
+  id: number
+  ordre: number
+  code: string
+  libelle: string
+  nature: NatureEtape
+  portee: 'SERVICE' | 'DIRECTION' | 'ARCA'
+  actif: boolean
+}
+
+export interface AgentCourt {
+  id: number
+  matricule: string
+  nomComplet: string
+}
+
+export interface PieceVue {
+  id: number
+  categorie: CategoriePiece
+  libelle: string
+  nomFichier: string
+  typeMime: string
+  taille: number
+  ajouteeLe: string
+}
+
+export interface Solde {
+  typeId: number
+  type: string
+  exercice: number
+  libelleExercice: string
+  acquis: number
+  report: number
+  pris: number
+  enAttente: number
+  restant: number
+}
+
+export interface TypeConge {
+  id: number
+  code: string
+  libelle: string
+  decompteSolde: boolean
+  joursParExercice: number | null
+  justificatifRequis: boolean
+  actif: boolean
+}
+
+export interface DemandeResume {
+  id: number
+  agentId: number
+  agent: string
+  matricule: string
+  poste: string | null
+  direction: string
+  type: string
+  dateDebut: string
+  dateFin: string
+  dateReprise: string
+  joursOuvrables: number
+  exercice: string
+  statut: StatutConge
+  etapeEnAttente: string | null
+  pourLeCompte: boolean
+  soumiseLe: string
+}
+
+export interface DemandeDetail {
+  demande: DemandeResume
+  motif: string | null
+  derogation: string | null
+  pieceJointeId: number | null
+  saisiePar: string
+  historique: {
+    etape: string | null
+    nature: string
+    avis: Avis | null
+    auteur: string
+    date: string
+    commentaire: string | null
+  }[]
+  solde: Solde | null
+  actions: { traiter: NatureEtape | null; annuler: boolean }
+}
+
+export interface Simulation {
+  joursOuvrables: number
+  dateReprise: string
+  exercice: number
+  libelleExercice: string
+  solde: Solde | null
+}
+
+export interface PresenceVue {
+  id: number
+  date: string
+  statut: StatutPresence
+  heureArrivee: string | null
+  heureDepart: string | null
+  motif: string | null
+  source: 'SAISIE' | 'POINTEUSE'
+}
+
+export interface LignePresence {
+  agentId: number
+  matricule: string
+  nom: string
+  prenom: string
+  directionId: number
+  presence: PresenceVue | null
+  conge: string | null
+}
+
+export interface RecapPresence {
+  agentId: number
+  matricule: string
+  nom: string
+  prenom: string
+  jours: Record<StatutPresence, number>
+  joursConge: number
+  joursOuvrables: number
+  nonRenseignes: number
+}

@@ -9,6 +9,7 @@ import ht.arca.plateforme.socle.MatriceDroits;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -146,8 +147,16 @@ class DroitsParRoleRhTest extends TestRhBase {
                 remplacer(gestionnaire, "/api/rh/agents/" + sien + "/compte", Map.of("utilisateurId", u.getId()));
                 yield envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
             }
-            case "saisir un congé pour un agent sans compte" -> envoyer(u, "/api/rh/conges", Map.of("agentId",
-                    creerDossier(gestionnaire, comptabilite), "typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+            case "saisir un congé pour un agent sans compte" -> {
+                long sansCompte = creerDossier(gestionnaire, comptabilite);
+                Map<String, Object> m = new HashMap<>(Map.of("agentId", sansCompte, "typeId", annuel,
+                        "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+                Long piece = justificatif(u, sansCompte);
+                if (piece != null) {
+                    m.put("pieceJointeId", piece);
+                }
+                yield envoyer(u, "/api/rh/conges", m);
+            }
             case "donner l'avis du supérieur immédiat" -> avis(u, demandeA("AVIS_SUPERIEUR"));
             case "donner l'avis du directeur" -> avis(u, demandeA("AVIS_DIRECTEUR"));
             case "donner l'avis du DGA" -> avis(u, demandeA("AVIS_DGA"));

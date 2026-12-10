@@ -1,6 +1,7 @@
 package ht.arca.plateforme.rh;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -87,6 +89,17 @@ public abstract class TestRhBase extends TestSocleBase {
         String r = envoyer(gestionnaire, "/api/rh/agents", saisieAgent(affectation))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(r, "$.agent.id")).longValue();
+    }
+
+    /**
+     * Dépose le formulaire signé d'une demande de congé pour un agent ; {@code null} si l'utilisateur
+     * n'en a pas le droit (la demande elle-même sera alors refusée).
+     */
+    protected Long justificatif(Utilisateur u, long agentId) throws Exception {
+        var r = mvc.perform(multipart("/api/rh/conges/justificatifs").param("agentId", String.valueOf(agentId))
+                .file(new MockMultipartFile("fichier", "formulaire.pdf", "application/pdf", "%PDF-1.4".getBytes()))
+                .with(en(u)).with(csrf())).andReturn().getResponse();
+        return r.getStatus() == 201 ? ((Number) JsonPath.read(r.getContentAsString(), "$.id")).longValue() : null;
     }
 
     protected long consultations(long agentId) {

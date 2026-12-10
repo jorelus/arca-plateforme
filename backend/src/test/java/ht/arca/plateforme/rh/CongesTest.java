@@ -46,6 +46,10 @@ class CongesTest extends TestRhBase {
         Map<String, Object> m = new HashMap<>(Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin));
         if (agentId != null) {
             m.put("agentId", agentId);
+            Long piece = justificatif(u, agentId);
+            if (piece != null) {
+                m.put("pieceJointeId", piece);
+            }
         }
         return envoyer(u, "/api/rh/conges", m);
     }
@@ -151,6 +155,13 @@ class CongesTest extends TestRhBase {
         long sansCompte = dossierRelie(null);
         long id = id(demander(chef, sansCompte, "2027-06-07", "2027-06-11").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.demande.pourLeCompte").value(true)));
+        // Sans le formulaire signé, la saisie pour le compte d'un agent est refusée.
+        envoyer(chef, "/api/rh/conges", Map.of("agentId", sansCompte, "typeId", annuel, "dateDebut", "2027-06-21",
+                "dateFin", "2027-06-22")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("FORMULAIRE_OBLIGATOIRE"));
+        // Le directeur, qui ne voit pas les dossiers RH, ouvre le formulaire joint à la demande.
+        mvc.perform(get("/api/rh/conges/" + id + "/justificatif").with(en(directeur))).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id + "/justificatif").with(en(employe))).andExpect(status().isNotFound());
         // Le chef qui a saisi donne aussi son avis : la saisie n'est pas un avis.
         traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
         // Un agent qui a un compte fait sa demande lui-même.

@@ -114,6 +114,20 @@ public class DossierControleur {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /** Entités actives de l'organigramme, pour choisir une affectation ou filtrer une liste. */
+    @GetMapping("/entites")
+    @PreAuthorize("hasAnyAuthority('RH_DOSSIER_LIRE', 'RH_PRESENCE_CONSULTER', 'RH_PRESENCE_SAISIR', "
+            + "'RH_CONGE_SAISIR_POUR_AUTRUI')")
+    public List<EntiteVue> entites() {
+        return directions.findAll().stream().filter(Direction::isActif)
+                .map(d -> new EntiteVue(d.getId(), d.getCode(), d.getLibelle(), d.getType().name(),
+                        d.getParent() == null ? null : d.getParent().getId()))
+                .toList();
+    }
+
+    public record EntiteVue(Long id, String code, String libelle, String type, Long parentId) {
+    }
+
     // Compte de la plateforme -------------------------------------------------------------------
 
     @PutMapping("/agents/{id}/compte")
@@ -170,7 +184,10 @@ public class DossierControleur {
 
     @GetMapping("/agents/{id}/pieces/{pieceId}/fichier")
     public ResponseEntity<Resource> ouvrirPiece(@PathVariable Long id, @PathVariable Long pieceId) {
-        PieceService.Fichier f = pieces.ouvrir(id, pieceId);
+        return telecharger(pieces.ouvrir(id, pieceId));
+    }
+
+    static ResponseEntity<Resource> telecharger(PieceService.Fichier f) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(f.piece().getTypeMime()))
                 .contentLength(f.piece().getTaille())

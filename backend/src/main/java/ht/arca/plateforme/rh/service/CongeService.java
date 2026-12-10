@@ -9,10 +9,12 @@ import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.depot.TypeCongeDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Avis;
+import ht.arca.plateforme.rh.domaine.CategoriePiece;
 import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
 import ht.arca.plateforme.rh.domaine.NatureHistorique;
+import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutConge;
@@ -29,6 +31,7 @@ import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.socle.service.OrganigrammeService;
+import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -67,6 +70,7 @@ public class CongeService {
     private final EtapeCircuitCongeDepot circuit;
     private final AgentDepot agents;
     private final PieceJointeDepot pieces;
+    private final PieceService pieceService;
     private final TitulairesRequetes titulaires;
     private final DirectionDepot directions;
     private final OrganigrammeService organigramme;
@@ -79,7 +83,8 @@ public class CongeService {
     private final Clock horloge;
 
     public CongeService(DemandeCongeDepot demandes, TypeCongeDepot types, EtapeCircuitCongeDepot circuit,
-                        AgentDepot agents, PieceJointeDepot pieces, TitulairesRequetes titulaires,
+                        AgentDepot agents, PieceJointeDepot pieces, PieceService pieceService,
+                        TitulairesRequetes titulaires,
                         DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge) {
@@ -88,6 +93,7 @@ public class CongeService {
         this.circuit = circuit;
         this.agents = agents;
         this.pieces = pieces;
+        this.pieceService = pieceService;
         this.titulaires = titulaires;
         this.directions = directions;
         this.organigramme = organigramme;
@@ -144,6 +150,10 @@ public class CongeService {
         }
         if (demandes.chevauchement(a.getId(), s.dateDebut(), s.dateFin())) {
             throw new ErreurMetier("CHEVAUCHEMENT", "Une autre demande en cours ou un congé accordé couvre déjà une partie de cette période.");
+        }
+        if (pourLeCompte && s.pieceJointeId() == null) {
+            throw new ErreurMetier("FORMULAIRE_OBLIGATOIRE",
+                    "Joignez le formulaire de demande signé par l'agent.");
         }
         if (s.pieceJointeId() != null && pieces.findById(s.pieceJointeId())
                 .filter(p -> p.getAgentId().equals(a.getId()) && !p.isRetiree()).isEmpty()) {
@@ -278,6 +288,16 @@ public class CongeService {
         return charge(d);
     }
 
+    /** Le justificatif joint à une demande, pour ceux qui voient la demande (circuit d'avis compris). */
+    @Transactional
+    public PieceService.Fichier justificatif(Long id) {
+        DemandeConge d = consulter(id);
+        if (d.getPieceJointeId() == null) {
+            throw introuvable();
+        }
+        return pieceService.ouvrir(agent(d), d.getPieceJointeId());
+    }
+
     @Transactional(readOnly = true)
     public List<DemandeConge> lister(Vue vue) {
         UtilisateurConnecte moi = connecte();
@@ -322,6 +342,17 @@ public class CongeService {
     @Transactional(readOnly = true)
     public Agent agent(DemandeConge d) {
         return agents.findById(d.getAgentId()).orElseThrow();
+    }
+
+    /** Agents sans compte pour qui l'agent connecté peut saisir une demande (son chef, la RH). */
+    @Transactional(readOnly = true)
+    public List<Agent> agentsSansCompte() {
+        var p = cloisonnement.perimetre(PermissionsRh.CONGE_SAISIR_POUR_AUTRUI);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Saisie pour le compte d'un agent réservée au chef de service et à la RH.");
+        }
+        return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions()).stream()
+                .filter(a -> a.getUtilisateurId() == null && a.getStatut() == StatutAgent.ACTIF).toList();
     }
 
     // Circuit -----------------------------------------------------------------------------------
@@ -415,6 +446,17 @@ public class CongeService {
     // Outils ------------------------------------------------------------------------------------
 
     /** L'agent concerné : soi-même, ou un agent sans compte de son périmètre (saisie pour son compte). */
+    /**
+     * Dépose un justificatif (certificat, formulaire papier signé) dans le dossier de l'agent pour
+     * l'attacher à sa demande : l'agent lui-même, ou celui qui saisit pour un agent sans compte.
+     */
+    @Transactional
+    public PieceJointe deposerJustificatif(Long agentId, String nomFichier, String typeMime, InputStream contenu) {
+        Agent a = agentDemandeur(agentId, connecte());
+        return pieceService.enregistrer(a, CategoriePiece.CONGE, "Justificatif de demande de congé", nomFichier,
+                typeMime, contenu);
+    }
+
     private Agent agentDemandeur(Long agentId, UtilisateurConnecte moi) {
         if (agentId == null) {
             return agents.findByUtilisateurId(moi.id()).orElseThrow(() -> new ErreurMetier("SANS_DOSSIER",
