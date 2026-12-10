@@ -404,4 +404,13 @@ informatique » élargi à tous les biens durables (D-20).
   (`.../refus`), sans validation du chef ni du directeur. Le service passe par `MouvementsStock` : sortie
   inscrite (motif « Maintenance n° … du bien … »), jamais de stock négatif (RG-14), seuil d'alerte
   surveillé. Le demandeur est prévenu.
-- À venir : import Excel (INF-10, D-23), étiquettes QR (INF-09, D-24).
+- **Import Excel** (INF-10, D-23) : `GET /api/patrimoine/imports/modele` donne le classeur modèle ;
+  `POST /api/patrimoine/imports` (multipart `fichier`, `simulation=true` par défaut) vérifie chaque ligne
+  puis, avec `simulation=false`, importe **tout ou rien** : une seule erreur et rien n'est créé, le
+  rapport donne la ligne Excel et la cause. En-têtes lus sans égard aux accents ni à la casse, avec des
+  synonymes courants (« N° d'inventaire », « Emplacement »…). Numéro du fichier conservé, généré s'il est
+  vide ; catégorie par code ou libellé, du domaine de l'importateur ; lieu inconnu créé ; « Matricule de
+  l'agent » affecte le bien à son dossier RH. Apache POI ; 5 000 lignes au plus.
+- **Étiquettes QR** (INF-09, D-24) : le code QR porte le numéro d'inventaire (ZXing, rendu en SVG).
+  `GET /api/patrimoine/biens/{id}/qr` (image SVG) ; `POST /api/patrimoine/etiquettes` (`biens` : liste
+  d'identifiants, 200 au plus, biens gérés) renvoie la planche à imprimer ; l'impression est tracée.

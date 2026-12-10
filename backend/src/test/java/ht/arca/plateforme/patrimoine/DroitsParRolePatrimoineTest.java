@@ -58,7 +58,11 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             // Interventions (INF-05) et maintenances (INF-06)
             ligne("demander une intervention", TOUS),
             ligne("voir la file des interventions", INFO + " " + LOGI),
-            ligne("enregistrer une maintenance sur un ordinateur", INFO));
+            ligne("enregistrer une maintenance sur un ordinateur", INFO),
+            // Import (INF-10) et étiquettes (INF-09)
+            ligne("télécharger le modèle d'import", INFO + " " + LOGI),
+            ligne("imprimer l'étiquette d'un meuble", LOGI),
+            ligne("voir le code QR d'un ordinateur", LECTEURS + " " + INFO));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
@@ -141,6 +145,9 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             case "voir la file des interventions" -> mvc.perform(get("/api/patrimoine/interventions").with(en(u)));
             case "enregistrer une maintenance sur un ordinateur" -> envoyer(u, "/api/patrimoine/biens/" + ordinateur
                     + "/maintenances", Map.of("nature", "PREVENTIVE", "description", "Nettoyage"));
+            case "télécharger le modèle d'import" -> mvc.perform(get("/api/patrimoine/imports/modele").with(en(u)));
+            case "imprimer l'étiquette d'un meuble" -> envoyer(u, "/api/patrimoine/etiquettes", Map.of("biens", List.of(meuble)));
+            case "voir le code QR d'un ordinateur" -> mvc.perform(get("/api/patrimoine/biens/" + ordinateur + "/qr").with(en(u)));
             default -> throw new IllegalArgumentException(action);
         };
     }
