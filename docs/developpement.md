@@ -259,3 +259,24 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de
   désactiver son compte. Les modules qui confient des biens (Patrimoine, Véhicules) fournissent chacun un
   composant `rh.service.BiensAffectes` ; RH les interroge tous sans dépendre d'eux.
+- **Congés** (RH-02, RG-18, D-41), `/api/rh/conges` : l'agent demande pour lui-même ; pour un employé
+  sans compte, son chef de service (ou son directeur) ou la RH saisit « pour son compte »
+  (`agentId`, `RH_CONGE_SAISIR_POUR_AUTRUI`), formulaire papier signé joint au dossier (décision d'Orelus,
+  10 déc.). `POST /api/rh/conges/simulation` donne jours ouvrables, date de reprise, exercice et solde.
+  Le circuit suit les étapes de `rh.etape_circuit_conge`, dans l'ordre : avis du supérieur immédiat
+  (portée SERVICE), du directeur (DIRECTION, D-44), du DGA (rôle `DGA`), contrôle et approbation de la
+  DRH (`RH_CONGE_CONTROLER`), décision de la DG (`RH_CONGE_DECIDER`, seule écriture de la DG, D-41).
+  `POST .../traitement` (`avis` FAVORABLE ou DEFAVORABLE, motif obligatoire si défavorable) traite
+  l'étape en attente quelle que soit sa nature. Un avis défavorable n'arrête pas le circuit ; un refus de
+  la DRH ou de la DG le clôt. Une étape d'avis est passée (et l'historique le dit) si elle ne s'applique
+  pas (agent rattaché à une direction), si le demandeur en est titulaire, ou si personne ne l'est ; le
+  contrôle et la décision ne se passent jamais. Nul ne traite sa propre demande. Historique en ajout
+  seul (`rh.etape_demande_conge`, déclencheur).
+- **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = `jours_par_exercice`
+  du type (15 jours, à confirmer), ajustable par agent (`PUT /api/rh/agents/{id}/soldes`, droit et
+  report). Pris = demandes accordées. RG-18 : au contrôle, une demande qui dépasse le solde restant exige
+  une `derogation` motivée. Exercice : `ARCA_RH_DEBUT_EXERCICE` (MM-JJ, défaut `10-01`, exercice fiscal).
+- **Jours ouvrables** : lundi au vendredi, hors `rh.jour_ferie` (fériés 2026 et 2027 fournis, à compléter
+  chaque année : `/api/rh/conges/jours-feries`, `RH_CONGE_PARAMETRER`). Les types de congé et les étapes
+  d'avis se modifient aussi (`/api/rh/conges/types`, `/api/rh/conges/circuit`) ; le contrôle DRH et la
+  décision DG ne se désactivent pas.

@@ -5,6 +5,10 @@ public final class PermissionsRh {
 
     public static final String DOSSIER_LIRE = "RH_DOSSIER_LIRE";
     public static final String DOSSIER_GERER = "RH_DOSSIER_GERER";
+    public static final String CONGE_SAISIR_POUR_AUTRUI = "RH_CONGE_SAISIR_POUR_AUTRUI";
+    public static final String CONGE_CONTROLER = "RH_CONGE_CONTROLER";
+    public static final String CONGE_DECIDER = "RH_CONGE_DECIDER";
+    public static final String CONGE_PARAMETRER = "RH_CONGE_PARAMETRER";
 
     private PermissionsRh() {
     }

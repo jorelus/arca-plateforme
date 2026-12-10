@@ -1,0 +1,121 @@
+package ht.arca.plateforme.rh.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.EtapeCircuitCongeDepot;
+import ht.arca.plateforme.rh.depot.JourFerieDepot;
+import ht.arca.plateforme.rh.depot.TypeCongeDepot;
+import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
+import ht.arca.plateforme.rh.domaine.JourFerie;
+import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Paramètres des congés : types, jours fériés et étapes du circuit (formulaire de l'ARCA à venir). */
+@Service
+public class ParametresCongeService {
+
+    private final TypeCongeDepot types;
+    private final JourFerieDepot feries;
+    private final EtapeCircuitCongeDepot circuit;
+    private final CloisonnementService cloisonnement;
+    private final JournalAudit audit;
+
+    public ParametresCongeService(TypeCongeDepot types, JourFerieDepot feries, EtapeCircuitCongeDepot circuit,
+                                  CloisonnementService cloisonnement, JournalAudit audit) {
+        this.types = types;
+        this.feries = feries;
+        this.circuit = circuit;
+        this.cloisonnement = cloisonnement;
+        this.audit = audit;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TypeConge> types() {
+        return types.findAllByOrderByLibelleAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<JourFerie> feries(int annee) {
+        return feries.findByDateBetweenOrderByDateAsc(LocalDate.of(annee, 1, 1), LocalDate.of(annee, 12, 31));
+    }
+
+    @Transactional(readOnly = true)
+    public List<EtapeCircuitConge> circuit() {
+        return circuit.findAllByOrderByOrdreAsc();
+    }
+
+    @Transactional
+    public TypeConge modifierType(Long id, String libelle, Integer joursParExercice, boolean justificatifRequis,
+                                  boolean actif) {
+        exigerParametrage();
+        TypeConge t = types.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Type de congé introuvable."));
+        if (Textes.nettoyer(libelle) == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le libellé est obligatoire.");
+        }
+        if (t.isDecompteSolde() && (joursParExercice == null || joursParExercice < 0)) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Indiquez le nombre de jours acquis par exercice.");
+        }
+        Map<String, Object> avant = Map.of("jours", String.valueOf(t.getJoursParExercice()), "actif", t.isActif());
+        t.setLibelle(libelle.trim());
+        t.setJoursParExercice(joursParExercice);
+        t.setJustificatifRequis(justificatifRequis);
+        t.setActif(actif);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Type de congé modifié : " + t.getLibelle())
+                .entite("type_conge", t.getId()).avant(avant)
+                .apres(Map.of("jours", String.valueOf(joursParExercice), "actif", actif)).construire());
+        return t;
+    }
+
+    @Transactional
+    public JourFerie ajouterFerie(LocalDate date, String libelle) {
+        exigerParametrage();
+        if (date == null || Textes.nettoyer(libelle) == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "La date et le libellé sont obligatoires.");
+        }
+        if (feries.existsByDate(date)) {
+            throw new ErreurMetier("DEJA_FERIE", "Ce jour est déjà férié.");
+        }
+        JourFerie j = feries.save(new JourFerie(date, libelle.trim(), DossierService.connecte().id()));
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION, "Jour férié ajouté : " + date + " " + j.getLibelle())
+                .entite("jour_ferie", j.getId()).construire());
+        return j;
+    }
+
+    @Transactional
+    public void retirerFerie(Long id) {
+        exigerParametrage();
+        JourFerie j = feries.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Jour férié introuvable."));
+        feries.delete(j);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Jour férié retiré : " + j.getDate() + " " + j.getLibelle())
+                .entite("jour_ferie", j.getId()).construire());
+    }
+
+    /** Active ou désactive une étape d'avis (le contrôle DRH et la décision DG restent obligatoires). */
+    @Transactional
+    public EtapeCircuitConge activerEtape(Long id, boolean actif) {
+        exigerParametrage();
+        EtapeCircuitConge e = circuit.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Étape introuvable."));
+        if (!actif && e.getNature() != ht.arca.plateforme.rh.domaine.NatureEtapeCircuit.AVIS) {
+            throw new ErreurMetier("ETAPE_OBLIGATOIRE", "Le contrôle de la DRH et la décision de la DG ne se retirent pas (D-41).");
+        }
+        e.setActif(actif);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        "Circuit des congés : étape « " + e.getLibelle() + " » " + (actif ? "activée" : "désactivée"))
+                .entite("etape_circuit_conge", e.getId()).construire());
+        return e;
+    }
+
+    private void exigerParametrage() {
+        if (cloisonnement.perimetre(PermissionsRh.CONGE_PARAMETRER).estVide()) {
+            throw ErreurMetier.interdit("Paramétrage réservé à la DRH.");
+        }
+    }
+}
