@@ -167,7 +167,7 @@ class CertificatsTest extends TestAgrementBase {
 
     @Test
     void leRegistreSeFiltreSeConsulteAvecTraceEtSExporte_CER09() throws Exception {
-        long id = enregistrer("Registre " + suffixe, "REASSUREUR");
+        long id = enregistrer("Registre " + suffixe, "COURTIER");
         String numero = generer(id).getHeader("X-Certificat-Numero");
         Utilisateur auditeur = avecRole("audi", "AUDITEUR_INTERNE", null);
 
