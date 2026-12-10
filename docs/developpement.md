@@ -98,7 +98,8 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
   qui dit, action par action, quels rôles peuvent la faire. Le test la développe en un cas par
   couple (action, rôle), avec un agent neuf qui n'a que ce rôle : le rôle autorisé doit réussir
   (2xx), tous les autres doivent être refusés (403, ou 404 quand le cloisonnement cache l'objet).
-  Socle et Stock : `stock/DroitsParRoleTest`. Un nouveau rôle ou une nouvelle action = une ligne
+  Socle et Stock : `stock/DroitsParRoleTest` ; RH : `rh/DroitsParRoleRhTest` ; Patrimoine :
+  `patrimoine/DroitsParRolePatrimoineTest`. Un nouveau rôle ou une nouvelle action = une ligne
   de plus dans la matrice ; un rôle oublié fait échouer le test.
 - **Essais à la main** : comptes `demo.*`, un par rôle, créés au démarrage avec le profil `demo`
   seulement (voir [deploiement-demo.md](deploiement-demo.md#5-comptes-de-démonstration-un-par-rôle)).
@@ -306,3 +307,41 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.
   `GET /api/rh/entites` fournit l'organigramme aux listes de choix du module, et
   `GET /api/rh/conges/agents-sans-compte` les agents pour qui l'on peut saisir.
+
+## Module Patrimoine et équipements (phase 5, dossier sections 4.9, D-19, D-20, D-22 à D-25)
+
+Schéma `patrimoine`, migrations `V5_xx`, paquetage `ht.arca.plateforme.patrimoine`. C'est le « parc
+informatique » élargi à tous les biens durables (D-20).
+
+- **Deux gestionnaires** (D-25) : `GESTIONNAIRE_PARC_INFORMATIQUE` (`PATRIMOINE_INFORMATIQUE_GERER`) gère
+  les catégories du domaine `INFORMATIQUE` ; `GESTIONNAIRE_PATRIMOINE` (`PATRIMOINE_LOGISTIQUE_GERER`,
+  logistique) celles du domaine `LOGISTIQUE`. Chacun pour les services que couvre sa portée : un bien
+  appartient à un service gestionnaire (`bien.direction_id`, par défaut celui de son auteur). La DG et
+  l'auditeur interne consultent (`PATRIMOINE_CONSULTER`) ; l'administrateur n'a aucun droit métier.
+  Hors de vue, un bien est « introuvable ». Matrice : `patrimoine/DroitsParRolePatrimoineTest`.
+- **Catégories** (INF-11), `/api/patrimoine/categories` : code (2 à 10 majuscules, préfixe des numéros),
+  domaine et `champsInformatiques` (nom réseau, adresse MAC, système, processeur, mémoire, stockage ; ces
+  champs sont vidés pour les autres catégories). Code et domaine ne changent plus. Fournies : INF, MOB,
+  BUR, TEC. **Lieux** : `/api/patrimoine/lieux`, communs aux deux gestionnaires.
+- **Biens** (INF-01), `/api/patrimoine/biens` : numéro **généré** pour un bien nouveau,
+  `ARCA-<code>-<année>-0001`, sans trou par catégorie et par année (`patrimoine.compteur_inventaire`,
+  `INSERT … ON CONFLICT … RETURNING`) ; numéro **repris** tel quel (`numeroInventaire` dans la saisie,
+  `numero_repris`) pour un bien d'un inventaire existant (décision d'Orelus, 10 déc.). RG-21 : numéro
+  unique sans égard à la casse, jamais modifié (`NUMERO_FIGE`), jamais réattribué (rien ne se supprime).
+  Un bien ne change pas de domaine (`CHANGEMENT_DOMAINE`). Statuts : `EN_SERVICE`, `EN_REPARATION`,
+  `REFORME`.
+- **Réforme** (INF-07, RG-24) : `POST .../biens/{id}/reforme` avec la référence de la décision
+  (obligatoire), la date et le motif. Refusée tant que le bien est affecté (`BIEN_AFFECTE`). Le bien
+  reste à l'inventaire et ne peut plus être affecté (`BIEN_REFORME`).
+- **Affectations** (INF-02, RG-22, RG-25) : `POST .../biens/{id}/affectations` (`type` AGENT, DIRECTION
+  ou LIEU, `beneficiaireId`, `dateDebut`), une seule en cours par bien (`DEJA_AFFECTE`, index unique
+  partiel) ; `POST /api/patrimoine/affectations/{id}/restitution` la clôt. L'historique reste sur la fiche.
+  Un agent est désigné par son dossier RH (`rh.agent`, choisi par `GET /api/patrimoine/agents?q=`) ; il
+  doit être actif (`AGENT_EN_DEPART` sinon) et, s'il a un compte, il est prévenu. Pas de clé étrangère
+  vers `rh.agent` : les migrations V5 peuvent passer avant les V6 ; Flyway est en `out-of-order`.
+- **Mes biens** (RG-25) : `GET /api/patrimoine/mes-biens`, ouvert à tous, biens confiés à l'agent connecté.
+- **Départ** (INF-08, RG-26) : `BiensAffectesPatrimoine` implémente `rh.service.BiensAffectes` ; le départ
+  RH ne se clôt qu'une fois rendus les biens confiés à l'agent (ceux de son service ou d'un lieu ne
+  comptent pas).
+- À venir : logiciels et licences (INF-03, RG-23), alertes de garantie et de licence (INF-04),
+  interventions et maintenances (INF-05, INF-06), import Excel (INF-10, D-23), étiquettes QR (INF-09, D-24).

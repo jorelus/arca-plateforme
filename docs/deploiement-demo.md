@@ -82,6 +82,8 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.resp-agrement` | Responsable des agréments | Direction des agréments (démo) | tout le module, paramétrage |
 | `demo.rh` | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | dossiers du personnel, départs, contrôle et approbation des congés, jours fériés |
 | `demo.dga` | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
+| `demo.informatique` | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
+| `demo.patrimoine` | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique

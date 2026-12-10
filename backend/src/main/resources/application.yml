@@ -16,9 +16,12 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh
+    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
     schemas: socle
     default-schema: socle
+    # Les versions sont réservées par module (V5_xx patrimoine, V6_xx rh…) et les modules n'arrivent
+    # pas dans l'ordre de leurs numéros : une migration plus ancienne que la dernière appliquée passe.
+    out-of-order: true
   jackson:
     time-zone: UTC
   servlet:
