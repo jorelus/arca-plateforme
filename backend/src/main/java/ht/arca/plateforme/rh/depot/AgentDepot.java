@@ -1,0 +1,35 @@
+package ht.arca.plateforme.rh.depot;
+
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.StatutAgent;
+import java.util.Collection;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface AgentDepot extends JpaRepository<Agent, Long> {
+
+    Optional<Agent> findByUtilisateurId(Long utilisateurId);
+
+    @Query("select count(a) > 0 from Agent a where lower(a.matricule) = lower(?1) and (?2 is null or a.id <> ?2)")
+    boolean matriculePris(String matricule, Long saufId);
+
+    /**
+     * Recherche dans les dossiers visibles : {@code toutes} lève le filtre par direction ; le texte
+     * cherche dans le nom, le prénom et le matricule.
+     */
+    @Query("""
+            select a from Agent a
+            where (?1 = true or a.directionId in ?2)
+              and a.statut in ?3
+              and (?4 is null or a.directionId = ?4)
+              and (?5 is null
+                   or lower(a.nom) like ?5 or lower(a.prenom) like ?5 or lower(a.matricule) like ?5
+                   or lower(concat(a.prenom, ' ', a.nom)) like ?5)
+            order by lower(a.nom), lower(a.prenom), a.id
+            """)
+    Page<Agent> rechercher(boolean toutes, Collection<Long> directions, Collection<StatutAgent> statuts,
+                           Long directionId, String texte, Pageable page);
+}

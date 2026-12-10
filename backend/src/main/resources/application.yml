@@ -16,11 +16,15 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/stock
+    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh
     schemas: socle
     default-schema: socle
   jackson:
     time-zone: UTC
+  servlet:
+    multipart:
+      max-file-size: ${arca.fichiers.taille-max}
+      max-request-size: 11MB
 
 server:
   port: ${ARCA_PORT:8080}
@@ -71,3 +75,8 @@ arca:
   stock:
     # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
     plusieurs-magasins: false
+  fichiers:
+    # Volume des pièces jointes (dossiers RH, puis scans d'archives), hors base (section 8.2).
+    repertoire: ${ARCA_FICHIERS_REPERTOIRE:./donnees/fichiers}
+    # Taille maximale d'une pièce jointe.
+    taille-max: 10MB
