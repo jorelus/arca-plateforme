@@ -1,0 +1,48 @@
+package ht.arca.plateforme.rh.depot;
+
+import ht.arca.plateforme.rh.domaine.DemandeConge;
+import ht.arca.plateforme.rh.domaine.StatutConge;
+import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+
+public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from DemandeConge d where d.id = ?1")
+    Optional<DemandeConge> verrouiller(Long id);
+
+    @Query("""
+            select coalesce(sum(d.joursOuvrables), 0) from DemandeConge d
+            where d.agentId = ?1 and d.type.id = ?2 and d.exercice = ?3 and d.statut in ?4
+            """)
+    int joursPris(Long agentId, Long typeId, int exercice, Collection<StatutConge> statuts);
+
+    /** Demandes non closes ou accordées de l'agent qui chevauchent la période. */
+    @Query("""
+            select count(d) > 0 from DemandeConge d
+            where d.agentId = ?1 and d.statut in (ht.arca.plateforme.rh.domaine.StatutConge.EN_COURS, ht.arca.plateforme.rh.domaine.StatutConge.ACCORDEE)
+              and d.dateDebut <= ?3 and d.dateFin >= ?2
+            """)
+    boolean chevauchement(Long agentId, LocalDate debut, LocalDate fin);
+
+    List<DemandeConge> findByAgentIdOrderByDateDebutDescIdDesc(Long agentId);
+
+    List<DemandeConge> findByStatutOrderBySoumiseLeAscIdAsc(StatutConge statut);
+
+    @Query("select d from DemandeConge d where d.directionId in ?1 or ?2 = true order by d.soumiseLe desc, d.id desc")
+    List<DemandeConge> desDirections(Collection<Long> directions, boolean toutes);
+
+    /** Congés accordés qui couvrent au moins un jour de la période, pour les agents donnés. */
+    @Query("""
+            select d from DemandeConge d
+            where d.statut = ht.arca.plateforme.rh.domaine.StatutConge.ACCORDEE
+              and d.agentId in ?1 and d.dateDebut <= ?3 and d.dateFin >= ?2
+            """)
+    List<DemandeConge> accordeesSur(Collection<Long> agentIds, LocalDate du, LocalDate au);
+}

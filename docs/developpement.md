@@ -36,6 +36,7 @@ Variables d'environnement lues par le backend :
 | `ARCA_CLE_CHIFFREMENT` | Clé AES-256 (Base64, 32 octets) des secrets de double authentification. **Obligatoire.** `openssl rand -base64 32` | aucun (profil `dev` : clé de développement) |
 | `ARCA_ADMIN_IDENTIFIANT` | Identifiant du premier administrateur | `admin` |
 | `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` | Mot de passe provisoire du premier administrateur, utilisé seulement si la base n'a aucun compte | aucun (profil `dev` : `Admin-provisoire-2026`) |
+| `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
 Environnement de démonstration en ligne (Render, Vercel, Neon) : voir
@@ -240,3 +241,66 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   Catalogue (articles, case « contenant consigné », import).
   Si aucun magasin n'existe, le gestionnaire l'ouvre depuis l'État du stock, rattaché à son service.
   Les liens des notifications (`/stock/demandes/{id}`, `/stock/etat?...&sousSeuil=true`) ouvrent ces pages.
+
+## Module Ressources humaines (phase 6, dossier sections 4.7 et 5.5)
+
+Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
+
+- **Dossiers du personnel** (RH-01, RH-05), `/api/rh/agents` : tout employé a un dossier, avec ou sans
+  compte sur la plateforme (décision d'Orelus, 10 déc.). Le compte s'y relie par
+  `PUT /api/rh/agents/{id}/compte` (un compte au plus par dossier) ; `GET /api/rh/comptes-a-relier` propose
+  les comptes encore libres. C'est `rh.agent.utilisateur_id` qui pointe vers le compte : le socle ne
+  dépend d'aucun module. Le matricule est unique ; rien ne se supprime.
+- **Accès** (RG-20, RH-04) : seuls l'agent lui-même et le rôle « Gestionnaire RH » (`RH_DOSSIER_LIRE`,
+  `RH_DOSSIER_GERER`, portée habituelle : toute l'ARCA) voient un dossier. La DG, l'auditeur interne et
+  l'administrateur n'y ont pas accès. Chaque ouverture d'un dossier ou d'une pièce par un autre que
+  l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
+  champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
+  (204 s'il n'en a pas), sans trace.
+- **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
+  comptés une fois ; sans période, depuis la date d'entrée).
+- **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
+  `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
+  la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
+- **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
+  `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
+  en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de
+  désactiver son compte. Les modules qui confient des biens (Patrimoine, Véhicules) fournissent chacun un
+  composant `rh.service.BiensAffectes` ; RH les interroge tous sans dépendre d'eux.
+- **Congés** (RH-02, RG-18, D-41), `/api/rh/conges` : l'agent demande pour lui-même ; pour un employé
+  sans compte, son chef de service (ou son directeur) ou la RH saisit « pour son compte »
+  (`agentId`, `RH_CONGE_SAISIR_POUR_AUTRUI`), formulaire papier signé obligatoire (décision d'Orelus,
+  10 déc. ; sinon `FORMULAIRE_OBLIGATOIRE`). Le justificatif se dépose d'abord par
+  `POST /api/rh/conges/justificatifs` (multipart, `agentId` facultatif ; rangé dans le dossier de l'agent,
+  nature « Congé »), puis son `id` passe en `pieceJointeId`. Ceux qui voient la demande, circuit d'avis
+  compris, l'ouvrent par `GET /api/rh/conges/{id}/justificatif` (ouverture tracée). `POST /api/rh/conges/simulation` donne jours ouvrables, date de reprise, exercice et solde.
+  Le circuit suit les étapes de `rh.etape_circuit_conge`, dans l'ordre : avis du supérieur immédiat
+  (portée SERVICE), du directeur (DIRECTION, D-44), du DGA (rôle `DGA`), contrôle et approbation de la
+  DRH (`RH_CONGE_CONTROLER`), décision de la DG (`RH_CONGE_DECIDER`, seule écriture de la DG, D-41).
+  `POST .../traitement` (`avis` FAVORABLE ou DEFAVORABLE, motif obligatoire si défavorable) traite
+  l'étape en attente quelle que soit sa nature. Un avis défavorable n'arrête pas le circuit ; un refus de
+  la DRH ou de la DG le clôt. Une étape d'avis est passée (et l'historique le dit) si elle ne s'applique
+  pas (agent rattaché à une direction), si le demandeur en est titulaire, ou si personne ne l'est ; le
+  contrôle et la décision ne se passent jamais. Nul ne traite sa propre demande. Historique en ajout
+  seul (`rh.etape_demande_conge`, déclencheur).
+- **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = `jours_par_exercice`
+  du type (15 jours, à confirmer), ajustable par agent (`PUT /api/rh/agents/{id}/soldes`, droit et
+  report). Pris = demandes accordées. RG-18 : au contrôle, une demande qui dépasse le solde restant exige
+  une `derogation` motivée. Exercice : `ARCA_RH_DEBUT_EXERCICE` (MM-JJ, défaut `10-01`, exercice fiscal).
+- **Jours ouvrables** : lundi au vendredi, hors `rh.jour_ferie` (fériés 2026 et 2027 fournis, à compléter
+  chaque année : `/api/rh/conges/jours-feries`, `RH_CONGE_PARAMETRER`). Les types de congé et les étapes
+  d'avis se modifient aussi (`/api/rh/conges/types`, `/api/rh/conges/circuit`) ; le contrôle DRH et la
+  décision DG ne se désactivent pas.
+- **Présences** (RH-03, D-36), `/api/rh/presences` : feuille du jour (`?date=`, `directionId` facultatif)
+  avec, pour chaque agent en activité, sa présence saisie ou le congé accordé qui couvre le jour.
+  La RH saisit (`PUT`, `RH_PRESENCE_SAISIR`) ; chefs de service et directeurs consultent leur périmètre
+  (`RH_PRESENCE_CONSULTER`). Pas de saisie pour un jour à venir ; une absence justifiée a un motif.
+  Import de pointeuse (`POST .../import`, CSV `matricule;date;arrivée;départ`, date AAAA-MM-JJ ou
+  JJ/MM/AAAA) en tout ou rien ; une arrivée après `ARCA_RH_HEURE_LIMITE_ARRIVEE` (défaut 08:15) est un
+  retard. `GET .../recapitulatif?mois=AAAA-MM` : jours par statut, jours de congé, jours ouvrables et jours
+  non renseignés, par agent. `GET /api/rh/agents/{id}/presences?du=&au=` : l'agent voit les siennes.
+- **Écrans** (`frontend/src/rh`), menu « Ressources humaines » : « Mon dossier » et « Congés » pour tous
+  les agents ; « Personnel » (`RH_DOSSIER_LIRE`, gestion avec `RH_DOSSIER_GERER`), « Présences »
+  (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.
+  `GET /api/rh/entites` fournit l'organigramme aux listes de choix du module, et
+  `GET /api/rh/conges/agents-sans-compte` les agents pour qui l'on peut saisir.
