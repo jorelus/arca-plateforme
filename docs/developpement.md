@@ -343,5 +343,18 @@ informatique » élargi à tous les biens durables (D-20).
 - **Départ** (INF-08, RG-26) : `BiensAffectesPatrimoine` implémente `rh.service.BiensAffectes` ; le départ
   RH ne se clôt qu'une fois rendus les biens confiés à l'agent (ceux de son service ou d'un lieu ne
   comptent pas).
-- À venir : logiciels et licences (INF-03, RG-23), alertes de garantie et de licence (INF-04),
-  interventions et maintenances (INF-05, INF-06), import Excel (INF-10, D-23), étiquettes QR (INF-09, D-24).
+- **Logiciels et licences** (INF-03, RG-23), service informatique seul (D-25) : `/api/patrimoine/logiciels`,
+  `/api/patrimoine/licences` (perpétuelle ou abonnement, date d'expiration obligatoire pour un
+  abonnement, nombre de postes, service gestionnaire). Un poste se prend sur un bien informatique ou au
+  nom d'un agent (`POST .../licences/{id}/postes`, `bienId` ou `agentId`) et se libère par
+  `POST /api/patrimoine/postes-licence/{id}/liberation`. Les postes utilisés ne dépassent jamais les
+  postes achetés (`POSTES_EPUISES`, ligne de la licence verrouillée pendant le comptage) ; on ne réduit
+  pas les postes sous l'usage (`POSTES_INSUFFISANTS`). La clé d'activation n'est pas gardée, seulement
+  une référence (contrat, facture).
+- **Échéances** (INF-04) : `GET /api/patrimoine/echeances?jours=` liste les fins de garantie des biens en
+  usage et les expirations de licences, échues comprises. Chaque matin à 7 h
+  (`ARCA_PATRIMOINE_ALERTE_PLANIFICATION`), les gestionnaires concernés reçoivent une notification par
+  échéance à moins de `ARCA_PATRIMOINE_ALERTE_JOURS` jours (30 par défaut), une seule fois par échéance
+  (`patrimoine.alerte_echeance`).
+- À venir : interventions et maintenances (INF-05, INF-06), import Excel (INF-10, D-23), étiquettes QR
+  (INF-09, D-24).

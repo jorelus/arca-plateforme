@@ -83,6 +83,10 @@ arca:
     debut-exercice: ${ARCA_RH_DEBUT_EXERCICE:10-01}
     # Une arrivée pointée après cette heure compte comme un retard.
     heure-limite-arrivee: ${ARCA_RH_HEURE_LIMITE_ARRIVEE:08:15}
+  patrimoine:
+    # INF-04 : alerte des gestionnaires quand une garantie ou une licence arrive à moins de N jours.
+    alerte-jours: ${ARCA_PATRIMOINE_ALERTE_JOURS:30}
+    alerte-planification: ${ARCA_PATRIMOINE_ALERTE_PLANIFICATION:0 0 7 * * *}
   fichiers:
     # Volume des pièces jointes (dossiers RH, puis scans d'archives), hors base (section 8.2).
     repertoire: ${ARCA_FICHIERS_REPERTOIRE:./donnees/fichiers}

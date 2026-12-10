@@ -32,6 +32,11 @@ public class Beneficiaires {
     }
 
     @Transactional(readOnly = true)
+    public String agent(Long id) {
+        return agents.findById(id).map(ag -> ag.getNomComplet() + " (" + ag.getMatricule() + ")").orElse("Agent");
+    }
+
+    @Transactional(readOnly = true)
     public String direction(Long id) {
         return id == null ? null : directions.findById(id).map(d -> d.getLibelle()).orElse(null);
     }

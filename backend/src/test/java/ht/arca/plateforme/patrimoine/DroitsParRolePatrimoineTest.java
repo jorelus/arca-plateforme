@@ -48,7 +48,13 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             ligne("créer une catégorie informatique", INFO),
             ligne("créer une catégorie de mobilier", LOGI),
             ligne("créer un lieu", INFO + " " + LOGI),
-            ligne("chercher un agent à qui confier un bien", INFO + " " + LOGI));
+            ligne("chercher un agent à qui confier un bien", INFO + " " + LOGI),
+            // Logiciels et licences (INF-03), échéances (INF-04)
+            ligne("lister les licences", LECTEURS + " " + INFO),
+            ligne("enregistrer un logiciel", INFO),
+            ligne("enregistrer une licence", INFO),
+            ligne("attribuer un poste de licence", INFO),
+            ligne("voir les échéances", LECTEURS + " " + INFO + " " + LOGI));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
@@ -57,6 +63,7 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
     long ordinateur;
     long meuble;
     long dossier;
+    long logiciel;
 
     @BeforeEach
     void preparer() throws Exception {
@@ -64,6 +71,14 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
         ordinateur = creerBien(parcInfo, "INF");
         meuble = creerBien(patrimoine, "MOB");
         dossier = creerDossier(avecRole("rh", "GESTIONNAIRE_RH", null), comptabilite);
+        logiciel = ((Number) com.jayway.jsonpath.JsonPath.read(envoyer(parcInfo, "/api/patrimoine/logiciels",
+                Map.of("nom", "Logiciel " + System.nanoTime())).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    private long licence() throws Exception {
+        return ((Number) com.jayway.jsonpath.JsonPath.read(envoyer(parcInfo, "/api/patrimoine/licences",
+                Map.of("logicielId", logiciel, "type", "PERPETUELLE", "postes", 3)).andReturn().getResponse()
+                .getContentAsString(), "$.id")).longValue();
     }
 
     @ParameterizedTest(name = "{1} · {0} · autorisé : {2}")
@@ -110,6 +125,13 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
                     Map.of("code", code, "libelle", "Rangements", "domaine", "LOGISTIQUE"));
             case "créer un lieu" -> envoyer(u, "/api/patrimoine/lieux", Map.of("libelle", "Bureau " + code));
             case "chercher un agent à qui confier un bien" -> mvc.perform(get("/api/patrimoine/agents").with(en(u)));
+            case "lister les licences" -> mvc.perform(get("/api/patrimoine/licences").with(en(u)));
+            case "enregistrer un logiciel" -> envoyer(u, "/api/patrimoine/logiciels", Map.of("nom", "Antivirus " + code));
+            case "enregistrer une licence" -> envoyer(u, "/api/patrimoine/licences",
+                    Map.of("logicielId", logiciel, "type", "PERPETUELLE", "postes", 1));
+            case "attribuer un poste de licence" -> envoyer(u, "/api/patrimoine/licences/" + licence() + "/postes",
+                    Map.of("bienId", ordinateur));
+            case "voir les échéances" -> mvc.perform(get("/api/patrimoine/echeances").with(en(u)));
             default -> throw new IllegalArgumentException(action);
         };
     }
