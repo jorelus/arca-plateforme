@@ -10,6 +10,15 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface BienDepot extends JpaRepository<Bien, Long> {
 
+    /** Biens en usage dont la garantie finit au plus tard à la date donnée (INF-04). */
+    @Query("""
+            select b from Bien b
+            where b.statut <> ht.arca.plateforme.patrimoine.domaine.StatutBien.REFORME
+              and b.finGarantie is not null and b.finGarantie <= ?1
+            order by b.finGarantie, b.numeroInventaire
+            """)
+    java.util.List<Bien> garantieFinissantAvant(java.time.LocalDate limite);
+
     @Query("select count(b) > 0 from Bien b where upper(b.numeroInventaire) = upper(?1)")
     boolean numeroPris(String numero);
 
