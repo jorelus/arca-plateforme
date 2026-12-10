@@ -13,7 +13,7 @@ import java.util.Set;
  * considérés comme le même nom.
  *
  * <p>La même règle doit servir au site web pour la recherche publique (D-28) : elle est décrite
- * dans {@code docs/developpement.md}.
+ * dans {@code docs/site-web-noms.md}.
  */
 public final class NormalisationNom {
 

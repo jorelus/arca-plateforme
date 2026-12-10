@@ -187,3 +187,22 @@ export interface EcartSysadec {
   traiteLe: string | null
   version: number
 }
+
+export interface PublicationSite {
+  id: number
+  debut: string
+  fin: string | null
+  statut: 'EN_COURS' | 'REUSSIE' | 'ECHEC' | 'NON_CONFIGUREE'
+  destination: string
+  nombre: number
+  empreinteSha256: string | null
+  message: string | null
+  lancePar: number | null
+}
+
+export interface PublicationsSite {
+  destination: string
+  configuree: boolean
+  nombreActuel: number
+  publications: PublicationSite[]
+}

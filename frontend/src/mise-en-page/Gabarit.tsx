@@ -19,6 +19,7 @@ export default function Gabarit() {
     { lien: '/agrement/compagnies', libelle: 'Compagnies', permissions: ACCES_AGREMENT.compagnies },
     { lien: '/agrement/certificats', libelle: 'Registre des certificats', permissions: ACCES_AGREMENT.registre },
     { lien: '/agrement/sysadec', libelle: 'Reprise SYSADEC', permissions: ACCES_AGREMENT.sysadec },
+    { lien: '/agrement/site-web', libelle: 'Site web', permissions: ACCES_AGREMENT.siteWeb },
     { lien: '/agrement/parametres', libelle: 'Paramètres', permissions: ACCES_AGREMENT.parametres },
   ].filter((e) => uneDes(e.permissions))
   const stock = [
