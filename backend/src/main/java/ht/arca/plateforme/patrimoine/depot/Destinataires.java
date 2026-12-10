@@ -30,6 +30,22 @@ public class Destinataires {
                 .query(Long.class).list();
     }
 
+    /** Tous les comptes qui ont la permission aujourd'hui, quelle que soit leur portée. */
+    public List<Long> tous(String permission, LocalDate jour) {
+        return jdbc.sql("""
+                SELECT DISTINCT ur.utilisateur_id
+                FROM socle.utilisateur_role ur
+                JOIN socle.role r ON r.id = ur.role_id AND r.actif
+                JOIN socle.role_permission rp ON rp.role_id = r.id
+                JOIN socle.permission p ON p.id = rp.permission_id AND p.code = :permission
+                JOIN socle.utilisateur u ON u.id = ur.utilisateur_id AND u.statut = 'ACTIF'
+                WHERE ur.retiree_le IS NULL
+                  AND ur.date_debut <= :jour AND (ur.date_fin IS NULL OR ur.date_fin >= :jour)
+                ORDER BY ur.utilisateur_id""")
+                .param("permission", permission).param("jour", jour)
+                .query(Long.class).list();
+    }
+
     /** Note l'alerte ; faux si elle avait déjà été envoyée pour cette échéance. */
     public boolean noterAlerte(String nature, Long objetId, LocalDate echeance) {
         return jdbc.sql("""

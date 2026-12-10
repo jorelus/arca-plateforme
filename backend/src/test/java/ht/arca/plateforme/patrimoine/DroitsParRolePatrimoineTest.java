@@ -54,7 +54,11 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             ligne("enregistrer un logiciel", INFO),
             ligne("enregistrer une licence", INFO),
             ligne("attribuer un poste de licence", INFO),
-            ligne("voir les échéances", LECTEURS + " " + INFO + " " + LOGI));
+            ligne("voir les échéances", LECTEURS + " " + INFO + " " + LOGI),
+            // Interventions (INF-05) et maintenances (INF-06)
+            ligne("demander une intervention", TOUS),
+            ligne("voir la file des interventions", INFO + " " + LOGI),
+            ligne("enregistrer une maintenance sur un ordinateur", INFO));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
@@ -132,6 +136,11 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             case "attribuer un poste de licence" -> envoyer(u, "/api/patrimoine/licences/" + licence() + "/postes",
                     Map.of("bienId", ordinateur));
             case "voir les échéances" -> mvc.perform(get("/api/patrimoine/echeances").with(en(u)));
+            case "demander une intervention" -> envoyer(u, "/api/patrimoine/interventions",
+                    Map.of("domaine", "LOGISTIQUE", "objet", "Climatiseur en panne"));
+            case "voir la file des interventions" -> mvc.perform(get("/api/patrimoine/interventions").with(en(u)));
+            case "enregistrer une maintenance sur un ordinateur" -> envoyer(u, "/api/patrimoine/biens/" + ordinateur
+                    + "/maintenances", Map.of("nature", "PREVENTIVE", "description", "Nettoyage"));
             default -> throw new IllegalArgumentException(action);
         };
     }
