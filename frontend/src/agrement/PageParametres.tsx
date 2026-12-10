@@ -133,7 +133,7 @@ function Modeles() {
           </label>
           {champs && (
             <p className="discret">
-              Champs possibles : {Object.entries(champs).map(([c, d]) => `{${c}} (${d})`).join(', ')}.
+              Champs possibles : {Object.entries(champs).map(([c, d]) => `{${c}} (${d})`).join(', ')}. Un passage entre crochets, comme [, représentée par {'{representant}'}], n'est imprimé que si tous ses champs sont remplis.
             </p>
           )}
           <label>
