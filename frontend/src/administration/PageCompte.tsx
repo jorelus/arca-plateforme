@@ -8,6 +8,7 @@ import { aujourdhuiIso, dateFr, dateHeureFr, messageErreur, useDonnees } from '.
 import FormulaireCompte from './FormulaireCompte.tsx'
 import MotDePasseAffiche from './MotDePasseAffiche.tsx'
 import {
+  accueilleDesComptes,
   LIBELLES_STATUT,
   type AttributionVue,
   type DirectionVue,
@@ -312,6 +313,7 @@ function AttributionRole({
           onChange={setDirectionId}
           videAutorise
           libelleVide="Toute l'ARCA"
+          filtre={(d) => accueilleDesComptes(d.type)}
         />
         {directionId && (
           <label className="case">

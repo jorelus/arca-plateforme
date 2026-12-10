@@ -276,6 +276,10 @@ public class CompteService {
             if (!portee.isActif()) {
                 throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
             }
+            if (!portee.getType().accueilleDesComptes()) {
+                throw new ErreurMetier("SANS_COMPTE", "Aucun rôle ne porte sur le Conseil d'administration : "
+                        + "choisissez la Direction générale ou une autre entité.");
+            }
         }
         LocalDate debut = s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut();
         if (s.dateFin() != null && s.dateFin().isBefore(debut)) {
@@ -379,6 +383,10 @@ public class CompteService {
                 .orElseThrow(() -> new ErreurMetier("DIRECTION_INCONNUE", "Direction introuvable."));
         if (!d.isActif() && (u.getDirection() == null || !d.getId().equals(u.getDirection().getId()))) {
             throw new ErreurMetier("DIRECTION_RETIREE", "Cette direction est retirée de l'organigramme.");
+        }
+        if (!d.getType().accueilleDesComptes()) {
+            throw new ErreurMetier("SANS_COMPTE", "Les membres du Conseil d'administration n'ont pas de compte : "
+                    + "rattachez l'agent à la Direction générale ou à une autre entité.");
         }
         u.setDirection(d);
     }

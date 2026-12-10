@@ -110,6 +110,11 @@ direction de rattachement des agents.
   Niveaux imposés : DG → direction ou unité (même rang) → service → section. Une unité est dirigée
   par un coordonnateur ; `TypeDirection.titreResponsable()` donne l'intitulé du responsable.
   Retrait refusé tant que des entités ou des comptes y sont rattachés.
+  Conseil d'administration (D-55) : racine de l'arbre, au-dessus de la DG qui lui est rattachée.
+  Ni créé, ni retiré, ni déplacé (`TypeDirection.estFixe()`, comme la DG). Ses membres n'ont pas
+  de compte : aucun agent, aucun responsable, aucune portée de rôle sur lui
+  (`TypeDirection.accueilleDesComptes()`, erreur `SANS_COMPTE`). Il n'entre dans aucun circuit de
+  validation et n'a pas de données métier : un module qui liste des entités bénéficiaires l'exclut.
   Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
   l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
   directions régionales ; le cloisonnement reste celui de l'arbre.
