@@ -130,8 +130,10 @@ public class CongeService {
         TypeConge t = type(s.typeId());
         verifierPeriode(s);
         int ex = calendrier.exercice(s.dateDebut());
-        return new Simulation(calendrier.joursOuvrables(s.dateDebut(), s.dateFin()), calendrier.dateReprise(s.dateFin()),
-                ex, calendrier.libelleExercice(ex), t.isDecompteSolde() ? soldes.calculer(a, t, ex) : null);
+        int jours = calendrier.joursOuvrables(s.dateDebut(), s.dateFin());
+        verifierDroit(a, t, ex, jours);
+        return new Simulation(jours, calendrier.dateReprise(s.dateFin()),
+                ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null);
     }
 
     @Transactional
@@ -151,6 +153,8 @@ public class CongeService {
         if (demandes.chevauchement(a.getId(), s.dateDebut(), s.dateFin())) {
             throw new ErreurMetier("CHEVAUCHEMENT", "Une autre demande en cours ou un congé accordé couvre déjà une partie de cette période.");
         }
+        int exercice = calendrier.exercice(s.dateDebut());
+        verifierDroit(a, t, exercice, jours);
         if (pourLeCompte && s.pieceJointeId() == null) {
             throw new ErreurMetier("FORMULAIRE_OBLIGATOIRE",
                     "Joignez le formulaire de demande signé par l'agent.");
@@ -159,8 +163,7 @@ public class CongeService {
                 .filter(p -> p.getAgentId().equals(a.getId()) && !p.isRetiree()).isEmpty()) {
             throw new ErreurMetier("PIECE_INCONNUE", "La pièce jointe doit appartenir au dossier de l'agent.");
         }
-        int ex = calendrier.exercice(s.dateDebut());
-        DemandeConge d = new DemandeConge(a.getId(), a.getDirectionId(), t, ex, s.dateDebut(), s.dateFin(),
+        DemandeConge d = new DemandeConge(a.getId(), a.getDirectionId(), t, exercice, s.dateDebut(), s.dateFin(),
                 calendrier.dateReprise(s.dateFin()), jours, moi.id(), pourLeCompte, horloge.instant());
         d.setMotif(Textes.nettoyer(s.motif()));
         d.setPieceJointeId(s.pieceJointeId());
@@ -220,8 +223,8 @@ public class CongeService {
                     cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée par la DRH. Motif : " + c);
                 } else {
                     String der = Textes.nettoyer(derogation);
-                    if (d.getType().isDecompteSolde()) {
-                        SoldeService.Solde s = soldes.calculer(a, d.getType(), d.getExercice());
+                    if (d.getType().typeSolde() != null) {
+                        SoldeService.Solde s = soldes.calculer(a, d.getType().typeSolde(), d.getExercice());
                         if (d.getJoursOuvrables() > s.restant()) {
                             if (der == null) {
                                 throw new ErreurMetier("DEPASSE_SOLDE", "La demande (" + d.getJoursOuvrables()
@@ -473,6 +476,32 @@ public class CongeService {
             throw new ErreurMetier("AGENT_AVEC_COMPTE", "Cet agent a un compte : il fait sa demande lui-même.");
         }
         return a;
+    }
+
+    /**
+     * Droit au congé : un type à solde sans aucun jour acquis (stagiaire, art. 110 et décision d'Orelus)
+     * n'ouvre pas de demande ; un type plafonné ne dépasse pas son plafond, par demande ou par exercice
+     * (paternité, présence parentale, maladie).
+     */
+    private void verifierDroit(Agent a, TypeConge t, int exercice, int jours) {
+        TypeConge ts = t.typeSolde();
+        if (ts != null) {
+            SoldeService.Solde solde = soldes.calculer(a, ts, exercice);
+            if (solde.acquis() + solde.report() == 0) {
+                throw new ErreurMetier("SANS_DROIT", "L'agent n'a pas droit au " + ts.getLibelle().toLowerCase()
+                        + " pour cet exercice (statut " + a.getStatutEmploi().name().toLowerCase() + ").");
+            }
+        }
+        if (t.getPlafondJours() != null) {
+            int deja = t.isPlafondParExercice()
+                    ? demandes.joursDuType(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS, StatutConge.ACCORDEE))
+                    : 0;
+            if (deja + jours > t.getPlafondJours()) {
+                throw new ErreurMetier("PLAFOND_DEPASSE", t.getLibelle() + " : " + t.getPlafondJours()
+                        + " jours ouvrables au plus" + (t.isPlafondParExercice()
+                        ? " par exercice (" + deja + " déjà demandés ou accordés)." : " par demande."));
+            }
+        }
     }
 
     private TypeConge type(Long typeId) {

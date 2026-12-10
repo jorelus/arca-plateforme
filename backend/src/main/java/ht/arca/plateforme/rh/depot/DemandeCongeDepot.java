@@ -21,6 +21,13 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
             select coalesce(sum(d.joursOuvrables), 0) from DemandeConge d
             where d.agentId = ?1 and d.type.id = ?2 and d.exercice = ?3 and d.statut in ?4
             """)
+    int joursDuType(Long agentId, Long typeId, int exercice, Collection<StatutConge> statuts);
+
+    /** Jours débités du solde d'un type : ses demandes et celles des types imputés sur lui (art. 109). */
+    @Query("""
+            select coalesce(sum(d.joursOuvrables), 0) from DemandeConge d join d.type t left join t.imputeSur i
+            where d.agentId = ?1 and (t.id = ?2 or i.id = ?2) and d.exercice = ?3 and d.statut in ?4
+            """)
     int joursPris(Long agentId, Long typeId, int exercice, Collection<StatutConge> statuts);
 
     /** Demandes non closes ou accordées de l'agent qui chevauchent la période. */

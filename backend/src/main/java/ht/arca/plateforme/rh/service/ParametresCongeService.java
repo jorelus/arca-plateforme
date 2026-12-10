@@ -1,11 +1,14 @@
 package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.DroitCongeDepot;
 import ht.arca.plateforme.rh.depot.EtapeCircuitCongeDepot;
 import ht.arca.plateforme.rh.depot.JourFerieDepot;
 import ht.arca.plateforme.rh.depot.TypeCongeDepot;
+import ht.arca.plateforme.rh.domaine.DroitConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.JourFerie;
+import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
@@ -27,9 +30,11 @@ public class ParametresCongeService {
     private final EtapeCircuitCongeDepot circuit;
     private final CloisonnementService cloisonnement;
     private final JournalAudit audit;
+    private final DroitCongeDepot echelle;
 
     public ParametresCongeService(TypeCongeDepot types, JourFerieDepot feries, EtapeCircuitCongeDepot circuit,
-                                  CloisonnementService cloisonnement, JournalAudit audit) {
+                                  CloisonnementService cloisonnement, JournalAudit audit, DroitCongeDepot echelle) {
+        this.echelle = echelle;
         this.types = types;
         this.feries = feries;
         this.circuit = circuit;
@@ -54,7 +59,7 @@ public class ParametresCongeService {
 
     @Transactional
     public TypeConge modifierType(Long id, String libelle, Integer joursParExercice, boolean justificatifRequis,
-                                  boolean actif) {
+                                  boolean actif, Integer plafondJours, boolean plafondParExercice) {
         exigerParametrage();
         TypeConge t = types.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Type de congé introuvable."));
         if (Textes.nettoyer(libelle) == null) {
@@ -68,10 +73,56 @@ public class ParametresCongeService {
         t.setJoursParExercice(joursParExercice);
         t.setJustificatifRequis(justificatifRequis);
         t.setActif(actif);
+        if (plafondJours != null && plafondJours <= 0) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Le plafond doit être d'au moins un jour.");
+        }
+        t.setPlafondJours(plafondJours);
+        t.setPlafondParExercice(plafondJours != null && plafondParExercice);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Type de congé modifié : " + t.getLibelle())
                 .entite("type_conge", t.getId()).avant(avant)
-                .apres(Map.of("jours", String.valueOf(joursParExercice), "actif", actif)).construire());
+                .apres(Map.of("jours", String.valueOf(joursParExercice), "actif", actif,
+                        "plafond", String.valueOf(plafondJours))).construire());
         return t;
+    }
+
+    // Échelle des droits (art. 110) ---------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public List<DroitConge> droits() {
+        return echelle.findAllByOrderByTypeCongeIdAscStatutEmploiAscAnneesMinAsc();
+    }
+
+    /** Ajoute une marche, ou change ses jours si elle existe déjà pour ce type, ce statut et ce seuil. */
+    @Transactional
+    public DroitConge fixerDroit(Long typeId, StatutEmploi statut, int anneesMin, int jours) {
+        exigerParametrage();
+        TypeConge t = types.findById(typeId == null ? -1L : typeId).filter(TypeConge::isDecompteSolde)
+                .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type de congé inconnu ou sans solde."));
+        if (statut == null || anneesMin < 0 || jours < 0) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Indiquez le statut, l'ancienneté et des jours positifs.");
+        }
+        DroitConge d = echelle.findAllByOrderByTypeCongeIdAscStatutEmploiAscAnneesMinAsc().stream()
+                .filter(x -> x.getTypeCongeId().equals(t.getId()) && x.getStatutEmploi() == statut
+                        && x.getAnneesMin() == anneesMin)
+                .findFirst().orElseGet(() -> new DroitConge(t.getId(), statut, anneesMin, jours));
+        Integer avant = d.getId() == null ? null : d.getJours();
+        d.setJours(jours);
+        echelle.save(d);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Droit à congé : " + t.getLibelle()
+                        + ", " + statut.name().toLowerCase() + ", à partir de " + anneesMin + " an(s) : " + jours + " jours")
+                .entite("droit_conge", d.getId()).avant(Map.of("jours", String.valueOf(avant)))
+                .apres(Map.of("jours", jours)).construire());
+        return d;
+    }
+
+    @Transactional
+    public void retirerDroit(Long id) {
+        exigerParametrage();
+        DroitConge d = echelle.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Droit introuvable."));
+        echelle.delete(d);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Droit à congé retiré : "
+                        + d.getStatutEmploi().name().toLowerCase() + ", à partir de " + d.getAnneesMin() + " an(s)")
+                .entite("droit_conge", d.getId()).avant(Map.of("jours", d.getJours())).construire());
     }
 
     @Transactional

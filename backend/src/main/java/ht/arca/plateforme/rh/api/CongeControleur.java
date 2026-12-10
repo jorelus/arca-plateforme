@@ -3,6 +3,7 @@ package ht.arca.plateforme.rh.api;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Avis;
 import ht.arca.plateforme.rh.domaine.DemandeConge;
+import ht.arca.plateforme.rh.domaine.DroitConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.HistoriqueConge;
 import ht.arca.plateforme.rh.domaine.JourFerie;
@@ -10,6 +11,7 @@ import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
 import ht.arca.plateforme.rh.domaine.NatureHistorique;
 import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
 import ht.arca.plateforme.rh.service.CalendrierConges;
 import ht.arca.plateforme.rh.service.CongeService;
@@ -152,7 +154,27 @@ public class CongeControleur {
     @PutMapping("/conges/types/{id}")
     @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
     public TypeVue modifierType(@PathVariable Long id, @Valid @RequestBody SaisieType s) {
-        return TypeVue.de(parametres.modifierType(id, s.libelle(), s.joursParExercice(), s.justificatifRequis(), s.actif()));
+        return TypeVue.de(parametres.modifierType(id, s.libelle(), s.joursParExercice(), s.justificatifRequis(), s.actif(),
+                s.plafondJours(), s.plafondParExercice()));
+    }
+
+    /** Échelle des droits par statut et ancienneté (décret de 2005, art. 110). */
+    @GetMapping("/conges/droits")
+    public List<DroitVue> droits() {
+        return parametres.droits().stream().map(DroitVue::de).toList();
+    }
+
+    @PutMapping("/conges/droits")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public DroitVue fixerDroit(@Valid @RequestBody SaisieDroit s) {
+        return DroitVue.de(parametres.fixerDroit(s.typeId(), s.statutEmploi(), s.anneesMin(), s.jours()));
+    }
+
+    @DeleteMapping("/conges/droits/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public void retirerDroit(@PathVariable Long id) {
+        parametres.retirerDroit(id);
     }
 
     @GetMapping("/conges/jours-feries")
@@ -209,7 +231,17 @@ public class CongeControleur {
     }
 
     public record SaisieType(@NotNull @Size(max = 100) String libelle, Integer joursParExercice,
-                             boolean justificatifRequis, boolean actif) {
+                             boolean justificatifRequis, boolean actif, Integer plafondJours,
+                             boolean plafondParExercice) {
+    }
+
+    public record SaisieDroit(@NotNull Long typeId, @NotNull StatutEmploi statutEmploi, int anneesMin, int jours) {
+    }
+
+    public record DroitVue(Long id, Long typeId, StatutEmploi statutEmploi, int anneesMin, int jours) {
+        static DroitVue de(DroitConge d) {
+            return new DroitVue(d.getId(), d.getTypeCongeId(), d.getStatutEmploi(), d.getAnneesMin(), d.getJours());
+        }
     }
 
     public record SaisieFerie(@NotNull LocalDate date, @NotNull @Size(max = 100) String libelle) {
@@ -219,10 +251,12 @@ public class CongeControleur {
     }
 
     public record TypeVue(Long id, String code, String libelle, boolean decompteSolde, Integer joursParExercice,
-                          boolean justificatifRequis, boolean actif) {
+                          boolean justificatifRequis, boolean actif, String imputeSur, Integer plafondJours,
+                          boolean plafondParExercice) {
         static TypeVue de(TypeConge t) {
             return new TypeVue(t.getId(), t.getCode(), t.getLibelle(), t.isDecompteSolde(), t.getJoursParExercice(),
-                    t.isJustificatifRequis(), t.isActif());
+                    t.isJustificatifRequis(), t.isActif(), t.getImputeSur() == null ? null : t.getImputeSur().getLibelle(),
+                    t.getPlafondJours(), t.isPlafondParExercice());
         }
     }
 
@@ -273,7 +307,7 @@ public class CongeControleur {
         ids.add(d.getSaisiePar());
         utilisateurs.findAllById(ids).forEach((Utilisateur u) -> noms.put(u.getId(), u.getNomComplet()));
         Agent a = conges.agent(d);
-        SoldeService.Solde solde = d.getType().isDecompteSolde() ? soldes.calculer(a, d.getType(), d.getExercice()) : null;
+        SoldeService.Solde solde = d.getType().typeSolde() != null ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice()) : null;
         return new DemandeDetail(resume(d), d.getMotif(), d.getDerogation(), d.getPieceJointeId(),
                 noms.getOrDefault(d.getSaisiePar(), "—"),
                 d.getHistorique().stream().map(h -> new HistoriqueVue(

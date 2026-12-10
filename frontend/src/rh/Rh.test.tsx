@@ -24,8 +24,8 @@ function afficher(chemin: string) {
 }
 
 const types: TypeConge[] = [
-  { id: 1, code: 'ANNUEL', libelle: 'Congé annuel', decompteSolde: true, joursParExercice: 15, justificatifRequis: false, actif: true },
-  { id: 2, code: 'MALADIE', libelle: 'Congé de maladie', decompteSolde: false, joursParExercice: null, justificatifRequis: true, actif: true },
+  { id: 1, code: 'ANNUEL', libelle: 'Congé annuel', decompteSolde: true, joursParExercice: 15, justificatifRequis: false, actif: true, imputeSur: null, plafondJours: null, plafondParExercice: false },
+  { id: 2, code: 'MALADIE', libelle: 'Congé de maladie', decompteSolde: false, joursParExercice: null, justificatifRequis: true, actif: true, imputeSur: null, plafondJours: 22, plafondParExercice: true },
 ]
 
 const simulation: Simulation = {
