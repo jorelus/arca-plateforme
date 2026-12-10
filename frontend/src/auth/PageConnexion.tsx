@@ -18,7 +18,7 @@ export default function PageConnexion() {
         {message && <p className="alerte alerte-info">{message}</p>}
         {etat.etape === 'MOT_DE_PASSE_A_CHANGER' && <ChangementMotDePasse />}
         {etat.etape === 'TOTP_A_CONFIGURER' && <ConfigurationTotp />}
-        {etat.etape === 'TOTP_A_SAISIR' && <SaisieCode />}
+        {etat.etape === 'TOTP_A_SAISIR' && <SaisieCode jours={etat.appareilConfianceJours ?? null} />}
         {etat.etape === null && <FormulaireConnexion />}
       </div>
     </div>
@@ -155,18 +155,25 @@ function ChampCode({ code, setCode }: { code: string; setCode: (c: string) => vo
   )
 }
 
-function SaisieCode() {
+function SaisieCode({ jours }: { jours: number | null }) {
   const [code, setCode] = useState('')
+  const [seSouvenir, setSeSouvenir] = useState(false)
   const { erreur, enCours, envoyer } = useEnvoi()
   const soumettre = (e: FormEvent) => {
     e.preventDefault()
-    envoyer('/api/auth/totp/verification', { code })
+    envoyer('/api/auth/totp/verification', jours ? { code, seSouvenir } : { code })
   }
   return (
     <form onSubmit={soumettre}>
       <h1>Double authentification</h1>
       <p>Saisissez le code affiché par votre application d'authentification.</p>
       <ChampCode code={code} setCode={setCode} />
+      {jours && (
+        <label className="case">
+          <input type="checkbox" checked={seSouvenir} onChange={(e) => setSeSouvenir(e.target.checked)} />
+          Se souvenir de cet appareil pendant {jours} jours (le mot de passe restera demandé)
+        </label>
+      )}
       {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
       <button type="submit" disabled={enCours || code.length !== 6}>
         Valider

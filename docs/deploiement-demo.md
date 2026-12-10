@@ -58,7 +58,9 @@ Chaque fusion dans `main` redéploie le backend.
 
 Ouvrir l'adresse Vercel et se connecter avec `admin` et le mot de passe provisoire.
 La plateforme demande un nouveau mot de passe, puis l'enregistrement d'une application
-d'authentification (Google Authenticator ou équivalent, D-18).
+d'authentification (Google Authenticator ou équivalent, D-18). Aux connexions suivantes, cocher
+« Se souvenir de cet appareil pendant 7 jours » à l'étape du code : ce navigateur ne le redemandera
+plus pendant 7 jours (le mot de passe, si). Cette case n'existe que sur la démo.
 
 ## 5. Comptes de démonstration (un par rôle)
 

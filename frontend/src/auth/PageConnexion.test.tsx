@@ -79,6 +79,26 @@ describe('Connexion', () => {
     expect(await screen.findByRole('heading', { name: 'Bienvenue, Marie Joseph' })).toBeInTheDocument()
   })
 
+  it("propose de se souvenir de l'appareil quand le serveur le permet (démo)", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: { ...etape('TOTP_A_SAISIR'), appareilConfianceJours: 7 } }),
+      'POST /api/auth/totp/verification': () => ({ corps: CONNECTE }),
+    })
+    afficher()
+    await userEvent.type(await screen.findByLabelText('Code à 6 chiffres'), '123456')
+    await userEvent.click(screen.getByLabelText(/Se souvenir de cet appareil pendant 7 jours/))
+    await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    expect(await screen.findByRole('heading', { name: 'Bienvenue, Marie Joseph' })).toBeInTheDocument()
+    expect(appels.find((a) => a.cle === 'POST /api/auth/totp/verification')?.corps).toEqual({ code: '123456', seSouvenir: true })
+  })
+
+  it("ne propose pas de se souvenir de l'appareil hors démo", async () => {
+    serveurFactice({ 'GET /api/auth/session': () => ({ corps: etape('TOTP_A_SAISIR') }) })
+    afficher()
+    await screen.findByLabelText('Code à 6 chiffres')
+    expect(screen.queryByLabelText(/Se souvenir de cet appareil/)).not.toBeInTheDocument()
+  })
+
   it("affiche le code QR pour enregistrer l'application", async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: etape('TOTP_A_CONFIGURER') }),

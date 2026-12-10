@@ -15,7 +15,11 @@ import jakarta.validation.constraints.NotBlank;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
+import ht.arca.plateforme.socle.service.AppareilsDeConfiance;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -42,15 +46,20 @@ public class AuthControleur {
 
     private final ConnexionService connexions;
     private final ht.arca.plateforme.socle.service.ApercuService apercus;
+    private final AppareilsDeConfiance appareils;
+    private final boolean cookieSecurise;
     private final SecurityContextRepository depotContexte;
 
     private final int dureeInactiviteMax;
 
     public AuthControleur(ConnexionService connexions, ht.arca.plateforme.socle.service.ApercuService apercus,
-                          SecurityContextRepository depotContexte,
-                          @Value("${server.servlet.session.timeout:30m}") Duration dureeSession) {
+                          AppareilsDeConfiance appareils, SecurityContextRepository depotContexte,
+                          @Value("${server.servlet.session.timeout:30m}") Duration dureeSession,
+                          @Value("${server.servlet.session.cookie.secure:true}") boolean cookieSecurise) {
         this.connexions = connexions;
         this.apercus = apercus;
+        this.appareils = appareils;
+        this.cookieSecurise = cookieSecurise;
         this.depotContexte = depotContexte;
         this.dureeInactiviteMax = (int) dureeSession.toSeconds();
     }
@@ -64,13 +73,15 @@ public class AuthControleur {
         }
         HttpSession session = requete.getSession(false);
         ConnexionEnCours enCours = session == null ? null : (ConnexionEnCours) session.getAttribute(ATTRIBUT_CONNEXION);
-        return enCours == null ? EtatSession.deconnecte() : EtatSession.etape(enCours.etapeCourante());
+        return enCours == null ? EtatSession.deconnecte() : EtatSession.etape(enCours.etapeCourante(), appareils.jours());
     }
 
     @PostMapping("/connexion")
     public EtatSession connexion(@Valid @RequestBody DemandeConnexion demande,
+                                 @CookieValue(name = AppareilsDeConfiance.COOKIE, required = false) String jetonAppareil,
                                  HttpServletRequest requete, HttpServletResponse reponse) {
-        ConnexionEnCours enCours = connexions.verifierMotDePasse(demande.identifiant(), demande.motDePasse());
+        ConnexionEnCours enCours = connexions.verifierMotDePasse(demande.identifiant(), demande.motDePasse(),
+                jetonAppareil);
         // Toute connexion antérieure dans ce navigateur est abandonnée, et l'identifiant de
         // session change après la vérification du mot de passe (fixation de session).
         SecurityContextHolder.clearContext();
@@ -86,6 +97,12 @@ public class AuthControleur {
                                     HttpServletRequest requete, HttpServletResponse reponse) {
         ConnexionEnCours enCours = connexionEnCours(requete);
         connexions.verifierCodeTotp(enCours, demande.code());
+        if (Boolean.TRUE.equals(demande.seSouvenir())) {
+            connexions.jetonAppareil(enCours).ifPresent(jeton -> reponse.addHeader(HttpHeaders.SET_COOKIE,
+                    ResponseCookie.from(AppareilsDeConfiance.COOKIE, jeton)
+                            .httpOnly(true).secure(cookieSecurise).sameSite("Strict").path("/api/auth")
+                            .maxAge(appareils.duree()).build().toString()));
+        }
         return avancer(enCours, requete, reponse);
     }
 
@@ -142,7 +159,7 @@ public class AuthControleur {
         HttpSession session = requete.getSession();
         if (!enCours.estComplete()) {
             session.setAttribute(ATTRIBUT_CONNEXION, enCours);
-            return EtatSession.etape(enCours.etapeCourante());
+            return EtatSession.etape(enCours.etapeCourante(), appareils.jours());
         }
         UtilisateurConnecte u = connexions.finaliser(enCours);
         session.removeAttribute(ATTRIBUT_CONNEXION);
@@ -168,7 +185,8 @@ public class AuthControleur {
             @NotBlank(message = "Le mot de passe est obligatoire.") String motDePasse) {
     }
 
-    public record DemandeCode(@NotBlank(message = "Le code est obligatoire.") String code) {
+    /** @param seSouvenir « Se souvenir de cet appareil » (pris en compte seulement à la saisie du code) */
+    public record DemandeCode(@NotBlank(message = "Le code est obligatoire.") String code, Boolean seSouvenir) {
     }
 
     public record DemandeChangementMotDePasse(
@@ -183,27 +201,31 @@ public class AuthControleur {
      * @param dureeInactiviteMax   en secondes : l'interface prévient avant l'expiration (ENF-03)
      * @param apercuPar            identifiant de l'administrateur qui voit la plateforme comme cet
      *                             agent (lecture seule) ; vide hors aperçu
+     * @param appareilConfianceJours à l'étape du code : durée proposée pour « Se souvenir de cet
+     *                             appareil » ; vide si la fonction est désactivée
      */
     public record EtatSession(
             boolean connecte,
             EtapeConnexion etape,
             Utilisateur utilisateur,
             Integer dureeInactiviteMax,
-            String apercuPar) {
+            String apercuPar,
+            Integer appareilConfianceJours) {
 
         static EtatSession deconnecte() {
-            return new EtatSession(false, null, null, null, null);
+            return new EtatSession(false, null, null, null, null, null);
         }
 
-        static EtatSession etape(EtapeConnexion etape) {
-            return new EtatSession(false, etape, null, null, null);
+        static EtatSession etape(EtapeConnexion etape, Integer appareilConfianceJours) {
+            return new EtatSession(false, etape, null, null, null,
+                    etape == EtapeConnexion.TOTP_A_SAISIR ? appareilConfianceJours : null);
         }
 
         public static EtatSession connecte(UtilisateurConnecte u, int dureeInactiviteMax) {
             return new EtatSession(true, null, new Utilisateur(u.id(), u.identifiant(), u.nomComplet(),
                     u.directionId(), u.attributions().stream().map(UtilisateurConnecte.Portee::roleCode).distinct().toList(),
                     u.permissions()), dureeInactiviteMax,
-                    u.enApercu() ? u.apercu().administrateurIdentifiant() : null);
+                    u.enApercu() ? u.apercu().administrateurIdentifiant() : null, null);
         }
 
         public record Utilisateur(Long id, String identifiant, String nomComplet, Long directionId,

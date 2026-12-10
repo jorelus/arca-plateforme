@@ -57,6 +57,15 @@ Connexion en étapes, chacune renvoyée par le serveur dans `etape` :
 3. `MOT_DE_PASSE_A_CHANGER` → `POST /api/auth/mot-de-passe` (mot de passe provisoire, RG-03).
 4. `TOTP_A_CONFIGURER` → `POST /api/auth/totp/configuration` (code QR) puis `/totp/activation`.
 
+**Appareil de confiance** (démo seulement, choix d'Orelus du 10 déc.) : à l'étape du code, la case
+« Se souvenir de cet appareil » pose le cookie `ARCA_APPAREIL` (chiffré AES-GCM avec
+`ARCA_CLE_CHIFFREMENT`, HttpOnly, SameSite=Strict, chemin `/api/auth`). Tant qu'il est valable, ce
+navigateur n'a plus à saisir le code ; le mot de passe est toujours demandé, et la connexion est
+inscrite au journal avec la mention « appareil de confiance ». Le jeton est lié au compte, à son
+secret de double authentification et à son mot de passe : réinitialiser l'un ou l'autre le rend
+caduc. Durée : `arca.securite.appareil-confiance`, `0s` par défaut (désactivé, production) et `7d`
+dans le profil `demo`.
+
 Tant qu'une étape reste, la session n'a accès à rien d'autre. Les droits gardés en session sont
 recalculés toutes les 5 minutes et à chaque changement de jour : un intérim échu ou un compte
 suspendu cesse d'agir sans attendre la déconnexion. Session de 30 minutes sans échange (D-40) ;

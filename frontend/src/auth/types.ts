@@ -16,6 +16,8 @@ export interface EtatSession {
   dureeInactiviteMax: number | null
   /** Identifiant de l'administrateur qui voit la plateforme comme cet agent (lecture seule). */
   apercuPar?: string | null
+  /** À l'étape du code : durée proposée pour « Se souvenir de cet appareil » (démo seulement). */
+  appareilConfianceJours?: number | null
 }
 
 export const DECONNECTE: EtatSession = {
