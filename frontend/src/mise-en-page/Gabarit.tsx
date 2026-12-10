@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
 /** Gabarit commun : en-tête, menu des modules et zone de contenu. */
@@ -21,6 +22,14 @@ export default function Gabarit() {
     { lien: '/stock/inventaires', libelle: 'Inventaires', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
   ].filter((e) => uneDes(e.permissions))
+  // « Mon dossier » et « Congés » sont ouverts à tous les agents ; le serveur filtre le reste.
+  const rh = [
+    { lien: '/rh/mon-dossier', libelle: 'Mon dossier', permissions: null },
+    { lien: '/rh/conges', libelle: 'Congés', permissions: null },
+    { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
+    { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
+    { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
+  ].filter((e) => e.permissions === null || uneDes(e.permissions))
   return (
     <div className="gabarit">
       <header className="entete">
@@ -45,6 +54,12 @@ export default function Gabarit() {
         {stock.length > 0 && <span className="menu-section">Stock</span>}
         {stock.map((e) => (
           <NavLink key={e.lien} to={e.lien}>
+            {e.libelle}
+          </NavLink>
+        ))}
+        <span className="menu-section">Ressources humaines</span>
+        {rh.map((e) => (
+          <NavLink key={e.lien} to={e.lien} end>
             {e.libelle}
           </NavLink>
         ))}

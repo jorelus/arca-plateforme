@@ -1,0 +1,546 @@
+package ht.arca.plateforme.rh.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.depot.DemandeCongeDepot;
+import ht.arca.plateforme.rh.depot.EtapeCircuitCongeDepot;
+import ht.arca.plateforme.rh.depot.PieceJointeDepot;
+import ht.arca.plateforme.rh.depot.TitulairesRequetes;
+import ht.arca.plateforme.rh.depot.TypeCongeDepot;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.Avis;
+import ht.arca.plateforme.rh.domaine.CategoriePiece;
+import ht.arca.plateforme.rh.domaine.DemandeConge;
+import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
+import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
+import ht.arca.plateforme.rh.domaine.NatureHistorique;
+import ht.arca.plateforme.rh.domaine.PieceJointe;
+import ht.arca.plateforme.rh.domaine.PorteeEtape;
+import ht.arca.plateforme.rh.domaine.StatutAgent;
+import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.domaine.TypeDirection;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.DroitsService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.NotificationService;
+import ht.arca.plateforme.socle.service.OrganigrammeService;
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Demandes de congé (RH-02, processus 4.7, RG-18, D-41).
+ *
+ * <p>L'agent remplit sa demande ; pour un employé sans compte, son chef de service ou la RH la
+ * saisit « pour son compte », formulaire papier signé joint. La demande suit ensuite les étapes
+ * paramétrées du circuit ({@code rh.etape_circuit_conge}), dans l'ordre :
+ * <ul>
+ *   <li>AVIS (supérieur immédiat, directeur, DGA) : favorable ou défavorable, avec motif ; le circuit
+ *       continue et la DRH comme la DG voient chaque avis ;</li>
+ *   <li>CONTROLE (DRH) : contrôle du solde et approbation, ou refus ; une demande qui dépasse le solde
+ *       n'est approuvée qu'avec une dérogation motivée (RG-18) ;</li>
+ *   <li>DECISION (DG) : congé accordé ou refusé, motif du refus obligatoire.</li>
+ * </ul>
+ * Une étape d'avis est passée, et l'historique le dit, quand elle ne s'applique pas (agent rattaché
+ * directement à une direction : pas de chef de service), quand le demandeur en est lui-même le
+ * titulaire, ou quand personne n'en est titulaire. Le contrôle et la décision ne se passent jamais ;
+ * nul ne traite sa propre demande.
+ */
+@Service
+public class CongeService {
+
+    private static final int RESULTATS_MAX = 200;
+
+    private final DemandeCongeDepot demandes;
+    private final TypeCongeDepot types;
+    private final EtapeCircuitCongeDepot circuit;
+    private final AgentDepot agents;
+    private final PieceJointeDepot pieces;
+    private final PieceService pieceService;
+    private final TitulairesRequetes titulaires;
+    private final DirectionDepot directions;
+    private final OrganigrammeService organigramme;
+    private final CalendrierConges calendrier;
+    private final SoldeService soldes;
+    private final CloisonnementService cloisonnement;
+    private final DroitsService droits;
+    private final NotificationService notifications;
+    private final JournalAudit audit;
+    private final Clock horloge;
+
+    public CongeService(DemandeCongeDepot demandes, TypeCongeDepot types, EtapeCircuitCongeDepot circuit,
+                        AgentDepot agents, PieceJointeDepot pieces, PieceService pieceService,
+                        TitulairesRequetes titulaires,
+                        DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
+                        SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
+                        NotificationService notifications, JournalAudit audit, Clock horloge) {
+        this.demandes = demandes;
+        this.types = types;
+        this.circuit = circuit;
+        this.agents = agents;
+        this.pieces = pieces;
+        this.pieceService = pieceService;
+        this.titulaires = titulaires;
+        this.directions = directions;
+        this.organigramme = organigramme;
+        this.calendrier = calendrier;
+        this.soldes = soldes;
+        this.cloisonnement = cloisonnement;
+        this.droits = droits;
+        this.notifications = notifications;
+        this.audit = audit;
+        this.horloge = horloge;
+    }
+
+    /** Une demande ; {@code agentId} vide = l'agent connecté. */
+    public record Saisie(Long agentId, Long typeId, LocalDate dateDebut, LocalDate dateFin, String motif,
+                         Long pieceJointeId) {
+    }
+
+    /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
+    public record Actions(NatureEtapeCircuit traiter, boolean annuler) {
+    }
+
+    /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
+    public record Simulation(int joursOuvrables, LocalDate dateReprise, int exercice, String libelleExercice,
+                             SoldeService.Solde solde) {
+    }
+
+    public enum Vue { MES_DEMANDES, A_TRAITER, TOUTES }
+
+    // Soumission --------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Simulation simuler(Saisie s) {
+        Agent a = agentDemandeur(s.agentId(), connecte());
+        TypeConge t = type(s.typeId());
+        verifierPeriode(s);
+        int ex = calendrier.exercice(s.dateDebut());
+        return new Simulation(calendrier.joursOuvrables(s.dateDebut(), s.dateFin()), calendrier.dateReprise(s.dateFin()),
+                ex, calendrier.libelleExercice(ex), t.isDecompteSolde() ? soldes.calculer(a, t, ex) : null);
+    }
+
+    @Transactional
+    public DemandeConge soumettre(Saisie s) {
+        UtilisateurConnecte moi = connecte();
+        Agent a = agentDemandeur(s.agentId(), moi);
+        boolean pourLeCompte = !DossierService.estLuiMeme(a, moi);
+        if (a.getStatut() != StatutAgent.ACTIF) {
+            throw new ErreurMetier("AGENT_INACTIF", "L'agent n'est plus en activité.");
+        }
+        TypeConge t = type(s.typeId());
+        verifierPeriode(s);
+        int jours = calendrier.joursOuvrables(s.dateDebut(), s.dateFin());
+        if (jours == 0) {
+            throw new ErreurMetier("AUCUN_JOUR_OUVRABLE", "La période ne compte aucun jour ouvrable.");
+        }
+        if (demandes.chevauchement(a.getId(), s.dateDebut(), s.dateFin())) {
+            throw new ErreurMetier("CHEVAUCHEMENT", "Une autre demande en cours ou un congé accordé couvre déjà une partie de cette période.");
+        }
+        if (pourLeCompte && s.pieceJointeId() == null) {
+            throw new ErreurMetier("FORMULAIRE_OBLIGATOIRE",
+                    "Joignez le formulaire de demande signé par l'agent.");
+        }
+        if (s.pieceJointeId() != null && pieces.findById(s.pieceJointeId())
+                .filter(p -> p.getAgentId().equals(a.getId()) && !p.isRetiree()).isEmpty()) {
+            throw new ErreurMetier("PIECE_INCONNUE", "La pièce jointe doit appartenir au dossier de l'agent.");
+        }
+        int ex = calendrier.exercice(s.dateDebut());
+        DemandeConge d = new DemandeConge(a.getId(), a.getDirectionId(), t, ex, s.dateDebut(), s.dateFin(),
+                calendrier.dateReprise(s.dateFin()), jours, moi.id(), pourLeCompte, horloge.instant());
+        d.setMotif(Textes.nettoyer(s.motif()));
+        d.setPieceJointeId(s.pieceJointeId());
+        d.tracer(null, NatureHistorique.SOUMISSION, null, moi.id(), horloge.instant(),
+                pourLeCompte ? "Saisie pour le compte de l'agent (formulaire papier signé)" : null);
+        demandes.save(d);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
+                        "Demande de congé n° " + d.getId() + " (" + t.getLibelle() + ", " + jours + " jour(s))"
+                                + (pourLeCompte ? " saisie pour le compte de l'agent " + a.getMatricule() : ""))
+                .entite("demande_conge", d.getId())
+                .apres(Map.of("agent_id", a.getId(), "type", t.getCode(), "debut", s.dateDebut().toString(),
+                        "fin", s.dateFin().toString(), "jours", jours))
+                .construire());
+        avancer(d, a, Integer.MIN_VALUE);
+        return charge(d);
+    }
+
+    // Traitement --------------------------------------------------------------------------------
+
+    /**
+     * Avis, contrôle ou décision de l'étape en attente, selon sa nature.
+     *
+     * @param derogation motif de la dérogation au solde (contrôle DRH seulement, RG-18)
+     */
+    @Transactional
+    public DemandeConge traiter(Long id, Avis avis, String commentaire, String derogation) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        if (d.getStatut() != StatutConge.EN_COURS) {
+            exigerVisible(d, moi);
+            throw new ErreurMetier("ETAT_INCOMPATIBLE", "Cette demande n'attend plus aucun avis.");
+        }
+        EtapeCircuitConge e = etapeCourante(d);
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!peutAgir(d, a, e, moi)) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit(DossierService.estLuiMeme(a, moi)
+                    ? "Vous ne pouvez pas traiter votre propre demande."
+                    : "Cette demande attend : " + e.getLibelle() + ".");
+        }
+        if (avis == null) {
+            throw new ErreurMetier("AVIS_OBLIGATOIRE", "Indiquez votre avis : favorable ou défavorable.");
+        }
+        String c = Textes.nettoyer(commentaire);
+        if (avis == Avis.DEFAVORABLE && c == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif est obligatoire pour un avis défavorable ou un refus.");
+        }
+        switch (e.getNature()) {
+            case AVIS -> {
+                d.tracer(e.getCode(), NatureHistorique.AVIS, avis, moi.id(), horloge.instant(), c);
+                tracer(d, e.getLibelle() + " : " + avis.name().toLowerCase());
+                avancer(d, a, e.getOrdre());
+            }
+            case CONTROLE -> {
+                if (avis == Avis.DEFAVORABLE) {
+                    d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(), c);
+                    cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée par la DRH. Motif : " + c);
+                } else {
+                    String der = Textes.nettoyer(derogation);
+                    if (d.getType().isDecompteSolde()) {
+                        SoldeService.Solde s = soldes.calculer(a, d.getType(), d.getExercice());
+                        if (d.getJoursOuvrables() > s.restant()) {
+                            if (der == null) {
+                                throw new ErreurMetier("DEPASSE_SOLDE", "La demande (" + d.getJoursOuvrables()
+                                        + " jours) dépasse le solde restant (" + s.restant()
+                                        + " jours) : indiquez le motif de la dérogation pour l'approuver (RG-18).");
+                            }
+                            d.setDerogation(der);
+                        }
+                    }
+                    d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(),
+                            d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation()));
+                    tracer(d, e.getLibelle() + " : approuvée" + (d.getDerogation() == null ? "" : " avec dérogation au solde"));
+                    avancer(d, a, e.getOrdre());
+                }
+            }
+            case DECISION -> {
+                d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(), c);
+                if (avis == Avis.FAVORABLE) {
+                    cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
+                } else {
+                    cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée. Motif : " + c);
+                }
+            }
+        }
+        return charge(d);
+    }
+
+    /**
+     * Annulation : par l'agent (ou qui a saisi pour lui) tant que la demande est dans le circuit ; par
+     * la DRH, avec motif, même accordée, tant que le congé n'a pas commencé.
+     */
+    @Transactional
+    public DemandeConge annuler(Long id, String motif) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!peutAnnuler(d, a, moi)) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit(d.getStatut() == StatutConge.ACCORDEE
+                    ? "Seule la DRH annule un congé accordé, avant son début."
+                    : "Cette demande ne peut plus être annulée.");
+        }
+        String m = Textes.nettoyer(motif);
+        if (d.getStatut() == StatutConge.ACCORDEE && m == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif de l'annulation d'un congé accordé est obligatoire.");
+        }
+        d.tracer(null, NatureHistorique.ANNULATION, null, moi.id(), horloge.instant(), m);
+        d.clore(StatutConge.ANNULEE, horloge.instant());
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Annulation de la demande de congé n° " + d.getId())
+                .entite("demande_conge", d.getId()).construire());
+        if (a.getUtilisateurId() != null && !a.getUtilisateurId().equals(moi.id())) {
+            notifications.notifier(a.getUtilisateurId(), Module.RH, "CONGE_ANNULE",
+                    "Demande de congé n° " + d.getId() + " annulée", m == null ? "" : "Motif : " + m, lien(d));
+        }
+        return charge(d);
+    }
+
+    // Consultation ------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public DemandeConge consulter(Long id) {
+        DemandeConge d = demandes.findById(id).orElseThrow(CongeService::introuvable);
+        exigerVisible(d, connecte());
+        return charge(d);
+    }
+
+    /** Le justificatif joint à une demande, pour ceux qui voient la demande (circuit d'avis compris). */
+    @Transactional
+    public PieceService.Fichier justificatif(Long id) {
+        DemandeConge d = consulter(id);
+        if (d.getPieceJointeId() == null) {
+            throw introuvable();
+        }
+        return pieceService.ouvrir(agent(d), d.getPieceJointeId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<DemandeConge> lister(Vue vue) {
+        UtilisateurConnecte moi = connecte();
+        Optional<Agent> moiAgent = agents.findByUtilisateurId(moi.id());
+        Stream<DemandeConge> s = switch (vue == null ? Vue.TOUTES : vue) {
+            case MES_DEMANDES -> demandes.findAll().stream().filter(d -> d.getSaisiePar().equals(moi.id())
+                    || moiAgent.map(a -> a.getId().equals(d.getAgentId())).orElse(false));
+            case A_TRAITER -> {
+                List<EtapeCircuitConge> etapes = circuit.findByActifTrueOrderByOrdreAsc();
+                yield demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS).stream().filter(d -> {
+                    EtapeCircuitConge e = etapes.stream().filter(x -> x.getOrdre() == d.getEtapeOrdre()).findFirst().orElse(null);
+                    return e != null && peutAgir(d, agents.findById(d.getAgentId()).orElseThrow(), e, moi);
+                });
+            }
+            case TOUTES -> demandes.findAll().stream().filter(d -> visible(d, moi));
+        };
+        List<DemandeConge> liste = s.sorted((x, y) -> y.getSoumiseLe().compareTo(x.getSoumiseLe()))
+                .limit(RESULTATS_MAX).toList();
+        liste.forEach(CongeService::charge);
+        return liste;
+    }
+
+    @Transactional(readOnly = true)
+    public Actions actions(DemandeConge d) {
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        NatureEtapeCircuit traiter = null;
+        if (d.getStatut() == StatutConge.EN_COURS) {
+            EtapeCircuitConge e = etapeCourante(d);
+            if (peutAgir(d, a, e, moi)) {
+                traiter = e.getNature();
+            }
+        }
+        return new Actions(traiter, peutAnnuler(d, a, moi));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<EtapeCircuitConge> etapeEnAttente(DemandeConge d) {
+        return d.getEtapeOrdre() == null ? Optional.empty() : Optional.of(etapeCourante(d));
+    }
+
+    @Transactional(readOnly = true)
+    public Agent agent(DemandeConge d) {
+        return agents.findById(d.getAgentId()).orElseThrow();
+    }
+
+    /** Agents sans compte pour qui l'agent connecté peut saisir une demande (son chef, la RH). */
+    @Transactional(readOnly = true)
+    public List<Agent> agentsSansCompte() {
+        var p = cloisonnement.perimetre(PermissionsRh.CONGE_SAISIR_POUR_AUTRUI);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Saisie pour le compte d'un agent réservée au chef de service et à la RH.");
+        }
+        return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions()).stream()
+                .filter(a -> a.getUtilisateurId() == null && a.getStatut() == StatutAgent.ACTIF).toList();
+    }
+
+    // Circuit -----------------------------------------------------------------------------------
+
+    /** Passe à la première étape applicable après {@code apres} ; accorde la demande s'il n'y en a plus. */
+    private void avancer(DemandeConge d, Agent a, int apres) {
+        Long demandeur = a.getUtilisateurId();
+        for (EtapeCircuitConge e : circuit.findByActifTrueOrderByOrdreAsc()) {
+            if (e.getOrdre() <= apres) {
+                continue;
+            }
+            if (e.getPortee() == PorteeEtape.SERVICE && !auNiveauService(d.getDirectionId())) {
+                continue;
+            }
+            List<Long> t = titulairesDe(e, d);
+            if (e.getNature() == NatureEtapeCircuit.AVIS) {
+                if (demandeur != null && t.contains(demandeur)) {
+                    d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
+                            "Demande du titulaire de cette étape : avis passé.");
+                    continue;
+                }
+                if (t.isEmpty()) {
+                    d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
+                            "Aucun titulaire pour cette étape : avis passé.");
+                    continue;
+                }
+            }
+            d.setEtapeOrdre(e.getOrdre());
+            List<Long> destinataires = t.stream().filter(i -> !i.equals(demandeur)).toList();
+            notifications.notifierTous(destinataires, Module.RH, "CONGE_A_TRAITER", "Demande de congé : " + e.getLibelle().toLowerCase(),
+                    a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
+                            + " (" + d.getJoursOuvrables() + " jour(s) ouvrable(s)).", lien(d));
+            return;
+        }
+        cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
+    }
+
+    private void cloreEtPrevenir(DemandeConge d, Agent a, StatutConge statut, String fin) {
+        d.clore(statut, horloge.instant());
+        tracer(d, "Demande de congé n° " + d.getId() + " " + fin);
+        List<Long> dest = new ArrayList<>();
+        if (a.getUtilisateurId() != null) {
+            dest.add(a.getUtilisateurId());
+        }
+        if (!d.getSaisiePar().equals(a.getUtilisateurId())) {
+            dest.add(d.getSaisiePar());
+        }
+        notifications.notifierTous(dest, Module.RH, statut == StatutConge.ACCORDEE ? "CONGE_ACCORDE" : "CONGE_REFUSE",
+                "Demande de congé n° " + d.getId() + (statut == StatutConge.ACCORDEE ? " accordée" : " refusée"),
+                d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin() + " : " + fin
+                        + (statut == StatutConge.ACCORDEE ? " Reprise le " + d.getDateReprise() + "." : ""), lien(d));
+    }
+
+    private boolean peutAgir(DemandeConge d, Agent a, EtapeCircuitConge e, UtilisateurConnecte moi) {
+        if (DossierService.estLuiMeme(a, moi)) {
+            return false;
+        }
+        return cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d));
+    }
+
+    private boolean peutAnnuler(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        if (d.getStatut() == StatutConge.EN_COURS) {
+            return DossierService.estLuiMeme(a, moi) || d.getSaisiePar().equals(moi.id());
+        }
+        return d.getStatut() == StatutConge.ACCORDEE && d.getDateDebut().isAfter(droits.aujourdhui())
+                && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+    }
+
+    private List<Long> titulairesDe(EtapeCircuitConge e, DemandeConge d) {
+        return titulaires.titulaires(e.getPermission(), cible(e, d), droits.aujourdhui());
+    }
+
+    /** Entité que doit couvrir le titulaire : le service de l'agent, ou sa direction (D-44). */
+    private Long cible(EtapeCircuitConge e, DemandeConge d) {
+        if (e.getPortee() == PorteeEtape.DIRECTION) {
+            return organigramme.entiteDeRangDirection(d.getDirectionId()).map(Direction::getId).orElse(d.getDirectionId());
+        }
+        return d.getDirectionId();
+    }
+
+    private boolean auNiveauService(Long directionId) {
+        return directions.findById(directionId)
+                .map(x -> x.getType() == TypeDirection.SERVICE || x.getType() == TypeDirection.SECTION).orElse(false);
+    }
+
+    private EtapeCircuitConge etapeCourante(DemandeConge d) {
+        return circuit.findAllByOrderByOrdreAsc().stream().filter(e -> e.getOrdre() == d.getEtapeOrdre()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Étape du circuit introuvable : " + d.getEtapeOrdre()));
+    }
+
+    // Outils ------------------------------------------------------------------------------------
+
+    /** L'agent concerné : soi-même, ou un agent sans compte de son périmètre (saisie pour son compte). */
+    /**
+     * Dépose un justificatif (certificat, formulaire papier signé) dans le dossier de l'agent pour
+     * l'attacher à sa demande : l'agent lui-même, ou celui qui saisit pour un agent sans compte.
+     */
+    @Transactional
+    public PieceJointe deposerJustificatif(Long agentId, String nomFichier, String typeMime, InputStream contenu) {
+        Agent a = agentDemandeur(agentId, connecte());
+        return pieceService.enregistrer(a, CategoriePiece.CONGE, "Justificatif de demande de congé", nomFichier,
+                typeMime, contenu);
+    }
+
+    private Agent agentDemandeur(Long agentId, UtilisateurConnecte moi) {
+        if (agentId == null) {
+            return agents.findByUtilisateurId(moi.id()).orElseThrow(() -> new ErreurMetier("SANS_DOSSIER",
+                    "Votre compte n'est relié à aucun dossier du personnel : adressez-vous à la DRH."));
+        }
+        Agent a = agents.findById(agentId).orElseThrow(DossierService::introuvable);
+        if (DossierService.estLuiMeme(a, moi)) {
+            return a;
+        }
+        if (!cloisonnement.perimetre(PermissionsRh.CONGE_SAISIR_POUR_AUTRUI).couvre(a.getDirectionId())) {
+            throw DossierService.introuvable();
+        }
+        if (a.getUtilisateurId() != null) {
+            throw new ErreurMetier("AGENT_AVEC_COMPTE", "Cet agent a un compte : il fait sa demande lui-même.");
+        }
+        return a;
+    }
+
+    private TypeConge type(Long typeId) {
+        return types.findById(typeId == null ? -1L : typeId).filter(TypeConge::isActif)
+                .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type de congé inconnu."));
+    }
+
+    private static void verifierPeriode(Saisie s) {
+        if (s.dateDebut() == null || s.dateFin() == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Les dates de début et de fin sont obligatoires.");
+        }
+        if (s.dateFin().isBefore(s.dateDebut())) {
+            throw new ErreurMetier("DATES_INCOHERENTES", "La date de fin précède la date de début.");
+        }
+        if (s.dateFin().isAfter(s.dateDebut().plusYears(1))) {
+            throw new ErreurMetier("PERIODE_TROP_LONGUE", "Une demande ne peut pas dépasser un an.");
+        }
+    }
+
+    private boolean visible(DemandeConge d, UtilisateurConnecte moi) {
+        if (d.getSaisiePar().equals(moi.id())) {
+            return true;
+        }
+        Agent a = agents.findById(d.getAgentId()).orElse(null);
+        if (a != null && DossierService.estLuiMeme(a, moi)) {
+            return true;
+        }
+        for (EtapeCircuitConge e : circuit.findAllByOrderByOrdreAsc()) {
+            if (cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d))) {
+                return true;
+            }
+        }
+        return cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId())
+                || cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE).couvre(d.getDirectionId());
+    }
+
+    private void exigerVisible(DemandeConge d, UtilisateurConnecte moi) {
+        if (!visible(d, moi)) {
+            throw introuvable();
+        }
+    }
+
+    private void tracer(DemandeConge d, String resume) {
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, resume)
+                .entite("demande_conge", d.getId())
+                .apres(Map.of("statut", d.getStatut().name()))
+                .construire());
+    }
+
+    private static String join(String a, String b) {
+        return a == null ? b : a + ". " + b;
+    }
+
+    private static DemandeConge charge(DemandeConge d) {
+        d.getHistorique().size();
+        d.getType().getLibelle();
+        return d;
+    }
+
+    private static String lien(DemandeConge d) {
+        return "/rh/conges/" + d.getId();
+    }
+
+    private static UtilisateurConnecte connecte() {
+        return DossierService.connecte();
+    }
+
+    private static ErreurMetier introuvable() {
+        return ErreurMetier.introuvable("Demande de congé introuvable.");
+    }
+}

@@ -1,0 +1,285 @@
+package ht.arca.plateforme.rh.api;
+
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.Avis;
+import ht.arca.plateforme.rh.domaine.DemandeConge;
+import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
+import ht.arca.plateforme.rh.domaine.HistoriqueConge;
+import ht.arca.plateforme.rh.domaine.JourFerie;
+import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
+import ht.arca.plateforme.rh.domaine.NatureHistorique;
+import ht.arca.plateforme.rh.domaine.PorteeEtape;
+import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.rh.service.CalendrierConges;
+import ht.arca.plateforme.rh.service.CongeService;
+import ht.arca.plateforme.rh.service.ParametresCongeService;
+import ht.arca.plateforme.rh.service.SoldeService;
+import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/** Congés : demandes, circuit d'avis, soldes et paramètres (RH-02, RG-18, D-41). */
+@RestController
+@RequestMapping("/api/rh")
+public class CongeControleur {
+
+    private final CongeService conges;
+    private final SoldeService soldes;
+    private final ParametresCongeService parametres;
+    private final CalendrierConges calendrier;
+    private final UtilisateurDepot utilisateurs;
+    private final DirectionDepot directions;
+
+    public CongeControleur(CongeService conges, SoldeService soldes, ParametresCongeService parametres,
+                           CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions) {
+        this.conges = conges;
+        this.soldes = soldes;
+        this.parametres = parametres;
+        this.calendrier = calendrier;
+        this.utilisateurs = utilisateurs;
+        this.directions = directions;
+    }
+
+    // Demandes ----------------------------------------------------------------------------------
+
+    @GetMapping("/conges")
+    public List<DemandeResume> lister(@RequestParam(defaultValue = "MES_DEMANDES") CongeService.Vue vue) {
+        return conges.lister(vue).stream().map(this::resume).toList();
+    }
+
+    @PostMapping("/conges/simulation")
+    public CongeService.Simulation simuler(@Valid @RequestBody SaisieDemande s) {
+        return conges.simuler(s.versService());
+    }
+
+    @PostMapping("/conges")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DemandeDetail soumettre(@Valid @RequestBody SaisieDemande s) {
+        return detail(conges.soumettre(s.versService()));
+    }
+
+    @GetMapping("/conges/{id}")
+    public DemandeDetail consulter(@PathVariable Long id) {
+        return detail(conges.consulter(id));
+    }
+
+    /** Avis, contrôle ou décision de l'étape en attente. */
+    @PostMapping("/conges/{id}/traitement")
+    public DemandeDetail traiter(@PathVariable Long id, @Valid @RequestBody SaisieAvis s) {
+        return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
+    }
+
+    @PostMapping("/conges/{id}/annulation")
+    public DemandeDetail annuler(@PathVariable Long id, @RequestBody(required = false) Commentaire c) {
+        return detail(conges.annuler(id, c == null ? null : c.texte()));
+    }
+
+    /** Dépose un justificatif (formulaire signé, certificat) à joindre ensuite à une demande. */
+    @PostMapping(path = "/conges/justificatifs", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public DossierControleur.PieceVue deposerJustificatif(@RequestParam(required = false) Long agentId,
+                                                         @RequestPart("fichier") MultipartFile fichier)
+            throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return DossierControleur.PieceVue.de(conges.deposerJustificatif(agentId, fichier.getOriginalFilename(),
+                    fichier.getContentType(), in));
+        }
+    }
+
+    @GetMapping("/conges/{id}/justificatif")
+    public ResponseEntity<Resource> justificatif(@PathVariable Long id) {
+        return DossierControleur.telecharger(conges.justificatif(id));
+    }
+
+    @GetMapping("/conges/agents-sans-compte")
+    @PreAuthorize("hasAuthority('RH_CONGE_SAISIR_POUR_AUTRUI')")
+    public List<AgentCourt> agentsSansCompte() {
+        return conges.agentsSansCompte().stream()
+                .map(a -> new AgentCourt(a.getId(), a.getMatricule(), a.getNomComplet())).toList();
+    }
+
+    public record AgentCourt(Long id, String matricule, String nomComplet) {
+    }
+
+    // Soldes ------------------------------------------------------------------------------------
+
+    @GetMapping("/agents/{id}/soldes")
+    public List<SoldeService.Solde> soldes(@PathVariable Long id, @RequestParam(required = false) Integer exercice) {
+        return soldes.soldes(id, exercice);
+    }
+
+    @PutMapping("/agents/{id}/soldes")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_GERER')")
+    public SoldeService.Solde ajusterSolde(@PathVariable Long id, @Valid @RequestBody SaisieSolde s) {
+        return soldes.ajuster(id, s.typeId(), s.exercice(), s.joursAcquis(), s.joursReport(), s.observations());
+    }
+
+    // Paramètres --------------------------------------------------------------------------------
+
+    @GetMapping("/conges/types")
+    public List<TypeVue> types() {
+        return parametres.types().stream().map(TypeVue::de).toList();
+    }
+
+    @PutMapping("/conges/types/{id}")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public TypeVue modifierType(@PathVariable Long id, @Valid @RequestBody SaisieType s) {
+        return TypeVue.de(parametres.modifierType(id, s.libelle(), s.joursParExercice(), s.justificatifRequis(), s.actif()));
+    }
+
+    @GetMapping("/conges/jours-feries")
+    public List<FerieVue> feries(@RequestParam(required = false) Integer annee) {
+        int a = annee != null ? annee : LocalDate.now().getYear();
+        return parametres.feries(a).stream().map(FerieVue::de).toList();
+    }
+
+    @PostMapping("/conges/jours-feries")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public FerieVue ajouterFerie(@Valid @RequestBody SaisieFerie s) {
+        return FerieVue.de(parametres.ajouterFerie(s.date(), s.libelle()));
+    }
+
+    @DeleteMapping("/conges/jours-feries/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public void retirerFerie(@PathVariable Long id) {
+        parametres.retirerFerie(id);
+    }
+
+    @GetMapping("/conges/circuit")
+    public List<EtapeVue> circuit() {
+        return parametres.circuit().stream().map(EtapeVue::de).toList();
+    }
+
+    @PutMapping("/conges/circuit/{id}")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public EtapeVue activerEtape(@PathVariable Long id, @RequestBody Activation a) {
+        return EtapeVue.de(parametres.activerEtape(id, a != null && a.actif()));
+    }
+
+    // Vues --------------------------------------------------------------------------------------
+
+    public record SaisieDemande(Long agentId, @NotNull(message = "Le type de congé est obligatoire.") Long typeId,
+                                @NotNull(message = "La date de début est obligatoire.") LocalDate dateDebut,
+                                @NotNull(message = "La date de fin est obligatoire.") LocalDate dateFin,
+                                @Size(max = 500) String motif, Long pieceJointeId) {
+        CongeService.Saisie versService() {
+            return new CongeService.Saisie(agentId, typeId, dateDebut, dateFin, motif, pieceJointeId);
+        }
+    }
+
+    public record SaisieAvis(@NotNull(message = "Indiquez votre avis.") Avis avis, @Size(max = 500) String commentaire,
+                             @Size(max = 500) String derogation) {
+    }
+
+    public record Commentaire(@Size(max = 500) String texte) {
+    }
+
+    public record SaisieSolde(@NotNull Long typeId, @NotNull Integer exercice, int joursAcquis, int joursReport,
+                              @Size(max = 500) String observations) {
+    }
+
+    public record SaisieType(@NotNull @Size(max = 100) String libelle, Integer joursParExercice,
+                             boolean justificatifRequis, boolean actif) {
+    }
+
+    public record SaisieFerie(@NotNull LocalDate date, @NotNull @Size(max = 100) String libelle) {
+    }
+
+    public record Activation(boolean actif) {
+    }
+
+    public record TypeVue(Long id, String code, String libelle, boolean decompteSolde, Integer joursParExercice,
+                          boolean justificatifRequis, boolean actif) {
+        static TypeVue de(TypeConge t) {
+            return new TypeVue(t.getId(), t.getCode(), t.getLibelle(), t.isDecompteSolde(), t.getJoursParExercice(),
+                    t.isJustificatifRequis(), t.isActif());
+        }
+    }
+
+    public record FerieVue(Long id, LocalDate date, String libelle) {
+        static FerieVue de(JourFerie j) {
+            return new FerieVue(j.getId(), j.getDate(), j.getLibelle());
+        }
+    }
+
+    public record EtapeVue(Long id, int ordre, String code, String libelle, NatureEtapeCircuit nature,
+                           PorteeEtape portee, boolean actif) {
+        static EtapeVue de(EtapeCircuitConge e) {
+            return new EtapeVue(e.getId(), e.getOrdre(), e.getCode(), e.getLibelle(), e.getNature(), e.getPortee(),
+                    e.isActif());
+        }
+    }
+
+    public record DemandeResume(Long id, Long agentId, String agent, String matricule, String poste, String direction,
+                                String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
+                                int joursOuvrables, String exercice, StatutConge statut, String etapeEnAttente,
+                                boolean pourLeCompte, Instant soumiseLe) {
+    }
+
+    public record HistoriqueVue(String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
+                                String commentaire) {
+    }
+
+    public record DemandeDetail(DemandeResume demande, String motif, String derogation, Long pieceJointeId,
+                                String saisiePar, List<HistoriqueVue> historique, SoldeService.Solde solde,
+                                CongeService.Actions actions) {
+    }
+
+    private DemandeResume resume(DemandeConge d) {
+        Agent a = conges.agent(d);
+        return new DemandeResume(d.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
+                directions.findById(d.getDirectionId()).map(x -> x.getLibelle()).orElse("—"),
+                d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
+                calendrier.libelleExercice(d.getExercice()), d.getStatut(),
+                conges.etapeEnAttente(d).map(EtapeCircuitConge::getLibelle).orElse(null), d.isPourLeCompte(),
+                d.getSoumiseLe());
+    }
+
+    private DemandeDetail detail(DemandeConge d) {
+        Map<String, String> libelles = new HashMap<>();
+        parametres.circuit().forEach(e -> libelles.put(e.getCode(), e.getLibelle()));
+        Map<Long, String> noms = new HashMap<>();
+        List<Long> ids = new java.util.ArrayList<>(d.getHistorique().stream().map(HistoriqueConge::getAuteurId).toList());
+        ids.add(d.getSaisiePar());
+        utilisateurs.findAllById(ids).forEach((Utilisateur u) -> noms.put(u.getId(), u.getNomComplet()));
+        Agent a = conges.agent(d);
+        SoldeService.Solde solde = d.getType().isDecompteSolde() ? soldes.calculer(a, d.getType(), d.getExercice()) : null;
+        return new DemandeDetail(resume(d), d.getMotif(), d.getDerogation(), d.getPieceJointeId(),
+                noms.getOrDefault(d.getSaisiePar(), "—"),
+                d.getHistorique().stream().map(h -> new HistoriqueVue(
+                        h.getEtapeCode() == null ? null : libelles.getOrDefault(h.getEtapeCode(), h.getEtapeCode()),
+                        h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
+                        h.getCommentaire())).toList(),
+                solde, conges.actions(d));
+    }
+}

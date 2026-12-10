@@ -1,0 +1,101 @@
+package ht.arca.plateforme.rh.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.DemandeCongeDepot;
+import ht.arca.plateforme.rh.depot.SoldeCongeDepot;
+import ht.arca.plateforme.rh.depot.TypeCongeDepot;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.SoldeConge;
+import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.DroitsService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Soldes de congé par exercice (RH-02, RG-18). Le droit d'un agent est celui du type de congé, sauf
+ * ajustement par la DRH (droit particulier, report d'un exercice précédent). Les jours pris sont ceux
+ * des demandes accordées ; les jours en attente, ceux des demandes encore dans le circuit.
+ */
+@Service
+public class SoldeService {
+
+    private final SoldeCongeDepot soldes;
+    private final TypeCongeDepot types;
+    private final DemandeCongeDepot demandes;
+    private final DossierService dossiers;
+    private final CalendrierConges calendrier;
+    private final JournalAudit audit;
+    private final DroitsService droits;
+
+    public SoldeService(SoldeCongeDepot soldes, TypeCongeDepot types, DemandeCongeDepot demandes,
+                        DossierService dossiers, CalendrierConges calendrier, JournalAudit audit, DroitsService droits) {
+        this.soldes = soldes;
+        this.types = types;
+        this.demandes = demandes;
+        this.dossiers = dossiers;
+        this.calendrier = calendrier;
+        this.audit = audit;
+        this.droits = droits;
+    }
+
+    /** Solde d'un type pour un exercice. */
+    public record Solde(Long typeId, String type, int exercice, String libelleExercice, int acquis, int report,
+                        int pris, int enAttente, int restant) {
+    }
+
+    public Solde calculer(Agent a, TypeConge t, int exercice) {
+        int acquis = t.getJoursParExercice() == null ? 0 : t.getJoursParExercice();
+        int report = 0;
+        var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice);
+        if (s.isPresent()) {
+            acquis = s.get().getJoursAcquis();
+            report = s.get().getJoursReport();
+        }
+        int pris = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.ACCORDEE));
+        int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
+        return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
+                pris, attente, acquis + report - pris);
+    }
+
+    /** Soldes de l'agent pour l'exercice, pour chaque type à solde. Visible par l'agent et la RH. */
+    @Transactional(readOnly = true)
+    public List<Solde> soldes(Long agentId, Integer exercice) {
+        Agent a = dossiers.visible(agentId);
+        int ex = exercice != null ? exercice : calendrier.exercice(droits.aujourdhui());
+        return types.findAllByOrderByLibelleAsc().stream().filter(TypeConge::isDecompteSolde)
+                .map(t -> calculer(a, t, ex)).toList();
+    }
+
+    /** La DRH ajuste le droit d'un agent pour un exercice (droit particulier, report). Tracé. */
+    @Transactional
+    public Solde ajuster(Long agentId, Long typeId, int exercice, int acquis, int report, String observations) {
+        Agent a = dossiers.gerable(agentId);
+        TypeConge t = types.findById(typeId).filter(TypeConge::isDecompteSolde)
+                .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type de congé inconnu ou sans solde."));
+        if (acquis < 0 || report < 0) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Les jours ne peuvent pas être négatifs.");
+        }
+        SoldeConge s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice)
+                .orElseGet(() -> new SoldeConge(a.getId(), t.getId(), exercice, acquis));
+        Map<String, Object> avant = Map.of("acquis", s.getJoursAcquis(), "report", s.getJoursReport());
+        s.setJoursAcquis(acquis);
+        s.setJoursReport(report);
+        s.setObservations(Textes.nettoyer(observations));
+        soldes.save(s);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        "Droit à congé ajusté pour l'agent " + a.getMatricule() + " (" + t.getLibelle() + ", exercice "
+                                + calendrier.libelleExercice(exercice) + ")")
+                .entite("solde_conge", s.getId())
+                .avant(avant)
+                .apres(Map.of("acquis", acquis, "report", report))
+                .construire());
+        return calculer(a, t, exercice);
+    }
+}
