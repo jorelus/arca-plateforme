@@ -5,6 +5,8 @@ import { ordonnerEnArbre } from '../composants/arbre.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import {
+  accueilleDesComptes,
+  estFixe,
   LIBELLES_DEPARTEMENT,
   LIBELLES_NOUVEAU,
   LIBELLES_TYPE,
@@ -23,7 +25,8 @@ type Edition =
   | { mode: 'retrait'; direction: DirectionVue }
 
 /**
- * Organigramme de l'ARCA (SOC-06) : Direction générale ; directions et unités (même rang, une unité
+ * Organigramme de l'ARCA (SOC-06) : Conseil d'administration, à qui la DG rend compte (D-55) ;
+ * Direction générale ; directions et unités (même rang, une unité
  * est dirigée par un coordonnateur) ; services ; sections.
  */
 export default function PageOrganigramme() {
@@ -69,7 +72,7 @@ export default function PageOrganigramme() {
                 <button className="lien" onClick={() => setEdition({ mode: 'modification', direction: d })}>
                   Modifier
                 </button>
-                {d.type !== 'DIRECTION_GENERALE' && (
+                {!estFixe(d.type) && (
                   <button className="lien" onClick={() => setEdition({ mode: 'retrait', direction: d })}>
                     Retirer
                   </button>
@@ -119,7 +122,8 @@ function EditionDirection({
   const [departement, setDepartement] = useState<Departement | null>(existante?.departement ?? null)
   const [localite, setLocalite] = useState(existante?.localite ?? '')
   const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
-  const niveauxParents = typesParents(type)
+  // Le conseil et la DG ne se déplacent pas : pas de choix de rattachement.
+  const niveauxParents = estFixe(type) ? [] : typesParents(type)
   const parentsPossibles = directions.filter((d) => d.actif && niveauxParents.includes(d.type))
   // Une direction peut devenir une unité (et l'inverse) : même rang.
   const rangDirection = type === 'DIRECTION' || type === 'UNITE'
@@ -226,7 +230,10 @@ function EditionDirection({
             <input value={localite} onChange={(e) => setLocalite(e.target.value)} maxLength={100} />
           </label>
         )}
-        {edition.mode === 'modification' && (
+        {edition.mode === 'modification' && !accueilleDesComptes(type) && (
+          <p className="discret">Les membres du conseil n'ont pas de compte sur la plateforme.</p>
+        )}
+        {edition.mode === 'modification' && accueilleDesComptes(type) && (
           <label>
             {titreResponsable(type)}
             <select
@@ -258,6 +265,7 @@ function EditionDirection({
 /** Intitulé du responsable selon le niveau (le serveur renvoie le même dans titreResponsable). */
 function titreResponsable(type: TypeDirection): string {
   return {
+    CONSEIL_ADMINISTRATION: "Président du conseil d'administration",
     DIRECTION_GENERALE: 'Directeur général',
     DIRECTION: 'Directeur',
     UNITE: 'Coordonnateur',
