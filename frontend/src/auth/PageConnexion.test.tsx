@@ -42,6 +42,19 @@ describe('Connexion', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Identifiant ou mot de passe incorrect.')
   })
 
+  it("l'œil affiche puis masque le mot de passe", async () => {
+    serveurFactice({ 'GET /api/auth/session': () => ({ corps: DECONNECTE }) })
+    afficher()
+    const champ = await screen.findByLabelText('Mot de passe')
+    await userEvent.type(champ, 'Secret-1')
+    expect(champ).toHaveAttribute('type', 'password')
+    await userEvent.click(screen.getByRole('button', { name: 'Afficher le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'text')
+    expect(champ).toHaveValue('Secret-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Masquer le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'password')
+  })
+
   it('enchaîne mot de passe provisoire puis accueil', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: DECONNECTE }),

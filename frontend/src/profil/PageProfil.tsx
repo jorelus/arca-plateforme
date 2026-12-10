@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import type { AttributionVue, UtilisateurVue } from '../administration/types.ts'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { ChampMotDePasse } from '../composants/ChampMotDePasse'
 
 interface Profil {
   utilisateur: UtilisateurVue
@@ -102,16 +103,15 @@ function ChangementMotDePasse() {
       <h2>Changer mon mot de passe</h2>
       <label>
         Mot de passe actuel
-        <input type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
+        <ChampMotDePasse value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
       </label>
       <label>
         Nouveau mot de passe
-        <input type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
+        <ChampMotDePasse value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />
       </label>
       <label>
         Confirmation
-        <input
-          type="password"
+        <ChampMotDePasse
           value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)}
           autoComplete="new-password"
