@@ -1,0 +1,391 @@
+package ht.arca.plateforme.rh.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.PeriodeService;
+import ht.arca.plateforme.rh.domaine.StatutAgent;
+import ht.arca.plateforme.rh.domaine.StatutEmploi;
+import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.domaine.StatutUtilisateur;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.Perimetre;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Dossiers du personnel (RH-01, RH-04, RH-05, RG-20).
+ *
+ * <p>Un dossier n'est visible que par l'agent lui-même (son compte y est relié) et par les
+ * gestionnaires RH dont la portée couvre l'entité d'affectation de l'agent. Hors de vue, il est
+ * « introuvable » (RG-05). Chaque consultation par une autre personne que l'agent est inscrite au
+ * journal d'audit (SOC-11). Le journal ne garde pas les données personnelles elles-mêmes : il note
+ * quels champs ont changé.
+ */
+@Service
+public class DossierService {
+
+    private static final int RESULTATS_MAX = 100;
+    private static final Pattern MATRICULE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9./-]{0,29}");
+
+    private final AgentDepot agents;
+    private final PeriodeServiceDepot periodes;
+    private final DirectionDepot directions;
+    private final UtilisateurDepot utilisateurs;
+    private final CloisonnementService cloisonnement;
+    private final JournalAudit audit;
+    private final Clock horloge;
+
+    public DossierService(AgentDepot agents, PeriodeServiceDepot periodes, DirectionDepot directions,
+                          UtilisateurDepot utilisateurs, CloisonnementService cloisonnement, JournalAudit audit,
+                          Clock horloge) {
+        this.agents = agents;
+        this.periodes = periodes;
+        this.directions = directions;
+        this.utilisateurs = utilisateurs;
+        this.cloisonnement = cloisonnement;
+        this.audit = audit;
+        this.horloge = horloge;
+    }
+
+    /** Données saisies d'un dossier. */
+    public record Saisie(String matricule, String nom, String prenom, String sexe, LocalDate dateNaissance,
+                         String lieuNaissance, String nif, String nin, String telephone, String courriel,
+                         String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
+                         Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree) {
+    }
+
+    public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
+                                Long directionId, String acte, String observations) {
+    }
+
+    /** Un dossier et ce qui l'accompagne à l'écran. */
+    public record Dossier(Agent agent, List<PeriodeService> periodes, Anciennete anciennete, boolean modifiable) {
+    }
+
+    // Création et mise à jour -------------------------------------------------------------------
+
+    @Transactional
+    public Agent creer(Saisie s) {
+        valider(s, null);
+        exigerGestion(s.directionId());
+        Agent a = new Agent(s.matricule().trim(), s.nom().trim(), s.prenom().trim(), s.directionId(),
+                s.statutEmploi(), s.dateEntree());
+        appliquer(a, s);
+        agents.save(a);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
+                        "Création du dossier de l'agent " + a.getMatricule())
+                .entite("agent", a.getId())
+                .apres(Map.of("matricule", a.getMatricule(), "direction_id", a.getDirectionId(),
+                        "statut_emploi", a.getStatutEmploi().name()))
+                .construire());
+        return a;
+    }
+
+    @Transactional
+    public Agent modifier(Long id, Saisie s, Integer version) {
+        Agent a = agents.findById(id).orElseThrow(DossierService::introuvable);
+        exigerGestion(a.getDirectionId());
+        Textes.verifierVersion(Agent.class, a.getVersion(), version);
+        valider(s, id);
+        if (!Objects.equals(s.directionId(), a.getDirectionId())) {
+            exigerGestion(s.directionId());
+        }
+        Map<String, Object> avant = instantane(a);
+        a.setMatricule(s.matricule().trim());
+        a.setNom(s.nom().trim());
+        a.setPrenom(s.prenom().trim());
+        a.setDirectionId(s.directionId());
+        a.setStatutEmploi(s.statutEmploi());
+        a.setDateEntree(s.dateEntree());
+        appliquer(a, s);
+        Map<String, Object> apres = instantane(a);
+        List<String> changes = new ArrayList<>();
+        apres.forEach((k, v) -> {
+            if (!Objects.equals(v, avant.get(k))) {
+                changes.add(k);
+            }
+        });
+        if (!changes.isEmpty()) {
+            audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                            "Mise à jour du dossier de l'agent " + a.getMatricule())
+                    .entite("agent", a.getId())
+                    .apres(Map.of("champs_modifies", changes))
+                    .construire());
+        }
+        return a;
+    }
+
+    // Consultation ------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public Page<Agent> rechercher(String texte, Collection<StatutAgent> statuts, Long directionId, Pageable page) {
+        Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Accès réservé aux gestionnaires RH.");
+        }
+        Collection<StatutAgent> filtre = statuts == null || statuts.isEmpty()
+                ? Arrays.asList(StatutAgent.values()) : statuts;
+        String motif = Textes.nettoyer(texte) == null ? null : "%" + texte.trim().toLowerCase() + "%";
+        Pageable pp = page.getPageSize() > RESULTATS_MAX ? Pageable.ofSize(RESULTATS_MAX) : page;
+        return agents.rechercher(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions(),
+                filtre, directionId, motif, pp);
+    }
+
+    /** Ouvre le dossier d'un agent. Une consultation par un autre que l'agent est tracée (RH-04). */
+    @Transactional
+    public Dossier consulter(Long id) {
+        Agent a = agents.findById(id).orElseThrow(DossierService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        if (!estLuiMeme(a, moi)) {
+            if (!cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE).couvre(a.getDirectionId())) {
+                throw introuvable();
+            }
+            audit.tracerConsultation(Module.RH, "agent", a.getId(), "Consultation du dossier de l'agent " + a.getMatricule());
+        }
+        return dossier(a);
+    }
+
+    /** Le dossier de l'agent connecté, s'il en a un : consultation non tracée. */
+    @Transactional(readOnly = true)
+    public Optional<Dossier> monDossier() {
+        return agents.findByUtilisateurId(connecte().id()).map(this::dossier);
+    }
+
+    /** Dossier visible par l'agent connecté (lui-même ou gestionnaire RH), sans trace. */
+    @Transactional(readOnly = true)
+    public Agent visible(Long id) {
+        Agent a = agents.findById(id).orElseThrow(DossierService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        if (!estLuiMeme(a, moi) && !cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE).couvre(a.getDirectionId())) {
+            throw introuvable();
+        }
+        return a;
+    }
+
+    /** Dossier que l'agent connecté peut mettre à jour (gestionnaire RH de son entité). */
+    @Transactional(readOnly = true)
+    public Agent gerable(Long id) {
+        Agent a = agents.findById(id).orElseThrow(DossierService::introuvable);
+        exigerGestion(a.getDirectionId());
+        return a;
+    }
+
+    // Compte de la plateforme (RH-05) -------------------------------------------------------------
+
+    @Transactional
+    public Agent relierCompte(Long id, Long utilisateurId) {
+        Agent a = gerable(id);
+        Long ancien = a.getUtilisateurId();
+        if (utilisateurId != null) {
+            Utilisateur u = utilisateurs.findById(utilisateurId)
+                    .orElseThrow(() -> new ErreurMetier("COMPTE_INCONNU", "Compte inconnu."));
+            agents.findByUtilisateurId(utilisateurId).filter(x -> !x.getId().equals(a.getId())).ifPresent(x -> {
+                throw new ErreurMetier("COMPTE_DEJA_RELIE",
+                        "Ce compte est déjà relié au dossier " + x.getMatricule() + ".");
+            });
+            a.setUtilisateurId(u.getId());
+        } else {
+            a.setUtilisateurId(null);
+        }
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        (utilisateurId == null ? "Compte détaché du dossier " : "Compte relié au dossier ") + a.getMatricule())
+                .entite("agent", a.getId())
+                .avant(ancien == null ? null : Map.of("utilisateur_id", ancien))
+                .apres(utilisateurId == null ? null : Map.of("utilisateur_id", utilisateurId))
+                .construire());
+        return a;
+    }
+
+    /** Comptes actifs encore reliés à aucun dossier, pour le choix du gestionnaire RH. */
+    @Transactional(readOnly = true)
+    public List<Utilisateur> comptesARelier(String texte) {
+        if (cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER).estVide()) {
+            throw ErreurMetier.interdit("Accès réservé aux gestionnaires RH.");
+        }
+        String t = Textes.nettoyer(texte) == null ? "" : texte.trim().toLowerCase();
+        return utilisateurs.findAll().stream()
+                .filter(u -> u.getStatut() != StatutUtilisateur.DESACTIVE)
+                .filter(u -> t.isEmpty() || u.getIdentifiant().toLowerCase().contains(t)
+                        || u.getNomComplet().toLowerCase().contains(t))
+                .filter(u -> agents.findByUtilisateurId(u.getId()).isEmpty())
+                .limit(20)
+                .toList();
+    }
+
+    // Carrière ----------------------------------------------------------------------------------
+
+    @Transactional
+    public PeriodeService ajouterPeriode(Long agentId, SaisiePeriode s) {
+        Agent a = gerable(agentId);
+        validerPeriode(s);
+        PeriodeService p = new PeriodeService(a.getId(), s.statutEmploi(), s.dateDebut());
+        appliquer(p, s);
+        periodes.save(p);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
+                        "Période de service ajoutée au dossier " + a.getMatricule())
+                .entite("periode_service", p.getId())
+                .apres(Map.of("agent_id", a.getId(), "statut_emploi", s.statutEmploi().name(),
+                        "date_debut", s.dateDebut().toString()))
+                .construire());
+        return p;
+    }
+
+    @Transactional
+    public PeriodeService modifierPeriode(Long agentId, Long periodeId, SaisiePeriode s, Integer version) {
+        Agent a = gerable(agentId);
+        PeriodeService p = periodes.findById(periodeId).filter(x -> x.getAgentId().equals(a.getId()))
+                .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
+        Textes.verifierVersion(PeriodeService.class, p.getVersion(), version);
+        validerPeriode(s);
+        p.setStatutEmploi(s.statutEmploi());
+        p.setDateDebut(s.dateDebut());
+        appliquer(p, s);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        "Période de service modifiée dans le dossier " + a.getMatricule())
+                .entite("periode_service", p.getId())
+                .construire());
+        return p;
+    }
+
+    // Outils ------------------------------------------------------------------------------------
+
+    /** Dossier d'un agent que l'appelant vient de créer ou de modifier (droits déjà vérifiés). */
+    @Transactional(readOnly = true)
+    public Dossier dossierSansTrace(Agent a) {
+        return dossier(a);
+    }
+
+    Dossier dossier(Agent a) {
+        List<PeriodeService> liste = periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId());
+        Anciennete anc = Anciennete.calculer(a.getDateEntree(), a.getDateDepart(), liste, LocalDate.now(horloge));
+        boolean modifiable = cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER).couvre(a.getDirectionId());
+        return new Dossier(a, liste, anc, modifiable);
+    }
+
+    static boolean estLuiMeme(Agent a, UtilisateurConnecte moi) {
+        return a.getUtilisateurId() != null && a.getUtilisateurId().equals(moi.id());
+    }
+
+    void exigerGestion(Long directionId) {
+        Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Accès réservé aux gestionnaires RH.");
+        }
+        if (directionId == null || !p.couvre(directionId)) {
+            throw introuvable();
+        }
+    }
+
+    private void valider(Saisie s, Long saufId) {
+        if (Textes.nettoyer(s.matricule()) == null || !MATRICULE.matcher(s.matricule().trim()).matches()) {
+            throw new ErreurMetier("MATRICULE_INVALIDE", "Le matricule est obligatoire (lettres, chiffres, « . », « / », « - »).");
+        }
+        if (agents.matriculePris(s.matricule().trim(), saufId)) {
+            throw new ErreurMetier("MATRICULE_PRIS", "Ce matricule est déjà attribué à un autre agent.");
+        }
+        if (Textes.nettoyer(s.nom()) == null || Textes.nettoyer(s.prenom()) == null) {
+            throw new ErreurMetier("NOM_OBLIGATOIRE", "Le nom et le prénom sont obligatoires.");
+        }
+        if (s.statutEmploi() == null || s.dateEntree() == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le statut d'emploi et la date d'entrée sont obligatoires.");
+        }
+        if (s.sexe() != null && !s.sexe().isBlank() && !s.sexe().equals("F") && !s.sexe().equals("M")) {
+            throw new ErreurMetier("SEXE_INVALIDE", "Sexe : F ou M.");
+        }
+        if (s.dateNaissance() != null && !s.dateNaissance().isBefore(s.dateEntree())) {
+            throw new ErreurMetier("DATES_INCOHERENTES", "La date de naissance doit précéder la date d'entrée.");
+        }
+        Direction d = s.directionId() == null ? null : directions.findById(s.directionId()).orElse(null);
+        if (d == null || !d.isActif()) {
+            throw new ErreurMetier("DIRECTION_INCONNUE", "Entité d'affectation inconnue ou retirée.");
+        }
+    }
+
+    private static void validerPeriode(SaisiePeriode s) {
+        if (s.statutEmploi() == null || s.dateDebut() == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le statut d'emploi et la date de début sont obligatoires.");
+        }
+        if (s.dateFin() != null && s.dateFin().isBefore(s.dateDebut())) {
+            throw new ErreurMetier("DATES_INCOHERENTES", "La date de fin précède la date de début.");
+        }
+    }
+
+    private static void appliquer(Agent a, Saisie s) {
+        a.setSexe(Textes.nettoyer(s.sexe()));
+        a.setDateNaissance(s.dateNaissance());
+        a.setLieuNaissance(Textes.nettoyer(s.lieuNaissance()));
+        a.setNif(Textes.nettoyer(s.nif()));
+        a.setNin(Textes.nettoyer(s.nin()));
+        a.setTelephone(Textes.nettoyer(s.telephone()));
+        a.setCourriel(Textes.nettoyer(s.courriel()));
+        a.setAdresse(Textes.nettoyer(s.adresse()));
+        a.setPersonneAPrevenir(Textes.nettoyer(s.personneAPrevenir()));
+        a.setTelephoneUrgence(Textes.nettoyer(s.telephoneUrgence()));
+        a.setPoste(Textes.nettoyer(s.poste()));
+    }
+
+    private static void appliquer(PeriodeService p, SaisiePeriode s) {
+        p.setDateFin(s.dateFin());
+        p.setPoste(Textes.nettoyer(s.poste()));
+        p.setDirectionId(s.directionId());
+        p.setActe(Textes.nettoyer(s.acte()));
+        p.setObservations(Textes.nettoyer(s.observations()));
+    }
+
+    private static Map<String, Object> instantane(Agent a) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("matricule", a.getMatricule());
+        v.put("nom", a.getNom());
+        v.put("prenom", a.getPrenom());
+        v.put("sexe", a.getSexe());
+        v.put("date_naissance", a.getDateNaissance());
+        v.put("lieu_naissance", a.getLieuNaissance());
+        v.put("nif", a.getNif());
+        v.put("nin", a.getNin());
+        v.put("telephone", a.getTelephone());
+        v.put("courriel", a.getCourriel());
+        v.put("adresse", a.getAdresse());
+        v.put("personne_a_prevenir", a.getPersonneAPrevenir());
+        v.put("telephone_urgence", a.getTelephoneUrgence());
+        v.put("poste", a.getPoste());
+        v.put("direction_id", a.getDirectionId());
+        v.put("statut_emploi", a.getStatutEmploi());
+        v.put("date_entree", a.getDateEntree());
+        return v;
+    }
+
+    static UtilisateurConnecte connecte() {
+        UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
+        if (u == null) {
+            throw ErreurMetier.interdit("Connexion requise.");
+        }
+        return u;
+    }
+
+    static ErreurMetier introuvable() {
+        return ErreurMetier.introuvable("Dossier introuvable.");
+    }
+}

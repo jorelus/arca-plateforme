@@ -14,6 +14,8 @@ public final class Permissions {
     public static final String AUDIT_EXPORTER = "SOCLE_AUDIT_EXPORTER";
 
     public static final String ROLE_ADMIN = "ADMIN_PLATEFORME";
+    public static final String ROLE_DIRECTION_GENERALE = "DIRECTION_GENERALE";
+    public static final String ROLE_AUDITEUR_INTERNE = "AUDITEUR_INTERNE";
 
     private Permissions() {
     }

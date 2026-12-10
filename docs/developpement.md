@@ -42,6 +42,7 @@ Variables d'environnement lues par le backend :
 | `ARCA_SITE_URL` | Adresse du site web qui reçoit la liste des noms chaque nuit (CER-10) ; vide : liste préparée, pas envoyée | vide |
 | `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
 | `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
+| `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
 Environnement de démonstration en ligne (Render, Vercel, Neon) : voir
@@ -62,6 +63,15 @@ Connexion en étapes, chacune renvoyée par le serveur dans `etape` :
    et application déjà enregistrée). Un code déjà utilisé est refusé.
 3. `MOT_DE_PASSE_A_CHANGER` → `POST /api/auth/mot-de-passe` (mot de passe provisoire, RG-03).
 4. `TOTP_A_CONFIGURER` → `POST /api/auth/totp/configuration` (code QR) puis `/totp/activation`.
+
+**Appareil de confiance** (démo seulement, choix d'Orelus du 10 déc.) : à l'étape du code, la case
+« Se souvenir de cet appareil » pose le cookie `ARCA_APPAREIL` (chiffré AES-GCM avec
+`ARCA_CLE_CHIFFREMENT`, HttpOnly, SameSite=Strict, chemin `/api/auth`). Tant qu'il est valable, ce
+navigateur n'a plus à saisir le code ; le mot de passe est toujours demandé, et la connexion est
+inscrite au journal avec la mention « appareil de confiance ». Le jeton est lié au compte, à son
+secret de double authentification et à son mot de passe : réinitialiser l'un ou l'autre le rend
+caduc. Durée : `arca.securite.appareil-confiance`, `0s` par défaut (désactivé, production) et `7d`
+dans le profil `demo`.
 
 Tant qu'une étape reste, la session n'a accès à rien d'autre. Les droits gardés en session sont
 recalculés toutes les 5 minutes et à chaque changement de jour : un intérim échu ou un compte
@@ -97,6 +107,20 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
 - Commits courts et explicites ; une demande de fusion par sujet.
 - Toute règle de gestion (RG-xx) a au moins un test automatisé.
 
+## Tester chaque rôle
+
+- **Tests automatiques rôle par rôle** : chaque module a une matrice des droits (`MatriceDroits`)
+  qui dit, action par action, quels rôles peuvent la faire. Le test la développe en un cas par
+  couple (action, rôle), avec un agent neuf qui n'a que ce rôle : le rôle autorisé doit réussir
+  (2xx), tous les autres doivent être refusés (403, ou 404 quand le cloisonnement cache l'objet).
+  Socle et Stock : `stock/DroitsParRoleTest` ; RH : `rh/DroitsParRoleRhTest` ; Patrimoine :
+  `patrimoine/DroitsParRolePatrimoineTest`. Un nouveau rôle ou une nouvelle action = une ligne
+  de plus dans la matrice ; un rôle oublié fait échouer le test.
+- **Essais à la main** : comptes `demo.*`, un par rôle, créés au démarrage avec le profil `demo`
+  seulement (voir [deploiement-demo.md](deploiement-demo.md#5-comptes-de-démonstration-un-par-rôle)).
+  En local : `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo` avec
+  `ARCA_DEMO_MOT_DE_PASSE` définie.
+
 ## Cloisonnement par direction (RG-05, annexe A.6)
 
 Une permission ne vaut que sur la portée du rôle qui l'apporte. `CloisonnementService` donne,
@@ -116,9 +140,22 @@ direction de rattachement des agents.
   Niveaux imposés : DG → direction ou unité (même rang) → service → section. Une unité est dirigée
   par un coordonnateur ; `TypeDirection.titreResponsable()` donne l'intitulé du responsable.
   Retrait refusé tant que des entités ou des comptes y sont rattachés.
+  Conseil d'administration (D-55) : racine de l'arbre, au-dessus de la DG qui lui est rattachée.
+  Ni créé, ni retiré, ni déplacé (`TypeDirection.estFixe()`, comme la DG). Ses membres n'ont pas
+  de compte : aucun agent, aucun responsable, aucune portée de rôle sur lui
+  (`TypeDirection.accueilleDesComptes()`, erreur `SANS_COMPTE`). Il n'entre dans aucun circuit de
+  validation et n'a pas de données métier : un module qui liste des entités bénéficiaires l'exclut.
   Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
   l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
   directions régionales ; le cloisonnement reste celui de l'arbre.
+- Organigramme de l'ARCA (D-56) : `GET /api/organigramme`, ouvert à tout agent connecté (aucune
+  permission) : entités actives et, pour chacune, nom, fonction et version de la photo du responsable.
+  La liste d'administration (`/api/directions`) reste réservée.
+- Photos (D-56) : table `utilisateur_photo` (JPEG, PNG ou WebP, 1 Mo au plus, type vérifié sur les
+  premiers octets). `GET /api/utilisateurs/{id}/photo` pour tout agent connecté ; l'agent pose ou
+  retire la sienne (`POST`/`DELETE /api/profil/photo`), l'administrateur celle d'un agent de son
+  périmètre (`/api/utilisateurs/{id}/photo`, `SOCLE_UTILISATEUR_GERER`). L'interface recadre et
+  réduit l'image (400 px, JPEG) avant l'envoi ; l'adresse porte `?v=<photoVersion>`.
 - Circuits de validation : quand une règle vise « le directeur », prendre le responsable de
   `OrganigrammeService.entiteDeRangDirection(directionId)`, qui renvoie la direction ou l'unité
   dont relève un service ou une section (le coordonnateur pour une unité).
@@ -129,6 +166,23 @@ direction de rattachement des agents.
   `POST .../roles/{a}/retrait` (retrait immédiat, l'attribution reste dans l'historique).
 - Rôles : `GET/POST /api/roles`, `PUT /api/roles/{id}`, `GET /api/permissions`.
 - Garde-fou : aucune opération ne peut laisser la plateforme sans administrateur actif.
+- Séparation des tâches : personne ne modifie ses propres rôles (attribution, date de fin, retrait :
+  `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
+  rôle le demande à un autre administrateur. L'administrateur ne reçoit aucun rôle métier : on crée
+  un compte dédié.
+- **Voir comme cet agent** (aperçu) : `POST /api/utilisateurs/{id}/apercu` (`SOCLE_UTILISATEUR_GERER`,
+  compte actif, pas soi-même, dans le périmètre) remplace les droits de la session par ceux de l'agent,
+  sans son mot de passe ; `POST /api/apercu/fin` rend ceux de l'administrateur. Pendant l'aperçu,
+  `ApercuLectureSeuleFiltre` refuse toute requête autre que GET/HEAD/OPTIONS (`403 APERCU_LECTURE_SEULE`),
+  sauf la sortie et la déconnexion ; `GET /api/auth/session` renvoie `apercuPar` et l'interface affiche
+  un bandeau. Début et fin (`DEBUT_APERCU`, `FIN_APERCU`, migration V1_06) et toute ligne du journal
+  écrite pendant l'aperçu (consultations tracées comprises) sont au nom de l'administrateur, avec la
+  mention « [aperçu comme « agent »] ». Une expiration de session pendant l'aperçu n'écrit pas de fin.
+- Contrôle des comptes : chaque création de compte, attribution de rôle et prolongation d'un rôle
+  (date de fin repoussée ou supprimée) envoie une notification aux titulaires actifs des rôles
+  Direction générale et Auditeur interne (types `CONTROLE_COMPTE_CREE`, `CONTROLE_ROLE_ATTRIBUE`,
+  `CONTROLE_ROLE_PROLONGE`), en plus du journal d'audit. Ni l'auteur ni l'agent concerné ne reçoivent cette alerte ; le
+  lien vers la fiche n'est donné qu'à qui peut consulter les comptes.
 
 ## Notifications, profil et journal
 
@@ -296,3 +350,153 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
 - **Rôles** : « Agent habilité Certificats » (tout sauf le paramétrage), « Agent au guichet (agréments) »
   (recherche de nom et consultation), « Responsable des agréments » (tout le module). DG, auditeur interne
   et administrateur consultent ; l'auditeur exporte aussi le registre.
+
+## Module Ressources humaines (phase 6, dossier sections 4.7 et 5.5)
+
+Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
+
+- **Dossiers du personnel** (RH-01, RH-05), `/api/rh/agents` : tout employé a un dossier, avec ou sans
+  compte sur la plateforme (décision d'Orelus, 10 déc.). Le compte s'y relie par
+  `PUT /api/rh/agents/{id}/compte` (un compte au plus par dossier) ; `GET /api/rh/comptes-a-relier` propose
+  les comptes encore libres. C'est `rh.agent.utilisateur_id` qui pointe vers le compte : le socle ne
+  dépend d'aucun module. Le matricule est unique ; rien ne se supprime.
+- **Accès** (RG-20, RH-04) : seuls l'agent lui-même et le rôle « Gestionnaire RH » (`RH_DOSSIER_LIRE`,
+  `RH_DOSSIER_GERER`, portée habituelle : toute l'ARCA) voient un dossier. La DG, l'auditeur interne et
+  l'administrateur n'y ont pas accès. Chaque ouverture d'un dossier ou d'une pièce par un autre que
+  l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
+  champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
+  (204 s'il n'en a pas), sans trace.
+- **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
+  comptés une fois ; sans période, depuis la date d'entrée).
+- **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
+  `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
+  la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
+- **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
+  `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
+  en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de
+  désactiver son compte. Les modules qui confient des biens (Patrimoine, Véhicules) fournissent chacun un
+  composant `rh.service.BiensAffectes` ; RH les interroge tous sans dépendre d'eux.
+- **Congés** (RH-02, RG-18, D-41), `/api/rh/conges` : l'agent demande pour lui-même ; pour un employé
+  sans compte, son chef de service (ou son directeur) ou la RH saisit « pour son compte »
+  (`agentId`, `RH_CONGE_SAISIR_POUR_AUTRUI`), formulaire papier signé obligatoire (décision d'Orelus,
+  10 déc. ; sinon `FORMULAIRE_OBLIGATOIRE`). Le justificatif se dépose d'abord par
+  `POST /api/rh/conges/justificatifs` (multipart, `agentId` facultatif ; rangé dans le dossier de l'agent,
+  nature « Congé »), puis son `id` passe en `pieceJointeId`. Ceux qui voient la demande, circuit d'avis
+  compris, l'ouvrent par `GET /api/rh/conges/{id}/justificatif` (ouverture tracée). `POST /api/rh/conges/simulation` donne jours ouvrables, date de reprise, exercice et solde.
+  Le circuit suit les étapes de `rh.etape_circuit_conge`, dans l'ordre : avis du supérieur immédiat
+  (portée SERVICE), du directeur (DIRECTION, D-44), du DGA (rôle `DGA`), contrôle et approbation de la
+  DRH (`RH_CONGE_CONTROLER`), décision de la DG (`RH_CONGE_DECIDER`, seule écriture de la DG, D-41).
+  `POST .../traitement` (`avis` FAVORABLE ou DEFAVORABLE, motif obligatoire si défavorable) traite
+  l'étape en attente quelle que soit sa nature. Un avis défavorable n'arrête pas le circuit ; un refus de
+  la DRH ou de la DG le clôt. Une étape d'avis est passée (et l'historique le dit) si elle ne s'applique
+  pas (agent rattaché à une direction), si le demandeur en est titulaire, ou si personne ne l'est ; le
+  contrôle et la décision ne se passent jamais. Nul ne traite sa propre demande. Historique en ajout
+  seul (`rh.etape_demande_conge`, déclencheur).
+- **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = échelle
+  `rh.droit_conge` selon le statut d'emploi et les années de service accomplies au début de l'exercice
+  (décret du 17 mai 2005, art. 110 : 15 jours ouvrables les 5 premières années, 20 de la 6e à la 10e,
+  25 ensuite ; même échelle pour les contractuels, aucun jour pour les stagiaires, décisions d'Orelus du
+  10 déc.), à défaut `jours_par_exercice` du type. L'échelle se règle par `GET|PUT /api/rh/conges/droits`
+  et `DELETE /api/rh/conges/droits/{id}` (`RH_CONGE_PARAMETRER`). Ajustable par agent
+  (`PUT /api/rh/agents/{id}/soldes`, droit et report). Sans aucun jour acquis, la demande est refusée
+  (`SANS_DROIT`).
+- **Types** (art. 107 à 126) : annuel ; maladie (22 jours ouvrables par exercice, art. 120) ; maternité
+  (60 jours ouvrables, 12 semaines) ; paternité et présence parentale (5 jours par demande) ; formation ;
+  autorisation d'absence, déduite du congé annuel (`impute_sur_id`, art. 109) ; sans solde. Un plafond
+  (`plafond_jours`, par demande ou par exercice) est vérifié à la simulation et à l'envoi
+  (`PLAFOND_DEPASSE`). Pris = demandes accordées. RG-18 : au contrôle, une demande qui dépasse le solde restant exige
+  une `derogation` motivée. Exercice : `ARCA_RH_DEBUT_EXERCICE` (MM-JJ, défaut `10-01`, exercice fiscal).
+- **Jours ouvrables** : lundi au vendredi, hors `rh.jour_ferie` (fériés 2026 et 2027 fournis, à compléter
+  chaque année : `/api/rh/conges/jours-feries`, `RH_CONGE_PARAMETRER`). Les types de congé et les étapes
+  d'avis se modifient aussi (`/api/rh/conges/types`, `/api/rh/conges/circuit`) ; le contrôle DRH et la
+  décision DG ne se désactivent pas.
+- **Présences** (RH-03, D-36), `/api/rh/presences` : feuille du jour (`?date=`, `directionId` facultatif)
+  avec, pour chaque agent en activité, sa présence saisie ou le congé accordé qui couvre le jour.
+  La RH saisit (`PUT`, `RH_PRESENCE_SAISIR`) ; chefs de service et directeurs consultent leur périmètre
+  (`RH_PRESENCE_CONSULTER`). Pas de saisie pour un jour à venir ; une absence justifiée a un motif.
+  Import de pointeuse (`POST .../import`, CSV `matricule;date;arrivée;départ`, date AAAA-MM-JJ ou
+  JJ/MM/AAAA) en tout ou rien ; une arrivée après `ARCA_RH_HEURE_LIMITE_ARRIVEE` (défaut 08:15) est un
+  retard. `GET .../recapitulatif?mois=AAAA-MM` : jours par statut, jours de congé, jours ouvrables et jours
+  non renseignés, par agent. `GET /api/rh/agents/{id}/presences?du=&au=` : l'agent voit les siennes.
+- **Écrans** (`frontend/src/rh`), menu « Ressources humaines » : « Mon dossier » et « Congés » pour tous
+  les agents ; « Personnel » (`RH_DOSSIER_LIRE`, gestion avec `RH_DOSSIER_GERER`), « Présences »
+  (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.
+  `GET /api/rh/entites` fournit l'organigramme aux listes de choix du module, et
+  `GET /api/rh/conges/agents-sans-compte` les agents pour qui l'on peut saisir.
+
+## Module Patrimoine et équipements (phase 5, dossier sections 4.9, D-19, D-20, D-22 à D-25)
+
+Schéma `patrimoine`, migrations `V5_xx`, paquetage `ht.arca.plateforme.patrimoine`. C'est le « parc
+informatique » élargi à tous les biens durables (D-20).
+
+- **Deux gestionnaires** (D-25) : `GESTIONNAIRE_PARC_INFORMATIQUE` (`PATRIMOINE_INFORMATIQUE_GERER`) gère
+  les catégories du domaine `INFORMATIQUE` ; `GESTIONNAIRE_PATRIMOINE` (`PATRIMOINE_LOGISTIQUE_GERER`,
+  logistique) celles du domaine `LOGISTIQUE`. Chacun pour les services que couvre sa portée : un bien
+  appartient à un service gestionnaire (`bien.direction_id`, par défaut celui de son auteur). La DG et
+  l'auditeur interne consultent (`PATRIMOINE_CONSULTER`) ; l'administrateur n'a aucun droit métier.
+  Hors de vue, un bien est « introuvable ». Matrice : `patrimoine/DroitsParRolePatrimoineTest`.
+- **Catégories** (INF-11), `/api/patrimoine/categories` : code (2 à 10 majuscules, préfixe des numéros),
+  domaine et `champsInformatiques` (nom réseau, adresse MAC, système, processeur, mémoire, stockage ; ces
+  champs sont vidés pour les autres catégories). Code et domaine ne changent plus. Fournies : INF, MOB,
+  BUR, TEC. **Lieux** : `/api/patrimoine/lieux`, communs aux deux gestionnaires.
+- **Biens** (INF-01), `/api/patrimoine/biens` : numéro **généré** pour un bien nouveau,
+  `ARCA-<code>-<année>-0001`, sans trou par catégorie et par année (`patrimoine.compteur_inventaire`,
+  `INSERT … ON CONFLICT … RETURNING`) ; numéro **repris** tel quel (`numeroInventaire` dans la saisie,
+  `numero_repris`) pour un bien d'un inventaire existant (décision d'Orelus, 10 déc.). RG-21 : numéro
+  unique sans égard à la casse, jamais modifié (`NUMERO_FIGE`), jamais réattribué (rien ne se supprime).
+  Un bien ne change pas de domaine (`CHANGEMENT_DOMAINE`). Statuts : `EN_SERVICE`, `EN_REPARATION`,
+  `REFORME`.
+- **Réforme** (INF-07, RG-24) : `POST .../biens/{id}/reforme` avec la référence de la décision
+  (obligatoire), la date et le motif. Refusée tant que le bien est affecté (`BIEN_AFFECTE`). Le bien
+  reste à l'inventaire et ne peut plus être affecté (`BIEN_REFORME`).
+- **Affectations** (INF-02, RG-22, RG-25) : `POST .../biens/{id}/affectations` (`type` AGENT, DIRECTION
+  ou LIEU, `beneficiaireId`, `dateDebut`), une seule en cours par bien (`DEJA_AFFECTE`, index unique
+  partiel) ; `POST /api/patrimoine/affectations/{id}/restitution` la clôt. L'historique reste sur la fiche.
+  Un agent est désigné par son dossier RH (`rh.agent`, choisi par `GET /api/patrimoine/agents?q=`) ; il
+  doit être actif (`AGENT_EN_DEPART` sinon) et, s'il a un compte, il est prévenu. Pas de clé étrangère
+  vers `rh.agent` : les migrations V5 peuvent passer avant les V6 ; Flyway est en `out-of-order`.
+- **Mes biens** (RG-25) : `GET /api/patrimoine/mes-biens`, ouvert à tous, biens confiés à l'agent connecté.
+- **Départ** (INF-08, RG-26) : `BiensAffectesPatrimoine` implémente `rh.service.BiensAffectes` ; le départ
+  RH ne se clôt qu'une fois rendus les biens confiés à l'agent (ceux de son service ou d'un lieu ne
+  comptent pas).
+- **Logiciels et licences** (INF-03, RG-23), service informatique seul (D-25) : `/api/patrimoine/logiciels`,
+  `/api/patrimoine/licences` (perpétuelle ou abonnement, date d'expiration obligatoire pour un
+  abonnement, nombre de postes, service gestionnaire). Un poste se prend sur un bien informatique ou au
+  nom d'un agent (`POST .../licences/{id}/postes`, `bienId` ou `agentId`) et se libère par
+  `POST /api/patrimoine/postes-licence/{id}/liberation`. Les postes utilisés ne dépassent jamais les
+  postes achetés (`POSTES_EPUISES`, ligne de la licence verrouillée pendant le comptage) ; on ne réduit
+  pas les postes sous l'usage (`POSTES_INSUFFISANTS`). La clé d'activation n'est pas gardée, seulement
+  une référence (contrat, facture).
+- **Échéances** (INF-04) : `GET /api/patrimoine/echeances?jours=` liste les fins de garantie des biens en
+  usage et les expirations de licences, échues comprises. Chaque matin à 7 h
+  (`ARCA_PATRIMOINE_ALERTE_PLANIFICATION`), les gestionnaires concernés reçoivent une notification par
+  échéance à moins de `ARCA_PATRIMOINE_ALERTE_JOURS` jours (30 par défaut), une seule fois par échéance
+  (`patrimoine.alerte_echeance`).
+- **Demandes d'intervention** (INF-05, D-22, forme simple) : tout agent fait `POST /api/patrimoine/interventions`
+  sur un bien qui lui est confié ou confié à son entité (`bienId`, le domaine en découle), ou sans bien en
+  choisissant le domaine (`INFORMATIQUE` ou `LOGISTIQUE`). Les gestionnaires du domaine sont prévenus et
+  voient leur file (`GET /api/patrimoine/interventions`, à traiter d'abord, urgentes en tête). Cycle :
+  `OUVERTE` → `.../prise-en-charge` → `EN_COURS` → `.../resolution` (texte obligatoire) → `RESOLUE` ; le
+  demandeur est prévenu à chaque étape et retrouve ses demandes sur `GET /api/patrimoine/mes-interventions`.
+  Il retire une demande encore ouverte ; le gestionnaire peut l'annuler avec un motif.
+- **Maintenances** (INF-06) : `POST /api/patrimoine/biens/{id}/maintenances` (préventive ou corrective,
+  prestataire facultatif, coût, demande liée). Une maintenance en cours met le bien `EN_REPARATION` ;
+  `POST /api/patrimoine/maintenances/{id}/fin` le remet `EN_SERVICE` quand plus rien n'est en cours.
+- **Pièces de rechange** (INF-06, décision d'Orelus du 10 déc.) : le gestionnaire du bien les demande
+  depuis une maintenance en cours (`POST /api/patrimoine/maintenances/{id}/pieces`, article du catalogue
+  du Stock choisi par `GET /api/patrimoine/articles?q=`). Le gestionnaire de stock du magasin principal
+  est prévenu, voit `GET /api/patrimoine/pieces-a-servir` (`STOCK_GERER`) et sert
+  (`POST /api/patrimoine/pieces/{id}/service`, tout ou partie) ou refuse avec un motif
+  (`.../refus`), sans validation du chef ni du directeur. Le service passe par `MouvementsStock` : sortie
+  inscrite (motif « Maintenance n° … du bien … »), jamais de stock négatif (RG-14), seuil d'alerte
+  surveillé. Le demandeur est prévenu.
+- **Import Excel** (INF-10, D-23) : `GET /api/patrimoine/imports/modele` donne le classeur modèle ;
+  `POST /api/patrimoine/imports` (multipart `fichier`, `simulation=true` par défaut) vérifie chaque ligne
+  puis, avec `simulation=false`, importe **tout ou rien** : une seule erreur et rien n'est créé, le
+  rapport donne la ligne Excel et la cause. En-têtes lus sans égard aux accents ni à la casse, avec des
+  synonymes courants (« N° d'inventaire », « Emplacement »…). Numéro du fichier conservé, généré s'il est
+  vide ; catégorie par code ou libellé, du domaine de l'importateur ; lieu inconnu créé ; « Matricule de
+  l'agent » affecte le bien à son dossier RH. Apache POI ; 5 000 lignes au plus.
+- **Étiquettes QR** (INF-09, D-24) : le code QR porte le numéro d'inventaire (ZXing, rendu en SVG).
+  `GET /api/patrimoine/biens/{id}/qr` (image SVG) ; `POST /api/patrimoine/etiquettes` (`biens` : liste
+  d'identifiants, 200 au plus, biens gérés) renvoie la planche à imprimer ; l'impression est tracée.

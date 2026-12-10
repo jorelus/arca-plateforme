@@ -16,6 +16,8 @@ arca:
       planification: "-"
     site:
       planification: "-"
+  fichiers:
+    repertoire: ${java.io.tmpdir}/arca-test-fichiers
 server:
   servlet:
     session:

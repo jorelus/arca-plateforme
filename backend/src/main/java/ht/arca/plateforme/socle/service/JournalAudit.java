@@ -38,7 +38,12 @@ public class JournalAudit {
         String identifiant = e.identifiantSaisi();
         if (utilisateurId == null && identifiant == null) {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
+            if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u && u.enApercu()) {
+                // En aperçu, l'auteur est l'administrateur qui regarde, jamais l'agent.
+                utilisateurId = u.apercu().administrateurId();
+                identifiant = u.apercu().administrateurIdentifiant();
+                e = e.avecResume(e.resume() + " [aperçu comme « " + u.identifiant() + " »]");
+            } else if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
                 utilisateurId = u.id();
                 identifiant = u.identifiant();
             } else {

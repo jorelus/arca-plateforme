@@ -1,0 +1,177 @@
+package ht.arca.plateforme.rh;
+
+import static ht.arca.plateforme.socle.MatriceDroits.ligne;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+
+import ht.arca.plateforme.socle.MatriceDroits;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+
+/**
+ * Ce que chaque rôle peut faire dans le module RH, action par action. RG-20 : seuls les
+ * gestionnaires RH ouvrent le dossier d'un autre ; la DG, l'auditeur et l'administrateur n'y ont pas
+ * accès. Chacun ouvre son propre dossier.
+ */
+class DroitsParRoleRhTest extends TestRhBase {
+
+    static final List<String> ROLES = List.of("ADMIN_PLATEFORME", "DIRECTION_GENERALE", "AUDITEUR_INTERNE",
+            "CHEF_SERVICE", "DIRECTEUR", "DGA", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH");
+
+    static final String TOUS = String.join(" ", ROLES);
+
+    static final List<MatriceDroits.Ligne> MATRICE = List.of(
+            ligne("consulter son propre dossier", TOUS),
+            ligne("chercher dans les dossiers", "GESTIONNAIRE_RH"),
+            ligne("ouvrir le dossier d'un autre agent", "GESTIONNAIRE_RH"),
+            ligne("créer un dossier", "GESTIONNAIRE_RH"),
+            ligne("modifier un dossier", "GESTIONNAIRE_RH"),
+            ligne("relier un compte à un dossier", "GESTIONNAIRE_RH"),
+            ligne("déposer une pièce", "GESTIONNAIRE_RH"),
+            ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH"),
+            ligne("ouvrir un départ", "GESTIONNAIRE_RH"),
+            // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
+            ligne("demander un congé pour soi", TOUS),
+            ligne("saisir un congé pour un agent sans compte", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
+            ligne("donner l'avis du supérieur immédiat", "CHEF_SERVICE"),
+            ligne("donner l'avis du directeur", "DIRECTEUR"),
+            ligne("donner l'avis du DGA", "DGA"),
+            ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH"),
+            ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
+            ligne("ajuster le droit à congé d'un agent", "GESTIONNAIRE_RH"),
+            ligne("ajouter un jour férié", "GESTIONNAIRE_RH"),
+            // Présences (RH-03)
+            ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
+            ligne("saisir les présences", "GESTIONNAIRE_RH"));
+
+    static Stream<Arguments> cas() {
+        return MatriceDroits.developper(ROLES, MATRICE);
+    }
+
+    Utilisateur gestionnaire, chefFixe, directeurFixe, dgaFixe, employe;
+    long dossier;
+    long annuel;
+
+    @BeforeEach
+    void preparer() throws Exception {
+        organigramme();
+        gestionnaire = avecRole("rh", "GESTIONNAIRE_RH", null);
+        dossier = creerDossier(gestionnaire, comptabilite);
+        annuel = jdbc.sql("SELECT id FROM rh.type_conge WHERE code = 'ANNUEL'").query(Long.class).single();
+    }
+
+    private int semaine = 0;
+
+    /** Demande de l'employé, avancée jusqu'à l'étape voulue par les titulaires fixes. */
+    private long demandeA(String etape) throws Exception {
+        // Titulaires fixes de chaque étape et employé demandeur, créés seulement pour les cas de congé.
+        chefFixe = avecRole("chef", "CHEF_SERVICE", comptabilite);
+        directeurFixe = avecRole("dir", "DIRECTEUR", da);
+        dgaFixe = avecRole("dga", "DGA", null);
+        employe = agent("employe", comptabilite);
+        remplacer(gestionnaire, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", employe.getId()));
+        LocalDate lundi = LocalDate.of(2027, 1, 4).plusWeeks(semaine++);
+        String r = envoyer(employe, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", lundi.toString(),
+                "dateFin", lundi.plusDays(1).toString())).andReturn().getResponse().getContentAsString();
+        long id = ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.demande.id")).longValue();
+        List<Utilisateur> avant = switch (etape) {
+            case "AVIS_SUPERIEUR" -> List.of();
+            case "AVIS_DIRECTEUR" -> List.of(chefFixe);
+            case "AVIS_DGA" -> List.of(chefFixe, directeurFixe);
+            case "CONTROLE_DRH" -> List.of(chefFixe, directeurFixe, dgaFixe);
+            default -> List.of(chefFixe, directeurFixe, dgaFixe, gestionnaire);
+        };
+        for (Utilisateur u : avant) {
+            envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
+        }
+        return id;
+    }
+
+    private ResultActions avis(Utilisateur u, long id) throws Exception {
+        return envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
+    }
+
+    @ParameterizedTest(name = "{1} · {0} · autorisé : {2}")
+    @MethodSource("cas")
+    void chaqueRoleNeFaitQueCeQuiLuiRevient(String action, String role, boolean autorise) throws Exception {
+        MatriceDroits.verifier(faire(action, agentAvec(role)), action, role, autorise);
+    }
+
+    private Utilisateur agentAvec(String role) {
+        Direction portee = switch (role) {
+            case "CHEF_SERVICE", "GESTIONNAIRE_STOCK" -> comptabilite;
+            case "DIRECTEUR" -> da;
+            default -> null;
+        };
+        Utilisateur u = agent(role.toLowerCase().replace('_', '-'), portee == null ? dg() : portee);
+        attribuer(u, role, portee, LocalDate.now().minusDays(1), null);
+        return u;
+    }
+
+    private ResultActions faire(String action, Utilisateur u) throws Exception {
+        return switch (action) {
+            case "consulter son propre dossier" -> {
+                long sien = creerDossier(gestionnaire, comptabilite);
+                remplacer(gestionnaire, "/api/rh/agents/" + sien + "/compte", Map.of("utilisateurId", u.getId()));
+                yield mvc.perform(get("/api/rh/agents/" + sien).with(en(u)));
+            }
+            case "chercher dans les dossiers" -> mvc.perform(get("/api/rh/agents").with(en(u)));
+            case "ouvrir le dossier d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier).with(en(u)));
+            case "créer un dossier" -> envoyer(u, "/api/rh/agents", saisieAgent(comptabilite));
+            case "modifier un dossier" -> {
+                Map<String, Object> s = saisieAgent(comptabilite);
+                yield remplacer(u, "/api/rh/agents/" + dossier, s);
+            }
+            case "relier un compte à un dossier" -> remplacer(u, "/api/rh/agents/" + dossier + "/compte",
+                    Map.of("utilisateurId", agent("cible", comptabilite).getId()));
+            case "déposer une pièce" -> mvc.perform(multipart("/api/rh/agents/" + dossier + "/pieces")
+                    .file(new MockMultipartFile("fichier", "cv.pdf", "application/pdf", "%PDF".getBytes()))
+                    .param("categorie", "AUTRE").param("libelle", "CV").with(en(u)).with(csrf()));
+            case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
+            case "ouvrir un départ" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/depart",
+                    Map.of("date", "2027-01-31", "motif", "DEMISSION"));
+            case "demander un congé pour soi" -> {
+                long sien = creerDossier(gestionnaire, comptabilite);
+                remplacer(gestionnaire, "/api/rh/agents/" + sien + "/compte", Map.of("utilisateurId", u.getId()));
+                yield envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+            }
+            case "saisir un congé pour un agent sans compte" -> {
+                long sansCompte = creerDossier(gestionnaire, comptabilite);
+                Map<String, Object> m = new HashMap<>(Map.of("agentId", sansCompte, "typeId", annuel,
+                        "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+                Long piece = justificatif(u, sansCompte);
+                if (piece != null) {
+                    m.put("pieceJointeId", piece);
+                }
+                yield envoyer(u, "/api/rh/conges", m);
+            }
+            case "donner l'avis du supérieur immédiat" -> avis(u, demandeA("AVIS_SUPERIEUR"));
+            case "donner l'avis du directeur" -> avis(u, demandeA("AVIS_DIRECTEUR"));
+            case "donner l'avis du DGA" -> avis(u, demandeA("AVIS_DGA"));
+            case "contrôler et approuver un congé (DRH)" -> avis(u, demandeA("CONTROLE_DRH"));
+            case "décider d'un congé (DG)" -> avis(u, demandeA("DECISION_DG"));
+            case "ajuster le droit à congé d'un agent" -> remplacer(u, "/api/rh/agents/" + dossier + "/soldes",
+                    Map.of("typeId", annuel, "exercice", 2026, "joursAcquis", 18, "joursReport", 0));
+            case "ajouter un jour férié" -> envoyer(u, "/api/rh/conges/jours-feries", Map.of(
+                    "date", LocalDate.of(2100, 1, 1).plusDays(System.nanoTime() % 300000).toString(),
+                    "libelle", "Jour chômé exceptionnel"));
+            case "consulter la feuille de présence" -> mvc.perform(get("/api/rh/presences")
+                    .param("date", "2026-12-07").with(en(u)));
+            case "saisir les présences" -> remplacer(u, "/api/rh/presences", Map.of("date", "2026-12-07",
+                    "lignes", List.of(Map.of("agentId", dossier, "statut", "PRESENT", "heureArrivee", "08:00"))));
+            default -> throw new IllegalArgumentException("Action sans requête : " + action);
+        };
+    }
+}
