@@ -37,7 +37,7 @@ Variables d'environnement lues par le backend :
 | `ARCA_ADMIN_IDENTIFIANT` | Identifiant du premier administrateur | `admin` |
 | `ARCA_ADMIN_MOT_DE_PASSE_INITIAL` | Mot de passe provisoire du premier administrateur, utilisé seulement si la base n'a aucun compte | aucun (profil `dev` : `Admin-provisoire-2026`) |
 | `ARCA_SYSADEC_URL` | Adresse de l'API REST de SYSADEC (réplique locale) ; vide = bouchon de démonstration | vide |
-| `ARCA_SYSADEC_UTILISATEUR` / `ARCA_SYSADEC_MOT_DE_PASSE` | Compte en lecture seule de SYSADEC (authentification Basic) | vide |
+| `ARCA_SYSADEC_UTILISATEUR` / `ARCA_SYSADEC_MOT_DE_PASSE` | Courriel et mot de passe du compte de service SYSADEC (connexion `POST /auth/login`, jeton JWT). Rôle `VERIFICATEUR_UCSA` ou `ADMINISTRATEUR` requis par SYSADEC ; le compte ne doit pas être soumis au code par courriel | vide |
 | `ARCA_SYSADEC_PLANIFICATION` | Heure de l'import de la nuit (cron Spring, heure d'Haïti) ; `-` le désactive | `0 30 2 * * *` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
@@ -271,9 +271,11 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
   `GET /api/agrement/certificats/export` (`AGREMENT_REGISTRE_EXPORTER`) : CSV « ; » en UTF-8, 50 000 lignes au plus,
   export tracé, formules neutralisées.
 - **Reprise SYSADEC** (CER-01, section 8.4), `/api/agrement/sysadec` (`AGREMENT_COMPAGNIE_GERER`) : chaque nuit
-  à 2 h 30 et à la demande (`POST .../imports`), `SourceCompagnies` lit `GET {ARCA_SYSADEC_URL}/api/compagnies`
-  (`SysadecClient`, liste ou page, noms de champs usuels acceptés) ou, sans adresse, un bouchon de cinq compagnies
-  fictives. La lecture compare SYSADEC au registre par l'identifiant SYSADEC gardé sur chaque fiche et produit des
+  à 2 h 30 et à la demande (`POST .../imports`), `SourceCompagnies` se connecte à SYSADEC (`POST /auth/login`,
+  jeton JWT) puis lit `GET /api/compagnies` (assureurs, identifiants `C-…`, inactifs si `statutAgrement` = RETIRE) et
+  `GET /api/intermediaires` (courtiers et agents généraux, identifiants `I-…`, inactifs si la licence est RETIRE) ;
+  contrat vérifié dans le code de SYSADEC le 10 déc. 2026 (`SysadecClient`). Sans adresse : un bouchon de cinq
+  compagnies fictives. La lecture compare SYSADEC au registre par l'identifiant SYSADEC gardé sur chaque fiche et produit des
   **écarts** (`agrement.ecart_sysadec`) : `NOUVELLE`, `CHANGEMENT` (nom, sigle, identifiant, coordonnées, type) ou
   `DISPARUE` (inactive ou absente). Rien n'est écrit dans le registre sans un agent : `POST .../ecarts/{id}/acceptation`
   (`typeId` si SYSADEC ne donne pas de type reconnu, `rattacherA` pour relier une fiche déjà saisie du même nom au lieu
