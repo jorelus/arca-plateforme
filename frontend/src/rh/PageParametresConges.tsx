@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
-import type { EtapeVue, FerieVue, TypeConge } from './types.ts'
+import { LIBELLES_STATUT_EMPLOI, type DroitVue, type EtapeVue, type FerieVue, type StatutEmploi, type TypeConge } from './types.ts'
 
 const NATURES = { AVIS: 'Avis', CONTROLE: 'Contrôle', DECISION: 'Décision' }
 const PORTEES = { SERVICE: 'Chef du service', DIRECTION: 'Directeur', ARCA: "Toute l'ARCA" }
@@ -13,6 +13,7 @@ export default function PageParametresConges() {
   const types = useDonnees<TypeConge[]>('/api/rh/conges/types')
   const feries = useDonnees<FerieVue[]>(`/api/rh/conges/jours-feries?annee=${annee}`)
   const circuit = useDonnees<EtapeVue[]>('/api/rh/conges/circuit')
+  const droits = useDonnees<DroitVue[]>('/api/rh/conges/droits')
   const [edition, setEdition] = useState<TypeConge | null>(null)
   const [libelle, setLibelle] = useState('')
   const [date, setDate] = useState('')
@@ -57,7 +58,7 @@ export default function PageParametresConges() {
           <tr>
             <th>Type</th>
             <th>Décompté du solde</th>
-            <th>Jours par exercice</th>
+            <th>Plafond</th>
             <th>Justificatif</th>
             <th>Actif</th>
             <th />
@@ -67,8 +68,10 @@ export default function PageParametresConges() {
           {types.donnees?.map((t) => (
             <tr key={t.id} className={t.actif ? '' : 'retiree'}>
               <td>{t.libelle}</td>
-              <td>{t.decompteSolde ? 'Oui' : 'Non'}</td>
-              <td>{t.joursParExercice ?? '—'}</td>
+              <td>{t.decompteSolde ? 'Oui' : t.imputeSur ? `Sur le ${t.imputeSur.toLowerCase()}` : 'Non'}</td>
+              <td>
+                {t.plafondJours === null ? '—' : `${t.plafondJours} jours ${t.plafondParExercice ? 'par exercice' : 'par demande'}`}
+              </td>
               <td>{t.justificatifRequis ? 'Requis' : 'Non'}</td>
               <td>{t.actif ? 'Oui' : 'Non'}</td>
               <td>
@@ -80,6 +83,21 @@ export default function PageParametresConges() {
           ))}
         </tbody>
       </table>
+
+      <h2>Droits au congé annuel</h2>
+      <p className="aide">
+        Jours ouvrables acquis par exercice, selon le statut et les années de service accomplies au début de
+        l'exercice (statut de la fonction publique, art. 110). La DRH peut encore ajuster le droit d'un agent dans
+        son dossier.
+      </p>
+      {types.donnees && droits.donnees && (
+        <EchelleDroits
+          types={types.donnees.filter((t) => t.decompteSolde)}
+          droits={droits.donnees}
+          onModifie={droits.recharger}
+          onErreur={setErreur}
+        />
+      )}
 
       <h2>Circuit d'une demande</h2>
       <p className="aide">
@@ -180,6 +198,8 @@ function EditionType({ type, onFermer, onFait }: { type: TypeConge; onFermer: ()
   const [jours, setJours] = useState(type.joursParExercice === null ? '' : String(type.joursParExercice))
   const [justificatif, setJustificatif] = useState(type.justificatifRequis)
   const [actif, setActif] = useState(type.actif)
+  const [plafond, setPlafond] = useState(type.plafondJours === null ? '' : String(type.plafondJours))
+  const [parExercice, setParExercice] = useState(type.plafondParExercice)
   const [erreur, setErreur] = useState<string | null>(null)
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
@@ -189,6 +209,8 @@ function EditionType({ type, onFermer, onFait }: { type: TypeConge; onFermer: ()
         joursParExercice: jours === '' ? null : Number(jours),
         justificatifRequis: justificatif,
         actif,
+        plafondJours: plafond === '' ? null : Number(plafond),
+        plafondParExercice: parExercice,
       })
       onFait()
     } catch (ex) {
@@ -207,6 +229,20 @@ function EditionType({ type, onFermer, onFait }: { type: TypeConge; onFermer: ()
             Jours ouvrables acquis par exercice
             <input type="number" min={0} required value={jours} onChange={(e) => setJours(e.target.value)} />
           </label>
+        )}
+        {!type.decompteSolde && (
+          <>
+            <label>
+              Plafond en jours ouvrables (vide : aucun)
+              <input type="number" min={1} value={plafond} onChange={(e) => setPlafond(e.target.value)} />
+            </label>
+            {plafond !== '' && (
+              <label className="case">
+                <input type="checkbox" checked={parExercice} onChange={(e) => setParExercice(e.target.checked)} />
+                Plafond par exercice (sinon par demande)
+              </label>
+            )}
+          </>
         )}
         <label className="case">
           <input type="checkbox" checked={justificatif} onChange={(e) => setJustificatif(e.target.checked)} />
@@ -229,5 +265,105 @@ function EditionType({ type, onFermer, onFait }: { type: TypeConge; onFermer: ()
         </div>
       </form>
     </Dialogue>
+  )
+}
+
+function EchelleDroits({
+  types,
+  droits,
+  onModifie,
+  onErreur,
+}: {
+  types: TypeConge[]
+  droits: DroitVue[]
+  onModifie: () => void
+  onErreur: (e: string | null) => void
+}) {
+  const [typeId, setTypeId] = useState(types[0]?.id ?? 0)
+  const [statut, setStatut] = useState<StatutEmploi>('FONCTIONNAIRE')
+  const [anneesMin, setAnneesMin] = useState('0')
+  const [jours, setJours] = useState('')
+  const libelleType = (id: number) => types.find((t) => t.id === id)?.libelle ?? ''
+
+  const agir = async (appel: () => Promise<unknown>) => {
+    onErreur(null)
+    try {
+      await appel()
+      onModifie()
+    } catch (ex) {
+      onErreur(messageErreur(ex))
+    }
+  }
+
+  return (
+    <>
+      <table className="tableau">
+        <thead>
+          <tr>
+            <th>Type</th>
+            <th>Statut</th>
+            <th>À partir de</th>
+            <th>Jours par exercice</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {droits.map((d) => (
+            <tr key={d.id}>
+              <td>{libelleType(d.typeId)}</td>
+              <td>{LIBELLES_STATUT_EMPLOI[d.statutEmploi]}</td>
+              <td>{d.anneesMin === 0 ? "l'entrée" : `${d.anneesMin} ans de service`}</td>
+              <td>{d.jours}</td>
+              <td>
+                <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/droits/${d.id}`))}>
+                  Retirer
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form
+        className="filtres"
+        onSubmit={(e) => {
+          e.preventDefault()
+          agir(() =>
+            api.put('/api/rh/conges/droits', { typeId, statutEmploi: statut, anneesMin: Number(anneesMin), jours: Number(jours) }),
+          )
+        }}
+      >
+        {types.length > 1 && (
+          <label>
+            Type
+            <select value={typeId} onChange={(e) => setTypeId(Number(e.target.value))}>
+              {types.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Statut
+          <select value={statut} onChange={(e) => setStatut(e.target.value as StatutEmploi)}>
+            {(Object.keys(LIBELLES_STATUT_EMPLOI) as StatutEmploi[]).map((s) => (
+              <option key={s} value={s}>
+                {LIBELLES_STATUT_EMPLOI[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          À partir de (années de service)
+          <input type="number" min={0} required value={anneesMin} onChange={(e) => setAnneesMin(e.target.value)} />
+        </label>
+        <label>
+          Jours
+          <input type="number" min={0} required value={jours} onChange={(e) => setJours(e.target.value)} />
+        </label>
+        <button type="submit">Enregistrer la ligne</button>
+      </form>
+    </>
   )
 }

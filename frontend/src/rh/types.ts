@@ -1,4 +1,4 @@
-export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'AUTRE'
+export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
 export type CategoriePiece = 'IDENTITE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
@@ -16,6 +16,7 @@ export type StatutPresence =
 export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
   FONCTIONNAIRE: 'Fonctionnaire',
   CONTRACTUEL: 'Contractuel',
+  STAGIAIRE: 'Stagiaire',
   AUTRE: 'Autre',
 }
 export const LIBELLES_STATUT_AGENT: Record<StatutAgent, string> = {
@@ -212,6 +213,17 @@ export interface TypeConge {
   joursParExercice: number | null
   justificatifRequis: boolean
   actif: boolean
+  imputeSur: string | null
+  plafondJours: number | null
+  plafondParExercice: boolean
+}
+
+export interface DroitVue {
+  id: number
+  typeId: number
+  statutEmploi: StatutEmploi
+  anneesMin: number
+  jours: number
 }
 
 export interface DemandeResume {

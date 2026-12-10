@@ -225,6 +225,12 @@ function NouvelleDemande({
             onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
           />
         </label>
+        {type?.plafondJours && (
+          <p className="aide">
+            {type.libelle} : {type.plafondJours} jours ouvrables au plus {type.plafondParExercice ? 'par exercice' : 'par demande'}.
+          </p>
+        )}
+        {type?.imputeSur && <p className="aide">Ces jours se déduisent du solde du {type.imputeSur.toLowerCase()}.</p>}
         {type?.justificatifRequis && !agentId && (
           <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
         )}
