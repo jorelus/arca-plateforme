@@ -38,8 +38,8 @@ export default function Gabarit() {
         <div className="menu-marque">
           <img className="menu-logo" src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
           <div>
-            <div className="menu-titre">ARCA Gestion</div>
-            <div className="menu-sous-titre">Plateforme de gestion interne</div>
+            <div className="menu-titre">SIGA</div>
+            <div className="menu-sous-titre">Système intégré de gestion de l'ARCA</div>
           </div>
         </div>
         <span className="menu-section">Général</span>
