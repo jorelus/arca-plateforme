@@ -1,6 +1,5 @@
--- Données de départ du module Certificats : types de compagnie, modèles provisoires,
--- permissions et rôles. Les modèles sont à remplacer par les textes validés par l'ARCA
--- (« modèles définis plus tard », D-04) : ils se modifient dans l'interface.
+-- Données de départ du module Certificats : types de compagnie, modèles de certificat,
+-- permissions et rôles. Les modèles restent modifiables dans l'interface (D-04).
 
 INSERT INTO agrement.type_compagnie (code, libelle) VALUES
     ('ASSUREUR',      'Compagnie d''assurance'),
@@ -8,15 +7,51 @@ INSERT INTO agrement.type_compagnie (code, libelle) VALUES
     ('COURTIER',      'Courtier d''assurance'),
     ('AGENT_GENERAL', 'Agent général d''assurance');
 
+-- Modèles de certificat conçus pour l'ARCA (un par type). Un passage entre crochets
+-- [ … ] n'est imprimé que si tous ses champs sont renseignés.
 INSERT INTO agrement.modele_certificat (type_compagnie_id, titre, texte, mention_bas)
-SELECT t.id, 'CERTIFICAT D''AGRÉMENT',
-       'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que '
-       || '{raison_sociale} est agréé(e) en qualité de ' || lower(t.libelle)
-       || ', conformément à la décision n° {reference_decision} du {date_decision}.'
-       || E'\n\n'
-       || 'Le présent certificat demeure valable jusqu''au retrait de l''agrément.',
-       'Modèle provisoire, à remplacer par le texte validé par l''ARCA.'
-FROM agrement.type_compagnie t;
+SELECT t.id, m.titre, m.texte, b.mention_bas
+FROM agrement.type_compagnie t
+JOIN (VALUES
+  ('ASSUREUR', 'CERTIFICAT D''AGRÉMENT',
+   'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que la société '
+   || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, siège social : {adresse}]'
+   || '[, représentée par {representant}], est agréée en qualité de compagnie d''assurance et autorisée '
+   || 'à pratiquer des opérations d''assurance sur le territoire de la République d''Haïti, '
+   || 'en vertu de la décision n° {reference_decision} du {date_decision}.'
+   || E'\n\n'
+   || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '
+   || 'tant que l''agrément n''a été ni suspendu ni retiré.'),
+  ('REASSUREUR', 'CERTIFICAT D''AGRÉMENT',
+   'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que la société '
+   || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, siège social : {adresse}]'
+   || '[, représentée par {representant}], est agréée en qualité de compagnie de réassurance et autorisée '
+   || 'à pratiquer des opérations de réassurance sur le territoire de la République d''Haïti, '
+   || 'en vertu de la décision n° {reference_decision} du {date_decision}.'
+   || E'\n\n'
+   || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '
+   || 'tant que l''agrément n''a été ni suspendu ni retiré.'),
+  ('COURTIER', 'CERTIFICAT D''AGRÉMENT',
+   'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que '
+   || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, adresse : {adresse}]'
+   || '[, représenté(e) par {representant}], est agréé(e) en qualité de courtier d''assurance et autorisé(e) '
+   || 'à exercer l''activité d''intermédiation en assurance sur le territoire de la République d''Haïti, '
+   || 'en vertu de la décision n° {reference_decision} du {date_decision}.'
+   || E'\n\n'
+   || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '
+   || 'tant que l''agrément n''a été ni suspendu ni retiré.'),
+  ('AGENT_GENERAL', 'CERTIFICAT D''AGRÉMENT',
+   'L''Autorité de Régulation et de Contrôle des Assurances (ARCA) certifie que '
+   || '{raison_sociale}[ ({sigle})][, identifiant légal {identifiant_legal}][, adresse : {adresse}]'
+   || '[, représenté(e) par {representant}], est agréé(e) en qualité d''agent général d''assurance et autorisé(e) '
+   || 'à présenter des opérations d''assurance au nom de la ou des compagnies qui l''ont mandaté(e), '
+   || 'sur le territoire de la République d''Haïti, en vertu de la décision n° {reference_decision} du {date_decision}.'
+   || E'\n\n'
+   || 'Le présent certificat est délivré pour servir et valoir ce que de droit. Il demeure valable '
+   || 'tant que l''agrément n''a été ni suspendu ni retiré.')
+) AS m(code, titre, texte) ON m.code = t.code
+CROSS JOIN (VALUES ('Certificat n° {numero}. Toute rature ou surcharge rend ce document nul. '
+   || 'Son authenticité peut être vérifiée auprès de l''ARCA.')) AS b(mention_bas);
 
 INSERT INTO socle.permission (code, module, libelle, sensible) VALUES
     ('AGREMENT_NOM_RECHERCHER',       'AGREMENT', 'Rechercher la disponibilité d''un nom et voir les noms similaires', false),

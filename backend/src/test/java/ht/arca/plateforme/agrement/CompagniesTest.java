@@ -130,12 +130,12 @@ class CompagniesTest extends TestAgrementBase {
         Utilisateur ailleurs = avecRole("aut", "AGENT_CERTIFICATS", autreDirection);
         mvc.perform(get("/api/agrement/compagnies/" + id).with(en(ailleurs))).andExpect(status().isNotFound());
         envoyer(ailleurs, "/api/agrement/compagnies/" + id + "/decisions", Map.of("nature", "SUSPENSION",
-                "reference", "S", "dateDecision", LocalDate.now().toString()))
+                "reference", "S", "dateDecision", LocalDate.now().minusDays(1).toString()))
                 .andExpect(status().isNotFound());
         Utilisateur auditeur = avecRole("audi", "AUDITEUR_INTERNE", null);
         mvc.perform(get("/api/agrement/compagnies/" + id).with(en(auditeur))).andExpect(status().isOk());
         envoyer(auditeur, "/api/agrement/compagnies/" + id + "/decisions", Map.of("nature", "SUSPENSION",
-                "reference", "S", "dateDecision", LocalDate.now().toString()))
+                "reference", "S", "dateDecision", LocalDate.now().minusDays(1).toString()))
                 .andExpect(status().isForbidden());
     }
 
