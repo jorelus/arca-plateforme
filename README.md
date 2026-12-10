@@ -9,7 +9,7 @@ et des modules métier (certificats d'agrément, stock, véhicules, patrimoine e
 ressources humaines, archives).
 
 La conception de référence est le *Dossier de conception – SIGA*
-(v0.19). Les références D-xx, SOC-xx, RG-xx et ENF-xx citées dans le code renvoient à ce dossier.
+(v0.21). Les références D-xx, SOC-xx, RG-xx et ENF-xx citées dans le code renvoient à ce dossier.
 
 ## Organisation du dépôt
 
