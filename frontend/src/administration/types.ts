@@ -1,5 +1,15 @@
-/** DG ; directions et unités (même rang) ; services ; sections. */
-export type TypeDirection = 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'SERVICE' | 'SECTION'
+/** Conseil d'administration (racine) ; DG ; directions et unités (même rang) ; services ; sections. */
+export type TypeDirection = 'CONSEIL_ADMINISTRATION' | 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'SERVICE' | 'SECTION'
+
+/** Entités fixées à l'installation : ni créées, ni retirées, ni déplacées. */
+export function estFixe(type: TypeDirection): boolean {
+  return type === 'CONSEIL_ADMINISTRATION' || type === 'DIRECTION_GENERALE'
+}
+
+/** Les membres du Conseil d'administration n'ont pas de compte (D-55) : ni agent ni rôle ne s'y rattache. */
+export function accueilleDesComptes(type: TypeDirection): boolean {
+  return type !== 'CONSEIL_ADMINISTRATION'
+}
 export type Departement =
   | 'ARTIBONITE'
   | 'CENTRE'
@@ -109,6 +119,7 @@ export interface PageVue<T> {
 }
 
 export const LIBELLES_TYPE: Record<TypeDirection, string> = {
+  CONSEIL_ADMINISTRATION: "Conseil d'administration",
   DIRECTION_GENERALE: 'Direction générale',
   DIRECTION: 'Direction',
   UNITE: 'Unité',
@@ -117,6 +128,7 @@ export const LIBELLES_TYPE: Record<TypeDirection, string> = {
 }
 
 export const LIBELLES_NOUVEAU: Record<TypeDirection, string> = {
+  CONSEIL_ADMINISTRATION: "Nouveau conseil d'administration",
   DIRECTION_GENERALE: 'Nouvelle direction générale',
   DIRECTION: 'Nouvelle direction',
   UNITE: 'Nouvelle unité',
@@ -126,6 +138,7 @@ export const LIBELLES_NOUVEAU: Record<TypeDirection, string> = {
 
 /** Ce qu'on peut rattacher à chaque niveau. */
 export const TYPES_ENFANTS: Record<TypeDirection, TypeDirection[]> = {
+  CONSEIL_ADMINISTRATION: [],  // la DG y est rattachée une fois pour toutes
   DIRECTION_GENERALE: ['DIRECTION', 'UNITE'],
   DIRECTION: ['SERVICE'],
   UNITE: ['SERVICE'],

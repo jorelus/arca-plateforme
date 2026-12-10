@@ -19,8 +19,8 @@ spring:
     locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
     schemas: socle
     default-schema: socle
-    # Les versions sont réservées par module (V5_xx patrimoine, V6_xx rh…) et les modules n'arrivent
-    # pas dans l'ordre de leurs numéros : une migration plus ancienne que la dernière appliquée passe.
+    # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre
+    # ajoute des versions plus basses que celles déjà appliquées. Flyway doit les accepter.
     out-of-order: true
   jackson:
     time-zone: UTC
@@ -65,7 +65,9 @@ arca:
     tentatives-max: 5
     duree-verrouillage: 15m
     intervalle-droits: 5m
-    emetteur-totp: ARCA Plateforme
+    # « Se souvenir de cet appareil » : désactivé ici (production). Le profil demo l'active.
+    appareil-confiance: 0s
+    emetteur-totp: SIGA ARCA
     # Clé AES-256 en Base64 (32 octets) qui chiffre les secrets de double authentification.
     # Obligatoire ; générer avec : openssl rand -base64 32
     cle-chiffrement: ${ARCA_CLE_CHIFFREMENT:}

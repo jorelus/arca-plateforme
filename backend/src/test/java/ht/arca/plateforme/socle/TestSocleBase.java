@@ -97,7 +97,7 @@ public abstract class TestSocleBase {
     }
 
     protected Direction creerDirection(String prefixe, ht.arca.plateforme.socle.domaine.TypeDirection type, Direction parent) {
-        String code = (prefixe + "-" + UUID.randomUUID().toString().substring(0, 6)).toUpperCase();
+        String code = (prefixe + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10)).toUpperCase();
         return directions.save(new Direction(code, "Unité " + code, type, parent));
     }
 

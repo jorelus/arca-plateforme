@@ -35,8 +35,11 @@ public class UtilisateurControleur {
 
     private final CompteService service;
 
-    public UtilisateurControleur(CompteService service) {
+    private final ht.arca.plateforme.socle.service.PhotoService photos;
+
+    public UtilisateurControleur(CompteService service, ht.arca.plateforme.socle.service.PhotoService photos) {
         this.service = service;
+        this.photos = photos;
     }
 
     @GetMapping
@@ -57,7 +60,8 @@ public class UtilisateurControleur {
     public UtilisateurDetail consulter(@PathVariable Long id) {
         Utilisateur u = service.consulter(id);
         return new UtilisateurDetail(UtilisateurVue.de(u),
-                service.historiqueRoles(id).stream().map(AttributionVue::de).toList());
+                service.historiqueRoles(id).stream().map(AttributionVue::de).toList(),
+                photos.versions(List.of(id)).get(id));
     }
 
     @PostMapping
@@ -164,7 +168,8 @@ public class UtilisateurControleur {
     public record PageVue<T>(List<T> elements, long total, int page, int pages) {
     }
 
-    public record UtilisateurDetail(UtilisateurVue utilisateur, List<AttributionVue> roles) {
+    /** photoVersion : vide sans photo ; sinon à ajouter à l'adresse de la photo (?v=…). */
+    public record UtilisateurDetail(UtilisateurVue utilisateur, List<AttributionVue> roles, Long photoVersion) {
     }
 
     public record UtilisateurVue(Long id, String identifiant, SourceAuth sourceAuth, String nom, String prenom,

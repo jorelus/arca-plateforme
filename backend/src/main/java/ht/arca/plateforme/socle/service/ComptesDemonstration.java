@@ -15,6 +15,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,8 +52,18 @@ public class ComptesDemonstration implements ApplicationRunner {
     record EntiteDemo(String code, String libelle, TypeDirection type, String parent, String responsable) {
     }
 
-    /** Compte de démonstration ; portée vide = toute l'ARCA. */
-    record CompteDemo(String identifiant, String prenom, String rattachement, String role, String portee) {
+    /**
+     * Compte de démonstration ; portée vide = toute l'ARCA. Le module figure dans le nom affiché
+     * (« Gestionnaire de stock (démo Stock) »…) pour savoir d'un coup d'œil à quoi sert le compte.
+     */
+    record CompteDemo(String identifiant, String module, String prenom, String rattachement, String role, String portee) {
+        String nom() {
+            return "(démo " + module + ")";
+        }
+
+        String fonction(String libelleRole) {
+            return "Compte de démonstration – " + module + " : " + libelleRole;
+        }
     }
 
     static final List<EntiteDemo> ENTITES = List.of(
@@ -65,24 +76,25 @@ public class ComptesDemonstration implements ApplicationRunner {
 
     static final List<CompteDemo> COMPTES = List.of(
             // Socle : lecture seule et contrôle.
-            new CompteDemo("demo.dg", "Direction générale", "DG", "DIRECTION_GENERALE", null),
-            new CompteDemo("demo.auditeur", "Auditeur interne", "DG", "AUDITEUR_INTERNE", null),
+            new CompteDemo("demo.dg", "Direction", "Direction générale", "DG", "DIRECTION_GENERALE", null),
+            new CompteDemo("demo.auditeur", "Contrôle", "Auditeur interne", "DG", "AUDITEUR_INTERNE", null),
             // Stock : le circuit complet d'une demande de fournitures.
-            new CompteDemo("demo.demandeur", "Demandeur de fournitures", "DEMO-DA-CPT", "DEMANDEUR_FOURNITURES", "DEMO-DA-CPT"),
-            new CompteDemo("demo.chef", "Chef de service", "DEMO-DA-CPT", "CHEF_SERVICE", "DEMO-DA-CPT"),
-            new CompteDemo("demo.directeur", "Directeur", "DEMO-DA", "DIRECTEUR", "DEMO-DA"),
-            new CompteDemo("demo.magasinier", "Gestionnaire de stock", "DEMO-DA-LOG", "GESTIONNAIRE_STOCK", "DEMO-DA-LOG"),
+            new CompteDemo("demo.demandeur", "Stock", "Demandeur de fournitures", "DEMO-DA-CPT", "DEMANDEUR_FOURNITURES", "DEMO-DA-CPT"),
+            new CompteDemo("demo.chef", "Stock et Congés", "Chef de service", "DEMO-DA-CPT", "CHEF_SERVICE", "DEMO-DA-CPT"),
+            new CompteDemo("demo.directeur", "Stock et Congés", "Directeur", "DEMO-DA", "DIRECTEUR", "DEMO-DA"),
+            new CompteDemo("demo.magasinier", "Stock", "Gestionnaire de stock", "DEMO-DA-LOG", "GESTIONNAIRE_STOCK", "DEMO-DA-LOG"),
             // Certificats d'agrément (créés dès que le module est en base).
-            new CompteDemo("demo.guichet", "Agent au guichet", "DEMO-AGR", "AGENT_GUICHET_AGREMENT", "DEMO-AGR"),
-            new CompteDemo("demo.agent-certificats", "Agent Certificats", "DEMO-AGR", "AGENT_CERTIFICATS", "DEMO-AGR"),
-            new CompteDemo("demo.resp-agrement", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
+            new CompteDemo("demo.guichet", "Certificats", "Agent au guichet", "DEMO-AGR", "AGENT_GUICHET_AGREMENT", "DEMO-AGR"),
+            new CompteDemo("demo.agent-certificats", "Certificats", "Agent Certificats", "DEMO-AGR", "AGENT_CERTIFICATS", "DEMO-AGR"),
+            new CompteDemo("demo.resp-agrement", "Certificats", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
             // Ressources humaines : la DRH tient les dossiers de toute l'ARCA.
-            new CompteDemo("demo.rh", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null),
-            new CompteDemo("demo.dga", "Directeur général adjoint", "DG", "DGA", null),
+            new CompteDemo("demo.rh", "RH", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null),
+            new CompteDemo("demo.dga", "Congés", "Directeur général adjoint", "DG", "DGA", null),
             // Patrimoine et équipements (D-25) : l'informatique gère son matériel, la logistique le reste.
-            new CompteDemo("demo.informatique", "Gestionnaire du parc informatique", "DEMO-DA-INF",
+            new CompteDemo("demo.informatique", "Patrimoine", "Gestionnaire du parc informatique", "DEMO-DA-INF",
                     "GESTIONNAIRE_PARC_INFORMATIQUE", "DEMO-DA-INF"),
-            new CompteDemo("demo.patrimoine", "Gestionnaire du patrimoine", "DEMO-DA-LOG", "GESTIONNAIRE_PATRIMOINE", "DEMO-DA-LOG"));
+            new CompteDemo("demo.patrimoine", "Patrimoine", "Gestionnaire du patrimoine", "DEMO-DA-LOG",
+                    "GESTIONNAIRE_PATRIMOINE", "DEMO-DA-LOG"));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
@@ -130,7 +142,9 @@ public class ComptesDemonstration implements ApplicationRunner {
         }
         int crees = 0;
         for (CompteDemo c : COMPTES) {
-            if (utilisateurs.trouverParIdentifiant(c.identifiant()).isPresent()) {
+            Optional<Utilisateur> existant = utilisateurs.trouverParIdentifiant(c.identifiant());
+            if (existant.isPresent()) {
+                mettreAJourLibelles(existant.get(), c);
                 continue;
             }
             Optional<Role> role = roles.findByCode(c.role()).filter(Role::isActif);
@@ -167,8 +181,8 @@ public class ComptesDemonstration implements ApplicationRunner {
     }
 
     private void creerCompte(CompteDemo c, Role role, Map<String, Direction> entites) {
-        Utilisateur u = new Utilisateur(c.identifiant(), "Démo", c.prenom());
-        u.setFonction("Compte de démonstration : " + role.getLibelle());
+        Utilisateur u = new Utilisateur(c.identifiant(), c.nom(), c.prenom());
+        u.setFonction(c.fonction(role.getLibelle()));
         u.setDirection(entites.get(c.rattachement()));
         u.setMotDePasseHash(encodeur.encode(motDePasse));
         u.setDoitChangerMotDePasse(true);
@@ -183,5 +197,20 @@ public class ComptesDemonstration implements ApplicationRunner {
                 .apres(Map.of("identifiant", c.identifiant(), "role", role.getCode(),
                         "portee", portee == null ? "toute l'ARCA" : portee.getCode()))
                 .construire());
+    }
+
+    /**
+     * Compte déjà créé : seuls le nom et la fonction affichés sont remis à jour (module dans le nom).
+     * Mot de passe, rôles et rattachement ne sont jamais touchés.
+     */
+    private void mettreAJourLibelles(Utilisateur u, CompteDemo c) {
+        String nom = c.nom();
+        String fonction = roles.findByCode(c.role()).map(r -> c.fonction(r.getLibelle())).orElse(u.getFonction());
+        if (nom.equals(u.getNom()) && Objects.equals(fonction, u.getFonction())) {
+            return;
+        }
+        u.setNom(nom);
+        u.setFonction(fonction);
+        utilisateurs.save(u);
     }
 }

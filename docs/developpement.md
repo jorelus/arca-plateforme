@@ -58,6 +58,15 @@ Connexion en étapes, chacune renvoyée par le serveur dans `etape` :
 3. `MOT_DE_PASSE_A_CHANGER` → `POST /api/auth/mot-de-passe` (mot de passe provisoire, RG-03).
 4. `TOTP_A_CONFIGURER` → `POST /api/auth/totp/configuration` (code QR) puis `/totp/activation`.
 
+**Appareil de confiance** (démo seulement, choix d'Orelus du 10 déc.) : à l'étape du code, la case
+« Se souvenir de cet appareil » pose le cookie `ARCA_APPAREIL` (chiffré AES-GCM avec
+`ARCA_CLE_CHIFFREMENT`, HttpOnly, SameSite=Strict, chemin `/api/auth`). Tant qu'il est valable, ce
+navigateur n'a plus à saisir le code ; le mot de passe est toujours demandé, et la connexion est
+inscrite au journal avec la mention « appareil de confiance ». Le jeton est lié au compte, à son
+secret de double authentification et à son mot de passe : réinitialiser l'un ou l'autre le rend
+caduc. Durée : `arca.securite.appareil-confiance`, `0s` par défaut (désactivé, production) et `7d`
+dans le profil `demo`.
+
 Tant qu'une étape reste, la session n'a accès à rien d'autre. Les droits gardés en session sont
 recalculés toutes les 5 minutes et à chaque changement de jour : un intérim échu ou un compte
 suspendu cesse d'agir sans attendre la déconnexion. Session de 30 minutes sans échange (D-40) ;
@@ -125,9 +134,22 @@ direction de rattachement des agents.
   Niveaux imposés : DG → direction ou unité (même rang) → service → section. Une unité est dirigée
   par un coordonnateur ; `TypeDirection.titreResponsable()` donne l'intitulé du responsable.
   Retrait refusé tant que des entités ou des comptes y sont rattachés.
+  Conseil d'administration (D-55) : racine de l'arbre, au-dessus de la DG qui lui est rattachée.
+  Ni créé, ni retiré, ni déplacé (`TypeDirection.estFixe()`, comme la DG). Ses membres n'ont pas
+  de compte : aucun agent, aucun responsable, aucune portée de rôle sur lui
+  (`TypeDirection.accueilleDesComptes()`, erreur `SANS_COMPTE`). Il n'entre dans aucun circuit de
+  validation et n'a pas de données métier : un module qui liste des entités bénéficiaires l'exclut.
   Implantation : `departement` (les dix départements d'Haïti) et `localite`, facultatifs ; vides,
   l'entité suit celle de son rattachement (`Direction.departementEffectif()`). Prévu pour de futures
   directions régionales ; le cloisonnement reste celui de l'arbre.
+- Organigramme de l'ARCA (D-56) : `GET /api/organigramme`, ouvert à tout agent connecté (aucune
+  permission) : entités actives et, pour chacune, nom, fonction et version de la photo du responsable.
+  La liste d'administration (`/api/directions`) reste réservée.
+- Photos (D-56) : table `utilisateur_photo` (JPEG, PNG ou WebP, 1 Mo au plus, type vérifié sur les
+  premiers octets). `GET /api/utilisateurs/{id}/photo` pour tout agent connecté ; l'agent pose ou
+  retire la sienne (`POST`/`DELETE /api/profil/photo`), l'administrateur celle d'un agent de son
+  périmètre (`/api/utilisateurs/{id}/photo`, `SOCLE_UTILISATEUR_GERER`). L'interface recadre et
+  réduit l'image (400 px, JPEG) avant l'envoi ; l'adresse porte `?v=<photoVersion>`.
 - Circuits de validation : quand une règle vise « le directeur », prendre le responsable de
   `OrganigrammeService.entiteDeRangDirection(directionId)`, qui renvoie la direction ou l'unité
   dont relève un service ou une section (le coordonnateur pour une unité).
@@ -142,6 +164,14 @@ direction de rattachement des agents.
   `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
   rôle le demande à un autre administrateur. L'administrateur ne reçoit aucun rôle métier : on crée
   un compte dédié.
+- **Voir comme cet agent** (aperçu) : `POST /api/utilisateurs/{id}/apercu` (`SOCLE_UTILISATEUR_GERER`,
+  compte actif, pas soi-même, dans le périmètre) remplace les droits de la session par ceux de l'agent,
+  sans son mot de passe ; `POST /api/apercu/fin` rend ceux de l'administrateur. Pendant l'aperçu,
+  `ApercuLectureSeuleFiltre` refuse toute requête autre que GET/HEAD/OPTIONS (`403 APERCU_LECTURE_SEULE`),
+  sauf la sortie et la déconnexion ; `GET /api/auth/session` renvoie `apercuPar` et l'interface affiche
+  un bandeau. Début et fin (`DEBUT_APERCU`, `FIN_APERCU`, migration V1_06) et toute ligne du journal
+  écrite pendant l'aperçu (consultations tracées comprises) sont au nom de l'administrateur, avec la
+  mention « [aperçu comme « agent »] ». Une expiration de session pendant l'aperçu n'écrit pas de fin.
 - Contrôle des comptes : chaque création de compte, attribution de rôle et prolongation d'un rôle
   (date de fin repoussée ou supprimée) envoie une notification aux titulaires actifs des rôles
   Direction générale et Auditeur interne (types `CONTROLE_COMPTE_CREE`, `CONTROLE_ROLE_ATTRIBUE`,

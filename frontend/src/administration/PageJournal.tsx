@@ -32,6 +32,8 @@ const ACTIONS: Record<string, string> = {
   IMPRESSION: 'Impression',
   REIMPRESSION: 'Réimpression',
   ANNULATION: 'Annulation',
+  DEBUT_APERCU: 'Début d\'aperçu (voir comme)',
+  FIN_APERCU: 'Fin d\'aperçu (voir comme)',
 }
 
 const MODULES = ['SOCLE', 'AGREMENT', 'STOCK', 'VEHICULES', 'PATRIMOINE', 'RH', 'ARCHIVES']
