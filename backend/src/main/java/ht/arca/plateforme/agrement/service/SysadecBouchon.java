@@ -18,7 +18,7 @@ public class SysadecBouchon implements SourceCompagnies {
         return List.of(
                 new CompagnieSysadec("DEMO-001", "Compagnie Exemple d'Assurances S.A.", "CEA", "ASSUREUR",
                         "000-000-001", "Port-au-Prince", null, null, true),
-                new CompagnieSysadec("DEMO-002", "Réassurance Exemple S.A.", "REX", "REASSUREUR",
+                new CompagnieSysadec("DEMO-002", "Assurances du Nord Exemple S.A.", "ANE", "ASSUREUR",
                         "000-000-002", "Port-au-Prince", null, null, true),
                 new CompagnieSysadec("DEMO-003", "Cabinet de Courtage Exemple", null, "COURTIER",
                         "000-000-003", "Pétion-Ville", null, null, true),
