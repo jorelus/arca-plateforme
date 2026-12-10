@@ -4,8 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Une compagnie telle que SYSADEC la décrit. Le format exact de l'API de SYSADEC n'est pas encore
- * figé : {@link SysadecClient} accepte plusieurs noms de champs et ramène tout à cette forme.
+ * Une compagnie d'assurance ou un intermédiaire tels que SYSADEC les décrit ;
+ * {@link SysadecClient} ramène les deux listes de SYSADEC à cette forme.
  */
 public record CompagnieSysadec(String id, String raisonSociale, String sigle, String type, String identifiantLegal,
                                String adresse, String telephone, String courriel, boolean active) {

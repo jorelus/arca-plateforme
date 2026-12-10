@@ -1,93 +1,123 @@
 package ht.arca.plateforme.agrement.service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Lit {@code GET {url}/api/compagnies} sur la réplique locale de SYSADEC, avec un compte en
- * lecture seule (section 8.4). La réponse peut être une liste, ou une page
- * ({@code content}, {@code elements} ou {@code data}). Les noms de champs usuels sont acceptés :
- * le jour où le contrat de l'API sera figé, seule {@link #lireCompagnie(JsonNode)} changera.
+ * Lit les compagnies et les intermédiaires sur la réplique locale de SYSADEC (section 8.4), en lecture
+ * seule. Contrat vérifié dans le code de SYSADEC le 10 déc. 2026 :
+ * <ul>
+ *   <li>{@code POST /auth/login} {@code {email, password}} renvoie {@code {token}} (JWT, en-tête
+ *       {@code Authorization: Bearer}). Si le compte exige un code par courriel
+ *       ({@code verificationRequise}), la lecture échoue : le compte de service ne doit pas y être soumis ;</li>
+ *   <li>{@code GET /api/compagnies} : liste des compagnies d'assurance ({@code idCompagnie},
+ *       {@code raisonSociale}, {@code sigle}, {@code adresse}, {@code telephone}, {@code email}, {@code statut},
+ *       {@code statutAgrement} VALIDE / SUSPENDU / RETIRE) ;</li>
+ *   <li>{@code GET /api/intermediaires} : courtiers et agents généraux ({@code id}, {@code type},
+ *       {@code nomComplet}, {@code nif}, {@code adresseRue}, {@code telephone}, {@code email}, {@code statut}
+ *       de la licence ACTIF / SUSPENDU / EN_ATTENTE_RENOUVELLEMENT / RETIRE).</li>
+ * </ul>
+ * Les identifiants des deux listes se recouvrent : ils sont préfixés ({@code C-12}, {@code I-12}).
  */
 public class SysadecClient implements SourceCompagnies {
 
     private final String url;
+    private final String utilisateur;
+    private final String motDePasse;
     private final RestClient client;
 
-    public SysadecClient(String url, String utilisateur, String motDePasse, RestClient.Builder builder) {
+    public SysadecClient(String url, String utilisateur, String motDePasse) {
         this.url = url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-        org.springframework.http.client.SimpleClientHttpRequestFactory delais =
-                new org.springframework.http.client.SimpleClientHttpRequestFactory();
-        delais.setConnectTimeout(java.time.Duration.ofSeconds(10));
-        delais.setReadTimeout(java.time.Duration.ofSeconds(120));
-        RestClient.Builder b = builder.baseUrl(this.url).requestFactory(delais)
-                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE);
-        if (utilisateur != null && !utilisateur.isBlank()) {
-            b = b.defaultHeaders(h -> h.setBasicAuth(utilisateur, motDePasse == null ? "" : motDePasse));
-        }
-        this.client = b.build();
+        this.utilisateur = utilisateur;
+        this.motDePasse = motDePasse == null ? "" : motDePasse;
+        SimpleClientHttpRequestFactory delais = new SimpleClientHttpRequestFactory();
+        delais.setConnectTimeout(Duration.ofSeconds(10));
+        delais.setReadTimeout(Duration.ofSeconds(120));
+        this.client = RestClient.builder().baseUrl(this.url).requestFactory(delais)
+                .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE).build();
     }
 
     @Override
     public String description() {
-        return url + "/api/compagnies";
+        return url + "/api/compagnies et /api/intermediaires";
     }
 
     @Override
     public List<CompagnieSysadec> lire() {
-        JsonNode racine = client.get().uri("/api/compagnies").retrieve().body(JsonNode.class);
-        if (racine == null) {
-            throw new IllegalStateException("Réponse vide de SYSADEC.");
+        String jeton = jeton();
+        List<CompagnieSysadec> resultat = new ArrayList<>();
+        for (JsonNode n : liste(jeton, "/api/compagnies")) {
+            resultat.add(lireCompagnie(n));
         }
-        JsonNode liste = racine.isArray() ? racine : premier(racine, "content", "elements", "data", "compagnies");
-        if (liste == null || !liste.isArray()) {
-            throw new IllegalStateException("Réponse de SYSADEC illisible : une liste de compagnies était attendue.");
+        for (JsonNode n : liste(jeton, "/api/intermediaires")) {
+            resultat.add(lireIntermediaire(n));
         }
-        List<CompagnieSysadec> compagnies = new ArrayList<>();
-        for (JsonNode n : liste) {
-            compagnies.add(lireCompagnie(n));
-        }
-        return compagnies;
+        return resultat;
     }
 
+    private String jeton() {
+        if (utilisateur == null || utilisateur.isBlank()) {
+            throw new IllegalStateException("Compte de service SYSADEC non réglé (ARCA_SYSADEC_UTILISATEUR).");
+        }
+        JsonNode r = client.post().uri("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", utilisateur, "password", motDePasse)).retrieve().body(JsonNode.class);
+        if (r != null && r.path("verificationRequise").asBoolean(false)) {
+            throw new IllegalStateException("SYSADEC demande un code par courriel pour ce compte : le compte de service "
+                    + "doit en être dispensé (adresse non confirmée par lien).");
+        }
+        String jeton = r == null ? null : texte(r, "token");
+        if (jeton == null) {
+            throw new IllegalStateException("SYSADEC n'a pas renvoyé de jeton de connexion.");
+        }
+        return jeton;
+    }
+
+    private List<JsonNode> liste(String jeton, String chemin) {
+        JsonNode racine = client.get().uri(chemin).header("Authorization", "Bearer " + jeton)
+                .retrieve().body(JsonNode.class);
+        if (racine == null || !racine.isArray()) {
+            throw new IllegalStateException("Réponse de SYSADEC illisible sur " + chemin + " : une liste était attendue.");
+        }
+        List<JsonNode> l = new ArrayList<>();
+        racine.forEach(l::add);
+        return l;
+    }
+
+    /** Une compagnie d'assurance ({@code CompagnieResponse} de SYSADEC). */
     static CompagnieSysadec lireCompagnie(JsonNode n) {
-        String id = texte(n, "id", "identifiant", "code", "uuid");
-        String nom = texte(n, "raisonSociale", "raison_sociale", "denomination", "nom", "name");
+        String id = texte(n, "idCompagnie");
+        String nom = texte(n, "raisonSociale");
         if (id == null || nom == null) {
-            throw new IllegalStateException("Compagnie SYSADEC sans identifiant ou sans nom : " + n);
+            throw new IllegalStateException("Compagnie SYSADEC sans identifiant ou sans raison sociale : " + id);
         }
-        String statut = texte(n, "statut", "status", "etat");
-        JsonNode actif = premier(n, "active", "actif", "enActivite");
-        boolean active = actif != null && actif.isBoolean() ? actif.asBoolean()
-                : statut == null || statut.toUpperCase().matches("ACTI.*|AGREE.*|EN_ACTIVITE|VALIDE");
-        return new CompagnieSysadec(id, nom, texte(n, "sigle", "acronyme"),
-                texte(n, "type", "typeCompagnie", "categorie", "category"),
-                texte(n, "nif", "identifiantLegal", "identifiant_legal", "numeroImmatriculation"),
-                texte(n, "adresse", "address", "siege"), texte(n, "telephone", "phone", "tel"),
-                texte(n, "courriel", "email", "mail"), active);
+        String statut = texte(n, "statut");
+        boolean active = !"RETIRE".equalsIgnoreCase(texte(n, "statutAgrement"))
+                && (statut == null || "ACTIF".equalsIgnoreCase(statut));
+        return new CompagnieSysadec("C-" + id, nom, texte(n, "sigle"), "ASSUREUR", null, texte(n, "adresse"),
+                texte(n, "telephone"), texte(n, "email"), active);
     }
 
-    private static JsonNode premier(JsonNode n, String... noms) {
-        for (String nom : noms) {
-            JsonNode v = n.get(nom);
-            if (v != null && !v.isNull()) {
-                return v;
-            }
+    /** Un courtier ou un agent général ({@code IntermediaireResponse} de SYSADEC). */
+    static CompagnieSysadec lireIntermediaire(JsonNode n) {
+        String id = texte(n, "id");
+        String nom = texte(n, "nomComplet");
+        if (id == null || nom == null) {
+            throw new IllegalStateException("Intermédiaire SYSADEC sans identifiant ou sans nom : " + id);
         }
-        return null;
+        return new CompagnieSysadec("I-" + id, nom, null, texte(n, "type"), texte(n, "nif"), texte(n, "adresseRue"),
+                texte(n, "telephone"), texte(n, "email"), !"RETIRE".equalsIgnoreCase(texte(n, "statut")));
     }
 
-    private static String texte(JsonNode n, String... noms) {
-        JsonNode v = premier(n, noms);
-        if (v == null) {
+    private static String texte(JsonNode n, String nom) {
+        JsonNode v = n.get(nom);
+        if (v == null || v.isNull()) {
             return null;
-        }
-        if (v.isObject()) {
-            JsonNode code = premier(v, "code", "libelle", "nom");
-            return code == null ? null : code.asString();
         }
         String s = v.asString().trim();
         return s.isEmpty() ? null : s;
