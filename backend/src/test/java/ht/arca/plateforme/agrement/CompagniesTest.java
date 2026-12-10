@@ -141,7 +141,7 @@ class CompagniesTest extends TestAgrementBase {
 
     @Test
     void laRechercheDuRegistreIgnoreAccentsEtFormes() throws Exception {
-        long id = enregistrer("Caraïbes " + suffixe + " Réassurance S.A.", "REASSUREUR");
+        long id = enregistrer("Caraïbes " + suffixe + " Assurances S.A.", "ASSUREUR");
         mvc.perform(get("/api/agrement/compagnies").param("q", "caraibes " + suffixe.toLowerCase()).with(en(agent)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))

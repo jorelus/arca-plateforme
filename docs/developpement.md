@@ -244,7 +244,7 @@ arrivent après les `V3_xx` du Stock : Flyway est réglé en `out-of-order: true
   `/api/agrement/modeles/champs` ; un champ inconnu est refusé ; un passage entre crochets,
   comme `[, représentée par {representant}]`, n'est imprimé que si tous ses champs ont une valeur), paramètres (`/api/agrement/parametres` :
   nom et fonction du signataire, seuil de ressemblance, format du numéro avec `{AAAA}` ou `{AA}` et `{NNNN}`).
-  Un modèle est livré pour chaque type (assureur, réassureur, courtier, agent général) ; il reste modifiable.
+  Un modèle est livré pour chaque type (assureur, courtier, agent général ; pas de réassureur en Haïti) ; il reste modifiable.
 - **Certificats** (CER-04, RG-09, RG-10), `POST /api/agrement/certificats` `{ compagnieId }` : pour l'approbation
   en vigueur d'une compagnie agréée et contrôlée, avec un signataire paramétré. Le numéro vient de
   `agrement.compteur_certificat` (une ligne par année, verrouillée par `UPDATE … RETURNING` jusqu'à la fin de la

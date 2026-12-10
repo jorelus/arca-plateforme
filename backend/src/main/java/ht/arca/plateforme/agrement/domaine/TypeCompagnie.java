@@ -8,7 +8,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Type de compagnie (CER-05) : assureur, réassureur, courtier, agent général… */
+/** Type de compagnie (CER-05) : assureur, courtier, agent général… */
 @Entity
 @Table(name = "type_compagnie", schema = "agrement")
 public class TypeCompagnie extends EntiteSuivie {
