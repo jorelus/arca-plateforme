@@ -8,7 +8,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
-/** Gabarit commun : en-tête, menu des modules et zone de contenu. */
+/** Gabarit commun (charte des maquettes) : menu bleu marine à gauche, barre blanche en haut, contenu. */
 export default function Gabarit() {
   const { etat, deconnecter, aPermission, mettreAJour } = useAuth()
   const naviguer = useNavigate()
@@ -49,9 +49,6 @@ export default function Gabarit() {
   return (
     <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
       <header className="entete">
-        <img className="entete-logo" src="/logo/arca-simplifie.svg" alt="" width="36" height="36" />
-        <span className="entete-titre">SIGA</span>
-        <span className="entete-sous-titre">Système intégré de gestion de l'ARCA</span>
         <span className="entete-utilisateur">
           <Cloche />
           <Link to="/profil" className="lien-profil">
@@ -73,6 +70,14 @@ export default function Gabarit() {
         </div>
       )}
       <nav className="menu" aria-label="Menu principal">
+        <div className="menu-marque">
+          <img className="menu-logo" src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
+          <div>
+            <div className="menu-titre">SIGA</div>
+            <div className="menu-sous-titre">Système intégré de gestion de l'ARCA</div>
+          </div>
+        </div>
+        <span className="menu-section">Général</span>
         <NavLink to="/" end>
           Accueil
         </NavLink>
