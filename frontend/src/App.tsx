@@ -13,6 +13,17 @@ import Accueil from './pages/Accueil.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageOrganigrammeArca from './organigramme/PageOrganigrammeArca.tsx'
 import PageProfil from './profil/PageProfil.tsx'
+import { ACCES_PATRIMOINE } from './patrimoine/acces.ts'
+import PageBien from './patrimoine/PageBien.tsx'
+import PageBiens from './patrimoine/PageBiens.tsx'
+import PageEcheances from './patrimoine/PageEcheances.tsx'
+import PageEtiquettes from './patrimoine/PageEtiquettes.tsx'
+import PageImport from './patrimoine/PageImport.tsx'
+import PageInterventions from './patrimoine/PageInterventions.tsx'
+import PageLicences from './patrimoine/PageLicences.tsx'
+import PageMesBiens from './patrimoine/PageMesBiens.tsx'
+import PageParametresPatrimoine from './patrimoine/PageParametres.tsx'
+import PagePiecesAServir from './patrimoine/PagePiecesAServir.tsx'
 import { ACCES_RH } from './rh/acces.ts'
 import PageConge from './rh/PageConge.tsx'
 import PageConges from './rh/PageConges.tsx'
@@ -91,6 +102,16 @@ export default function App() {
           <Route path="rh/personnel" element={<Reserve permission={ACCES_RH.dossiers}><PagePersonnel /></Reserve>} />
           <Route path="rh/personnel/:id" element={<Reserve permission={ACCES_RH.dossiers}><PageDossier /></Reserve>} />
           <Route path="rh/presences" element={<Reserve permission={ACCES_RH.presences}><PagePresences /></Reserve>} />
+          <Route path="stock/pieces-maintenance" element={<Reserve permission={ACCES_PATRIMOINE.pieces}><PagePiecesAServir /></Reserve>} />
+          <Route path="patrimoine/mes-biens" element={<PageMesBiens />} />
+          <Route path="patrimoine/biens" element={<Reserve permission={ACCES_PATRIMOINE.lire}><PageBiens /></Reserve>} />
+          <Route path="patrimoine/biens/:id" element={<Reserve permission={ACCES_PATRIMOINE.lire}><PageBien /></Reserve>} />
+          <Route path="patrimoine/interventions" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageInterventions /></Reserve>} />
+          <Route path="patrimoine/licences" element={<Reserve permission={ACCES_PATRIMOINE.licences}><PageLicences /></Reserve>} />
+          <Route path="patrimoine/echeances" element={<Reserve permission={ACCES_PATRIMOINE.lire}><PageEcheances /></Reserve>} />
+          <Route path="patrimoine/import" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageImport /></Reserve>} />
+          <Route path="patrimoine/etiquettes" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageEtiquettes /></Reserve>} />
+          <Route path="patrimoine/parametres" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageParametresPatrimoine /></Reserve>} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />
         </Route>

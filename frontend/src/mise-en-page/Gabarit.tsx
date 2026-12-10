@@ -5,6 +5,7 @@ import type { EtatSession } from '../auth/types.ts'
 import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_PATRIMOINE } from '../patrimoine/acces.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
@@ -37,6 +38,7 @@ export default function Gabarit() {
     { lien: '/stock/consignes', libelle: 'Gallons consignés', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/inventaires', libelle: 'Inventaires', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
+    { lien: '/stock/pieces-maintenance', libelle: 'Pièces de maintenance', permissions: ACCES_PATRIMOINE.pieces },
   ].filter((e) => uneDes(e.permissions))
   // « Mon dossier » et « Congés » sont ouverts à tous les agents ; le serveur filtre le reste.
   const rh = [
@@ -45,6 +47,15 @@ export default function Gabarit() {
     { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
     { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
     { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
+  ].filter((e) => e.permissions === null || uneDes(e.permissions))
+  // « Mes biens » est ouvert à tous : chacun y voit ce qui lui est confié et signale un problème.
+  const patrimoine = [
+    { lien: '/patrimoine/mes-biens', libelle: 'Mes biens', permissions: null },
+    { lien: '/patrimoine/biens', libelle: 'Biens', permissions: ACCES_PATRIMOINE.lire },
+    { lien: '/patrimoine/interventions', libelle: "Demandes d'intervention", permissions: ACCES_PATRIMOINE.gerer },
+    { lien: '/patrimoine/licences', libelle: 'Logiciels et licences', permissions: ACCES_PATRIMOINE.licences },
+    { lien: '/patrimoine/echeances', libelle: 'Échéances', permissions: ACCES_PATRIMOINE.lire },
+    { lien: '/patrimoine/parametres', libelle: 'Catégories et lieux', permissions: ACCES_PATRIMOINE.gerer },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))
   return (
     <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
@@ -90,6 +101,12 @@ export default function Gabarit() {
         ))}
         <span className="menu-section">Ressources humaines</span>
         {rh.map((e) => (
+          <NavLink key={e.lien} to={e.lien} end>
+            {e.libelle}
+          </NavLink>
+        ))}
+        <span className="menu-section">Patrimoine</span>
+        {patrimoine.map((e) => (
           <NavLink key={e.lien} to={e.lien} end>
             {e.libelle}
           </NavLink>
