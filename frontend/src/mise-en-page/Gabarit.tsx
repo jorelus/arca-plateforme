@@ -1,11 +1,28 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { api } from '../api/client.ts'
+import type { EtatSession } from '../auth/types.ts'
+import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
 /** Gabarit commun (charte des maquettes) : menu bleu marine à gauche, barre blanche en haut, contenu. */
 export default function Gabarit() {
-  const { etat, deconnecter, aPermission } = useAuth()
+  const { etat, deconnecter, aPermission, mettreAJour } = useAuth()
+  const naviguer = useNavigate()
+  const [erreurApercu, setErreurApercu] = useState<string | null>(null)
+  const quitterApercu = async () => {
+    setErreurApercu(null)
+    try {
+      const retour = await api.post<EtatSession>('/api/apercu/fin')
+      mettreAJour(retour)
+      naviguer('/administration/comptes')
+    } catch (e) {
+      setErreurApercu(messageErreur(e))
+    }
+  }
   const administration = [
     { lien: '/administration/organigramme', libelle: 'Organigramme', permission: 'SOCLE_ORGANIGRAMME_LIRE' },
     { lien: '/administration/comptes', libelle: 'Comptes', permission: 'SOCLE_UTILISATEUR_LIRE' },
@@ -21,8 +38,16 @@ export default function Gabarit() {
     { lien: '/stock/inventaires', libelle: 'Inventaires', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
   ].filter((e) => uneDes(e.permissions))
+  // « Mon dossier » et « Congés » sont ouverts à tous les agents ; le serveur filtre le reste.
+  const rh = [
+    { lien: '/rh/mon-dossier', libelle: 'Mon dossier', permissions: null },
+    { lien: '/rh/conges', libelle: 'Congés', permissions: null },
+    { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
+    { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
+    { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
+  ].filter((e) => e.permissions === null || uneDes(e.permissions))
   return (
-    <div className="gabarit">
+    <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
       <header className="entete">
         <span className="entete-utilisateur">
           <Cloche />
@@ -34,6 +59,16 @@ export default function Gabarit() {
           </button>
         </span>
       </header>
+      {etat.apercuPar && (
+        <div className="bandeau-apercu" role="status">
+          <span>
+            Vous voyez la plateforme comme <strong>{etat.utilisateur?.nomComplet}</strong> ({etat.utilisateur?.identifiant}),
+            en lecture seule. Toute modification est refusée.
+          </span>
+          <button onClick={quitterApercu}>Revenir à mon compte</button>
+          {erreurApercu && <span className="alerte alerte-erreur">{erreurApercu}</span>}
+        </div>
+      )}
       <nav className="menu" aria-label="Menu principal">
         <div className="menu-marque">
           <img className="menu-logo" src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
@@ -49,6 +84,12 @@ export default function Gabarit() {
         {stock.length > 0 && <span className="menu-section">Stock</span>}
         {stock.map((e) => (
           <NavLink key={e.lien} to={e.lien}>
+            {e.libelle}
+          </NavLink>
+        ))}
+        <span className="menu-section">Ressources humaines</span>
+        {rh.map((e) => (
+          <NavLink key={e.lien} to={e.lien} end>
             {e.libelle}
           </NavLink>
         ))}

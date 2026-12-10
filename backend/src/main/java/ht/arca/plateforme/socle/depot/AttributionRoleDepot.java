@@ -42,4 +42,16 @@ public interface AttributionRoleDepot extends JpaRepository<AttributionRole, Lon
               and (a.dateFin is null or a.dateFin >= ?2)
             """)
     long compterTitulairesActifs(String codeRole, LocalDate jour);
+
+    /** Comptes actifs ayant, ce jour, le rôle donné (destinataires des alertes de contrôle). */
+    @Query("""
+            select distinct a.utilisateur.id from AttributionRole a
+            where a.role.code = ?1
+              and a.role.actif = true
+              and a.retireeLe is null
+              and a.utilisateur.statut = ht.arca.plateforme.socle.domaine.StatutUtilisateur.ACTIF
+              and a.dateDebut <= ?2
+              and (a.dateFin is null or a.dateFin >= ?2)
+            """)
+    List<Long> titulairesActifs(String codeRole, LocalDate jour);
 }

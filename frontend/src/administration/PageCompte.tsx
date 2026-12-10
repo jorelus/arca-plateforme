@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
+import type { EtatSession } from '../auth/types.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import ChoixDirection from '../composants/ChoixDirection.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
@@ -8,6 +9,7 @@ import { aujourdhuiIso, dateFr, dateHeureFr, messageErreur, useDonnees } from '.
 import FormulaireCompte from './FormulaireCompte.tsx'
 import MotDePasseAffiche from './MotDePasseAffiche.tsx'
 import {
+  accueilleDesComptes,
   LIBELLES_STATUT,
   type AttributionVue,
   type DirectionVue,
@@ -24,7 +26,8 @@ interface Detail {
 /** Fiche d'un compte : informations, actions de l'administrateur et rôles (SOC-05, SOC-07). */
 export default function PageCompte() {
   const { id } = useParams()
-  const { aPermission, etat } = useAuth()
+  const { aPermission, etat, mettreAJour } = useAuth()
+  const naviguer = useNavigate()
   const { donnees, erreur, recharger } = useDonnees<Detail>(`/api/utilisateurs/${id}`)
   const { donnees: directions } = useDonnees<DirectionVue[]>('/api/directions')
   const [message, setMessage] = useState<string | null>(null)
@@ -40,6 +43,8 @@ export default function PageCompte() {
   if (!donnees) return <p>Chargement…</p>
   const u = donnees.utilisateur
   const soiMeme = etat.utilisateur?.id === u.id
+  // Personne ne modifie ses propres rôles : un autre administrateur doit le faire.
+  const modifierRoles = attribuer && !soiMeme
 
   const agir = async (action: () => Promise<unknown>, succes: string) => {
     setMessage(null)
@@ -144,6 +149,23 @@ export default function PageCompte() {
             </button>
           )}
           {!soiMeme && u.statut === 'ACTIF' && (
+            <button
+              className="secondaire"
+              title="Voir les menus et les données de cet agent, en lecture seule"
+              onClick={async () => {
+                setErreurAction(null)
+                try {
+                  mettreAJour(await api.post<EtatSession>(`/api/utilisateurs/${u.id}/apercu`))
+                  naviguer('/')
+                } catch (e) {
+                  setErreurAction(messageErreur(e))
+                }
+              }}
+            >
+              Voir comme cet agent
+            </button>
+          )}
+          {!soiMeme && u.statut === 'ACTIF' && (
             <button className="secondaire" onClick={() => changerStatut('SUSPENDU', 'Suspension')}>
               Suspendre
             </button>
@@ -163,8 +185,11 @@ export default function PageCompte() {
 
       <div className="titre-page">
         <h2>Rôles</h2>
-        {attribuer && u.statut !== 'DESACTIVE' && <button onClick={() => setAjoutRole(true)}>Attribuer un rôle</button>}
+        {modifierRoles && u.statut !== 'DESACTIVE' && <button onClick={() => setAjoutRole(true)}>Attribuer un rôle</button>}
       </div>
+      {attribuer && soiMeme && (
+        <p className="discret">Vos propres rôles ne peuvent être modifiés que par un autre administrateur.</p>
+      )}
       <table className="tableau">
         <thead>
           <tr>
@@ -172,7 +197,7 @@ export default function PageCompte() {
             <th>Portée</th>
             <th>Période</th>
             <th>Motif</th>
-            {attribuer && <th />}
+            {modifierRoles && <th />}
           </tr>
         </thead>
         <tbody>
@@ -194,7 +219,7 @@ export default function PageCompte() {
                   {echue && !a.retiree && <span className="discret"> · terminé</span>}
                 </td>
                 <td>{a.motif}</td>
-                {attribuer && (
+                {modifierRoles && (
                   <td>
                     {!inactive && (
                       <button
@@ -312,6 +337,7 @@ function AttributionRole({
           onChange={setDirectionId}
           videAutorise
           libelleVide="Toute l'ARCA"
+          filtre={(d) => accueilleDesComptes(d.type)}
         />
         {directionId && (
           <label className="case">

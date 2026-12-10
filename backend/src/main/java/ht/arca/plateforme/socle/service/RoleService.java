@@ -7,6 +7,7 @@ import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.domaine.Permission;
 import ht.arca.plateforme.socle.domaine.Role;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -93,6 +95,7 @@ public class RoleService {
                 r.setActif(s.actif());
             }
             if (s.permissionIds() != null) {
+                exigerRoleNonDetenu(r, s.permissionIds());
                 r.getPermissions().clear();
                 r.getPermissions().addAll(chargerPermissions(s.permissionIds()));
             }
@@ -103,6 +106,22 @@ public class RoleService {
                 .apres(instantane(r))
                 .construire());
         return r;
+    }
+
+    /**
+     * Séparation des tâches : on ne change pas les permissions d'un rôle qu'on détient soi-même,
+     * sinon on s'attribuerait des droits sans passer par un autre administrateur.
+     */
+    private static void exigerRoleNonDetenu(Role r, Set<Long> nouvellesPermissions) {
+        Set<Long> actuelles = r.getPermissions().stream().map(Permission::getId).collect(Collectors.toSet());
+        if (actuelles.equals(new HashSet<>(nouvellesPermissions))) {
+            return;
+        }
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        if (moi != null && moi.attributions().stream().anyMatch(p -> r.getCode().equals(p.roleCode()))) {
+            throw new ErreurMetier("SOI_MEME", "Vous détenez le rôle « " + r.getLibelle()
+                    + " » : ses permissions doivent être modifiées par un autre administrateur.", HttpStatus.FORBIDDEN);
+        }
     }
 
     private Set<Permission> chargerPermissions(Set<Long> ids) {

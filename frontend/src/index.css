@@ -30,6 +30,7 @@ a:hover { color: var(--arca-bleu); }
 
 .entete {
   grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -64,7 +65,15 @@ a:hover { color: var(--arca-bleu); }
 .menu a:hover { background: var(--menu-survol); color: #fff; }
 .menu a.active { background: var(--menu-actif); color: #fff; font-weight: 600; }
 
-.contenu { grid-column: 2; padding: 28px 32px 40px; min-width: 0; }
+.contenu { grid-column: 2; grid-row: -2; padding: 28px 32px 40px; min-width: 0; }
+
+/* Mode « Voir comme cet agent » : bandeau visible en permanence, sous l'en-tête. */
+.gabarit.en-apercu { grid-template-rows: 64px auto 1fr; }
+.bandeau-apercu {
+  grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 32px; background: #fff4d6; color: #5c4400; border-bottom: 2px solid #e0a800;
+}
+.bandeau-apercu button { margin-left: auto; }
 
 .entete-utilisateur { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .lien-entete {
@@ -133,6 +142,7 @@ legend { font-weight: 600; padding: 0 4px; }
 .arbre li:last-child { border-bottom: none; }
 .actions-ligne { margin-left: auto; display: flex; gap: 4px; }
 .pastille { font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; background: #eef1f4; color: #44505c; white-space: nowrap; }
+.pastille-conseil_administration { background: #1f2a44; color: #fff; }
 .pastille-direction_generale { background: var(--arca-bleu); color: #fff; }
 .pastille-direction { background: #d6e4f2; color: var(--arca-bleu); }
 .pastille-service { background: #e3f1e6; color: #24613a; }
@@ -188,4 +198,14 @@ a.bouton {
 /* Exceptions à la hauteur minimale des boutons et champs */
 textarea { padding: 8px 12px; }
 input[type='checkbox'], input[type='radio'] { min-height: auto; }
-button.lien, button.fermer, button.notification { min-height: auto; font-weight: 400; }
+button.lien, button.fermer, button.notification, button.bouton-oeil { min-height: auto; font-weight: 400; }
+
+/* Champ de mot de passe avec bouton « œil » */
+.champ-mot-de-passe { position: relative; display: flex; }
+.champ-mot-de-passe input { flex: 1; padding-right: 44px; }
+.champ-mot-de-passe button.bouton-oeil {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  background: none; color: #44505c; padding: 4px 8px; line-height: 0;
+}
+.champ-mot-de-passe button.bouton-oeil:hover,
+.champ-mot-de-passe button.bouton-oeil[aria-pressed='true'] { color: var(--arca-bleu); }

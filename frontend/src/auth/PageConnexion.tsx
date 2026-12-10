@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { api, ErreurApi } from '../api/client.ts'
 import { useAuth } from './useAuth.ts'
 import type { EtatSession } from './types.ts'
+import { ChampMotDePasse } from '../composants/ChampMotDePasse'
 
 /** Écran de connexion : affiche l'étape attendue par le serveur. */
 export default function PageConnexion() {
@@ -68,8 +69,7 @@ function FormulaireConnexion() {
       </label>
       <label>
         Mot de passe
-        <input
-          type="password"
+        <ChampMotDePasse
           value={motDePasse}
           onChange={(e) => setMotDePasse(e.target.value)}
           autoComplete="current-password"
@@ -110,8 +110,7 @@ function ChangementMotDePasse() {
       </p>
       <label>
         Nouveau mot de passe
-        <input
-          type="password"
+        <ChampMotDePasse
           value={nouveau}
           onChange={(e) => setNouveau(e.target.value)}
           autoComplete="new-password"
@@ -121,8 +120,7 @@ function ChangementMotDePasse() {
       </label>
       <label>
         Confirmation
-        <input
-          type="password"
+        <ChampMotDePasse
           value={confirmation}
           onChange={(e) => setConfirmation(e.target.value)}
           autoComplete="new-password"

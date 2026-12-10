@@ -1,0 +1,533 @@
+import { useState, type FormEvent } from 'react'
+import { useParams } from 'react-router-dom'
+import { api, requete } from '../api/client.ts'
+import { useAuth } from '../auth/useAuth.ts'
+import Dialogue from '../composants/Dialogue.tsx'
+import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import ChoixEntite from './ChoixEntite.tsx'
+import FicheDossier from './FicheDossier.tsx'
+import FormulaireAgent from './FormulaireAgent.tsx'
+import {
+  LIBELLES_CATEGORIE_PIECE,
+  LIBELLES_MOTIF_DEPART,
+  LIBELLES_STATUT_AGENT,
+  LIBELLES_STATUT_EMPLOI,
+  type Bien,
+  type CategoriePiece,
+  type CompteVue,
+  type DossierVue,
+  type EntiteVue,
+  type MotifDepart,
+  type PieceVue,
+  type StatutEmploi,
+  type TypeConge,
+} from './types.ts'
+
+type Fenetre = 'identite' | 'periode' | 'piece' | 'compte' | 'solde' | 'depart' | null
+
+/** Dossier d'un agent pour le gestionnaire RH : identité, carrière, pièces, compte, soldes et départ. */
+export default function PageDossier() {
+  const { id } = useParams()
+  const { aPermission } = useAuth()
+  const { donnees: charge, erreur } = useDonnees<DossierVue>(`/api/rh/agents/${id}`)
+  const [modifie, setModifie] = useState<DossierVue | null>(null)
+  const [fenetre, setFenetre] = useState<Fenetre>(null)
+  const [retrait, setRetrait] = useState<PieceVue | null>(null)
+  const [versionPieces, setVersionPieces] = useState(0)
+  const [versionSoldes, setVersionSoldes] = useState(0)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const dossier = modifie && String(modifie.agent.id) === id ? modifie : charge
+  if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
+  if (!dossier) return <p className="chargement">Chargement…</p>
+  const a = dossier.agent
+  const gerer = dossier.modifiable && aPermission('RH_DOSSIER_GERER')
+  const fermer = () => setFenetre(null)
+  const mettreAJour = (d: DossierVue, texte?: string) => {
+    setModifie(d)
+    setFenetre(null)
+    setMessage(texte ?? null)
+  }
+  const bouton = (libelle: string, f: Fenetre) =>
+    gerer ? (
+      <button className="secondaire" onClick={() => setFenetre(f)}>
+        {libelle}
+      </button>
+    ) : undefined
+
+  return (
+    <section>
+      <div className="titre-page">
+        <h1>
+          {a.nom} {a.prenom} <span className="pastille">{LIBELLES_STATUT_AGENT[a.statut]}</span>
+        </h1>
+        {gerer && (
+          <div className="barre-actions">
+            <button className="secondaire" onClick={() => setFenetre('compte')}>
+              {a.compte ? 'Changer le compte relié' : 'Relier un compte'}
+            </button>
+            {a.statut !== 'SORTI' && (
+              <button className="secondaire" onClick={() => setFenetre('depart')}>
+                {a.statut === 'ACTIF' ? 'Enregistrer un départ' : 'Suivre le départ'}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <p className="aide">
+        Matricule {a.matricule}. Cette consultation est inscrite au journal d'audit.
+      </p>
+      {message && <p className="alerte alerte-info">{message}</p>}
+
+      <FicheDossier
+        dossier={dossier}
+        versionPieces={versionPieces}
+        versionSoldes={versionSoldes}
+        actionsIdentite={bouton('Modifier', 'identite')}
+        actionsCarriere={bouton('Ajouter une période', 'periode')}
+        actionsPieces={bouton('Ajouter une pièce', 'piece')}
+        actionsSoldes={bouton('Ajuster un solde', 'solde')}
+        actionsPiece={
+          gerer
+            ? (p) => (
+                <button className="lien" onClick={() => setRetrait(p)}>
+                  Retirer
+                </button>
+              )
+            : undefined
+        }
+      />
+
+      {fenetre === 'identite' && <FormulaireAgent agent={a} onFermer={fermer} onEnregistre={(d) => mettreAJour(d)} />}
+      {fenetre === 'periode' && (
+        <AjoutPeriode
+          dossier={dossier}
+          onFermer={fermer}
+          onFait={async () => mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`))}
+        />
+      )}
+      {fenetre === 'piece' && (
+        <AjoutPiece
+          agentId={a.id}
+          onFermer={fermer}
+          onFait={() => {
+            setVersionPieces((v) => v + 1)
+            fermer()
+          }}
+        />
+      )}
+      {retrait && (
+        <RetraitPiece
+          agentId={a.id}
+          piece={retrait}
+          onFermer={() => setRetrait(null)}
+          onFait={() => {
+            setRetrait(null)
+            setVersionPieces((v) => v + 1)
+          }}
+        />
+      )}
+      {fenetre === 'compte' && <LiaisonCompte dossier={dossier} onFermer={fermer} onFait={(d) => mettreAJour(d)} />}
+      {fenetre === 'solde' && (
+        <AjustementSolde
+          agentId={a.id}
+          onFermer={fermer}
+          onFait={() => {
+            setVersionSoldes((v) => v + 1)
+            fermer()
+          }}
+        />
+      )}
+      {fenetre === 'depart' && <Depart dossier={dossier} onFermer={fermer} onFait={mettreAJour} />}
+    </section>
+  )
+}
+
+function Erreur({ texte }: { texte: string | null }) {
+  return texte ? (
+    <p className="alerte alerte-erreur" role="alert">
+      {texte}
+    </p>
+  ) : null
+}
+
+function Boutons({ onFermer, libelle, desactive }: { onFermer: () => void; libelle: string; desactive?: boolean }) {
+  return (
+    <div className="actions">
+      <button type="button" className="secondaire" onClick={onFermer}>
+        Annuler
+      </button>
+      <button type="submit" disabled={desactive}>
+        {libelle}
+      </button>
+    </div>
+  )
+}
+
+function AjoutPeriode({ dossier, onFermer, onFait }: { dossier: DossierVue; onFermer: () => void; onFait: () => void }) {
+  const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(dossier.agent.statutEmploi)
+  const [dateDebut, setDateDebut] = useState('')
+  const [dateFin, setDateFin] = useState('')
+  const [poste, setPoste] = useState('')
+  const [directionId, setDirectionId] = useState<number | null>(null)
+  const [acte, setActe] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
+
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      await api.post(`/api/rh/agents/${dossier.agent.id}/periodes`, {
+        statutEmploi,
+        dateDebut,
+        dateFin: dateFin || null,
+        poste: poste || null,
+        directionId,
+        acte: acte || null,
+      })
+      onFait()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Ajouter une période de service" onFermer={onFermer}>
+      <form onSubmit={enregistrer}>
+        <label>
+          Statut
+          <select value={statutEmploi} onChange={(e) => setStatutEmploi(e.target.value as StatutEmploi)}>
+            {Object.entries(LIBELLES_STATUT_EMPLOI).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Du
+          <input type="date" required value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} />
+        </label>
+        <label>
+          Au (vide si en cours)
+          <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
+        </label>
+        <label>
+          Poste
+          <input value={poste} onChange={(e) => setPoste(e.target.value)} />
+        </label>
+        {entites && (
+          <ChoixEntite libelle="Affectation" entites={entites} valeur={directionId} onChange={setDirectionId} videAutorise />
+        )}
+        <label>
+          Acte (nomination, contrat…)
+          <input value={acte} onChange={(e) => setActe(e.target.value)} />
+        </label>
+        <Erreur texte={erreur} />
+        <Boutons onFermer={onFermer} libelle="Ajouter" />
+      </form>
+    </Dialogue>
+  )
+}
+
+function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: () => void; onFait: () => void }) {
+  const [categorie, setCategorie] = useState<CategoriePiece>('IDENTITE')
+  const [libelle, setLibelle] = useState('')
+  const [fichier, setFichier] = useState<File | null>(null)
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!fichier) return
+    const donnees = new FormData()
+    donnees.append('fichier', fichier)
+    const params = new URLSearchParams({ categorie, libelle })
+    try {
+      await requete('POST', `/api/rh/agents/${agentId}/pieces?${params}`, donnees)
+      onFait()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Ajouter une pièce au dossier" onFermer={onFermer}>
+      <form onSubmit={enregistrer}>
+        <label>
+          Nature
+          <select value={categorie} onChange={(e) => setCategorie(e.target.value as CategoriePiece)}>
+            {Object.entries(LIBELLES_CATEGORIE_PIECE).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Intitulé
+          <input required value={libelle} onChange={(e) => setLibelle(e.target.value)} maxLength={200} />
+        </label>
+        <label>
+          Fichier (PDF, image, Word ou Excel ; 10 Mo au plus)
+          <input type="file" required onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+        </label>
+        <Erreur texte={erreur} />
+        <Boutons onFermer={onFermer} libelle="Ajouter" />
+      </form>
+    </Dialogue>
+  )
+}
+
+function RetraitPiece({
+  agentId,
+  piece,
+  onFermer,
+  onFait,
+}: {
+  agentId: number
+  piece: PieceVue
+  onFermer: () => void
+  onFait: () => void
+}) {
+  const [motif, setMotif] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      await api.post(`/api/rh/agents/${agentId}/pieces/${piece.id}/retrait`, { texte: motif })
+      onFait()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre={`Retirer « ${piece.libelle} »`} onFermer={onFermer}>
+      <form onSubmit={enregistrer}>
+        <p className="aide">La pièce n'est pas effacée : elle sort du dossier et le retrait est tracé.</p>
+        <label>
+          Motif du retrait
+          <input required value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+        </label>
+        <Erreur texte={erreur} />
+        <Boutons onFermer={onFermer} libelle="Retirer" />
+      </form>
+    </Dialogue>
+  )
+}
+
+function LiaisonCompte({
+  dossier,
+  onFermer,
+  onFait,
+}: {
+  dossier: DossierVue
+  onFermer: () => void
+  onFait: (d: DossierVue) => void
+}) {
+  const [q, setQ] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const { donnees: comptes } = useDonnees<CompteVue[]>(`/api/rh/comptes-a-relier?q=${encodeURIComponent(q)}`)
+  const relier = async (utilisateurId: number | null) => {
+    try {
+      onFait(await api.put<DossierVue>(`/api/rh/agents/${dossier.agent.id}/compte`, { utilisateurId }))
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Compte de la plateforme" onFermer={onFermer}>
+      <p className="aide">
+        Relier le dossier au compte de l'agent lui permet de voir son dossier et de demander ses congés lui-même.
+      </p>
+      {dossier.agent.compte && (
+        <p>
+          Compte relié : <strong>{dossier.agent.compte}</strong>{' '}
+          <button className="secondaire" onClick={() => relier(null)}>
+            Délier
+          </button>
+        </p>
+      )}
+      <label>
+        Chercher un compte sans dossier
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {comptes && comptes.length === 0 && <p className="discret">Aucun compte à relier.</p>}
+      <ul>
+        {comptes?.map((c) => (
+          <li key={c.id}>
+            {c.nomComplet} ({c.identifiant}
+            {c.direction && `, ${c.direction}`}){' '}
+            <button className="secondaire" onClick={() => relier(c.id)}>
+              Relier
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Erreur texte={erreur} />
+    </Dialogue>
+  )
+}
+
+function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFermer: () => void; onFait: () => void }) {
+  const { donnees: types } = useDonnees<TypeConge[]>('/api/rh/conges/types')
+  const decomptes = types?.filter((t) => t.decompteSolde && t.actif) ?? []
+  const [typeId, setTypeId] = useState<number | null>(null)
+  const [exercice, setExercice] = useState(() => String(new Date().getFullYear()))
+  const [acquis, setAcquis] = useState('')
+  const [report, setReport] = useState('0')
+  const [observations, setObservations] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const type = typeId ?? decomptes[0]?.id ?? null
+
+  const enregistrer = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      await api.put(`/api/rh/agents/${agentId}/soldes`, {
+        typeId: type,
+        exercice: Number(exercice),
+        joursAcquis: Number(acquis),
+        joursReport: Number(report),
+        observations: observations || null,
+      })
+      onFait()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Ajuster un solde de congé" onFermer={onFermer}>
+      <form onSubmit={enregistrer}>
+        <p className="aide">
+          Sans ajustement, l'agent acquiert le nombre de jours prévu pour le type de congé. L'exercice est désigné
+          par l'année où il commence.
+        </p>
+        <label>
+          Type
+          <select value={type ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
+            {decomptes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Exercice (année de début)
+          <input type="number" required value={exercice} onChange={(e) => setExercice(e.target.value)} />
+        </label>
+        <label>
+          Jours acquis
+          <input type="number" min={0} required value={acquis} onChange={(e) => setAcquis(e.target.value)} />
+        </label>
+        <label>
+          Jours reportés
+          <input type="number" min={0} required value={report} onChange={(e) => setReport(e.target.value)} />
+        </label>
+        <label>
+          Observations
+          <input value={observations} onChange={(e) => setObservations(e.target.value)} maxLength={500} />
+        </label>
+        <Erreur texte={erreur} />
+        <Boutons onFermer={onFermer} libelle="Enregistrer" />
+      </form>
+    </Dialogue>
+  )
+}
+
+function Depart({
+  dossier,
+  onFermer,
+  onFait,
+}: {
+  dossier: DossierVue
+  onFermer: () => void
+  onFait: (d: DossierVue, message?: string) => void
+}) {
+  const a = dossier.agent
+  const [date, setDate] = useState(aujourdhuiIso)
+  const [motif, setMotif] = useState<MotifDepart>('DEMISSION')
+  const [observations, setObservations] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const { donnees: biens } = useDonnees<Bien[]>(a.statut === 'DEPART_EN_COURS' ? `/api/rh/agents/${a.id}/depart/biens` : null)
+
+  const agir = async (appel: () => Promise<DossierVue>, message?: string) => {
+    setErreur(null)
+    try {
+      onFait(await appel(), message)
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+
+  if (a.statut === 'ACTIF') {
+    return (
+      <Dialogue titre="Enregistrer un départ" onFermer={onFermer}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            agir(() => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart`, { date, motif, observations: observations || null }))
+          }}
+        >
+          <p className="aide">
+            Le dossier ne sera clos qu'après la restitution de tous les biens affectés à l'agent (matériel, mobilier,
+            véhicule).
+          </p>
+          <label>
+            Date du départ
+            <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label>
+            Motif
+            <select value={motif} onChange={(e) => setMotif(e.target.value as MotifDepart)}>
+              {Object.entries(LIBELLES_MOTIF_DEPART).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Observations
+            <input value={observations} onChange={(e) => setObservations(e.target.value)} maxLength={500} />
+          </label>
+          <Erreur texte={erreur} />
+          <Boutons onFermer={onFermer} libelle="Enregistrer le départ" />
+        </form>
+      </Dialogue>
+    )
+  }
+
+  return (
+    <Dialogue titre="Départ en cours" onFermer={onFermer}>
+      <p>
+        Départ le {dateFr(a.dateDepart)} ({a.motifDepart && LIBELLES_MOTIF_DEPART[a.motifDepart].toLowerCase()}).
+      </p>
+      <h3>Biens à restituer</h3>
+      {biens && biens.length === 0 && <p className="alerte alerte-info">Aucun bien n'est plus affecté à l'agent.</p>}
+      {biens && biens.length > 0 && (
+        <ul>
+          {biens.map((b) => (
+            <li key={`${b.module}-${b.reference}`}>
+              {b.libelle} ({b.module}, {b.reference})
+            </li>
+          ))}
+        </ul>
+      )}
+      <Erreur texte={erreur} />
+      <div className="actions">
+        <button className="secondaire" onClick={() => agir(() => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart/annulation`))}>
+          Annuler le départ
+        </button>
+        <button
+          disabled={!biens || biens.length > 0}
+          onClick={() =>
+            agir(
+              () => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart/cloture`),
+              "Départ clôturé. L'administrateur de la plateforme a été prévenu pour désactiver le compte.",
+            )
+          }
+        >
+          Clôturer le départ
+        </button>
+      </div>
+    </Dialogue>
+  )
+}
