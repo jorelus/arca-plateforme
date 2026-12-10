@@ -386,5 +386,22 @@ informatique » élargi à tous les biens durables (D-20).
   (`ARCA_PATRIMOINE_ALERTE_PLANIFICATION`), les gestionnaires concernés reçoivent une notification par
   échéance à moins de `ARCA_PATRIMOINE_ALERTE_JOURS` jours (30 par défaut), une seule fois par échéance
   (`patrimoine.alerte_echeance`).
-- À venir : interventions et maintenances (INF-05, INF-06), import Excel (INF-10, D-23), étiquettes QR
-  (INF-09, D-24).
+- **Demandes d'intervention** (INF-05, D-22, forme simple) : tout agent fait `POST /api/patrimoine/interventions`
+  sur un bien qui lui est confié ou confié à son entité (`bienId`, le domaine en découle), ou sans bien en
+  choisissant le domaine (`INFORMATIQUE` ou `LOGISTIQUE`). Les gestionnaires du domaine sont prévenus et
+  voient leur file (`GET /api/patrimoine/interventions`, à traiter d'abord, urgentes en tête). Cycle :
+  `OUVERTE` → `.../prise-en-charge` → `EN_COURS` → `.../resolution` (texte obligatoire) → `RESOLUE` ; le
+  demandeur est prévenu à chaque étape et retrouve ses demandes sur `GET /api/patrimoine/mes-interventions`.
+  Il retire une demande encore ouverte ; le gestionnaire peut l'annuler avec un motif.
+- **Maintenances** (INF-06) : `POST /api/patrimoine/biens/{id}/maintenances` (préventive ou corrective,
+  prestataire facultatif, coût, demande liée). Une maintenance en cours met le bien `EN_REPARATION` ;
+  `POST /api/patrimoine/maintenances/{id}/fin` le remet `EN_SERVICE` quand plus rien n'est en cours.
+- **Pièces de rechange** (INF-06, décision d'Orelus du 10 déc.) : le gestionnaire du bien les demande
+  depuis une maintenance en cours (`POST /api/patrimoine/maintenances/{id}/pieces`, article du catalogue
+  du Stock choisi par `GET /api/patrimoine/articles?q=`). Le gestionnaire de stock du magasin principal
+  est prévenu, voit `GET /api/patrimoine/pieces-a-servir` (`STOCK_GERER`) et sert
+  (`POST /api/patrimoine/pieces/{id}/service`, tout ou partie) ou refuse avec un motif
+  (`.../refus`), sans validation du chef ni du directeur. Le service passe par `MouvementsStock` : sortie
+  inscrite (motif « Maintenance n° … du bien … »), jamais de stock négatif (RG-14), seuil d'alerte
+  surveillé. Le demandeur est prévenu.
+- À venir : import Excel (INF-10, D-23), étiquettes QR (INF-09, D-24).
