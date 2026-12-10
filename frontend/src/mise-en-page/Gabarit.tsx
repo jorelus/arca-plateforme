@@ -1,12 +1,28 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { api } from '../api/client.ts'
+import type { EtatSession } from '../auth/types.ts'
+import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
-/** Gabarit commun : en-tête, menu des modules et zone de contenu. */
+/** Gabarit commun (charte des maquettes) : menu bleu marine à gauche, barre blanche en haut, contenu. */
 export default function Gabarit() {
-  const { etat, deconnecter, aPermission } = useAuth()
+  const { etat, deconnecter, aPermission, mettreAJour } = useAuth()
+  const naviguer = useNavigate()
+  const [erreurApercu, setErreurApercu] = useState<string | null>(null)
+  const quitterApercu = async () => {
+    setErreurApercu(null)
+    try {
+      const retour = await api.post<EtatSession>('/api/apercu/fin')
+      mettreAJour(retour)
+      naviguer('/administration/comptes')
+    } catch (e) {
+      setErreurApercu(messageErreur(e))
+    }
+  }
   const administration = [
     { lien: '/administration/organigramme', libelle: 'Organigramme', permission: 'SOCLE_ORGANIGRAMME_LIRE' },
     { lien: '/administration/comptes', libelle: 'Comptes', permission: 'SOCLE_UTILISATEUR_LIRE' },
@@ -31,11 +47,8 @@ export default function Gabarit() {
     { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))
   return (
-    <div className="gabarit">
+    <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
       <header className="entete">
-        <img className="entete-logo" src="/logo/arca-simplifie.svg" alt="" width="36" height="36" />
-        <span className="entete-titre">ARCA</span>
-        <span className="entete-sous-titre">Plateforme de gestion interne</span>
         <span className="entete-utilisateur">
           <Cloche />
           <Link to="/profil" className="lien-profil">
@@ -46,7 +59,25 @@ export default function Gabarit() {
           </button>
         </span>
       </header>
+      {etat.apercuPar && (
+        <div className="bandeau-apercu" role="status">
+          <span>
+            Vous voyez la plateforme comme <strong>{etat.utilisateur?.nomComplet}</strong> ({etat.utilisateur?.identifiant}),
+            en lecture seule. Toute modification est refusée.
+          </span>
+          <button onClick={quitterApercu}>Revenir à mon compte</button>
+          {erreurApercu && <span className="alerte alerte-erreur">{erreurApercu}</span>}
+        </div>
+      )}
       <nav className="menu" aria-label="Menu principal">
+        <div className="menu-marque">
+          <img className="menu-logo" src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
+          <div>
+            <div className="menu-titre">SIGA</div>
+            <div className="menu-sous-titre">Système intégré de gestion de l'ARCA</div>
+          </div>
+        </div>
+        <span className="menu-section">Général</span>
         <NavLink to="/" end>
           Accueil
         </NavLink>

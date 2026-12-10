@@ -41,13 +41,16 @@ public class AuthControleur {
     static final String ATTRIBUT_CONNEXION = "arca.connexion-en-cours";
 
     private final ConnexionService connexions;
+    private final ht.arca.plateforme.socle.service.ApercuService apercus;
     private final SecurityContextRepository depotContexte;
 
     private final int dureeInactiviteMax;
 
-    public AuthControleur(ConnexionService connexions, SecurityContextRepository depotContexte,
+    public AuthControleur(ConnexionService connexions, ht.arca.plateforme.socle.service.ApercuService apercus,
+                          SecurityContextRepository depotContexte,
                           @Value("${server.servlet.session.timeout:30m}") Duration dureeSession) {
         this.connexions = connexions;
+        this.apercus = apercus;
         this.depotContexte = depotContexte;
         this.dureeInactiviteMax = (int) dureeSession.toSeconds();
     }
@@ -123,7 +126,9 @@ public class AuthControleur {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deconnexion(HttpServletRequest requete) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
+        if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u && u.enApercu()) {
+            apercus.terminerParDeconnexion(u);
+        } else if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
             connexions.tracerDeconnexion(u);
         }
         SecurityContextHolder.clearContext();
@@ -176,25 +181,29 @@ public class AuthControleur {
      *
      * @param etape                étape à franchir, si la connexion est commencée mais pas finie
      * @param dureeInactiviteMax   en secondes : l'interface prévient avant l'expiration (ENF-03)
+     * @param apercuPar            identifiant de l'administrateur qui voit la plateforme comme cet
+     *                             agent (lecture seule) ; vide hors aperçu
      */
     public record EtatSession(
             boolean connecte,
             EtapeConnexion etape,
             Utilisateur utilisateur,
-            Integer dureeInactiviteMax) {
+            Integer dureeInactiviteMax,
+            String apercuPar) {
 
         static EtatSession deconnecte() {
-            return new EtatSession(false, null, null, null);
+            return new EtatSession(false, null, null, null, null);
         }
 
         static EtatSession etape(EtapeConnexion etape) {
-            return new EtatSession(false, etape, null, null);
+            return new EtatSession(false, etape, null, null, null);
         }
 
-        static EtatSession connecte(UtilisateurConnecte u, int dureeInactiviteMax) {
+        public static EtatSession connecte(UtilisateurConnecte u, int dureeInactiviteMax) {
             return new EtatSession(true, null, new Utilisateur(u.id(), u.identifiant(), u.nomComplet(),
                     u.directionId(), u.attributions().stream().map(UtilisateurConnecte.Portee::roleCode).distinct().toList(),
-                    u.permissions()), dureeInactiviteMax);
+                    u.permissions()), dureeInactiviteMax,
+                    u.enApercu() ? u.apercu().administrateurIdentifiant() : null);
         }
 
         public record Utilisateur(Long id, String identifiant, String nomComplet, Long directionId,
