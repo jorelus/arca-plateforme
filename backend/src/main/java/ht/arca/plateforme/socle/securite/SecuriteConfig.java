@@ -37,7 +37,8 @@ import org.springframework.security.web.context.SecurityContextRepository;
 public class SecuriteConfig {
 
     @Bean
-    SecurityFilterChain filtreSecurite(HttpSecurity http, RafraichissementDroitsFiltre rafraichissement)
+    SecurityFilterChain filtreSecurite(HttpSecurity http, RafraichissementDroitsFiltre rafraichissement,
+                                       ApercuLectureSeuleFiltre lectureSeule)
             throws Exception {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
@@ -52,6 +53,7 @@ public class SecuriteConfig {
                 .securityContext(c -> c.securityContextRepository(depotContexte()))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterAfter(rafraichissement, SecurityContextHolderFilter.class)
+                .addFilterAfter(lectureSeule, RafraichissementDroitsFiltre.class)
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
                 .logout(l -> l.disable());
@@ -63,6 +65,13 @@ public class SecuriteConfig {
     FilterRegistrationBean<RafraichissementDroitsFiltre> enregistrementRafraichissement(
             RafraichissementDroitsFiltre filtre) {
         FilterRegistrationBean<RafraichissementDroitsFiltre> enregistrement = new FilterRegistrationBean<>(filtre);
+        enregistrement.setEnabled(false);
+        return enregistrement;
+    }
+
+    @Bean
+    FilterRegistrationBean<ApercuLectureSeuleFiltre> enregistrementLectureSeule(ApercuLectureSeuleFiltre filtre) {
+        FilterRegistrationBean<ApercuLectureSeuleFiltre> enregistrement = new FilterRegistrationBean<>(filtre);
         enregistrement.setEnabled(false);
         return enregistrement;
     }

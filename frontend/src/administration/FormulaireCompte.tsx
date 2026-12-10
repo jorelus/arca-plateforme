@@ -3,7 +3,7 @@ import { api } from '../api/client.ts'
 import ChoixDirection from '../composants/ChoixDirection.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
 import { messageErreur } from '../composants/outils.ts'
-import type { DirectionVue, UtilisateurVue } from './types.ts'
+import { accueilleDesComptes, type DirectionVue, type UtilisateurVue } from './types.ts'
 
 /** Création ou modification de la fiche d'un agent. */
 export default function FormulaireCompte({
@@ -85,6 +85,7 @@ export default function FormulaireCompte({
           directions={directions}
           valeur={directionId}
           onChange={setDirectionId}
+          filtre={(d) => accueilleDesComptes(d.type)}
         />
         <div className="grille-2">
           <label>

@@ -14,6 +14,10 @@ export interface EtatSession {
   etape: EtapeConnexion | null
   utilisateur: UtilisateurSession | null
   dureeInactiviteMax: number | null
+  /** Identifiant de l'administrateur qui voit la plateforme comme cet agent (lecture seule). */
+  apercuPar?: string | null
+  /** À l'étape du code : durée proposée pour « Se souvenir de cet appareil » (démo seulement). */
+  appareilConfianceJours?: number | null
 }
 
 export const DECONNECTE: EtatSession = {
@@ -21,4 +25,5 @@ export const DECONNECTE: EtatSession = {
   etape: null,
   utilisateur: null,
   dureeInactiviteMax: null,
+  apercuPar: null,
 }

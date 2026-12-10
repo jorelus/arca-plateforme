@@ -65,7 +65,7 @@ public class DroitsService {
         boolean exige2fa = actives.stream().anyMatch(a -> a.getRole().isExige2fa());
         return new UtilisateurConnecte(u.getId(), u.getIdentifiant(), u.getNomComplet(),
                 u.getDirection() == null ? null : u.getDirection().getId(),
-                portees, Set.copyOf(permissions), exige2fa, horloge.instant(), jour);
+                portees, Set.copyOf(permissions), exige2fa, horloge.instant(), jour, null);
     }
 
     /**

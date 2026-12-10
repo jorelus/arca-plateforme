@@ -16,7 +16,7 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/agrement,classpath:db/migration/stock
+    locations: classpath:db/migration/socle,classpath:db/migration/agrement,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
     schemas: socle
     default-schema: socle
     # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre
@@ -24,6 +24,10 @@ spring:
     out-of-order: true
   jackson:
     time-zone: UTC
+  servlet:
+    multipart:
+      max-file-size: ${arca.fichiers.taille-max}
+      max-request-size: 11MB
 
 server:
   port: ${ARCA_PORT:8080}
@@ -61,13 +65,32 @@ arca:
     tentatives-max: 5
     duree-verrouillage: 15m
     intervalle-droits: 5m
-    emetteur-totp: ARCA Plateforme
+    # « Se souvenir de cet appareil » : désactivé ici (production). Le profil demo l'active.
+    appareil-confiance: 0s
+    emetteur-totp: SIGA ARCA
     # Clé AES-256 en Base64 (32 octets) qui chiffre les secrets de double authentification.
     # Obligatoire ; générer avec : openssl rand -base64 32
     cle-chiffrement: ${ARCA_CLE_CHIFFREMENT:}
   admin-initial:
     identifiant: ${ARCA_ADMIN_IDENTIFIANT:admin}
     mot-de-passe: ${ARCA_ADMIN_MOT_DE_PASSE_INITIAL:}
+  demo:
+    # Profil demo seulement : mot de passe provisoire commun des comptes demo.* (un par rôle).
+    mot-de-passe: ${ARCA_DEMO_MOT_DE_PASSE:}
   stock:
     # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
     plusieurs-magasins: false
+  rh:
+    # Début de l'exercice des congés (MM-JJ) : 10-01 pour l'exercice fiscal, 01-01 pour l'année civile.
+    debut-exercice: ${ARCA_RH_DEBUT_EXERCICE:10-01}
+    # Une arrivée pointée après cette heure compte comme un retard.
+    heure-limite-arrivee: ${ARCA_RH_HEURE_LIMITE_ARRIVEE:08:15}
+  patrimoine:
+    # INF-04 : alerte des gestionnaires quand une garantie ou une licence arrive à moins de N jours.
+    alerte-jours: ${ARCA_PATRIMOINE_ALERTE_JOURS:30}
+    alerte-planification: ${ARCA_PATRIMOINE_ALERTE_PLANIFICATION:0 0 7 * * *}
+  fichiers:
+    # Volume des pièces jointes (dossiers RH, puis scans d'archives), hors base (section 8.2).
+    repertoire: ${ARCA_FICHIERS_REPERTOIRE:./donnees/fichiers}
+    # Taille maximale d'une pièce jointe.
+    taille-max: 10MB

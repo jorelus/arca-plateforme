@@ -15,6 +15,7 @@ public class ConnexionEnCours implements Serializable {
     private final String identifiant;
     private final Deque<EtapeConnexion> etapes;
     private String secretTotpProvisoire;
+    private boolean appareilDeConfiance;
 
     public ConnexionEnCours(Long utilisateurId, String identifiant, Collection<EtapeConnexion> etapes) {
         this.utilisateurId = utilisateurId;
@@ -36,6 +37,10 @@ public class ConnexionEnCours implements Serializable {
         }
         etapes.removeFirst();
     }
+
+    /** Le code de double authentification n'a pas été demandé : navigateur reconnu. */
+    public boolean appareilDeConfiance() { return appareilDeConfiance; }
+    public void setAppareilDeConfiance(boolean v) { this.appareilDeConfiance = v; }
 
     public String secretTotpProvisoire() { return secretTotpProvisoire; }
     public void setSecretTotpProvisoire(String secret) { this.secretTotpProvisoire = secret; }

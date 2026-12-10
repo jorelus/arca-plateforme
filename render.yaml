@@ -8,6 +8,8 @@ services:
     plan: free
     region: virginia
     branch: main
+    # Redéployer à chaque fusion dans main (à vérifier aussi dans Settings > Build & Deploy > Auto-Deploy).
+    autoDeployTrigger: commit
     healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -32,4 +34,7 @@ services:
       - key: ARCA_DB_PASSWORD
         sync: false
       - key: ARCA_ADMIN_MOT_DE_PASSE_INITIAL
+        sync: false
+      # Mot de passe provisoire commun des comptes de démonstration demo.* (un par rôle).
+      - key: ARCA_DEMO_MOT_DE_PASSE
         sync: false
