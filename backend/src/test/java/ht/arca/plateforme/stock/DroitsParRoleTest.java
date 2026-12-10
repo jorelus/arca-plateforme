@@ -42,6 +42,7 @@ class DroitsParRoleTest extends TestStockBase {
             ligne("consulter les comptes", "ADMIN_PLATEFORME AUDITEUR_INTERNE"),
             ligne("créer un compte", "ADMIN_PLATEFORME"),
             ligne("attribuer un rôle", "ADMIN_PLATEFORME"),
+            ligne("voir la plateforme comme un agent", "ADMIN_PLATEFORME"),
             ligne("consulter les rôles", "ADMIN_PLATEFORME AUDITEUR_INTERNE"),
             ligne("créer un rôle", "ADMIN_PLATEFORME"),
             ligne("consulter le journal d'audit", "ADMIN_PLATEFORME AUDITEUR_INTERNE"),
@@ -107,6 +108,8 @@ class DroitsParRoleTest extends TestStockBase {
             case "attribuer un rôle" -> envoyer(u, "/api/utilisateurs/" + agent("cible", comptabilite).getId() + "/roles",
                     Map.of("roleId", roles.findByCode("DEMANDEUR_FOURNITURES").orElseThrow().getId(),
                             "directionId", comptabilite.getId()));
+            case "voir la plateforme comme un agent" -> envoyer(u,
+                    "/api/utilisateurs/" + agent("cible", comptabilite).getId() + "/apercu", Map.of());
             case "consulter les rôles" -> mvc.perform(get("/api/roles").with(en(u)));
             case "créer un rôle" -> envoyer(u, "/api/roles", Map.of(
                     "code", code("ROLE_TEST").replace('-', '_'), "libelle", "Rôle d'essai", "module", "SOCLE"));

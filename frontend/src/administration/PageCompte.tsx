@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
+import type { EtatSession } from '../auth/types.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import ChoixDirection from '../composants/ChoixDirection.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
@@ -24,7 +25,8 @@ interface Detail {
 /** Fiche d'un compte : informations, actions de l'administrateur et rôles (SOC-05, SOC-07). */
 export default function PageCompte() {
   const { id } = useParams()
-  const { aPermission, etat } = useAuth()
+  const { aPermission, etat, mettreAJour } = useAuth()
+  const naviguer = useNavigate()
   const { donnees, erreur, recharger } = useDonnees<Detail>(`/api/utilisateurs/${id}`)
   const { donnees: directions } = useDonnees<DirectionVue[]>('/api/directions')
   const [message, setMessage] = useState<string | null>(null)
@@ -143,6 +145,23 @@ export default function PageCompte() {
               }
             >
               Réinitialiser la double authentification
+            </button>
+          )}
+          {!soiMeme && u.statut === 'ACTIF' && (
+            <button
+              className="secondaire"
+              title="Voir les menus et les données de cet agent, en lecture seule"
+              onClick={async () => {
+                setErreurAction(null)
+                try {
+                  mettreAJour(await api.post<EtatSession>(`/api/utilisateurs/${u.id}/apercu`))
+                  naviguer('/')
+                } catch (e) {
+                  setErreurAction(messageErreur(e))
+                }
+              }}
+            >
+              Voir comme cet agent
             </button>
           )}
           {!soiMeme && u.statut === 'ACTIF' && (

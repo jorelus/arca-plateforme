@@ -1,11 +1,27 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { api } from '../api/client.ts'
+import type { EtatSession } from '../auth/types.ts'
+import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
 /** Gabarit commun : en-tête, menu des modules et zone de contenu. */
 export default function Gabarit() {
-  const { etat, deconnecter, aPermission } = useAuth()
+  const { etat, deconnecter, aPermission, mettreAJour } = useAuth()
+  const naviguer = useNavigate()
+  const [erreurApercu, setErreurApercu] = useState<string | null>(null)
+  const quitterApercu = async () => {
+    setErreurApercu(null)
+    try {
+      const retour = await api.post<EtatSession>('/api/apercu/fin')
+      mettreAJour(retour)
+      naviguer('/administration/comptes')
+    } catch (e) {
+      setErreurApercu(messageErreur(e))
+    }
+  }
   const administration = [
     { lien: '/administration/organigramme', libelle: 'Organigramme', permission: 'SOCLE_ORGANIGRAMME_LIRE' },
     { lien: '/administration/comptes', libelle: 'Comptes', permission: 'SOCLE_UTILISATEUR_LIRE' },
@@ -22,7 +38,7 @@ export default function Gabarit() {
     { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
   ].filter((e) => uneDes(e.permissions))
   return (
-    <div className="gabarit">
+    <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
       <header className="entete">
         <img className="entete-logo" src="/logo/arca-simplifie.svg" alt="" width="36" height="36" />
         <span className="entete-titre">ARCA</span>
@@ -37,6 +53,16 @@ export default function Gabarit() {
           </button>
         </span>
       </header>
+      {etat.apercuPar && (
+        <div className="bandeau-apercu" role="status">
+          <span>
+            Vous voyez la plateforme comme <strong>{etat.utilisateur?.nomComplet}</strong> ({etat.utilisateur?.identifiant}),
+            en lecture seule. Toute modification est refusée.
+          </span>
+          <button onClick={quitterApercu}>Revenir à mon compte</button>
+          {erreurApercu && <span className="alerte alerte-erreur">{erreurApercu}</span>}
+        </div>
+      )}
       <nav className="menu" aria-label="Menu principal">
         <NavLink to="/" end>
           Accueil

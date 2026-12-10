@@ -154,6 +154,50 @@ describe('Administration', () => {
     expect(screen.queryByRole('button', { name: 'Attribuer un rôle' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
   })
+
+  it("voit la plateforme comme un agent, avec un bandeau pour revenir à son compte", async () => {
+    const agent = {
+      utilisateur: {
+        id: 7, identifiant: 'mpierre', sourceAuth: 'LOCAL', nom: 'Pierre', prenom: 'Marie', courriel: null,
+        telephone: null, fonction: null, directionId: 2, directionLibelle: 'Libellé DAF', statut: 'ACTIF',
+        doitChangerMotDePasse: false, verrouille: false, doubleAuthentification: false, derniereConnexion: null,
+        version: 0,
+      },
+      roles: [],
+    }
+    const vueAgent = {
+      connecte: true,
+      etape: null,
+      utilisateur: { id: 7, identifiant: 'mpierre', nomComplet: 'Marie Pierre', directionId: 2, roles: [], permissions: ['STOCK_CATALOGUE_LIRE'] },
+      dureeInactiviteMax: 1800,
+      apercuPar: 'admin',
+    }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_ORGANIGRAMME_LIRE']),
+      }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+      'GET /api/utilisateurs/7': () => ({ corps: agent }),
+      'POST /api/utilisateurs/7/apercu': () => ({ corps: vueAgent }),
+      'POST /api/apercu/fin': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_ORGANIGRAMME_LIRE']),
+      }),
+      'GET /api/utilisateurs?page=0&taille=25&statut=ACTIF': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+    })
+    afficher('/administration/comptes/7')
+    await userEvent.click(await screen.findByRole('button', { name: 'Voir comme cet agent' }))
+
+    const bandeau = await screen.findByRole('status')
+    expect(bandeau).toHaveTextContent('Vous voyez la plateforme comme Marie Pierre (mpierre), en lecture seule')
+    const menu = screen.getByRole('navigation', { name: 'Menu principal' })
+    expect(within(menu).getByRole('link', { name: 'Catalogue' })).toBeInTheDocument()
+    expect(within(menu).queryByRole('link', { name: 'Comptes' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(bandeau).getByRole('button', { name: 'Revenir à mon compte' }))
+    expect(await within(menu).findByRole('link', { name: 'Comptes' })).toBeInTheDocument()
+    expect(screen.queryByText(/Vous voyez la plateforme comme/)).not.toBeInTheDocument()
+    expect(appels.map((a) => a.cle)).toContain('POST /api/apercu/fin')
+  })
 })
 
 describe('ordonnerEnArbre', () => {

@@ -48,6 +48,14 @@ body { margin: 0; }
 
 .contenu { padding: 24px 32px; }
 
+/* Mode « Voir comme cet agent » : bandeau visible en permanence, sous l'en-tête. */
+.gabarit.en-apercu { grid-template-rows: 56px auto 1fr; }
+.bandeau-apercu {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 10px 24px; background: #fff4d6; color: #5c4400; border-bottom: 2px solid #e0a800;
+}
+.bandeau-apercu button { margin-left: auto; }
+
 .entete-utilisateur { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .lien-entete {
   background: none; border: 1px solid rgba(255, 255, 255, 0.5); color: #fff;

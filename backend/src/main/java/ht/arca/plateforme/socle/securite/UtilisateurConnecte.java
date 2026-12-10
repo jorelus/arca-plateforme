@@ -13,6 +13,8 @@ import java.util.Set;
  *
  * @param attributions les rôles actifs du jour, avec leur portée (utilisée par le cloisonnement)
  * @param permissions  l'union des permissions des rôles actifs
+ * @param apercu       renseigné quand un administrateur voit la plateforme comme cet agent
+ *                     (lecture seule) ; vide sinon
  */
 public record UtilisateurConnecte(
         Long id,
@@ -23,7 +25,22 @@ public record UtilisateurConnecte(
         Set<String> permissions,
         boolean exige2fa,
         Instant chargeLe,
-        LocalDate jourDeCalcul) implements Serializable {
+        LocalDate jourDeCalcul,
+        Apercu apercu) implements Serializable {
+
+    /** L'administrateur qui regarde, en lecture seule, la plateforme avec les droits de l'agent. */
+    public record Apercu(Long administrateurId, String administrateurIdentifiant, Instant debut)
+            implements Serializable {
+    }
+
+    public boolean enApercu() {
+        return apercu != null;
+    }
+
+    public UtilisateurConnecte avecApercu(Apercu a) {
+        return new UtilisateurConnecte(id, identifiant, nomComplet, directionId, attributions, permissions, exige2fa,
+                chargeLe, jourDeCalcul, a);
+    }
 
     /**
      * Portée d'une attribution : directionId vide = toute l'ARCA.

@@ -20,6 +20,11 @@ public record EvenementAudit(
         Long utilisateurId,
         String identifiantSaisi) {
 
+    public EvenementAudit avecResume(String nouveauResume) {
+        return new EvenementAudit(module, action, entiteType, entiteId, nouveauResume, valeursAvant, valeursApres,
+                succes, utilisateurId, identifiantSaisi);
+    }
+
     public static Builder de(Module module, ActionAudit action, String resume) {
         return new Builder(module, action, resume);
     }

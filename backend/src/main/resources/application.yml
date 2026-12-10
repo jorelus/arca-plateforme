@@ -19,6 +19,9 @@ spring:
     locations: classpath:db/migration/socle,classpath:db/migration/stock
     schemas: socle
     default-schema: socle
+    # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre
+    # ajoute des versions plus basses que celles déjà appliquées. Flyway doit les accepter.
+    out-of-order: true
   jackson:
     time-zone: UTC
 
