@@ -138,6 +138,32 @@ describe('Administration', () => {
     await userEvent.click(screen.getByRole('button', { name: "J'ai noté le mot de passe" }))
     expect(screen.queryByText('Kp7mQ2xR9tLw')).not.toBeInTheDocument()
   })
+
+  it("ne propose pas à l'administrateur de modifier ses propres rôles", async () => {
+    const compte = (id: number, identifiant: string) => ({
+      utilisateur: {
+        id, identifiant, sourceAuth: 'LOCAL', nom: 'Nom', prenom: 'Prénom', courriel: null, telephone: null,
+        fonction: null, directionId: 1, directionLibelle: 'Libellé DG', statut: 'ACTIF', doitChangerMotDePasse: false,
+        verrouille: false, doubleAuthentification: true, derniereConnexion: null, version: 0,
+      },
+      roles: [{
+        id: 10 + id, roleId: 1, roleCode: 'ADMIN_PLATEFORME', roleLibelle: 'Administrateur de la plateforme',
+        directionId: null, directionLibelle: null, inclutSousDirections: true, dateDebut: '2026-01-01', dateFin: null,
+        motif: null, retiree: false,
+      }],
+    })
+    serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_ROLE_ATTRIBUER', 'SOCLE_ORGANIGRAMME_LIRE']),
+      }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+      'GET /api/utilisateurs/1': () => ({ corps: compte(1, 'admin') }),
+    })
+    afficher('/administration/comptes/1')
+    expect(await screen.findByText(/ne peuvent être modifiés que par un autre administrateur/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Attribuer un rôle' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
+  })
 })
 
 describe('ordonnerEnArbre', () => {

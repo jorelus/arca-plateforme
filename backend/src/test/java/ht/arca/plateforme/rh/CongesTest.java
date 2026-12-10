@@ -1,0 +1,215 @@
+package ht.arca.plateforme.rh;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Congés : circuit d'avis, contrôle DRH, décision DG (RH-02, RG-18, D-41). */
+class CongesTest extends TestRhBase {
+
+    Utilisateur rh, chef, directeur, dga, dg, employe;
+    long dossierEmploye;
+    long annuel;
+
+    @BeforeEach
+    void preparer() throws Exception {
+        organigramme();
+        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
+        directeur = avecRole("dir", "DIRECTEUR", da);
+        dga = avecRole("dga", "DGA", null);
+        dg = avecRole("dg", "DIRECTION_GENERALE", null);
+        employe = agent("employe", comptabilite);
+        dossierEmploye = dossierRelie(employe);
+        annuel = jdbc.sql("SELECT id FROM rh.type_conge WHERE code = 'ANNUEL'").query(Long.class).single();
+    }
+
+    private long dossierRelie(Utilisateur u) throws Exception {
+        long id = creerDossier(rh, comptabilite);
+        if (u != null) {
+            remplacer(rh, "/api/rh/agents/" + id + "/compte", Map.of("utilisateurId", u.getId()));
+        }
+        return id;
+    }
+
+    private ResultActions demander(Utilisateur u, Long agentId, String debut, String fin) throws Exception {
+        Map<String, Object> m = new HashMap<>(Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin));
+        if (agentId != null) {
+            m.put("agentId", agentId);
+            Long piece = justificatif(u, agentId);
+            if (piece != null) {
+                m.put("pieceJointeId", piece);
+            }
+        }
+        return envoyer(u, "/api/rh/conges", m);
+    }
+
+    private long id(ResultActions r) throws Exception {
+        return ((Number) JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.demande.id")).longValue();
+    }
+
+    private ResultActions traiter(Utilisateur u, long id, String avis, String commentaire) throws Exception {
+        Map<String, Object> m = new HashMap<>(Map.of("avis", avis));
+        if (commentaire != null) {
+            m.put("commentaire", commentaire);
+        }
+        return envoyer(u, "/api/rh/conges/" + id + "/traitement", m);
+    }
+
+    @Test
+    void circuit_complet_avis_du_chef_du_directeur_et_du_dga_puis_drh_puis_dg() throws Exception {
+        long id = id(demander(employe, null, "2027-01-11", "2027-01-15")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.joursOuvrables").value(5))
+                .andExpect(jsonPath("$.demande.dateReprise").value("2027-01-18"))
+                .andExpect(jsonPath("$.demande.exercice").value("2026-2027"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du supérieur hiérarchique immédiat")));
+        assertThat(notifications(chef, "CONGE_A_TRAITER")).isEqualTo(1);
+
+        // L'ordre est imposé : ni le directeur ni la DG avant leur tour, ni l'agent sur sa propre demande.
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(employe, id, "FAVORABLE", null).andExpect(status().isForbidden());
+
+        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur"));
+        traiter(directeur, id, "DEFAVORABLE", null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
+        // Un avis défavorable est rendu, motivé, et le circuit continue jusqu'à la décision.
+        traiter(directeur, id, "DEFAVORABLE", "Clôture des comptes en janvier").andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur général adjoint"));
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.historique[2].avis").value("DEFAVORABLE"))
+                .andExpect(jsonPath("$.historique[2].commentaire").value("Clôture des comptes en janvier"))
+                .andExpect(jsonPath("$.solde.pris").value(5))
+                .andExpect(jsonPath("$.solde.restant").value(10));
+        assertThat(notifications(employe, "CONGE_ACCORDE")).isEqualTo(1);
+
+        mvc.perform(get("/api/rh/agents/" + dossierEmploye + "/soldes").param("exercice", "2026").with(en(employe)))
+                .andExpect(jsonPath("$[0].pris").value(5));
+    }
+
+    @Test
+    void les_jours_feries_et_les_fins_de_semaine_ne_comptent_pas() throws Exception {
+        // Du lundi 28 décembre 2026 au lundi 4 janvier 2027 : le 1er janvier est férié, le 2 tombe un samedi.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2026-12-28", "dateFin", "2027-01-04"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.joursOuvrables").value(5))
+                .andExpect(jsonPath("$.dateReprise").value("2027-01-05"))
+                .andExpect(jsonPath("$.solde.acquis").value(15));
+    }
+
+    @Test
+    void rg18_depasser_le_solde_demande_une_derogation_motivee_de_la_drh() throws Exception {
+        // Trois semaines et un jour : 16 jours ouvrables pour un droit de 15.
+        long id = id(demander(employe, null, "2027-02-15", "2027-03-08").andExpect(status().isCreated()));
+        traiter(chef, id, "FAVORABLE", null);
+        traiter(directeur, id, "FAVORABLE", null);
+        traiter(dga, id, "FAVORABLE", null);
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DEPASSE_SOLDE"));
+        envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE",
+                "derogation", "Report accordé par la DG (note du 2 février)"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.derogation").value("Report accordé par la DG (note du 2 février)"));
+    }
+
+    @Test
+    void la_drh_peut_refuser_et_le_circuit_s_arrete() throws Exception {
+        long id = id(demander(employe, null, "2027-04-05", "2027-04-09"));
+        traiter(chef, id, "FAVORABLE", null);
+        traiter(directeur, id, "FAVORABLE", null);
+        traiter(dga, id, "FAVORABLE", null);
+        traiter(rh, id, "DEFAVORABLE", "Solde de l'exercice déjà engagé").andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent());
+        assertThat(notifications(employe, "CONGE_REFUSE")).isEqualTo(1);
+    }
+
+    @Test
+    void la_demande_du_chef_de_service_passe_directement_au_directeur() throws Exception {
+        dossierRelie(chef);
+        long id = id(demander(chef, null, "2027-05-10", "2027-05-12").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur")));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(chef)))
+                .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
+    }
+
+    @Test
+    void le_chef_saisit_pour_un_employe_sans_compte_de_son_service_seulement() throws Exception {
+        long sansCompte = dossierRelie(null);
+        long id = id(demander(chef, sansCompte, "2027-06-07", "2027-06-11").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.pourLeCompte").value(true)));
+        // Sans le formulaire signé, la saisie pour le compte d'un agent est refusée.
+        envoyer(chef, "/api/rh/conges", Map.of("agentId", sansCompte, "typeId", annuel, "dateDebut", "2027-06-21",
+                "dateFin", "2027-06-22")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("FORMULAIRE_OBLIGATOIRE"));
+        // Le directeur, qui ne voit pas les dossiers RH, ouvre le formulaire joint à la demande.
+        mvc.perform(get("/api/rh/conges/" + id + "/justificatif").with(en(directeur))).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id + "/justificatif").with(en(employe))).andExpect(status().isNotFound());
+        // Le chef qui a saisi donne aussi son avis : la saisie n'est pas un avis.
+        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
+        // Un agent qui a un compte fait sa demande lui-même.
+        demander(chef, dossierEmploye, "2027-06-14", "2027-06-18").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("AGENT_AVEC_COMPTE"));
+        // Un autre chef de service ne voit pas cet agent.
+        Utilisateur autreChef = avecRole("chef2", "CHEF_SERVICE", autreDirection);
+        demander(autreChef, sansCompte, "2027-06-21", "2027-06-25").andExpect(status().isNotFound());
+        // La RH aussi saisit pour le compte d'un agent.
+        demander(rh, sansCompte, "2027-07-05", "2027-07-09").andExpect(status().isCreated());
+    }
+
+    @Test
+    void deux_demandes_ne_se_chevauchent_pas_et_l_agent_annule_la_sienne() throws Exception {
+        long id = id(demander(employe, null, "2027-08-02", "2027-08-06"));
+        demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CHEVAUCHEMENT"));
+        envoyer(chef, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isForbidden());
+        envoyer(employe, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"));
+        demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isCreated());
+    }
+
+    @Test
+    void chacun_voit_ce_qui_le_concerne() throws Exception {
+        long id = id(demander(employe, null, "2027-09-06", "2027-09-10"));
+        mvc.perform(get("/api/rh/conges").param("vue", "A_TRAITER").with(en(chef)))
+                .andExpect(jsonPath("$[*].id", hasItem((int) id)));
+        mvc.perform(get("/api/rh/conges").param("vue", "MES_DEMANDES").with(en(employe)))
+                .andExpect(jsonPath("$[*].id", hasItem((int) id)));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dg))).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(agent("collegue", comptabilite)))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(avecRole("chef3", "CHEF_SERVICE", autreDirection))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void la_drh_ajuste_le_droit_d_un_agent() throws Exception {
+        remplacer(rh, "/api/rh/agents/" + dossierEmploye + "/soldes", Map.of("typeId", annuel, "exercice", 2026,
+                "joursAcquis", 20, "joursReport", 3)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.restant").value(23));
+        remplacer(employe, "/api/rh/agents/" + dossierEmploye + "/soldes", Map.of("typeId", annuel, "exercice", 2026,
+                "joursAcquis", 40, "joursReport", 0)).andExpect(status().isForbidden());
+    }
+
+    private long notifications(Utilisateur u, String type) {
+        return jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = ?")
+                .params(u.getId(), type).query(Long.class).single();
+    }
+
+}

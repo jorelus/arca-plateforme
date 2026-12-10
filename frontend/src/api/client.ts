@@ -71,6 +71,7 @@ export const api = {
   get: <T>(url: string) => requete<T>('GET', url),
   post: <T>(url: string, corps?: unknown) => requete<T>('POST', url, corps ?? {}),
   put: <T>(url: string, corps?: unknown) => requete<T>('PUT', url, corps ?? {}),
+  supprimer: <T>(url: string) => requete<T>('DELETE', url),
   /** Envoie un fichier (champ « fichier ») en multipart/form-data. */
   televerser: <T>(url: string, fichier: File) => {
     const donnees = new FormData()

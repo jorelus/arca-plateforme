@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
  * connexion, puis la double authentification est configurée. Sans effet dès qu'un compte existe.
  */
 @Component
+@Order(1)
 public class InitialisationAdministrateur implements ApplicationRunner {
 
     private static final Logger LOG = LoggerFactory.getLogger(InitialisationAdministrateur.class);
