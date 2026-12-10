@@ -91,6 +91,19 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
 - Commits courts et explicites ; une demande de fusion par sujet.
 - Toute règle de gestion (RG-xx) a au moins un test automatisé.
 
+## Tester chaque rôle
+
+- **Tests automatiques rôle par rôle** : chaque module a une matrice des droits (`MatriceDroits`)
+  qui dit, action par action, quels rôles peuvent la faire. Le test la développe en un cas par
+  couple (action, rôle), avec un agent neuf qui n'a que ce rôle : le rôle autorisé doit réussir
+  (2xx), tous les autres doivent être refusés (403, ou 404 quand le cloisonnement cache l'objet).
+  Socle et Stock : `stock/DroitsParRoleTest`. Un nouveau rôle ou une nouvelle action = une ligne
+  de plus dans la matrice ; un rôle oublié fait échouer le test.
+- **Essais à la main** : comptes `demo.*`, un par rôle, créés au démarrage avec le profil `demo`
+  seulement (voir [deploiement-demo.md](deploiement-demo.md#5-comptes-de-démonstration-un-par-rôle)).
+  En local : `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo` avec
+  `ARCA_DEMO_MOT_DE_PASSE` définie.
+
 ## Cloisonnement par direction (RG-05, annexe A.6)
 
 Une permission ne vaut que sur la portée du rôle qui l'apporte. `CloisonnementService` donne,
@@ -123,6 +136,15 @@ direction de rattachement des agents.
   `POST .../roles/{a}/retrait` (retrait immédiat, l'attribution reste dans l'historique).
 - Rôles : `GET/POST /api/roles`, `PUT /api/roles/{id}`, `GET /api/permissions`.
 - Garde-fou : aucune opération ne peut laisser la plateforme sans administrateur actif.
+- Séparation des tâches : personne ne modifie ses propres rôles (attribution, date de fin, retrait :
+  `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
+  rôle le demande à un autre administrateur. L'administrateur ne reçoit aucun rôle métier : on crée
+  un compte dédié.
+- Contrôle des comptes : chaque création de compte, attribution de rôle et prolongation d'un rôle
+  (date de fin repoussée ou supprimée) envoie une notification aux titulaires actifs des rôles
+  Direction générale et Auditeur interne (types `CONTROLE_COMPTE_CREE`, `CONTROLE_ROLE_ATTRIBUE`,
+  `CONTROLE_ROLE_PROLONGE`), en plus du journal d'audit. Ni l'auteur ni l'agent concerné ne reçoivent cette alerte ; le
+  lien vers la fiche n'est donné qu'à qui peut consulter les comptes.
 
 ## Notifications, profil et journal
 
