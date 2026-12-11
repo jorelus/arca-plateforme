@@ -20,7 +20,7 @@ class InterventionsTest extends TestPatrimoineBase {
     @BeforeEach
     void preparer() throws Exception {
         organigrammePatrimoine();
-        Utilisateur rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        Utilisateur rh = avecRole("rh", "DIRECTEUR_RH", null);
         employe = agent("employe", comptabilite);
         long dossier = creerDossier(rh, comptabilite);
         remplacer(rh, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", employe.getId())).andExpect(status().isOk());

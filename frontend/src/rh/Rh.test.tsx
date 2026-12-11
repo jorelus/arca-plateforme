@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -278,6 +278,88 @@ describe('Module RH', () => {
       ninu: '0123456789',
       banqueCode: 'UNIBANK',
       numeroCompte: '1234-5678',
+    })
+  })
+  it("affiche le tableau de bord RH : chiffres clés et dossiers à compléter", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE']) }),
+      'GET /api/rh/tableau-de-bord': () => ({
+        corps: {
+          date: '2026-12-11',
+          effectif: 12,
+          departsEnCours: 1,
+          parStatutEmploi: [{ cle: 'FONCTIONNAIRE', libelle: null, nombre: 12 }],
+          parSexe: [{ cle: 'F', libelle: 'Femmes', nombre: 7 }],
+          parEntite: [{ cle: '4', libelle: 'Comptabilité', nombre: 12 }],
+          presencesSaisies: 9,
+          enCongeAujourdhui: { total: 1, lignes: [{ agentId: 5, nom: 'Marie Pierre', detail: 'Congé annuel, reprise le 15/12/2026' }] },
+          congesAVenir: { total: 0, lignes: [] },
+          demandesEnCours: 3,
+          departs: { total: 1, lignes: [{ agentId: 6, nom: 'Paul Joseph', detail: 'départ le 31/12/2026' }] },
+          dossiersACompleter: { total: 1, lignes: [{ agentId: 7, nom: 'Luc Jean', detail: 'manque : photo, NINU' }] },
+          anniversaires: { total: 0, lignes: [] },
+        },
+      }),
+    })
+    afficher('/rh')
+    expect(await screen.findByText('agents en activité')).toBeInTheDocument()
+    expect(screen.getByText('présences du jour non saisies').previousSibling).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: 'Luc Jean' })).toHaveAttribute('href', '/rh/personnel/7')
+    expect(screen.getByText('– manque : photo, NINU')).toBeInTheDocument()
+    expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
+  })
+  it('crée un nouveau type de congé depuis les paramètres', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_PARAMETRER']) }),
+      'GET /api/rh/conges/types': () => ({ corps: [] }),
+      [`GET /api/rh/conges/jours-feries?annee=${new Date().getFullYear()}`]: () => ({ corps: [] }),
+      'GET /api/rh/conges/circuit': () => ({ corps: [] }),
+      'GET /api/rh/conges/droits': () => ({ corps: [] }),
+      'POST /api/rh/conges/types': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/parametres')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau type de congé' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await u.type(fenetre.getByLabelText('Libellé'), 'Congé de deuil')
+    await u.type(fenetre.getByLabelText(/Plafond en jours/), '3')
+    await u.click(fenetre.getByLabelText('Justificatif requis'))
+    await u.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/rh/conges/types')).toBe(true))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/types')?.corps).toMatchObject({
+      libelle: 'Congé de deuil',
+      plafondJours: 3,
+      justificatifRequis: true,
+      actif: true,
+    })
+  })
+  it('le DRH tranche une demande de modification : refus motivé', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),
+      'GET /api/rh/demandes-modification': () => ({
+        corps: [
+          {
+            id: 12, agentId: 5, agent: 'Marie Pierre', matricule: 'M-001', nature: 'DOSSIER', motif: 'Nouveau numéro',
+            statut: 'EN_ATTENTE', demandeePar: 'Gestionnaire RH', demandeeLe: '2026-12-11T14:00:00Z',
+            decideePar: null, decideeLe: null, motifRefus: null,
+            changements: [{ champ: 'telephone', actuel: '3700-0000', demande: '3711-1111' }],
+          },
+        ],
+      }),
+      'POST /api/rh/demandes-modification/12/decision': () => ({ corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/modifications')
+    expect(await screen.findByText('Téléphone')).toBeInTheDocument()
+    expect(screen.getByText('3711-1111')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Refuser' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await u.type(fenetre.getByLabelText('Motif du refus'), 'Pièce manquante')
+    await u.click(fenetre.getByRole('button', { name: 'Refuser la demande' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')).toBe(true))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
+      accepter: false,
+      motifRefus: 'Pièce manquante',
     })
   })
 })

@@ -31,7 +31,7 @@ class PresencesTest extends TestRhBase {
     @BeforeEach
     void preparer() throws Exception {
         organigramme();
-        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        rh = avecRole("rh", "DIRECTEUR_RH", null);
         agentA = creerDossier(rh, comptabilite);
         agentB = creerDossier(rh, comptabilite);
         matriculeA = JsonPath.read(mvc.perform(get("/api/rh/agents/" + agentA).with(en(rh)))

@@ -24,7 +24,7 @@ class CongesTest extends TestRhBase {
     @BeforeEach
     void preparer() throws Exception {
         organigramme();
-        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        rh = avecRole("rh", "DIRECTEUR_RH", null);
         chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
         directeur = avecRole("dir", "DIRECTEUR", da);
         dga = avecRole("dga", "DGA", null);

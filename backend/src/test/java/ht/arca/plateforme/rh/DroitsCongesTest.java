@@ -21,7 +21,7 @@ class DroitsCongesTest extends TestRhBase {
     @BeforeEach
     void preparer() throws Exception {
         organigramme();
-        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        rh = avecRole("rh", "DIRECTEUR_RH", null);
     }
 
     private long type(String code) {

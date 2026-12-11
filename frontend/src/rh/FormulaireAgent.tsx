@@ -67,10 +67,15 @@ export default function FormulaireAgent({
   agent,
   onFermer,
   onEnregistre,
+  demande = false,
+  onDemande,
 }: {
   agent?: AgentDetail
   onFermer: () => void
   onEnregistre: (d: DossierVue) => void
+  /** Gestionnaire RH : la modification devient une demande à faire accepter par le DRH ou un chef RH. */
+  demande?: boolean
+  onDemande?: () => void
 }) {
   const [s, setS] = useState<Saisie>(initiale(agent))
   const [directionId, setDirectionId] = useState<number | null>(agent?.directionId ?? null)
@@ -82,6 +87,7 @@ export default function FormulaireAgent({
     texte: agent?.lieuNaissance ?? '',
   })
   const [erreur, setErreur] = useState<string | null>(null)
+  const [motif, setMotif] = useState('')
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
   const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
@@ -113,6 +119,14 @@ export default function FormulaireAgent({
       congeAnnuelContrat: corps.congeAnnuelContrat === null ? null : Number(corps.congeAnnuelContrat),
     }
     try {
+      if (agent && demande) {
+        await api.post(`/api/rh/agents/${agent.id}/demandes-modification`, {
+          saisie: { ...complet, directionId, statutEmploi },
+          motif: motif.trim() || null,
+        })
+        onDemande?.()
+        return
+      }
       const d = agent
         ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...complet, directionId, statutEmploi })
         : await api.post<DossierVue>('/api/rh/agents', { ...complet, directionId, statutEmploi })
@@ -123,7 +137,10 @@ export default function FormulaireAgent({
   }
 
   return (
-    <Dialogue titre={agent ? 'Modifier le dossier' : 'Nouveau dossier du personnel'} onFermer={onFermer}>
+    <Dialogue
+      titre={agent ? (demande ? 'Demander une modification du dossier' : 'Modifier le dossier') : 'Nouveau dossier du personnel'}
+      onFermer={onFermer}
+    >
       <form onSubmit={enregistrer}>
         {champ('matricule', 'Matricule', 'text', true)}
         {champ('nom', 'Nom', 'text', true)}
@@ -199,6 +216,17 @@ export default function FormulaireAgent({
           </select>
         </label>
         {s.banqueCode !== '' && champ('numeroCompte', 'Numéro de compte bancaire', 'text', true)}
+        {demande && (
+          <>
+            <label>
+              Motif de la demande
+              <textarea value={motif} maxLength={500} onChange={(e) => setMotif(e.target.value)} />
+            </label>
+            <p className="aide">
+              La modification sera appliquée quand le DRH ou un chef de service RH l'aura acceptée.
+            </p>
+          </>
+        )}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}
@@ -208,7 +236,7 @@ export default function FormulaireAgent({
           <button type="button" className="secondaire" onClick={onFermer}>
             Annuler
           </button>
-          <button type="submit">Enregistrer</button>
+          <button type="submit">{demande ? 'Envoyer la demande' : 'Enregistrer'}</button>
         </div>
       </form>
     </Dialogue>

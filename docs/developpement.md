@@ -368,6 +368,15 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
   champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
   (204 s'il n'en a pas), sans trace.
+- **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL
+  supprime (`RH_DOSSIER_SUPPRIMER` : retrait d'une période, d'une photo, d'une pièce, annulation d'un
+  départ, droits et jours fériés) ; « Chef de service RH » (`CHEF_SERVICE_RH`) crée et modifie
+  (`RH_DOSSIER_MODIFIER`) et valide les demandes (`RH_MODIFICATION_VALIDER`) ; « Gestionnaire RH »
+  lit, crée les dossiers et ajoute les pièces (`RH_DOSSIER_GERER`) mais sa modification est une demande
+  (`RH_MODIFICATION_PROPOSER`, table `rh.demande_modification`) : `POST /api/rh/agents/{id}/demandes-modification`
+  ou `.../periodes/{pid}/demandes-modification` {saisie, motif}, `GET /api/rh/demandes-modification`
+  (à trancher), `POST /api/rh/demandes-modification/{id}/decision` {accepter, motifRefus}. Acceptée, la
+  saisie est appliquée telle quelle et tracée ; personne ne tranche sa propre demande ; refus motivé.
 - **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
   comptés une fois ; sans période, depuis la date d'entrée).
 - **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans

@@ -20,6 +20,7 @@ import ht.arca.plateforme.rh.service.DepartService;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.rh.service.PieceService;
+import ht.arca.plateforme.rh.service.TableauDeBordRhService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Departement;
@@ -69,6 +70,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class DossierControleur {
 
     private static final String GERER = "hasAuthority('RH_DOSSIER_GERER')";
+    private static final String MODIFIER = "hasAuthority('RH_DOSSIER_MODIFIER')";
+    private static final String SUPPRIMER = "hasAuthority('RH_DOSSIER_SUPPRIMER')";
 
     private final DossierService dossiers;
     private final PieceService pieces;
@@ -78,10 +81,12 @@ public class DossierControleur {
     private final PhotoAgentService photos;
     private final CommuneDepot communes;
     private final BanqueDepot banques;
+    private final TableauDeBordRhService tableau;
 
     public DossierControleur(DossierService dossiers, PieceService pieces, DepartService departs,
                              DirectionDepot directions, UtilisateurDepot utilisateurs, PhotoAgentService photos,
-                             CommuneDepot communes, BanqueDepot banques) {
+                             CommuneDepot communes, BanqueDepot banques, TableauDeBordRhService tableau) {
+        this.tableau = tableau;
         this.photos = photos;
         this.communes = communes;
         this.banques = banques;
@@ -90,6 +95,13 @@ public class DossierControleur {
         this.departs = departs;
         this.directions = directions;
         this.utilisateurs = utilisateurs;
+    }
+
+    /** Accueil du module RH (gestionnaires RH, dans leur portée). */
+    @GetMapping("/tableau-de-bord")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_LIRE')")
+    public TableauDeBordRhService.TableauDeBord tableauDeBord() {
+        return tableau.calculer();
     }
 
     // Dossiers ----------------------------------------------------------------------------------
@@ -120,7 +132,7 @@ public class DossierControleur {
     }
 
     @PutMapping("/agents/{id}")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue modifier(@PathVariable Long id, @RequestParam(required = false) Integer version,
                                @Valid @RequestBody SaisieAgent s) {
         return vue(dossiers.dossierSansTrace(dossiers.modifier(id, s.versService(), version)));
@@ -175,7 +187,7 @@ public class DossierControleur {
     // Compte de la plateforme -------------------------------------------------------------------
 
     @PutMapping("/agents/{id}/compte")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue relierCompte(@PathVariable Long id, @RequestBody LiaisonCompte l) {
         return vue(dossiers.dossierSansTrace(dossiers.relierCompte(id, l == null ? null : l.utilisateurId())));
     }
@@ -200,11 +212,18 @@ public class DossierControleur {
     }
 
     @PutMapping("/agents/{id}/periodes/{periodeId}")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public PeriodeVue modifierPeriode(@PathVariable Long id, @PathVariable Long periodeId,
                                       @RequestParam(required = false) Integer version,
                                       @Valid @RequestBody SaisiePeriode s) {
         return PeriodeVue.de(dossiers.modifierPeriode(id, periodeId, s.versService(), version), nomsDirections());
+    }
+
+    @DeleteMapping("/agents/{id}/periodes/{periodeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(SUPPRIMER)
+    public void supprimerPeriode(@PathVariable Long id, @PathVariable Long periodeId) {
+        dossiers.supprimerPeriode(id, periodeId);
     }
 
     // Pièces ------------------------------------------------------------------------------------
@@ -231,7 +250,7 @@ public class DossierControleur {
 
     @DeleteMapping("/agents/{id}/photo")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public void retirerPhoto(@PathVariable Long id) {
         photos.retirer(id);
     }
@@ -273,7 +292,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/pieces/{pieceId}/retrait")
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public PieceVue retirerPiece(@PathVariable Long id, @PathVariable Long pieceId, @RequestBody Motif m) {
         return PieceVue.de(pieces.retirer(id, pieceId, m == null ? null : m.texte()));
     }
@@ -287,7 +306,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/depart/annulation")
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public DossierVue annulerDepart(@PathVariable Long id) {
         return vue(dossiers.dossierSansTrace(departs.annuler(id)));
     }
@@ -299,7 +318,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/depart/cloture")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue cloturerDepart(@PathVariable Long id) {
         return vue(dossiers.dossierSansTrace(departs.cloturer(id)));
     }

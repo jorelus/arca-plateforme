@@ -57,6 +57,42 @@ public class ParametresCongeService {
         return circuit.findAllByOrderByOrdreAsc();
     }
 
+    /**
+     * Nouveau type de congé (congé de deuil, congé pour examen…). Il ne se déduit d'aucun solde ; un
+     * plafond de jours peut le borner, par demande ou par exercice.
+     */
+    @Transactional
+    public TypeConge creerType(String libelle, boolean justificatifRequis, Integer plafondJours,
+                               boolean plafondParExercice) {
+        exigerParametrage();
+        String l = Textes.nettoyer(libelle);
+        if (l == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le libellé est obligatoire.");
+        }
+        if (plafondJours != null && plafondJours <= 0) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Le plafond doit être d'au moins un jour.");
+        }
+        String base = java.text.Normalizer.normalize(l, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
+        base = base.isEmpty() ? "TYPE" : base.substring(0, Math.min(base.length(), 26));
+        String code = base;
+        for (int i = 2; types.findByCode(code).isPresent(); i++) {
+            code = base + "_" + i;
+        }
+        if (types.findAll().stream().anyMatch(t -> t.getLibelle().equalsIgnoreCase(l))) {
+            throw new ErreurMetier("TYPE_EXISTANT", "Un type de congé porte déjà ce libellé.");
+        }
+        TypeConge t = new TypeConge(code, l);
+        t.setJustificatifRequis(justificatifRequis);
+        t.setPlafondJours(plafondJours);
+        t.setPlafondParExercice(plafondJours != null && plafondParExercice);
+        types.save(t);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION, "Type de congé créé : " + l)
+                .entite("type_conge", t.getId())
+                .apres(Map.of("code", code, "plafond", String.valueOf(plafondJours))).construire());
+        return t;
+    }
+
     @Transactional
     public TypeConge modifierType(Long id, String libelle, Integer joursParExercice, boolean justificatifRequis,
                                   boolean actif, Integer plafondJours, boolean plafondParExercice) {

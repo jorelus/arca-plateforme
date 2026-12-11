@@ -28,7 +28,7 @@ class DossierCompletTest extends TestRhBase {
     @BeforeEach
     void preparer() {
         organigramme();
-        gestionnaire = avecRole("rh", "GESTIONNAIRE_RH", null);
+        gestionnaire = avecRole("rh", "DIRECTEUR_RH", null);
     }
 
     @Test

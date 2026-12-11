@@ -41,6 +41,8 @@ import PageMonDossier from './rh/PageMonDossier.tsx'
 import PageParametresConges from './rh/PageParametresConges.tsx'
 import PagePersonnel from './rh/PagePersonnel.tsx'
 import PagePresences from './rh/PagePresences.tsx'
+import PageTableauDeBordRh from './rh/PageTableauDeBordRh.tsx'
+import PageModifications from './rh/DemandesModification.tsx'
 import { ACCES_STOCK } from './stock/acces.ts'
 import PageCatalogue from './stock/PageCatalogue.tsx'
 import PageConsignes from './stock/PageConsignes.tsx'
@@ -109,6 +111,8 @@ export default function App() {
           <Route path="stock/inventaires" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaires /></Reserve>} />
           <Route path="stock/inventaires/:id" element={<Reserve permission={ACCES_STOCK.magasin}><PageInventaire /></Reserve>} />
           <Route path="stock/articles" element={<Reserve permission={ACCES_STOCK.catalogue}><PageCatalogue /></Reserve>} />
+          <Route path="rh" element={<Reserve permission={ACCES_RH.dossiers}><PageTableauDeBordRh /></Reserve>} />
+          <Route path="rh/modifications" element={<Reserve permission={ACCES_RH.validation}><PageModifications /></Reserve>} />
           <Route path="rh/mon-dossier" element={<PageMonDossier />} />
           <Route path="rh/conges" element={<PageConges />} />
           <Route

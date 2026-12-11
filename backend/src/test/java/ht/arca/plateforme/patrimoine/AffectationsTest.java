@@ -21,7 +21,7 @@ class AffectationsTest extends TestPatrimoineBase {
     @BeforeEach
     void preparer() throws Exception {
         organigrammePatrimoine();
-        rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        rh = avecRole("rh", "DIRECTEUR_RH", null);
         employe = agent("employe", comptabilite);
         dossier = creerDossier(rh, comptabilite);
         remplacer(rh, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", employe.getId()))
