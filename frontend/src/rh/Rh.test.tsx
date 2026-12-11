@@ -401,4 +401,22 @@ describe('Module RH', () => {
     const envoi = appels.find((a) => a.cle.startsWith('POST /api/rh/agents/9/pieces'))?.corps as FormData
     expect((envoi.get('fichier') as File).name).toBe('cin.pdf')
   })
+  it('agrandit, réduit puis rouvre le formulaire du dossier sans perdre la saisie', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents?page=0': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/rh/entites': () => ({ corps: [] }),
+      'GET /api/rh/referentiels': () => ({ corps: { communes: [], banques: [] } }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/personnel')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau dossier' }))
+    await u.type(screen.getByLabelText('Nom'), 'Jean')
+    await u.click(screen.getByRole('button', { name: 'Agrandir' }))
+    expect(document.querySelector('.dialogue-plein-ecran')).not.toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Réduire' }))
+    expect(screen.getByLabelText('Nom')).not.toBeVisible()
+    await u.click(screen.getByRole('button', { name: 'Rouvrir' }))
+    expect(screen.getByLabelText('Nom')).toHaveValue('Jean')
+  })
 })

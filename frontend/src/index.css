@@ -309,3 +309,18 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .champ-telephone legend { width: 100%; }
 .champ-telephone select { flex: 0 1 220px; }
 .champ-telephone input { flex: 1 1 140px; }
+
+/* Longs formulaires (dossier du personnel) : plus larges, deux colonnes, plein écran ou réduits. */
+.dialogue-boutons { display: flex; gap: 4px; align-items: center; }
+.dialogue-grande { max-width: 980px; }
+.dialogue-grande form { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); column-gap: 20px; align-items: start; }
+.dialogue-grande form > fieldset,
+.dialogue-grande form > .aide,
+.dialogue-grande form > .alerte,
+.dialogue-grande form > .actions,
+.dialogue-grande form > .pleine-largeur { grid-column: 1 / -1; }
+.dialogue-plein-ecran { max-width: none; width: calc(100vw - 32px); height: calc(100vh - 32px); max-height: none; }
+.voile-reduit { position: fixed; right: 16px; bottom: 16px; z-index: 50; }
+.dialogue-barre { padding: 10px 16px; max-width: 420px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
+.dialogue-barre .dialogue-entete { margin-bottom: 0; gap: 12px; }
+.dialogue-barre h2 { font-size: 1rem; }
