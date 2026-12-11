@@ -51,7 +51,6 @@ export default function Gabarit() {
   ].filter((e) => uneDes(e.permissions))
   // « Mon dossier » et « Congés » sont ouverts à tous les agents ; le serveur filtre le reste.
   const rh = [
-    { lien: '/rh', libelle: 'Tableau de bord', permissions: ACCES_RH.dossiers },
     { lien: '/rh/mon-dossier', libelle: 'Mon dossier', permissions: null },
     { lien: '/rh/conges', libelle: 'Congés', permissions: null },
     { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },

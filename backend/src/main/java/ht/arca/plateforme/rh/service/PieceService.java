@@ -28,10 +28,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class PieceService {
 
-    static final Set<String> TYPES_ACCEPTES = Set.of(
-            "application/pdf", "image/jpeg", "image/png",
-            "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    /** PDF, ou photo prise au téléphone (Orelus, 11 déc.) ; Word et Excel sont refusés. */
+    static final Set<String> TYPES_ACCEPTES = Set.of("application/pdf", "image/jpeg", "image/png");
 
     private final DossierService dossiers;
     private final PieceJointeDepot pieces;
@@ -85,7 +83,7 @@ public class PieceService {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "La nature et l'intitulé de la pièce sont obligatoires.");
         }
         if (typeMime == null || !TYPES_ACCEPTES.contains(typeMime)) {
-            throw new ErreurMetier("TYPE_REFUSE", "Format accepté : PDF, JPEG, PNG, Word ou Excel.");
+            throw new ErreurMetier("TYPE_REFUSE", "Format accepté : PDF, ou photo JPEG ou PNG.");
         }
         StockageFichiers.Ecrit e = stockage.ecrire("rh/" + a.getId(), contenu);
         // Si la transaction échoue, le fichier écrit ne doit pas rester orphelin.
