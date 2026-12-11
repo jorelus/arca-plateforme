@@ -179,6 +179,24 @@ class DossierCompletTest extends TestRhBase {
     }
 
     @Test
+    void le_nif_est_mis_au_format_et_le_telephone_exige_l_indicatif() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("nif", "12345678");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("NIF_INVALIDE"));
+        s.put("nif", "0012345678");
+        s.put("telephone", "3712-3456");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("TELEPHONE_INVALIDE"));
+        s.put("telephone", "+509 3712-3456");
+        s.put("telephoneUrgence", "+1 305 555 0100");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.nif").value("001-234-567-8"))
+                .andExpect(jsonPath("$.agent.telephone").value("+509 3712-3456"))
+                .andExpect(jsonPath("$.agent.telephoneUrgence").value("+1 305 555 0100"));
+    }
+
+    @Test
     void la_naissance_a_l_etranger_reste_en_texte_libre() throws Exception {
         Map<String, Object> s = saisieAgent(comptabilite);
         s.put("lieuNaissance", "Miami, États-Unis");

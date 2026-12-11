@@ -362,4 +362,43 @@ describe('Module RH', () => {
       motifRefus: 'Pièce manquante',
     })
   })
+  it('met le NIF et le téléphone au format et joint les pièces dès la création du dossier', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents?page=0': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/rh/entites': () => ({ corps: [{ id: 4, code: 'CPT', libelle: 'Comptabilité', type: 'SERVICE', parentId: null }] }),
+      'GET /api/rh/referentiels': () => ({ corps: { communes: [], banques: [] } }),
+      'POST /api/rh/agents': () => ({ statut: 201, corps: { agent: { id: 9 } } }),
+      'POST /api/rh/agents/9/pieces?categorie=IDENTITE&libelle=CIN': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/personnel')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau dossier' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await u.type(fenetre.getByLabelText('Matricule'), 'C-003')
+    await u.type(fenetre.getByLabelText('Nom'), 'Jean')
+    await u.type(fenetre.getByLabelText('Prénom'), 'Luc')
+    await u.type(fenetre.getByLabelText('NIF'), '0012345678')
+    expect(fenetre.getByLabelText('NIF')).toHaveValue('001-234-567-8')
+    await u.type(fenetre.getByLabelText('Téléphone : numéro'), '37123456')
+    expect(fenetre.getByLabelText('Téléphone : numéro')).toHaveValue('3712-3456')
+    await u.selectOptions(fenetre.getByLabelText("Téléphone en cas d'urgence : pays"), 'États-Unis / Canada')
+    await u.type(fenetre.getByLabelText("Téléphone en cas d'urgence : numéro"), '305 555 0100')
+    await fenetre.findByRole('option', { name: 'Comptabilité' })
+    await u.selectOptions(fenetre.getByLabelText('Affectation'), '4')
+    await u.type(fenetre.getByLabelText("Date d'entrée à l'ARCA"), '2026-01-05')
+    await u.click(fenetre.getByRole('button', { name: 'Ajouter une pièce' }))
+    await u.type(fenetre.getByLabelText('Intitulé (facultatif)'), 'CIN')
+    await u.upload(fenetre.getByLabelText('Fichier'), new File(['x'], 'cin.pdf', { type: 'application/pdf' }))
+    await u.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(appels.map((a) => a.cle)).toContain('POST /api/rh/agents'))
+    await waitFor(() => expect(appels.some((a) => a.cle.startsWith('POST /api/rh/agents/9/pieces'))).toBe(true))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps).toMatchObject({
+      nif: '001-234-567-8',
+      telephone: '+509 3712-3456',
+      telephoneUrgence: '+1 305 555 0100',
+    })
+    const envoi = appels.find((a) => a.cle.startsWith('POST /api/rh/agents/9/pieces'))?.corps as FormData
+    expect((envoi.get('fichier') as File).name).toBe('cin.pdf')
+  })
 })

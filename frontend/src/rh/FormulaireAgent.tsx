@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { api } from '../api/client.ts'
+import { api, requete } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
+import ChampTelephone from './ChampTelephone.tsx'
 import ChoixEntite from './ChoixEntite.tsx'
+import { formaterNif } from './formats.ts'
 import LieuNaissance, { type Naissance } from './LieuNaissance.tsx'
 import {
+  LIBELLES_CATEGORIE_PIECE,
   LIBELLES_ETAT_CIVIL,
   LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_EMPLOI,
   type AgentDetail,
+  type CategoriePiece,
   type DossierVue,
   type EntiteVue,
   type EtatCivil,
@@ -62,6 +66,13 @@ function initiale(a?: AgentDetail): Saisie {
   }
 }
 
+interface PieceACreer {
+  cle: number
+  categorie: CategoriePiece
+  libelle: string
+  fichier: File | null
+}
+
 /** Création ou modification d'un dossier du personnel (gestionnaire RH). */
 export default function FormulaireAgent({
   agent,
@@ -88,10 +99,20 @@ export default function FormulaireAgent({
   })
   const [erreur, setErreur] = useState<string | null>(null)
   const [motif, setMotif] = useState('')
+  const [pieces, setPieces] = useState<PieceACreer[]>([])
+  const [cree, setCree] = useState<DossierVue | null>(null)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
   const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
-  const champ = (cle: keyof Saisie, libelle: string, type = 'text', requis = false, motif?: string, titre?: string) => (
+  const champ = (
+    cle: keyof Saisie,
+    libelle: string,
+    type = 'text',
+    requis = false,
+    motif?: string,
+    titre?: string,
+    indication?: string,
+  ) => (
     <label>
       {libelle}
       <input
@@ -100,6 +121,7 @@ export default function FormulaireAgent({
         required={requis}
         pattern={motif}
         title={titre}
+        placeholder={indication}
         onChange={(e) => setS({ ...s, [cle]: e.target.value })}
       />
     </label>
@@ -118,6 +140,10 @@ export default function FormulaireAgent({
       lieuNaissance: naissance.communeId === null && naissance.texte.trim() !== '' ? naissance.texte.trim() : null,
       congeAnnuelContrat: corps.congeAnnuelContrat === null ? null : Number(corps.congeAnnuelContrat),
     }
+    if (pieces.some((p) => !p.fichier)) {
+      setErreur('Choisissez un fichier pour chaque pièce, ou retirez la ligne.')
+      return
+    }
     try {
       if (agent && demande) {
         await api.post(`/api/rh/agents/${agent.id}/demandes-modification`, {
@@ -127,9 +153,31 @@ export default function FormulaireAgent({
         onDemande?.()
         return
       }
-      const d = agent
-        ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...complet, directionId, statutEmploi })
-        : await api.post<DossierVue>('/api/rh/agents', { ...complet, directionId, statutEmploi })
+      const d =
+        cree ??
+        (agent
+          ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...complet, directionId, statutEmploi })
+          : await api.post<DossierVue>('/api/rh/agents', { ...complet, directionId, statutEmploi }))
+      setCree(d)
+      // Les pièces choisies à la création suivent le dossier ; une pièce refusée reste à corriger ici.
+      const restantes: PieceACreer[] = []
+      const echecs: string[] = []
+      for (const p of pieces) {
+        const donnees = new FormData()
+        donnees.append('fichier', p.fichier as File)
+        const params = new URLSearchParams({ categorie: p.categorie, libelle: p.libelle.trim() || LIBELLES_CATEGORIE_PIECE[p.categorie] })
+        try {
+          await requete('POST', `/api/rh/agents/${d.agent.id}/pieces?${params}`, donnees)
+        } catch (ex) {
+          restantes.push(p)
+          echecs.push(`${(p.fichier as File).name} : ${messageErreur(ex)}`)
+        }
+      }
+      if (echecs.length > 0) {
+        setPieces(restantes)
+        setErreur(`Dossier enregistré, mais ces pièces n'ont pas été ajoutées : ${echecs.join(' ; ')}`)
+        return
+      }
       onEnregistre(d)
     } catch (ex) {
       setErreur(messageErreur(ex))
@@ -166,13 +214,27 @@ export default function FormulaireAgent({
             ))}
           </select>
         </label>
-        {champ('nif', 'NIF')}
+        <label>
+          NIF
+          <input
+            value={s.nif}
+            inputMode="numeric"
+            placeholder="000-000-000-0"
+            pattern="\d{3}-\d{3}-\d{3}-\d"
+            title="Dix chiffres : 000-000-000-0"
+            onChange={(e) => setS({ ...s, nif: formaterNif(e.target.value) })}
+          />
+        </label>
         {champ('ninu', 'NINU (numéro d’identification nationale unique)')}
-        {champ('telephone', 'Téléphone')}
-        {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht')}
+        <ChampTelephone libelle="Téléphone" valeur={s.telephone} onChange={(v) => setS({ ...s, telephone: v })} />
+        {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht', 'nom@domaine.ht')}
         {champ('adresse', 'Adresse')}
         {champ('personneAPrevenir', 'Personne à prévenir')}
-        {champ('telephoneUrgence', "Téléphone en cas d'urgence")}
+        <ChampTelephone
+          libelle="Téléphone en cas d'urgence"
+          valeur={s.telephoneUrgence}
+          onChange={(v) => setS({ ...s, telephoneUrgence: v })}
+        />
         {champ('poste', 'Poste')}
         {entites && <ChoixEntite libelle="Affectation" entites={entites} valeur={directionId} onChange={setDirectionId} />}
         <label>
@@ -216,6 +278,56 @@ export default function FormulaireAgent({
           </select>
         </label>
         {s.banqueCode !== '' && champ('numeroCompte', 'Numéro de compte bancaire', 'text', true)}
+        {!agent && (
+          <fieldset>
+            <legend>Pièces du dossier (facultatif)</legend>
+            <p className="aide">Carte d'identité, acte de naissance, diplômes… Vous pourrez en ajouter d'autres depuis la fiche.</p>
+            {pieces.map((p, i) => (
+              <div key={p.cle} className="grille-2">
+                <label>
+                  Nature
+                  <select
+                    value={p.categorie}
+                    onChange={(e) => setPieces(pieces.map((x, j) => (j === i ? { ...x, categorie: e.target.value as CategoriePiece } : x)))}
+                  >
+                    {Object.entries(LIBELLES_CATEGORIE_PIECE).map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Intitulé (facultatif)
+                  <input
+                    value={p.libelle}
+                    maxLength={200}
+                    onChange={(e) => setPieces(pieces.map((x, j) => (j === i ? { ...x, libelle: e.target.value } : x)))}
+                  />
+                </label>
+                <label>
+                  Fichier
+                  <input
+                    type="file"
+                    onChange={(e) => setPieces(pieces.map((x, j) => (j === i ? { ...x, fichier: e.target.files?.[0] ?? null } : x)))}
+                  />
+                </label>
+                <button type="button" className="lien" onClick={() => setPieces(pieces.filter((_, j) => j !== i))}>
+                  Retirer cette pièce
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="secondaire"
+              onClick={() =>
+                setPieces([...pieces, { cle: Date.now(), categorie: pieces.length === 0 ? 'IDENTITE' : 'AUTRE', libelle: '', fichier: null }])
+              }
+            >
+              Ajouter une pièce
+            </button>
+          </fieldset>
+        )}
         {demande && (
           <>
             <label>
@@ -236,7 +348,7 @@ export default function FormulaireAgent({
           <button type="button" className="secondaire" onClick={onFermer}>
             Annuler
           </button>
-          <button type="submit">{demande ? 'Envoyer la demande' : 'Enregistrer'}</button>
+          <button type="submit">{demande ? 'Envoyer la demande' : cree ? 'Ajouter les pièces restantes' : 'Enregistrer'}</button>
         </div>
       </form>
     </Dialogue>
