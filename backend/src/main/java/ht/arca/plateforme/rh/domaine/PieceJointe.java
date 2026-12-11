@@ -23,8 +23,14 @@ public class PieceJointe extends EntiteSuivie {
     private Long agentId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private CategoriePiece categorie;
+
+    @Column(name = "date_document")
+    private java.time.LocalDate dateDocument;
+
+    @Column(length = 100)
+    private String reference;
 
     @Column(nullable = false, length = 200)
     private String libelle;
@@ -74,6 +80,12 @@ public class PieceJointe extends EntiteSuivie {
     public long getTaille() { return taille; }
     public String getEmpreinteSha256() { return empreinteSha256; }
     public String getChemin() { return chemin; }
+    public java.time.LocalDate getDateDocument() { return dateDocument; }
+    public String getReference() { return reference; }
+    public void decrire(java.time.LocalDate dateDocument, String reference) {
+        this.dateDocument = dateDocument;
+        this.reference = reference;
+    }
     public boolean isRetiree() { return retiree; }
     public String getMotifRetrait() { return motifRetrait; }
     public void retirer(String motif) {

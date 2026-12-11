@@ -10,6 +10,7 @@ import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,7 +58,20 @@ public class PieceService {
     @Transactional
     public PieceJointe ajouter(Long agentId, CategoriePiece categorie, String libelle, String nomFichier,
                                String typeMime, InputStream contenu) {
-        return enregistrer(dossiers.gerable(agentId), categorie, libelle, nomFichier, typeMime, contenu);
+        return ajouter(agentId, categorie, libelle, null, null, nomFichier, typeMime, contenu);
+    }
+
+    /** Ajoute une pièce avec la date et la référence du document (lettre, décision), facultatives. */
+    @Transactional
+    public PieceJointe ajouter(Long agentId, CategoriePiece categorie, String libelle, LocalDate dateDocument,
+                               String reference, String nomFichier, String typeMime, InputStream contenu) {
+        String ref = Textes.nettoyer(reference);
+        if (ref != null && ref.length() > 100) {
+            throw new ErreurMetier("TEXTE_TROP_LONG", "Référence : 100 caractères au plus.");
+        }
+        PieceJointe p = enregistrer(dossiers.gerable(agentId), categorie, libelle, nomFichier, typeMime, contenu);
+        p.decrire(dateDocument, ref);
+        return p;
     }
 
     /**

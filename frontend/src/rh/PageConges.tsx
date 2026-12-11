@@ -230,7 +230,12 @@ function NouvelleDemande({
             {type.libelle} : {type.plafondJours} jours ouvrables au plus {type.plafondParExercice ? 'par exercice' : 'par demande'}.
           </p>
         )}
-        {type?.imputeSur && <p className="aide">Ces jours se déduisent du solde du {type.imputeSur.toLowerCase()}.</p>}
+        {type?.imputeSur && (
+          <p className="aide">
+            Absence payée, comme tout congé. Les jours sont comptés sur le {type.imputeSur.toLowerCase()} : ils
+            diminuent les jours qui vous restent cette année, pas le salaire (décret de 2005, art. 109).
+          </p>
+        )}
         {type?.justificatifRequis && !agentId && (
           <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
         )}
