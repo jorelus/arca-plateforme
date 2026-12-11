@@ -5,6 +5,15 @@ import PageComptes from './administration/PageComptes.tsx'
 import PageJournal from './administration/PageJournal.tsx'
 import PageOrganigramme from './administration/PageOrganigramme.tsx'
 import PageRoles from './administration/PageRoles.tsx'
+import { ACCES_AGREMENT } from './agrement/acces.ts'
+import PageCertificat from './agrement/PageCertificat.tsx'
+import PageCertificats from './agrement/PageCertificats.tsx'
+import PageCompagnie from './agrement/PageCompagnie.tsx'
+import PageCompagnies from './agrement/PageCompagnies.tsx'
+import PageDisponibilite from './agrement/PageDisponibilite.tsx'
+import PageParametresAgrement from './agrement/PageParametres.tsx'
+import PageSysadec from './agrement/PageSysadec.tsx'
+import PageSiteWeb from './agrement/PageSiteWeb.tsx'
 import AvertissementInactivite from './auth/AvertissementInactivite.tsx'
 import PageConnexion from './auth/PageConnexion.tsx'
 import { useAuth } from './auth/useAuth.ts'
@@ -83,6 +92,14 @@ export default function App() {
             path="administration/journal"
             element={<Reserve permission="SOCLE_AUDIT_LIRE"><PageJournal /></Reserve>}
           />
+          <Route path="agrement/disponibilite" element={<Reserve permission={ACCES_AGREMENT.disponibilite}><PageDisponibilite /></Reserve>} />
+          <Route path="agrement/compagnies" element={<Reserve permission={ACCES_AGREMENT.compagnies}><PageCompagnies /></Reserve>} />
+          <Route path="agrement/compagnies/:id" element={<Reserve permission={ACCES_AGREMENT.compagnies}><PageCompagnie /></Reserve>} />
+          <Route path="agrement/certificats" element={<Reserve permission={ACCES_AGREMENT.registre}><PageCertificats /></Reserve>} />
+          <Route path="agrement/certificats/:id" element={<Reserve permission={ACCES_AGREMENT.registre}><PageCertificat /></Reserve>} />
+          <Route path="agrement/sysadec" element={<Reserve permission={ACCES_AGREMENT.sysadec}><PageSysadec /></Reserve>} />
+          <Route path="agrement/site-web" element={<Reserve permission={ACCES_AGREMENT.siteWeb}><PageSiteWeb /></Reserve>} />
+          <Route path="agrement/parametres" element={<Reserve permission={ACCES_AGREMENT.parametres}><PageParametresAgrement /></Reserve>} />
           <Route path="stock/demandes" element={<Reserve permission={ACCES_STOCK.demandes}><PageDemandes /></Reserve>} />
           <Route path="stock/demandes/:id" element={<Reserve permission={ACCES_STOCK.demandes}><PageDemande /></Reserve>} />
           <Route path="stock/etat" element={<Reserve permission={ACCES_STOCK.magasin}><PageEtatStock /></Reserve>} />

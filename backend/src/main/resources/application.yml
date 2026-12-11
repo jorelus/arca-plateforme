@@ -16,7 +16,7 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
+    locations: classpath:db/migration/socle,classpath:db/migration/agrement,classpath:db/migration/stock,classpath:db/migration/rh,classpath:db/migration/patrimoine
     schemas: socle
     default-schema: socle
     # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre
@@ -80,6 +80,21 @@ arca:
   stock:
     # D-30 : un seul magasin en V1 ; passer à true le jour où l'ARCA en ouvre d'autres.
     plusieurs-magasins: false
+  agrement:
+    sysadec:
+      # API REST de SYSADEC sur sa réplique locale (section 8.4). Vide : bouchon de démonstration.
+      url: ${ARCA_SYSADEC_URL:}
+      utilisateur: ${ARCA_SYSADEC_UTILISATEUR:}
+      mot-de-passe: ${ARCA_SYSADEC_MOT_DE_PASSE:}
+      # Import de la nuit (heure d'Haïti). « - » le désactive.
+      planification: ${ARCA_SYSADEC_PLANIFICATION:0 30 2 * * *}
+    site:
+      # Copie de nuit des noms vers le site web (CER-10). Vide : la liste est préparée, pas envoyée.
+      url: ${ARCA_SITE_URL:}
+      # Jeton partagé avec le site : en-tête Bearer et signature HMAC-SHA256 du corps.
+      jeton: ${ARCA_SITE_JETON:}
+      # Envoi de la nuit (heure d'Haïti), après l'import SYSADEC. « - » le désactive.
+      planification: ${ARCA_SITE_PLANIFICATION:0 0 3 * * *}
   rh:
     # Début de l'exercice des congés (MM-JJ) : 10-01 pour l'exercice fiscal, 01-01 pour l'année civile.
     debut-exercice: ${ARCA_RH_DEBUT_EXERCICE:10-01}
