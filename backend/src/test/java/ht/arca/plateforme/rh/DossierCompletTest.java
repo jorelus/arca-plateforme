@@ -15,7 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
-/** Dossier complété (Orelus, 10 déc.) : consultant, niveau d'étude, photo, acte de naissance. */
+/**
+ * Dossier complété (Orelus, 10 et 11 déc.) : consultant, niveau d'étude, photo, acte de naissance, NINU,
+ * état civil, commune de naissance, courriel vérifié, banque et compte.
+ */
 class DossierCompletTest extends TestRhBase {
 
     static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
@@ -124,5 +127,63 @@ class DossierCompletTest extends TestRhBase {
         mvc.perform(get("/api/rh/agents/" + id + "/pieces").with(en(gestionnaire)))
                 .andExpect(jsonPath("$[0].categorie").value("CORRESPONDANCE"))
                 .andExpect(jsonPath("$[0].reference").value("DRH/2026/045"));
+    }
+
+    @Test
+    void ninu_etat_civil_commune_de_naissance_et_compte_bancaire() throws Exception {
+        String ref = mvc.perform(get("/api/rh/referentiels").with(en(gestionnaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.communes.length()").value(148))
+                .andExpect(jsonPath("$.banques[?(@.code == 'UNIBANK')].libelle").value("Unibank"))
+                .andReturn().getResponse().getContentAsString();
+        Number petionVille = ((java.util.List<Number>) JsonPath.read(ref,
+                "$.communes[?(@.libelle == 'Pétion-Ville')].id")).get(0);
+
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("ninu", "0123456789");
+        s.put("etatCivil", "PLACE");
+        s.put("communeNaissanceId", petionVille);
+        s.put("lieuNaissance", "ignoré quand la commune est choisie");
+        s.put("courriel", "J.Pierre@ARCA.ht");
+        s.put("banqueCode", "UNIBANK");
+        s.put("numeroCompte", "1234-5678-90");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.ninu").value("0123456789"))
+                .andExpect(jsonPath("$.agent.etatCivil").value("PLACE"))
+                .andExpect(jsonPath("$.agent.lieuNaissance").doesNotExist())
+                .andExpect(jsonPath("$.agent.communeNaissance.libelle").value("Pétion-Ville"))
+                .andExpect(jsonPath("$.agent.communeNaissance.arrondissement").value("Port-au-Prince"))
+                .andExpect(jsonPath("$.agent.communeNaissance.departementLibelle").value("Ouest"))
+                .andExpect(jsonPath("$.agent.courriel").value("j.pierre@arca.ht"))
+                .andExpect(jsonPath("$.agent.banque").value("Unibank"))
+                .andExpect(jsonPath("$.agent.numeroCompte").value("1234-5678-90"));
+    }
+
+    @Test
+    void un_courriel_sans_arobase_et_un_compte_sans_banque_sont_refuses() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("courriel", "jpierre.arca.ht");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COURRIEL_INVALIDE"));
+        s.put("courriel", null);
+        s.put("numeroCompte", "123456");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BANQUE_OBLIGATOIRE"));
+        s.put("banqueCode", "INCONNUE");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("BANQUE_INCONNUE"));
+        s.put("banqueCode", null);
+        s.put("numeroCompte", null);
+        s.put("communeNaissanceId", 999999);
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COMMUNE_INCONNUE"));
+    }
+
+    @Test
+    void la_naissance_a_l_etranger_reste_en_texte_libre() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("lieuNaissance", "Miami, États-Unis");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.lieuNaissance").value("Miami, États-Unis"))
+                .andExpect(jsonPath("$.agent.communeNaissance").doesNotExist());
     }
 }

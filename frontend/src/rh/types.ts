@@ -36,6 +36,26 @@ export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
   AUTRE: 'Autre',
 }
 export type NiveauEtude = 'FONDAMENTAL' | 'SECONDAIRE' | 'TECHNIQUE' | 'LICENCE' | 'MASTER' | 'DOCTORAT'
+export type EtatCivil = 'CELIBATAIRE' | 'MARIE' | 'PLACE' | 'DIVORCE' | 'VEUF'
+export const LIBELLES_ETAT_CIVIL: Record<EtatCivil, string> = {
+  CELIBATAIRE: 'Célibataire',
+  MARIE: 'Marié(e)',
+  PLACE: 'Placé(e), union libre',
+  DIVORCE: 'Divorcé(e)',
+  VEUF: 'Veuf ou veuve',
+}
+/** Commune d'Haïti (lieu de naissance). */
+export interface CommuneVue {
+  id: number
+  departement: string
+  departementLibelle: string
+  arrondissement: string
+  libelle: string
+}
+export interface Referentiels {
+  communes: CommuneVue[]
+  banques: { code: string; libelle: string }[]
+}
 export const LIBELLES_NIVEAU_ETUDE: Record<NiveauEtude, string> = {
   FONDAMENTAL: 'Fondamental',
   SECONDAIRE: 'Secondaire (baccalauréat)',
@@ -134,8 +154,10 @@ export interface AgentDetail {
   sexe: string | null
   dateNaissance: string | null
   lieuNaissance: string | null
+  communeNaissance: CommuneVue | null
   nif: string | null
-  nin: string | null
+  ninu: string | null
+  etatCivil: EtatCivil | null
   telephone: string | null
   courriel: string | null
   adresse: string | null
@@ -156,6 +178,9 @@ export interface AgentDetail {
   niveauEtude: NiveauEtude | null
   diplome: string | null
   congeAnnuelContrat: number | null
+  banqueCode: string | null
+  banque: string | null
+  numeroCompte: string | null
   photoVersion: number | null
   version: number
 }

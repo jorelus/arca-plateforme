@@ -272,3 +272,6 @@ button.lien, button.fermer, button.notification, button.bouton-oeil { min-height
   position: absolute; top: -6px; right: -6px; margin: 0;
   min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; text-align: center; font-size: 0.7rem;
 }
+
+/* Lieu de naissance : choix Haïti / étranger sur une ligne, puis les listes en cascade. */
+.lieu-naissance label:has(> input[type='radio']) { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin-right: 18px; }

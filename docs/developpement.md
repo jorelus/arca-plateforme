@@ -383,6 +383,14 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
   annuel de son contrat (`conge_annuel_contrat`, 0 si vide), choix d'Orelus du 10 déc. **Niveau d'étude**
   (fondamental à doctorat) et diplôme le plus élevé.
+- **Identité et état civil** (Orelus, 11 déc.) : **NINU** (numéro d'identification nationale unique, colonne
+  `ninu`, ex-`nin`) ; état civil (célibataire, marié(e), placé(e), divorcé(e), veuf ou veuve) ; courriel
+  vérifié (`nom@domaine.ext`, `COURRIEL_INVALIDE`, rangé en minuscules). **Lieu de naissance** : commune de
+  la table `rh.commune` (10 départements, 42 arrondissements, 148 communes, choix en cascade à l'écran) ;
+  le texte libre `lieu_naissance` ne sert qu'à une naissance à l'étranger. **Compte bancaire** : banque de
+  `rh.banque` (banques agréées par la BRH) et numéro de compte (`BANQUE_OBLIGATOIRE` si numéro sans banque).
+  Les deux listes viennent de `GET /api/rh/referentiels` ; une commune ou une banque nouvelle s'ajoute
+  par une migration.
 - **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
   `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
   en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de

@@ -2,8 +2,12 @@ package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.depot.BanqueDepot;
+import ht.arca.plateforme.rh.depot.CommuneDepot;
 import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.Banque;
+import ht.arca.plateforme.rh.domaine.EtatCivil;
 import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
@@ -50,18 +54,26 @@ public class DossierService {
 
     private static final int RESULTATS_MAX = 100;
     private static final Pattern MATRICULE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9./-]{0,29}");
+    /** Une adresse de courriel : nom@domaine.ext, sans espace. */
+    private static final Pattern COURRIEL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+    /** Numéro de compte : chiffres et lettres, tirets et espaces tolérés. */
+    private static final Pattern NUMERO_COMPTE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 -]{2,33}");
 
     private final AgentDepot agents;
     private final PeriodeServiceDepot periodes;
     private final DirectionDepot directions;
     private final UtilisateurDepot utilisateurs;
+    private final CommuneDepot communes;
+    private final BanqueDepot banques;
     private final CloisonnementService cloisonnement;
     private final JournalAudit audit;
     private final Clock horloge;
 
     public DossierService(AgentDepot agents, PeriodeServiceDepot periodes, DirectionDepot directions,
-                          UtilisateurDepot utilisateurs, CloisonnementService cloisonnement, JournalAudit audit,
-                          Clock horloge) {
+                          UtilisateurDepot utilisateurs, CommuneDepot communes, BanqueDepot banques,
+                          CloisonnementService cloisonnement, JournalAudit audit, Clock horloge) {
+        this.communes = communes;
+        this.banques = banques;
         this.agents = agents;
         this.periodes = periodes;
         this.directions = directions;
@@ -73,10 +85,11 @@ public class DossierService {
 
     /** Données saisies d'un dossier. */
     public record Saisie(String matricule, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                         String lieuNaissance, String nif, String nin, String telephone, String courriel,
+                         String lieuNaissance, String nif, String ninu, String telephone, String courriel,
                          String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
                          Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree, NiveauEtude niveauEtude,
-                         String diplome, Integer congeAnnuelContrat) {
+                         String diplome, Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
+                         String banqueCode, String numeroCompte) {
     }
 
     public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -320,6 +333,24 @@ public class DossierService {
         if (s.diplome() != null && s.diplome().trim().length() > 200) {
             throw new ErreurMetier("TEXTE_TROP_LONG", "Diplôme : 200 caractères au plus.");
         }
+        String courriel = Textes.nettoyer(s.courriel());
+        if (courriel != null && !COURRIEL.matcher(courriel).matches()) {
+            throw new ErreurMetier("COURRIEL_INVALIDE", "Courriel : une adresse de la forme nom@domaine.ht.");
+        }
+        if (s.communeNaissanceId() != null && !communes.existsById(s.communeNaissanceId())) {
+            throw new ErreurMetier("COMMUNE_INCONNUE", "Commune de naissance inconnue.");
+        }
+        String banque = Textes.nettoyer(s.banqueCode());
+        String compte = Textes.nettoyer(s.numeroCompte());
+        if (banque != null && !banques.findById(banque).map(Banque::isActif).orElse(false)) {
+            throw new ErreurMetier("BANQUE_INCONNUE", "Banque inconnue.");
+        }
+        if (compte != null && banque == null) {
+            throw new ErreurMetier("BANQUE_OBLIGATOIRE", "Choisissez la banque du compte.");
+        }
+        if (compte != null && !NUMERO_COMPTE.matcher(compte).matches()) {
+            throw new ErreurMetier("COMPTE_INVALIDE", "Numéro de compte : de 3 à 34 chiffres ou lettres.");
+        }
         if (s.sexe() != null && !s.sexe().isBlank() && !s.sexe().equals("F") && !s.sexe().equals("M")) {
             throw new ErreurMetier("SEXE_INVALIDE", "Sexe : F ou M.");
         }
@@ -344,11 +375,17 @@ public class DossierService {
     private static void appliquer(Agent a, Saisie s) {
         a.setSexe(Textes.nettoyer(s.sexe()));
         a.setDateNaissance(s.dateNaissance());
-        a.setLieuNaissance(Textes.nettoyer(s.lieuNaissance()));
+        // Né en Haïti : la commune suffit ; le texte libre ne sert qu'à une naissance à l'étranger.
+        a.setCommuneNaissanceId(s.communeNaissanceId());
+        a.setLieuNaissance(s.communeNaissanceId() != null ? null : Textes.nettoyer(s.lieuNaissance()));
         a.setNif(Textes.nettoyer(s.nif()));
-        a.setNin(Textes.nettoyer(s.nin()));
+        a.setNinu(Textes.nettoyer(s.ninu()));
+        a.setEtatCivil(s.etatCivil());
         a.setTelephone(Textes.nettoyer(s.telephone()));
-        a.setCourriel(Textes.nettoyer(s.courriel()));
+        String courriel = Textes.nettoyer(s.courriel());
+        a.setCourriel(courriel == null ? null : courriel.toLowerCase(java.util.Locale.ROOT));
+        a.setBanqueCode(Textes.nettoyer(s.banqueCode()));
+        a.setNumeroCompte(Textes.nettoyer(s.numeroCompte()));
         a.setAdresse(Textes.nettoyer(s.adresse()));
         a.setPersonneAPrevenir(Textes.nettoyer(s.personneAPrevenir()));
         a.setTelephoneUrgence(Textes.nettoyer(s.telephoneUrgence()));
@@ -375,8 +412,12 @@ public class DossierService {
         v.put("sexe", a.getSexe());
         v.put("date_naissance", a.getDateNaissance());
         v.put("lieu_naissance", a.getLieuNaissance());
+        v.put("commune_naissance_id", a.getCommuneNaissanceId());
         v.put("nif", a.getNif());
-        v.put("nin", a.getNin());
+        v.put("ninu", a.getNinu());
+        v.put("etat_civil", a.getEtatCivil());
+        v.put("banque", a.getBanqueCode());
+        v.put("numero_compte", a.getNumeroCompte());
         v.put("telephone", a.getTelephone());
         v.put("courriel", a.getCourriel());
         v.put("adresse", a.getAdresse());

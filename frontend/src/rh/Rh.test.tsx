@@ -231,4 +231,53 @@ describe('Module RH', () => {
     const envoi = appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps as Record<string, unknown>
     expect(envoi).toMatchObject({ statutEmploi: 'CONSULTANT', congeAnnuelContrat: 12, niveauEtude: 'MASTER', diplome: null })
   })
+  it('choisit le lieu de naissance par département, arrondissement et commune, avec état civil et banque', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents?page=0': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/rh/entites': () => ({ corps: [{ id: 4, code: 'CPT', libelle: 'Comptabilité', type: 'SERVICE', parentId: null }] }),
+      'GET /api/rh/referentiels': () => ({
+        corps: {
+          communes: [
+            { id: 1, departement: 'OUEST', departementLibelle: 'Ouest', arrondissement: 'Port-au-Prince', libelle: 'Pétion-Ville' },
+            { id: 2, departement: 'OUEST', departementLibelle: 'Ouest', arrondissement: 'Léogâne', libelle: 'Léogâne' },
+            { id: 3, departement: 'NORD', departementLibelle: 'Nord', arrondissement: 'Cap-Haïtien', libelle: 'Cap-Haïtien' },
+          ],
+          banques: [{ code: 'UNIBANK', libelle: 'Unibank' }],
+        },
+      }),
+      'POST /api/rh/agents': () => ({ statut: 400, corps: { detail: 'Arrêt du test.' } }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/personnel')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau dossier' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await fenetre.findByRole('option', { name: 'Ouest' })
+    await u.selectOptions(fenetre.getByLabelText('Département de naissance'), 'OUEST')
+    expect(fenetre.queryByRole('option', { name: 'Cap-Haïtien' })).not.toBeInTheDocument()
+    await u.selectOptions(fenetre.getByLabelText('Arrondissement de naissance'), 'Port-au-Prince')
+    await u.selectOptions(fenetre.getByLabelText('Commune de naissance'), '1')
+    await u.selectOptions(fenetre.getByLabelText('État civil'), 'MARIE')
+    await u.type(fenetre.getByLabelText(/NINU/), '0123456789')
+    expect(fenetre.queryByLabelText('Numéro de compte bancaire')).not.toBeInTheDocument()
+    await u.selectOptions(fenetre.getByLabelText('Banque'), 'UNIBANK')
+    await u.type(fenetre.getByLabelText('Numéro de compte bancaire'), '1234-5678')
+    await u.type(fenetre.getByLabelText('Matricule'), 'C-002')
+    await u.type(fenetre.getByLabelText('Nom'), 'Jean')
+    await u.type(fenetre.getByLabelText('Prénom'), 'Luc')
+    await fenetre.findByRole('option', { name: 'Comptabilité' })
+    await u.selectOptions(fenetre.getByLabelText('Affectation'), '4')
+    await u.type(fenetre.getByLabelText("Date d'entrée à l'ARCA"), '2026-01-05')
+    await u.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
+    await screen.findByText('Arrêt du test.')
+    const envoi = appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps as Record<string, unknown>
+    expect(envoi).toMatchObject({
+      communeNaissanceId: 1,
+      lieuNaissance: null,
+      etatCivil: 'MARIE',
+      ninu: '0123456789',
+      banqueCode: 'UNIBANK',
+      numeroCompte: '1234-5678',
+    })
+  })
 })

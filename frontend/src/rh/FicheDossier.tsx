@@ -5,6 +5,7 @@ import { ancienneteTexte, tailleTexte } from './outils.ts'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_MOTIF_DEPART,
+  LIBELLES_ETAT_CIVIL,
   LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_AGENT,
   LIBELLES_STATUT_EMPLOI,
@@ -73,10 +74,14 @@ export default function FicheDossier({
           <dt>Naissance</dt>
           <dd>
             {dateFr(a.dateNaissance) || '—'}
-            {a.lieuNaissance && ` à ${a.lieuNaissance}`}
+            {a.communeNaissance &&
+              ` à ${a.communeNaissance.libelle} (arrondissement de ${a.communeNaissance.arrondissement}, ${a.communeNaissance.departementLibelle})`}
+            {!a.communeNaissance && a.lieuNaissance && ` à ${a.lieuNaissance}`}
           </dd>
-          <dt>NIF / NIN</dt>
-          <dd>{[a.nif, a.nin].filter(Boolean).join(' / ') || '—'}</dd>
+          <dt>État civil</dt>
+          <dd>{a.etatCivil ? LIBELLES_ETAT_CIVIL[a.etatCivil] : <span className="discret">Non renseigné</span>}</dd>
+          <dt>NIF / NINU</dt>
+          <dd>{[a.nif, a.ninu].filter(Boolean).join(' / ') || '—'}</dd>
           <dt>Téléphone</dt>
           <dd>{a.telephone || '—'}</dd>
           <dt>Courriel</dt>
@@ -100,6 +105,8 @@ export default function FicheDossier({
             {a.niveauEtude ? LIBELLES_NIVEAU_ETUDE[a.niveauEtude] : <span className="discret">Non renseigné</span>}
             {a.diplome && ` – ${a.diplome}`}
           </dd>
+          <dt>Compte bancaire</dt>
+          <dd>{a.banque ? `${a.banque}${a.numeroCompte ? `, n° ${a.numeroCompte}` : ''}` : <span className="discret">Non renseigné</span>}</dd>
           <dt>Entrée à l'ARCA</dt>
           <dd>{dateFr(a.dateEntree)}</dd>
           <dt>Ancienneté</dt>
