@@ -56,6 +56,10 @@ public class DossierService {
     private static final Pattern MATRICULE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9./-]{0,29}");
     /** Une adresse de courriel : nom@domaine.ext, sans espace. */
     private static final Pattern COURRIEL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+    /** Téléphone : indicatif du pays (+509, +1…) puis le numéro ; espaces et tirets tolérés. */
+    private static final Pattern TELEPHONE = Pattern.compile("\\+\\d{1,4} ?\\d[\\d -]{4,18}\\d");
+    /** NIF : dix chiffres écrits 000-000-000-0 ; saisis sans tirets, ils sont remis en forme. */
+    private static final Pattern NIF_SAISI = Pattern.compile("[\\d -]+");
     /** Numéro de compte : chiffres et lettres, tirets et espaces tolérés. */
     private static final Pattern NUMERO_COMPTE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 -]{2,33}");
 
@@ -352,6 +356,12 @@ public class DossierService {
         if (courriel != null && !COURRIEL.matcher(courriel).matches()) {
             throw new ErreurMetier("COURRIEL_INVALIDE", "Courriel : une adresse de la forme nom@domaine.ht.");
         }
+        String nif = Textes.nettoyer(s.nif());
+        if (nif != null && nifNormalise(nif) == null) {
+            throw new ErreurMetier("NIF_INVALIDE", "NIF : dix chiffres au format 000-000-000-0.");
+        }
+        controlerTelephone(s.telephone(), "Téléphone");
+        controlerTelephone(s.telephoneUrgence(), "Téléphone en cas d'urgence");
         if (s.communeNaissanceId() != null && !communes.existsById(s.communeNaissanceId())) {
             throw new ErreurMetier("COMMUNE_INCONNUE", "Commune de naissance inconnue.");
         }
@@ -387,13 +397,32 @@ public class DossierService {
         }
     }
 
+    /** Le NIF au format 000-000-000-0, ou null s'il n'a pas dix chiffres. */
+    static String nifNormalise(String nif) {
+        if (!NIF_SAISI.matcher(nif).matches()) {
+            return null;
+        }
+        String c = nif.replaceAll("\\D", "");
+        return c.length() != 10 ? null
+                : c.substring(0, 3) + "-" + c.substring(3, 6) + "-" + c.substring(6, 9) + "-" + c.substring(9);
+    }
+
+    private static void controlerTelephone(String valeur, String libelle) {
+        String t = Textes.nettoyer(valeur);
+        if (t != null && !TELEPHONE.matcher(t).matches()) {
+            throw new ErreurMetier("TELEPHONE_INVALIDE",
+                    libelle + " : l'indicatif du pays puis le numéro, par exemple +509 3712-3456.");
+        }
+    }
+
     private static void appliquer(Agent a, Saisie s) {
         a.setSexe(Textes.nettoyer(s.sexe()));
         a.setDateNaissance(s.dateNaissance());
         // Né en Haïti : la commune suffit ; le texte libre ne sert qu'à une naissance à l'étranger.
         a.setCommuneNaissanceId(s.communeNaissanceId());
         a.setLieuNaissance(s.communeNaissanceId() != null ? null : Textes.nettoyer(s.lieuNaissance()));
-        a.setNif(Textes.nettoyer(s.nif()));
+        String nif = Textes.nettoyer(s.nif());
+        a.setNif(nif == null ? null : nifNormalise(nif));
         a.setNinu(Textes.nettoyer(s.ninu()));
         a.setEtatCivil(s.etatCivil());
         a.setTelephone(Textes.nettoyer(s.telephone()));

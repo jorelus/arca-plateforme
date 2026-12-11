@@ -394,7 +394,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   (fondamental à doctorat) et diplôme le plus élevé.
 - **Identité et état civil** (Orelus, 11 déc.) : **NINU** (numéro d'identification nationale unique, colonne
   `ninu`, ex-`nin`) ; état civil (célibataire, marié(e), placé(e), divorcé(e), veuf ou veuve) ; courriel
-  vérifié (`nom@domaine.ext`, `COURRIEL_INVALIDE`, rangé en minuscules). **Lieu de naissance** : commune de
+  vérifié (`nom@domaine.ext`, `COURRIEL_INVALIDE`, rangé en minuscules). NIF à dix chiffres rangé au format `000-000-000-0` (saisi avec ou sans tirets, `NIF_INVALIDE`) ; téléphones avec indicatif du pays (`+509 3712-3456`, `TELEPHONE_INVALIDE`), choisi dans une liste à l'écran. À la création d'un dossier, le formulaire peut joindre des pièces, envoyées juste après l'enregistrement. **Lieu de naissance** : commune de
   la table `rh.commune` (10 départements, 42 arrondissements, 148 communes, choix en cascade à l'écran) ;
   le texte libre `lieu_naissance` ne sert qu'à une naissance à l'étranger. **Compte bancaire** : banque de
   `rh.banque` (banques agréées par la BRH) et numéro de compte (`BANQUE_OBLIGATOIRE` si numéro sans banque).

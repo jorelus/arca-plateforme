@@ -303,3 +303,9 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .tdb-barres td { padding: 4px 0; }
 .tdb-barres td.nombre { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .tdb-barre { display: block; height: 10px; min-width: 2px; background: var(--lien); border-radius: 0 4px 4px 0; }
+
+/* Téléphone : pays (indicatif) puis numéro sur une ligne. */
+.champ-telephone { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.champ-telephone legend { width: 100%; }
+.champ-telephone select { flex: 0 1 220px; }
+.champ-telephone input { flex: 1 1 140px; }
