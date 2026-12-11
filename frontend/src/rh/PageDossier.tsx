@@ -403,8 +403,8 @@ function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: 
           </label>
         </div>
         <label>
-          Fichier (PDF, image, Word ou Excel ; 10 Mo au plus)
-          <input type="file" required onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+          Fichier (PDF, ou photo JPEG ou PNG ; 10 Mo au plus)
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
         </label>
         <Erreur texte={erreur} />
         <Boutons onFermer={onFermer} libelle="Ajouter" />

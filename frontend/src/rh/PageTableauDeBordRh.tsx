@@ -112,7 +112,7 @@ export default function PageTableauDeBordRh() {
   return (
     <section>
       <div className="titre-page">
-        <h1>Ressources humaines</h1>
+        <h2>Ressources humaines</h2>
         <Link to="/rh/personnel">Rechercher un dossier</Link>
       </div>
       <div className="tdb-chiffres">

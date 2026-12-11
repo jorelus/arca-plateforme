@@ -306,9 +306,10 @@ export default function FormulaireAgent({
                   />
                 </label>
                 <label>
-                  Fichier
+                  Fichier (PDF, ou photo JPEG ou PNG)
                   <input
                     type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                     onChange={(e) => setPieces(pieces.map((x, j) => (j === i ? { ...x, fichier: e.target.files?.[0] ?? null } : x)))}
                   />
                 </label>

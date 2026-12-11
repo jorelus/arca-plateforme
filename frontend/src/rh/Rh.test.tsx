@@ -280,7 +280,7 @@ describe('Module RH', () => {
       numeroCompte: '1234-5678',
     })
   })
-  it("affiche le tableau de bord RH : chiffres clés et dossiers à compléter", async () => {
+  it("affiche le tableau de bord RH sur la page d'accueil : chiffres clés et dossiers à compléter", async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE']) }),
       'GET /api/rh/tableau-de-bord': () => ({
@@ -301,7 +301,7 @@ describe('Module RH', () => {
         },
       }),
     })
-    afficher('/rh')
+    afficher('/')
     expect(await screen.findByText('agents en activité')).toBeInTheDocument()
     expect(screen.getByText('présences du jour non saisies').previousSibling).toHaveTextContent('2')
     expect(screen.getByRole('link', { name: 'Luc Jean' })).toHaveAttribute('href', '/rh/personnel/7')
@@ -389,7 +389,7 @@ describe('Module RH', () => {
     await u.type(fenetre.getByLabelText("Date d'entrée à l'ARCA"), '2026-01-05')
     await u.click(fenetre.getByRole('button', { name: 'Ajouter une pièce' }))
     await u.type(fenetre.getByLabelText('Intitulé (facultatif)'), 'CIN')
-    await u.upload(fenetre.getByLabelText('Fichier'), new File(['x'], 'cin.pdf', { type: 'application/pdf' }))
+    await u.upload(fenetre.getByLabelText(/^Fichier/), new File(['x'], 'cin.pdf', { type: 'application/pdf' }))
     await u.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(appels.map((a) => a.cle)).toContain('POST /api/rh/agents'))
     await waitFor(() => expect(appels.some((a) => a.cle.startsWith('POST /api/rh/agents/9/pieces'))).toBe(true))

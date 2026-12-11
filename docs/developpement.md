@@ -379,7 +379,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   saisie est appliquée telle quelle et tracée ; personne ne tranche sa propre demande ; refus motivé.
 - **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
   comptés une fois ; sans période, depuis la date d'entrée).
-- **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
+- **Pièces** (`/pieces`, multipart) : PDF, ou photo JPEG ou PNG (Word et Excel refusés, choix d'Orelus du 11 déc.) ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
   Le dossier garde tout ce qui concerne l'agent (Orelus, 11 déc.). Natures : carte d'identité (CIN) ou

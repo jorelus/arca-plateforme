@@ -166,6 +166,12 @@ class DossiersTest extends TestRhBase {
                         .file(new MockMultipartFile("fichier", "script.html", "text/html", "<x>".getBytes()))
                         .param("categorie", "AUTRE").param("libelle", "Page").with(en(gestionnaire)).with(csrf()))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("TYPE_REFUSE"));
+        // Pièces en PDF ou en photo seulement : un document Word est refusé.
+        mvc.perform(multipart("/api/rh/agents/" + id + "/pieces")
+                        .file(new MockMultipartFile("fichier", "lettre.docx",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x".getBytes()))
+                        .param("categorie", "CORRESPONDANCE").param("libelle", "Lettre").with(en(gestionnaire)).with(csrf()))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("TYPE_REFUSE"));
 
         long avant = jdbc.sql("SELECT count(*) FROM socle.journal_audit WHERE action = 'CONSULTATION_SENSIBLE' "
                 + "AND entite_type = 'piece_jointe' AND entite_id = ?").params(String.valueOf(piece)).query(Long.class).single();

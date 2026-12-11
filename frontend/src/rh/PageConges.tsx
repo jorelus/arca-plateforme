@@ -221,7 +221,7 @@ function NouvelleDemande({
           {agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
           <input
             type="file"
-            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+            accept=".pdf,.jpg,.jpeg,.png"
             onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
           />
         </label>
