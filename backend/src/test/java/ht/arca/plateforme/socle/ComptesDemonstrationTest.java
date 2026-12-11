@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import ht.arca.plateforme.socle.domaine.AttributionRole;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.socle.service.ComptesDemonstration;
+import ht.arca.plateforme.socle.service.LancementComptesDemonstration;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,13 @@ class ComptesDemonstrationTest extends TestSocleBase {
         Utilisateur relu = utilisateurs.trouverParIdentifiant("demo.magasinier").orElseThrow();
         assertThat(relu.getNom()).isEqualTo("(démo Stock)");
         assertThat(encodeur.matches(MOT_DE_PASSE, relu.getMotDePasseHash())).isTrue();
+    }
+
+    @Test
+    void uneErreurNEmpechePasLaPlateformeDeDemarrer() {
+        ComptesDemonstration enPanne = org.mockito.Mockito.mock(ComptesDemonstration.class);
+        org.mockito.Mockito.doThrow(new IllegalStateException("panne simulée")).when(enPanne).run(null);
+        assertThatCode(() -> new LancementComptesDemonstration(enPanne).run(null)).doesNotThrowAnyException();
     }
 
     private static MockEnvironment envAvec(String... profils) {

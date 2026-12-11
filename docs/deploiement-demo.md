@@ -45,7 +45,10 @@ Les schémas (`socle`, `stock`, ...) et les tables sont créés par Flyway au pr
 
 Si Render attribue une autre adresse (nom déjà pris), la reporter dans `frontend/vercel.json`.
 
-Chaque fusion dans `main` redéploie le backend.
+Chaque fusion dans `main` redéploie le backend, à condition que l'auto-deploy soit actif : sur
+Render, Settings > Build & Deploy > Auto-Deploy = « On Commit ». Sinon, onglet Events : la dernière
+version déployée reste ancienne ; corriger le réglage puis Manual Deploy > Deploy latest commit.
+Chaque démarrage écrit dans les logs une ligne « Comptes de démonstration : … présent(s) sur … ».
 
 ## 3. Interface sur Vercel
 
