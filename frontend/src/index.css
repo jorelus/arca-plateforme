@@ -273,5 +273,16 @@ button.lien, button.fermer, button.notification, button.bouton-oeil { min-height
   min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; text-align: center; font-size: 0.7rem;
 }
 
+/* Patrimoine : planche d'étiquettes à code QR (INF-09) et licences. */
+.planche-etiquettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(62mm, 1fr)); gap: 4mm; }
+.etiquette { display: flex; align-items: center; gap: 3mm; border: 1px dashed var(--bordure); border-radius: 4px; padding: 2mm; background: #fff; font-size: 0.75rem; break-inside: avoid; }
+.etiquette img { width: 22mm; height: 22mm; }
+.etiquette-numero { font-weight: 700; font-size: 0.85rem; letter-spacing: 0.02em; }
+.fiche-licence { background: #fff; border: 1px solid var(--bordure); border-radius: 8px; padding: 12px 18px; margin-bottom: 14px; }
+.fiche-licence h2 { margin-top: 0; }
+@media print {
+  .planche-etiquettes { gap: 2mm; }
+  .etiquette { border-color: #999; }
+}
 /* Lieu de naissance : choix Haïti / étranger sur une ligne, puis les listes en cascade. */
 .lieu-naissance label:has(> input[type='radio']) { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin-right: 18px; }

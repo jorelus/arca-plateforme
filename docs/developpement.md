@@ -520,3 +520,8 @@ informatique » élargi à tous les biens durables (D-20).
 - **Étiquettes QR** (INF-09, D-24) : le code QR porte le numéro d'inventaire (ZXing, rendu en SVG).
   `GET /api/patrimoine/biens/{id}/qr` (image SVG) ; `POST /api/patrimoine/etiquettes` (`biens` : liste
   d'identifiants, 200 au plus, biens gérés) renvoie la planche à imprimer ; l'impression est tracée.
+- **Écrans** (`frontend/src/patrimoine`) : « Mes biens » ouvert à tous (biens confiés, demande
+  d'intervention) ; pour les gestionnaires, biens (recherche, fiche, affectation, restitution, réforme,
+  maintenance et pièces), demandes d'intervention, logiciels et licences (service informatique et
+  lecteurs), échéances, catégories et lieux, import, planche d'étiquettes à imprimer. Le magasinier sert
+  les pièces dans Stock › « Pièces de maintenance ».

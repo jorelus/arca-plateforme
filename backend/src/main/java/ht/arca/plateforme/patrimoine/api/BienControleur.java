@@ -114,7 +114,7 @@ public class BienControleur {
     @GetMapping("/mes-biens")
     public List<BienConfieVue> mesBiens() {
         return affectations.mesBiens().stream()
-                .map(c -> new BienConfieVue(c.bien().getNumeroInventaire(), c.bien().getCategorie().getLibelle(),
+                .map(c -> new BienConfieVue(c.bien().getId(), c.bien().getNumeroInventaire(), c.bien().getCategorie().getLibelle(),
                         c.bien().getLibelle(), c.bien().getNumeroSerie(), c.bien().getStatut(),
                         c.affectation().getDateDebut()))
                 .toList();
@@ -192,7 +192,7 @@ public class BienControleur {
                             int version) {
     }
 
-    public record BienConfieVue(String numeroInventaire, String categorie, String libelle, String numeroSerie,
+    public record BienConfieVue(Long id, String numeroInventaire, String categorie, String libelle, String numeroSerie,
                                 StatutBien statut, LocalDate depuis) {
     }
 
