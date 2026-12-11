@@ -1,7 +1,22 @@
 export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
-export type CategoriePiece = 'IDENTITE' | 'ACTE_NAISSANCE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
+export type CategoriePiece =
+  | 'IDENTITE'
+  | 'ACTE_NAISSANCE'
+  | 'DIPLOME'
+  | 'CV'
+  | 'CONTRAT'
+  | 'NOMINATION'
+  | 'AFFECTATION'
+  | 'EVALUATION'
+  | 'FORMATION'
+  | 'ATTESTATION'
+  | 'CORRESPONDANCE'
+  | 'DISCIPLINE'
+  | 'MEDICAL'
+  | 'CONGE'
+  | 'AUTRE'
 export type StatutConge = 'EN_COURS' | 'ACCORDEE' | 'REFUSEE' | 'ANNULEE'
 export type Avis = 'FAVORABLE' | 'DEFAVORABLE'
 export type NatureEtape = 'AVIS' | 'CONTROLE' | 'DECISION'
@@ -47,9 +62,16 @@ export const LIBELLES_CATEGORIE_PIECE: Record<CategoriePiece, string> = {
   IDENTITE: "Carte d'identité (CIN) ou passeport",
   ACTE_NAISSANCE: 'Acte ou extrait de naissance',
   DIPLOME: 'Diplôme ou relevé de notes',
+  CV: 'Curriculum vitae',
   CONTRAT: 'Contrat',
-  NOMINATION: 'Nomination',
+  NOMINATION: 'Nomination ou promotion',
+  AFFECTATION: 'Affectation ou mutation',
   EVALUATION: 'Évaluation',
+  FORMATION: 'Formation (attestation, certificat)',
+  ATTESTATION: 'Attestation de travail ou de service',
+  CORRESPONDANCE: 'Lettre ou courrier',
+  DISCIPLINE: 'Avertissement ou sanction',
+  MEDICAL: 'Certificat médical',
   CONGE: 'Congé',
   AUTRE: 'Autre',
 }
@@ -206,6 +228,8 @@ export interface PieceVue {
   typeMime: string
   taille: number
   ajouteeLe: string
+  dateDocument: string | null
+  reference: string | null
 }
 
 export interface Solde {

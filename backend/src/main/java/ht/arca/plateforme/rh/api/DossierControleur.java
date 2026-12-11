@@ -210,10 +210,14 @@ public class DossierControleur {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(GERER)
     public PieceVue ajouterPiece(@PathVariable Long id, @RequestParam CategoriePiece categorie,
-                                 @RequestParam String libelle, @RequestPart("fichier") MultipartFile fichier)
+                                 @RequestParam String libelle,
+                                 @RequestParam(required = false) LocalDate dateDocument,
+                                 @RequestParam(required = false) String reference,
+                                 @RequestPart("fichier") MultipartFile fichier)
             throws IOException {
         try (InputStream in = fichier.getInputStream()) {
-            return PieceVue.de(pieces.ajouter(id, categorie, libelle, fichier.getOriginalFilename(),
+            return PieceVue.de(pieces.ajouter(id, categorie, libelle, dateDocument, reference,
+                    fichier.getOriginalFilename(),
                     fichier.getContentType(), in));
         }
     }
@@ -335,10 +339,10 @@ public class DossierControleur {
     }
 
     public record PieceVue(Long id, CategoriePiece categorie, String libelle, String nomFichier, String typeMime,
-                           long taille, Instant ajouteeLe) {
+                           long taille, Instant ajouteeLe, LocalDate dateDocument, String reference) {
         static PieceVue de(PieceJointe p) {
             return new PieceVue(p.getId(), p.getCategorie(), p.getLibelle(), p.getNomFichier(), p.getTypeMime(),
-                    p.getTaille(), p.getCreeLe());
+                    p.getTaille(), p.getCreeLe(), p.getDateDocument(), p.getReference());
         }
     }
 

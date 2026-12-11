@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import ChoixPhoto from '../composants/ChoixPhoto.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
@@ -8,6 +8,7 @@ import {
   LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_AGENT,
   LIBELLES_STATUT_EMPLOI,
+  type CategoriePiece,
   type DossierVue,
   type PieceVue,
   type Solde,
@@ -38,6 +39,7 @@ export default function FicheDossier({
   onPhotoModifiee?: () => void
 }) {
   const a = dossier.agent
+  const [nature, setNature] = useState<CategoriePiece | ''>('')
   const { donnees: soldes } = useDonnees<Solde[]>(`/api/rh/agents/${a.id}/soldes?v=${versionSoldes}`)
   const { donnees: pieces, erreur: erreurPieces } = useDonnees<PieceVue[]>(`/api/rh/agents/${a.id}/pieces?v=${versionPieces}`)
 
@@ -196,32 +198,53 @@ export default function FicheDossier({
         {erreurPieces && <p className="alerte alerte-erreur">{erreurPieces}</p>}
         {pieces && pieces.length === 0 && <p className="discret">Aucune pièce.</p>}
         {pieces && pieces.length > 0 && (
-          <table className="tableau">
-            <thead>
-              <tr>
-                <th>Pièce</th>
-                <th>Nature</th>
-                <th>Fichier</th>
-                <th>Ajoutée le</th>
-                {actionsPiece && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {pieces.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <a href={`/api/rh/agents/${a.id}/pieces/${p.id}/fichier`}>{p.libelle}</a>
-                  </td>
-                  <td>{LIBELLES_CATEGORIE_PIECE[p.categorie]}</td>
-                  <td className="discret">
-                    {p.nomFichier} ({tailleTexte(p.taille)})
-                  </td>
-                  <td>{dateHeureFr(p.ajouteeLe)}</td>
-                  {actionsPiece && <td>{actionsPiece(p)}</td>}
+          <>
+            <div className="filtres">
+              <label>
+                Nature
+                <select value={nature} onChange={(e) => setNature(e.target.value as CategoriePiece | '')}>
+                  <option value="">Toutes ({pieces.length})</option>
+                  {(Object.keys(LIBELLES_CATEGORIE_PIECE) as CategoriePiece[])
+                    .filter((c) => pieces.some((p) => p.categorie === c))
+                    .map((c) => (
+                      <option key={c} value={c}>
+                        {LIBELLES_CATEGORIE_PIECE[c]} ({pieces.filter((p) => p.categorie === c).length})
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+            <table className="tableau">
+              <thead>
+                <tr>
+                  <th>Pièce</th>
+                  <th>Nature</th>
+                  <th>Date et référence</th>
+                  <th>Fichier</th>
+                  <th>Ajoutée le</th>
+                  {actionsPiece && <th />}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pieces
+                  .filter((p) => !nature || p.categorie === nature)
+                  .map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <a href={`/api/rh/agents/${a.id}/pieces/${p.id}/fichier`}>{p.libelle}</a>
+                      </td>
+                      <td>{LIBELLES_CATEGORIE_PIECE[p.categorie]}</td>
+                      <td>{[dateFr(p.dateDocument), p.reference].filter(Boolean).join(', ')}</td>
+                      <td className="discret">
+                        {p.nomFichier} ({tailleTexte(p.taille)})
+                      </td>
+                      <td>{dateHeureFr(p.ajouteeLe)}</td>
+                      {actionsPiece && <td>{actionsPiece(p)}</td>}
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </>
         )}
       </section>
     </>

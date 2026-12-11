@@ -28,11 +28,18 @@ ALTER TABLE rh.agent
 COMMENT ON COLUMN rh.agent.niveau_etude IS 'Niveau d''étude le plus élevé : fondamental, secondaire (bac), technique ou professionnel, licence, master (maîtrise), doctorat.';
 COMMENT ON COLUMN rh.agent.diplome IS 'Intitulé du diplôme le plus élevé ou domaine d''études.';
 
--- Pièces : acte ou extrait de naissance.
+-- Pièces : le dossier garde TOUT ce qui concerne l'agent (Orelus, 11 déc.) : état civil, diplômes, CV,
+-- actes de carrière, attestations, lettres et courriers, avis disciplinaires, certificats médicaux.
 ALTER TABLE rh.piece_jointe DROP CONSTRAINT piece_jointe_categorie_check;
+ALTER TABLE rh.piece_jointe ALTER COLUMN categorie TYPE varchar(30);
 ALTER TABLE rh.piece_jointe ADD CONSTRAINT piece_jointe_categorie_check
-    CHECK (categorie IN ('IDENTITE', 'ACTE_NAISSANCE', 'DIPLOME', 'CONTRAT', 'NOMINATION', 'EVALUATION',
+    CHECK (categorie IN ('IDENTITE', 'ACTE_NAISSANCE', 'DIPLOME', 'CV', 'CONTRAT', 'NOMINATION', 'AFFECTATION',
+                         'EVALUATION', 'FORMATION', 'ATTESTATION', 'CORRESPONDANCE', 'DISCIPLINE', 'MEDICAL',
                          'CONGE', 'AUTRE'));
+-- Date et référence du document (une lettre n° DRH/2026/045 du 3 mars, par exemple).
+ALTER TABLE rh.piece_jointe
+    ADD COLUMN date_document date,
+    ADD COLUMN reference varchar(100);
 
 -- Photo du dossier : aussi pour les agents sans compte. Une au plus ; l'interface la réduit avant l'envoi.
 CREATE TABLE rh.agent_photo (

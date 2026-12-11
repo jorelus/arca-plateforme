@@ -109,4 +109,20 @@ class DossierCompletTest extends TestRhBase {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categorie").value("ACTE_NAISSANCE"));
     }
+
+    @Test
+    void une_lettre_garde_sa_date_et_sa_reference() throws Exception {
+        long id = creerDossier(gestionnaire, comptabilite);
+        mvc.perform(multipart("/api/rh/agents/" + id + "/pieces")
+                        .file(new MockMultipartFile("fichier", "lettre.pdf", "application/pdf", "%PDF-1.4 lettre".getBytes()))
+                        .param("categorie", "CORRESPONDANCE").param("libelle", "Lettre de félicitations")
+                        .param("dateDocument", "2026-03-03").param("reference", "DRH/2026/045")
+                        .with(en(gestionnaire)).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dateDocument").value("2026-03-03"))
+                .andExpect(jsonPath("$.reference").value("DRH/2026/045"));
+        mvc.perform(get("/api/rh/agents/" + id + "/pieces").with(en(gestionnaire)))
+                .andExpect(jsonPath("$[0].categorie").value("CORRESPONDANCE"))
+                .andExpect(jsonPath("$[0].reference").value("DRH/2026/045"));
+    }
 }

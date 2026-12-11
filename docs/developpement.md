@@ -285,8 +285,11 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
-  Natures : carte d'identité (CIN) ou passeport, acte ou extrait de naissance, diplôme ou relevé de notes,
-  contrat, nomination, évaluation, congé, autre.
+  Le dossier garde tout ce qui concerne l'agent (Orelus, 11 déc.). Natures : carte d'identité (CIN) ou
+  passeport, acte ou extrait de naissance, diplôme ou relevé de notes, CV, contrat, nomination ou promotion,
+  affectation ou mutation, évaluation, formation, attestation de travail, lettre ou courrier, avertissement
+  ou sanction, certificat médical, congé, autre. Date et référence du document facultatives
+  (`dateDocument`, `reference`).
 - **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
   agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
 - **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
