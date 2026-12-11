@@ -1,8 +1,15 @@
 package ht.arca.plateforme.rh.api;
 
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.depot.BanqueDepot;
+import ht.arca.plateforme.rh.depot.CommuneDepot;
+import ht.arca.plateforme.rh.domaine.Banque;
 import ht.arca.plateforme.rh.domaine.CategoriePiece;
+import ht.arca.plateforme.rh.domaine.Commune;
+import ht.arca.plateforme.rh.domaine.EtatCivil;
 import ht.arca.plateforme.rh.domaine.MotifDepart;
+import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
@@ -11,9 +18,11 @@ import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.BiensAffectes;
 import ht.arca.plateforme.rh.service.DepartService;
 import ht.arca.plateforme.rh.service.DossierService;
+import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.rh.service.PieceService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.Departement;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import jakarta.validation.Valid;
@@ -22,6 +31,7 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -29,12 +39,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -63,9 +75,16 @@ public class DossierControleur {
     private final DepartService departs;
     private final DirectionDepot directions;
     private final UtilisateurDepot utilisateurs;
+    private final PhotoAgentService photos;
+    private final CommuneDepot communes;
+    private final BanqueDepot banques;
 
     public DossierControleur(DossierService dossiers, PieceService pieces, DepartService departs,
-                             DirectionDepot directions, UtilisateurDepot utilisateurs) {
+                             DirectionDepot directions, UtilisateurDepot utilisateurs, PhotoAgentService photos,
+                             CommuneDepot communes, BanqueDepot banques) {
+        this.photos = photos;
+        this.communes = communes;
+        this.banques = banques;
         this.dossiers = dossiers;
         this.pieces = pieces;
         this.departs = departs;
@@ -129,6 +148,30 @@ public class DossierControleur {
     public record EntiteVue(Long id, String code, String libelle, String type, Long parentId) {
     }
 
+    /** Listes de la saisie d'un dossier : communes d'Haïti (lieu de naissance) et banques agréées. */
+    @GetMapping("/referentiels")
+    @PreAuthorize(GERER)
+    public Referentiels referentiels() {
+        return new Referentiels(
+                communes.findAllByOrderByDepartementAscArrondissementAscLibelleAsc().stream().map(CommuneVue::de).toList(),
+                banques.findByActifTrueOrderByLibelleAsc().stream()
+                        .map(b -> new BanqueVue(b.getCode(), b.getLibelle())).toList());
+    }
+
+    public record CommuneVue(Long id, Departement departement, String departementLibelle, String arrondissement,
+                             String libelle) {
+        static CommuneVue de(Commune c) {
+            return new CommuneVue(c.getId(), c.getDepartement(), c.getDepartement().libelle(), c.getArrondissement(),
+                    c.getLibelle());
+        }
+    }
+
+    public record BanqueVue(String code, String libelle) {
+    }
+
+    public record Referentiels(List<CommuneVue> communes, List<BanqueVue> banques) {
+    }
+
     // Compte de la plateforme -------------------------------------------------------------------
 
     @PutMapping("/agents/{id}/compte")
@@ -166,6 +209,33 @@ public class DossierControleur {
 
     // Pièces ------------------------------------------------------------------------------------
 
+    // Photo du dossier ---------------------------------------------------------------------------
+
+    @GetMapping("/agents/{id}/photo")
+    public ResponseEntity<byte[]> photo(@PathVariable Long id) {
+        PhotoAgentService.Photo p = photos.lire(id).orElseThrow(() -> ErreurMetier.introuvable("Pas de photo."));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(p.typeMime()))
+                // L'adresse change avec la photo (?v=…) : le navigateur peut la garder une journée.
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(p.contenu());
+    }
+
+    @PostMapping(path = "/agents/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(GERER)
+    public void poserPhoto(@PathVariable Long id, @RequestParam("fichier") MultipartFile fichier) throws IOException {
+        photos.poser(id, fichier.getBytes());
+    }
+
+    @DeleteMapping("/agents/{id}/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(GERER)
+    public void retirerPhoto(@PathVariable Long id) {
+        photos.retirer(id);
+    }
+
     @GetMapping("/agents/{id}/pieces")
     public List<PieceVue> pieces(@PathVariable Long id) {
         return pieces.lister(id).stream().map(PieceVue::de).toList();
@@ -175,10 +245,14 @@ public class DossierControleur {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(GERER)
     public PieceVue ajouterPiece(@PathVariable Long id, @RequestParam CategoriePiece categorie,
-                                 @RequestParam String libelle, @RequestPart("fichier") MultipartFile fichier)
+                                 @RequestParam String libelle,
+                                 @RequestParam(required = false) LocalDate dateDocument,
+                                 @RequestParam(required = false) String reference,
+                                 @RequestPart("fichier") MultipartFile fichier)
             throws IOException {
         try (InputStream in = fichier.getInputStream()) {
-            return PieceVue.de(pieces.ajouter(id, categorie, libelle, fichier.getOriginalFilename(),
+            return PieceVue.de(pieces.ajouter(id, categorie, libelle, dateDocument, reference,
+                    fichier.getOriginalFilename(),
                     fichier.getContentType(), in));
         }
     }
@@ -235,15 +309,18 @@ public class DossierControleur {
     public record SaisieAgent(@Size(max = 30) String matricule, @Size(max = 100) String nom,
                               @Size(max = 100) String prenom, String sexe, LocalDate dateNaissance,
                               @Size(max = 100) String lieuNaissance, @Size(max = 20) String nif,
-                              @Size(max = 20) String nin, @Size(max = 30) String telephone,
+                              @Size(max = 20) String ninu, @Size(max = 30) String telephone,
                               @Size(max = 150) String courriel, @Size(max = 300) String adresse,
                               @Size(max = 200) String personneAPrevenir, @Size(max = 30) String telephoneUrgence,
                               @Size(max = 150) String poste, Long directionId, StatutEmploi statutEmploi,
-                              LocalDate dateEntree) {
+                              LocalDate dateEntree, NiveauEtude niveauEtude, @Size(max = 200) String diplome,
+                              Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
+                              @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte) {
         DossierService.Saisie versService() {
-            return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, nin,
+            return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, ninu,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
-                    statutEmploi, dateEntree);
+                    statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat, etatCivil, communeNaissanceId,
+                    banqueCode, numeroCompte);
         }
     }
 
@@ -280,12 +357,14 @@ public class DossierControleur {
     }
 
     public record AgentDetail(Long id, String matricule, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                              String lieuNaissance, String nif, String nin, String telephone, String courriel,
+                              String lieuNaissance, CommuneVue communeNaissance, String nif, String ninu,
+                              EtatCivil etatCivil, String telephone, String courriel,
                               String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
                               Long directionId, String direction, StatutEmploi statutEmploi, LocalDate dateEntree,
                               StatutAgent statut, LocalDate dateDepart, MotifDepart motifDepart,
                               String observationsDepart, Instant departClotureLe, Long utilisateurId,
-                              String compte, int version) {
+                              String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat,
+                              String banqueCode, String banque, String numeroCompte, Long photoVersion, int version) {
     }
 
     public record PeriodeVue(Long id, StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -298,10 +377,10 @@ public class DossierControleur {
     }
 
     public record PieceVue(Long id, CategoriePiece categorie, String libelle, String nomFichier, String typeMime,
-                           long taille, Instant ajouteeLe) {
+                           long taille, Instant ajouteeLe, LocalDate dateDocument, String reference) {
         static PieceVue de(PieceJointe p) {
             return new PieceVue(p.getId(), p.getCategorie(), p.getLibelle(), p.getNomFichier(), p.getTypeMime(),
-                    p.getTaille(), p.getCreeLe());
+                    p.getTaille(), p.getCreeLe(), p.getDateDocument(), p.getReference());
         }
     }
 
@@ -313,11 +392,17 @@ public class DossierControleur {
         Agent a = d.agent();
         String compte = Optional.ofNullable(a.getUtilisateurId()).flatMap(utilisateurs::findById)
                 .map(Utilisateur::getIdentifiant).orElse(null);
+        CommuneVue commune = Optional.ofNullable(a.getCommuneNaissanceId()).flatMap(communes::findById)
+                .map(CommuneVue::de).orElse(null);
         AgentDetail detail = new AgentDetail(a.getId(), a.getMatricule(), a.getNom(), a.getPrenom(), a.getSexe(),
-                a.getDateNaissance(), a.getLieuNaissance(), a.getNif(), a.getNin(), a.getTelephone(), a.getCourriel(),
+                a.getDateNaissance(), a.getLieuNaissance(), commune, a.getNif(), a.getNinu(), a.getEtatCivil(),
+                a.getTelephone(), a.getCourriel(),
                 a.getAdresse(), a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 noms.get(a.getDirectionId()), a.getStatutEmploi(), a.getDateEntree(), a.getStatut(), a.getDateDepart(),
                 a.getMotifDepart(), a.getObservationsDepart(), a.getDepartClotureLe(), a.getUtilisateurId(), compte,
+                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getBanqueCode(),
+                Optional.ofNullable(a.getBanqueCode()).flatMap(banques::findById).map(Banque::getLibelle).orElse(null),
+                a.getNumeroCompte(), photos.version(a.getId()),
                 a.getVersion());
         return new DossierVue(detail, d.periodes().stream().map(p -> PeriodeVue.de(p, noms)).toList(),
                 d.anciennete(), d.modifiable());

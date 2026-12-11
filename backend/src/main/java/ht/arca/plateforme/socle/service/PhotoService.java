@@ -140,7 +140,7 @@ public class PhotoService {
     }
 
     /** Type reconnu d'après les premiers octets ; null si ce n'est ni du JPEG, ni du PNG, ni du WebP. */
-    static String typeMime(byte[] b) {
+    public static String typeMime(byte[] b) {
         if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
             return "image/jpeg";
         }

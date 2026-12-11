@@ -10,6 +10,7 @@ import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.DroitConge;
 import ht.arca.plateforme.rh.domaine.SoldeConge;
 import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
@@ -75,6 +76,10 @@ public class SoldeService {
 
     /** Droit selon l'échelle (statut, années de service accomplies au début de l'exercice), sinon celui du type. */
     public int droitParDefaut(Agent a, TypeConge t, int exercice) {
+        // Consultant : congé annuel « selon le contrat de chacun » (Orelus, 10 déc.), 0 si non saisi.
+        if (a.getStatutEmploi() == StatutEmploi.CONSULTANT && "ANNUEL".equals(t.getCode())) {
+            return a.getCongeAnnuelContrat() == null ? 0 : a.getCongeAnnuelContrat();
+        }
         int annees = Anciennete.calculer(a.getDateEntree(), a.getDateDepart(),
                 periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId()), calendrier.debutExercice(exercice)).annees();
         return echelle.findFirstByTypeCongeIdAndStatutEmploiAndAnneesMinLessThanEqualOrderByAnneesMinDesc(

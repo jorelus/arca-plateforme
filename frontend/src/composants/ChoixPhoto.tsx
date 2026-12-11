@@ -16,6 +16,8 @@ export default function ChoixPhoto({
   url,
   modifiable,
   onModifiee,
+  image,
+  aide = "Visible de tous les agents sur l'organigramme de l'ARCA. JPEG, PNG ou WebP.",
 }: {
   id: number
   prenom: string
@@ -24,6 +26,9 @@ export default function ChoixPhoto({
   url: string
   modifiable: boolean
   onModifiee: () => void
+  /** Adresse de l'image si elle diffère de celle du compte. */
+  image?: string
+  aide?: string
 }) {
   const champ = useRef<HTMLInputElement>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -44,7 +49,7 @@ export default function ChoixPhoto({
 
   return (
     <div className="choix-photo">
-      <Photo id={id} prenom={prenom} nom={nom} version={version} taille={96} />
+      <Photo id={id} prenom={prenom} nom={nom} version={version} taille={96} adresse={image} />
       {modifiable && (
         <div>
           <input
@@ -67,7 +72,7 @@ export default function ChoixPhoto({
               Retirer la photo
             </button>
           )}
-          <p className="discret">Visible de tous les agents sur l'organigramme de l'ARCA. JPEG, PNG ou WebP.</p>
+          <p className="discret">{aide}</p>
           {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
         </div>
       )}

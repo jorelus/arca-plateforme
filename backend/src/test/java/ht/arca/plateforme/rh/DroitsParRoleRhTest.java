@@ -40,6 +40,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("modifier un dossier", "GESTIONNAIRE_RH"),
             ligne("relier un compte à un dossier", "GESTIONNAIRE_RH"),
             ligne("déposer une pièce", "GESTIONNAIRE_RH"),
+            ligne("poser la photo d'un dossier", "GESTIONNAIRE_RH"),
             ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH"),
             ligne("ouvrir un départ", "GESTIONNAIRE_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
@@ -139,6 +140,9 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "déposer une pièce" -> mvc.perform(multipart("/api/rh/agents/" + dossier + "/pieces")
                     .file(new MockMultipartFile("fichier", "cv.pdf", "application/pdf", "%PDF".getBytes()))
                     .param("categorie", "AUTRE").param("libelle", "CV").with(en(u)).with(csrf()));
+            case "poser la photo d'un dossier" -> mvc.perform(multipart("/api/rh/agents/" + dossier + "/photo")
+                    .file(new MockMultipartFile("fichier", "photo.png", "image/png", DossierCompletTest.PNG))
+                    .with(en(u)).with(csrf()));
             case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
             case "ouvrir un départ" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/depart",
                     Map.of("date", "2027-01-31", "motif", "DEMISSION"));

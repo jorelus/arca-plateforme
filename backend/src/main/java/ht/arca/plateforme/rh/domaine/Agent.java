@@ -45,8 +45,23 @@ public class Agent extends EntiteSuivie {
     @Column(length = 20)
     private String nif;
 
+    /** Numéro d'identification nationale unique (carte d'identification nationale). */
     @Column(length = 20)
-    private String nin;
+    private String ninu;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "etat_civil", length = 20)
+    private EtatCivil etatCivil;
+
+    /** Commune de naissance en Haïti ; lieuNaissance garde une naissance à l'étranger. */
+    @Column(name = "commune_naissance_id")
+    private Long communeNaissanceId;
+
+    @Column(name = "banque_code", length = 20)
+    private String banqueCode;
+
+    @Column(name = "numero_compte", length = 34)
+    private String numeroCompte;
 
     @Column(length = 30)
     private String telephone;
@@ -65,6 +80,17 @@ public class Agent extends EntiteSuivie {
 
     @Column(length = 150)
     private String poste;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "niveau_etude", length = 20)
+    private NiveauEtude niveauEtude;
+
+    @Column(length = 200)
+    private String diplome;
+
+    /** Jours de congé annuel par exercice prévus au contrat d'un consultant. */
+    @Column(name = "conge_annuel_contrat")
+    private Integer congeAnnuelContrat;
 
     /** Entité d'affectation : borne le cloisonnement (RG-05). */
     @Column(name = "direction_id", nullable = false)
@@ -132,8 +158,16 @@ public class Agent extends EntiteSuivie {
     public void setLieuNaissance(String lieuNaissance) { this.lieuNaissance = lieuNaissance; }
     public String getNif() { return nif; }
     public void setNif(String nif) { this.nif = nif; }
-    public String getNin() { return nin; }
-    public void setNin(String nin) { this.nin = nin; }
+    public String getNinu() { return ninu; }
+    public void setNinu(String ninu) { this.ninu = ninu; }
+    public EtatCivil getEtatCivil() { return etatCivil; }
+    public void setEtatCivil(EtatCivil etatCivil) { this.etatCivil = etatCivil; }
+    public Long getCommuneNaissanceId() { return communeNaissanceId; }
+    public void setCommuneNaissanceId(Long communeNaissanceId) { this.communeNaissanceId = communeNaissanceId; }
+    public String getBanqueCode() { return banqueCode; }
+    public void setBanqueCode(String banqueCode) { this.banqueCode = banqueCode; }
+    public String getNumeroCompte() { return numeroCompte; }
+    public void setNumeroCompte(String numeroCompte) { this.numeroCompte = numeroCompte; }
     public String getTelephone() { return telephone; }
     public void setTelephone(String telephone) { this.telephone = telephone; }
     public String getCourriel() { return courriel; }
@@ -146,6 +180,12 @@ public class Agent extends EntiteSuivie {
     public void setTelephoneUrgence(String telephoneUrgence) { this.telephoneUrgence = telephoneUrgence; }
     public String getPoste() { return poste; }
     public void setPoste(String poste) { this.poste = poste; }
+    public NiveauEtude getNiveauEtude() { return niveauEtude; }
+    public void setNiveauEtude(NiveauEtude niveauEtude) { this.niveauEtude = niveauEtude; }
+    public String getDiplome() { return diplome; }
+    public void setDiplome(String diplome) { this.diplome = diplome; }
+    public Integer getCongeAnnuelContrat() { return congeAnnuelContrat; }
+    public void setCongeAnnuelContrat(Integer congeAnnuelContrat) { this.congeAnnuelContrat = congeAnnuelContrat; }
     public Long getDirectionId() { return directionId; }
     public void setDirectionId(Long directionId) { this.directionId = directionId; }
     public StatutEmploi getStatutEmploi() { return statutEmploi; }

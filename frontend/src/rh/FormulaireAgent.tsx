@@ -3,7 +3,19 @@ import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
-import { LIBELLES_STATUT_EMPLOI, type AgentDetail, type DossierVue, type EntiteVue, type StatutEmploi } from './types.ts'
+import LieuNaissance, { type Naissance } from './LieuNaissance.tsx'
+import {
+  LIBELLES_ETAT_CIVIL,
+  LIBELLES_NIVEAU_ETUDE,
+  LIBELLES_STATUT_EMPLOI,
+  type AgentDetail,
+  type DossierVue,
+  type EntiteVue,
+  type EtatCivil,
+  type NiveauEtude,
+  type Referentiels,
+  type StatutEmploi,
+} from './types.ts'
 
 type Saisie = Record<
   | 'matricule'
@@ -11,16 +23,19 @@ type Saisie = Record<
   | 'prenom'
   | 'sexe'
   | 'dateNaissance'
-  | 'lieuNaissance'
   | 'nif'
-  | 'nin'
+  | 'ninu'
   | 'telephone'
   | 'courriel'
   | 'adresse'
   | 'personneAPrevenir'
   | 'telephoneUrgence'
   | 'poste'
-  | 'dateEntree',
+  | 'dateEntree'
+  | 'diplome'
+  | 'congeAnnuelContrat'
+  | 'banqueCode'
+  | 'numeroCompte',
   string
 >
 
@@ -31,9 +46,8 @@ function initiale(a?: AgentDetail): Saisie {
     prenom: a?.prenom ?? '',
     sexe: a?.sexe ?? '',
     dateNaissance: a?.dateNaissance ?? '',
-    lieuNaissance: a?.lieuNaissance ?? '',
     nif: a?.nif ?? '',
-    nin: a?.nin ?? '',
+    ninu: a?.ninu ?? '',
     telephone: a?.telephone ?? '',
     courriel: a?.courriel ?? '',
     adresse: a?.adresse ?? '',
@@ -41,6 +55,10 @@ function initiale(a?: AgentDetail): Saisie {
     telephoneUrgence: a?.telephoneUrgence ?? '',
     poste: a?.poste ?? '',
     dateEntree: a?.dateEntree ?? '',
+    diplome: a?.diplome ?? '',
+    congeAnnuelContrat: a?.congeAnnuelContrat == null ? '' : String(a.congeAnnuelContrat),
+    banqueCode: a?.banqueCode ?? '',
+    numeroCompte: a?.numeroCompte ?? '',
   }
 }
 
@@ -57,13 +75,27 @@ export default function FormulaireAgent({
   const [s, setS] = useState<Saisie>(initiale(agent))
   const [directionId, setDirectionId] = useState<number | null>(agent?.directionId ?? null)
   const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(agent?.statutEmploi ?? 'FONCTIONNAIRE')
+  const [niveauEtude, setNiveauEtude] = useState<NiveauEtude | ''>(agent?.niveauEtude ?? '')
+  const [etatCivil, setEtatCivil] = useState<EtatCivil | ''>(agent?.etatCivil ?? '')
+  const [naissance, setNaissance] = useState<Naissance>({
+    communeId: agent?.communeNaissance?.id ?? null,
+    texte: agent?.lieuNaissance ?? '',
+  })
   const [erreur, setErreur] = useState<string | null>(null)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
+  const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
-  const champ = (cle: keyof Saisie, libelle: string, type = 'text', requis = false) => (
+  const champ = (cle: keyof Saisie, libelle: string, type = 'text', requis = false, motif?: string, titre?: string) => (
     <label>
       {libelle}
-      <input type={type} value={s[cle]} required={requis} onChange={(e) => setS({ ...s, [cle]: e.target.value })} />
+      <input
+        type={type}
+        value={s[cle]}
+        required={requis}
+        pattern={motif}
+        title={titre}
+        onChange={(e) => setS({ ...s, [cle]: e.target.value })}
+      />
     </label>
   )
 
@@ -71,10 +103,19 @@ export default function FormulaireAgent({
     e.preventDefault()
     setErreur(null)
     const corps = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]))
+    const complet = {
+      ...corps,
+      niveauEtude: niveauEtude || null,
+      etatCivil: etatCivil || null,
+      numeroCompte: corps.banqueCode === null ? null : corps.numeroCompte,
+      communeNaissanceId: naissance.communeId,
+      lieuNaissance: naissance.communeId === null && naissance.texte.trim() !== '' ? naissance.texte.trim() : null,
+      congeAnnuelContrat: corps.congeAnnuelContrat === null ? null : Number(corps.congeAnnuelContrat),
+    }
     try {
       const d = agent
-        ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...corps, directionId, statutEmploi })
-        : await api.post<DossierVue>('/api/rh/agents', { ...corps, directionId, statutEmploi })
+        ? await api.put<DossierVue>(`/api/rh/agents/${agent.id}?version=${agent.version}`, { ...complet, directionId, statutEmploi })
+        : await api.post<DossierVue>('/api/rh/agents', { ...complet, directionId, statutEmploi })
       onEnregistre(d)
     } catch (ex) {
       setErreur(messageErreur(ex))
@@ -96,11 +137,22 @@ export default function FormulaireAgent({
           </select>
         </label>
         {champ('dateNaissance', 'Date de naissance', 'date')}
-        {champ('lieuNaissance', 'Lieu de naissance')}
+        <LieuNaissance communes={referentiels?.communes ?? []} valeur={naissance} onChange={setNaissance} />
+        <label>
+          État civil
+          <select value={etatCivil} onChange={(e) => setEtatCivil(e.target.value as EtatCivil | '')}>
+            <option value="">Non renseigné</option>
+            {Object.entries(LIBELLES_ETAT_CIVIL).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
         {champ('nif', 'NIF')}
-        {champ('nin', 'NIN')}
+        {champ('ninu', 'NINU (numéro d’identification nationale unique)')}
         {champ('telephone', 'Téléphone')}
-        {champ('courriel', 'Courriel', 'email')}
+        {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht')}
         {champ('adresse', 'Adresse')}
         {champ('personneAPrevenir', 'Personne à prévenir')}
         {champ('telephoneUrgence', "Téléphone en cas d'urgence")}
@@ -116,7 +168,37 @@ export default function FormulaireAgent({
             ))}
           </select>
         </label>
+        {statutEmploi === 'CONSULTANT' && (
+          <>
+            {champ('congeAnnuelContrat', 'Congé annuel prévu au contrat (jours ouvrables par exercice)', 'number')}
+            <p className="aide">Laissez vide si le contrat n'en prévoit pas : le consultant n'aura aucun jour.</p>
+          </>
+        )}
         {champ('dateEntree', "Date d'entrée à l'ARCA", 'date', true)}
+        <label>
+          Niveau d'étude
+          <select value={niveauEtude} onChange={(e) => setNiveauEtude(e.target.value as NiveauEtude | '')}>
+            <option value="">Non renseigné</option>
+            {Object.entries(LIBELLES_NIVEAU_ETUDE).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
+        <label>
+          Banque
+          <select value={s.banqueCode} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
+            <option value="">Aucun compte renseigné</option>
+            {referentiels?.banques.map((b) => (
+              <option key={b.code} value={b.code}>
+                {b.libelle}
+              </option>
+            ))}
+          </select>
+        </label>
+        {s.banqueCode !== '' && champ('numeroCompte', 'Numéro de compte bancaire', 'text', true)}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}

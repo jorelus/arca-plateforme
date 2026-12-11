@@ -29,7 +29,7 @@ type Fenetre = 'identite' | 'periode' | 'piece' | 'compte' | 'solde' | 'depart' 
 export default function PageDossier() {
   const { id } = useParams()
   const { aPermission } = useAuth()
-  const { donnees: charge, erreur } = useDonnees<DossierVue>(`/api/rh/agents/${id}`)
+  const { donnees: charge, erreur, recharger } = useDonnees<DossierVue>(`/api/rh/agents/${id}`)
   const [modifie, setModifie] = useState<DossierVue | null>(null)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [retrait, setRetrait] = useState<PieceVue | null>(null)
@@ -83,6 +83,11 @@ export default function PageDossier() {
         dossier={dossier}
         versionPieces={versionPieces}
         versionSoldes={versionSoldes}
+        photoModifiable={gerer}
+        onPhotoModifiee={() => {
+          setModifie(null)
+          recharger()
+        }}
         actionsIdentite={bouton('Modifier', 'identite')}
         actionsCarriere={bouton('Ajouter une période', 'periode')}
         actionsPieces={bouton('Ajouter une pièce', 'piece')}
@@ -232,6 +237,8 @@ function AjoutPeriode({ dossier, onFermer, onFait }: { dossier: DossierVue; onFe
 function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: () => void; onFait: () => void }) {
   const [categorie, setCategorie] = useState<CategoriePiece>('IDENTITE')
   const [libelle, setLibelle] = useState('')
+  const [dateDocument, setDateDocument] = useState('')
+  const [reference, setReference] = useState('')
   const [fichier, setFichier] = useState<File | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
@@ -241,6 +248,8 @@ function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: 
     const donnees = new FormData()
     donnees.append('fichier', fichier)
     const params = new URLSearchParams({ categorie, libelle })
+    if (dateDocument) params.set('dateDocument', dateDocument)
+    if (reference.trim()) params.set('reference', reference.trim())
     try {
       await requete('POST', `/api/rh/agents/${agentId}/pieces?${params}`, donnees)
       onFait()
@@ -265,6 +274,16 @@ function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: 
           Intitulé
           <input required value={libelle} onChange={(e) => setLibelle(e.target.value)} maxLength={200} />
         </label>
+        <div className="grille-2">
+          <label>
+            Date du document
+            <input type="date" value={dateDocument} onChange={(e) => setDateDocument(e.target.value)} />
+          </label>
+          <label>
+            Référence (n° de lettre, de décision)
+            <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={100} />
+          </label>
+        </div>
         <label>
           Fichier (PDF, image, Word ou Excel ; 10 Mo au plus)
           <input type="file" required onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />

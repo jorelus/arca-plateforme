@@ -1,7 +1,22 @@
-export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'AUTRE'
+export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
-export type CategoriePiece = 'IDENTITE' | 'DIPLOME' | 'CONTRAT' | 'NOMINATION' | 'EVALUATION' | 'CONGE' | 'AUTRE'
+export type CategoriePiece =
+  | 'IDENTITE'
+  | 'ACTE_NAISSANCE'
+  | 'DIPLOME'
+  | 'CV'
+  | 'CONTRAT'
+  | 'NOMINATION'
+  | 'AFFECTATION'
+  | 'EVALUATION'
+  | 'FORMATION'
+  | 'ATTESTATION'
+  | 'CORRESPONDANCE'
+  | 'DISCIPLINE'
+  | 'MEDICAL'
+  | 'CONGE'
+  | 'AUTRE'
 export type StatutConge = 'EN_COURS' | 'ACCORDEE' | 'REFUSEE' | 'ANNULEE'
 export type Avis = 'FAVORABLE' | 'DEFAVORABLE'
 export type NatureEtape = 'AVIS' | 'CONTROLE' | 'DECISION'
@@ -17,7 +32,37 @@ export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
   FONCTIONNAIRE: 'Fonctionnaire',
   CONTRACTUEL: 'Contractuel',
   STAGIAIRE: 'Stagiaire',
+  CONSULTANT: 'Consultant',
   AUTRE: 'Autre',
+}
+export type NiveauEtude = 'FONDAMENTAL' | 'SECONDAIRE' | 'TECHNIQUE' | 'LICENCE' | 'MASTER' | 'DOCTORAT'
+export type EtatCivil = 'CELIBATAIRE' | 'MARIE' | 'PLACE' | 'DIVORCE' | 'VEUF'
+export const LIBELLES_ETAT_CIVIL: Record<EtatCivil, string> = {
+  CELIBATAIRE: 'Célibataire',
+  MARIE: 'Marié(e)',
+  PLACE: 'Placé(e), union libre',
+  DIVORCE: 'Divorcé(e)',
+  VEUF: 'Veuf ou veuve',
+}
+/** Commune d'Haïti (lieu de naissance). */
+export interface CommuneVue {
+  id: number
+  departement: string
+  departementLibelle: string
+  arrondissement: string
+  libelle: string
+}
+export interface Referentiels {
+  communes: CommuneVue[]
+  banques: { code: string; libelle: string }[]
+}
+export const LIBELLES_NIVEAU_ETUDE: Record<NiveauEtude, string> = {
+  FONDAMENTAL: 'Fondamental',
+  SECONDAIRE: 'Secondaire (baccalauréat)',
+  TECHNIQUE: 'Technique ou professionnel',
+  LICENCE: 'Licence',
+  MASTER: 'Master ou maîtrise',
+  DOCTORAT: 'Doctorat',
 }
 export const LIBELLES_STATUT_AGENT: Record<StatutAgent, string> = {
   ACTIF: 'En activité',
@@ -34,11 +79,19 @@ export const LIBELLES_MOTIF_DEPART: Record<MotifDepart, string> = {
   AUTRE: 'Autre',
 }
 export const LIBELLES_CATEGORIE_PIECE: Record<CategoriePiece, string> = {
-  IDENTITE: "Pièce d'identité",
-  DIPLOME: 'Diplôme',
+  IDENTITE: "Carte d'identité (CIN) ou passeport",
+  ACTE_NAISSANCE: 'Acte ou extrait de naissance',
+  DIPLOME: 'Diplôme ou relevé de notes',
+  CV: 'Curriculum vitae',
   CONTRAT: 'Contrat',
-  NOMINATION: 'Nomination',
+  NOMINATION: 'Nomination ou promotion',
+  AFFECTATION: 'Affectation ou mutation',
   EVALUATION: 'Évaluation',
+  FORMATION: 'Formation (attestation, certificat)',
+  ATTESTATION: 'Attestation de travail ou de service',
+  CORRESPONDANCE: 'Lettre ou courrier',
+  DISCIPLINE: 'Avertissement ou sanction',
+  MEDICAL: 'Certificat médical',
   CONGE: 'Congé',
   AUTRE: 'Autre',
 }
@@ -101,8 +154,10 @@ export interface AgentDetail {
   sexe: string | null
   dateNaissance: string | null
   lieuNaissance: string | null
+  communeNaissance: CommuneVue | null
   nif: string | null
-  nin: string | null
+  ninu: string | null
+  etatCivil: EtatCivil | null
   telephone: string | null
   courriel: string | null
   adresse: string | null
@@ -120,6 +175,13 @@ export interface AgentDetail {
   departClotureLe: string | null
   utilisateurId: number | null
   compte: string | null
+  niveauEtude: NiveauEtude | null
+  diplome: string | null
+  congeAnnuelContrat: number | null
+  banqueCode: string | null
+  banque: string | null
+  numeroCompte: string | null
+  photoVersion: number | null
   version: number
 }
 
@@ -191,6 +253,8 @@ export interface PieceVue {
   typeMime: string
   taille: number
   ajouteeLe: string
+  dateDocument: string | null
+  reference: string | null
 }
 
 export interface Solde {

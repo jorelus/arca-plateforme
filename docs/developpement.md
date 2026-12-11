@@ -373,6 +373,24 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Pièces** (`/pieces`, multipart) : PDF, JPEG, PNG, Word, Excel ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.
+  Le dossier garde tout ce qui concerne l'agent (Orelus, 11 déc.). Natures : carte d'identité (CIN) ou
+  passeport, acte ou extrait de naissance, diplôme ou relevé de notes, CV, contrat, nomination ou promotion,
+  affectation ou mutation, évaluation, formation, attestation de travail, lettre ou courrier, avertissement
+  ou sanction, certificat médical, congé, autre. Date et référence du document facultatives
+  (`dateDocument`, `reference`).
+- **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
+  agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
+- **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
+  annuel de son contrat (`conge_annuel_contrat`, 0 si vide), choix d'Orelus du 10 déc. **Niveau d'étude**
+  (fondamental à doctorat) et diplôme le plus élevé.
+- **Identité et état civil** (Orelus, 11 déc.) : **NINU** (numéro d'identification nationale unique, colonne
+  `ninu`, ex-`nin`) ; état civil (célibataire, marié(e), placé(e), divorcé(e), veuf ou veuve) ; courriel
+  vérifié (`nom@domaine.ext`, `COURRIEL_INVALIDE`, rangé en minuscules). **Lieu de naissance** : commune de
+  la table `rh.commune` (10 départements, 42 arrondissements, 148 communes, choix en cascade à l'écran) ;
+  le texte libre `lieu_naissance` ne sert qu'à une naissance à l'étranger. **Compte bancaire** : banque de
+  `rh.banque` (banques agréées par la BRH) et numéro de compte (`BANQUE_OBLIGATOIRE` si numéro sans banque).
+  Les deux listes viennent de `GET /api/rh/referentiels` ; une commune ou une banque nouvelle s'ajoute
+  par une migration.
 - **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
   `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
   en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de
