@@ -22,7 +22,7 @@ class TableauDeBordRhTest extends TestRhBase {
 
     @Test
     void compte_l_effectif_de_la_portee_et_liste_les_dossiers_a_completer() throws Exception {
-        Utilisateur large = avecRole("rhlarge", "GESTIONNAIRE_RH", null);
+        Utilisateur large = avecRole("rhlarge", "DIRECTEUR_RH", null);
         Map<String, Object> s = saisieAgent(comptabilite);
         envoyer(large, "/api/rh/agents", s).andExpect(status().isCreated());
         s = saisieAgent(comptabilite);

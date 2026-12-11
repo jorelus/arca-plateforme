@@ -49,7 +49,7 @@ class LicencesTest extends TestPatrimoineBase {
         long licence = licence(5, null);
         envoyer(parcInfo, "/api/patrimoine/licences/" + licence + "/postes", Map.of("bienId", creerBien(patrimoine, "MOB")))
                 .andExpect(status().isNotFound());
-        long agent = creerDossier(avecRole("rh", "GESTIONNAIRE_RH", null), comptabilite);
+        long agent = creerDossier(avecRole("rh", "DIRECTEUR_RH", null), comptabilite);
         envoyer(parcInfo, "/api/patrimoine/licences/" + licence + "/postes", Map.of("agentId", agent))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.titulaire").exists());
         envoyer(parcInfo, "/api/patrimoine/licences/" + licence + "/postes", Map.of("agentId", agent))

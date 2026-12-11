@@ -5,6 +5,10 @@ public final class PermissionsRh {
 
     public static final String DOSSIER_LIRE = "RH_DOSSIER_LIRE";
     public static final String DOSSIER_GERER = "RH_DOSSIER_GERER";
+    public static final String DOSSIER_MODIFIER = "RH_DOSSIER_MODIFIER";
+    public static final String DOSSIER_SUPPRIMER = "RH_DOSSIER_SUPPRIMER";
+    public static final String MODIFICATION_PROPOSER = "RH_MODIFICATION_PROPOSER";
+    public static final String MODIFICATION_VALIDER = "RH_MODIFICATION_VALIDER";
     public static final String CONGE_SAISIR_POUR_AUTRUI = "RH_CONGE_SAISIR_POUR_AUTRUI";
     public static final String CONGE_CONTROLER = "RH_CONGE_CONTROLER";
     public static final String CONGE_DECIDER = "RH_CONGE_DECIDER";

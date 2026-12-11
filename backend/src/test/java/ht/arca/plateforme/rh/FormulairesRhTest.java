@@ -22,7 +22,7 @@ class FormulairesRhTest extends TestRhBase {
     @BeforeEach
     void preparer() {
         organigramme();
-        gestionnaire = avecRole("rhform", "GESTIONNAIRE_RH", null);
+        gestionnaire = avecRole("rhform", "DIRECTEUR_RH", null);
     }
 
     @Test

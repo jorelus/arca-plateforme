@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
+import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { LIBELLES_STATUT_EMPLOI, type DroitVue, type EtapeVue, type FerieVue, type StatutEmploi, type TypeConge } from './types.ts'
@@ -9,6 +10,7 @@ const PORTEES = { SERVICE: 'Chef du service', DIRECTION: 'Directeur', ARCA: "Tou
 
 /** Paramètres des congés (DRH) : types et droits annuels, jours fériés, étapes du circuit. */
 export default function PageParametresConges() {
+  const supprimer = useAuth().aPermission('RH_DOSSIER_SUPPRIMER')
   const [annee, setAnnee] = useState(() => new Date().getFullYear())
   const types = useDonnees<TypeConge[]>('/api/rh/conges/types')
   const feries = useDonnees<FerieVue[]>(`/api/rh/conges/jours-feries?annee=${annee}`)
@@ -97,7 +99,7 @@ export default function PageParametresConges() {
         son dossier.
       </p>
       {types.donnees && droits.donnees && (
-        <EchelleDroits
+        <EchelleDroits supprimer={supprimer}
           types={types.donnees.filter((t) => t.decompteSolde)}
           droits={droits.donnees}
           onModifie={droits.recharger}
@@ -165,9 +167,11 @@ export default function PageParametresConges() {
               <td>{dateFr(f.date)}</td>
               <td>{f.libelle}</td>
               <td>
-                <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/jours-feries/${f.id}`), feries.recharger)}>
-                  Retirer
-                </button>
+                {supprimer && (
+                  <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/jours-feries/${f.id}`), feries.recharger)}>
+                    Retirer
+                  </button>
+                )}
               </td>
             </tr>
           ))}
@@ -289,11 +293,13 @@ function EditionType({ type, onFermer, onFait }: { type?: TypeConge; onFermer: (
 function EchelleDroits({
   types,
   droits,
+  supprimer,
   onModifie,
   onErreur,
 }: {
   types: TypeConge[]
   droits: DroitVue[]
+  supprimer: boolean
   onModifie: () => void
   onErreur: (e: string | null) => void
 }) {
@@ -333,9 +339,11 @@ function EchelleDroits({
               <td>{d.anneesMin === 0 ? "l'entrée" : `${d.anneesMin} ans de service`}</td>
               <td>{d.jours}</td>
               <td>
-                <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/droits/${d.id}`))}>
-                  Retirer
-                </button>
+                {supprimer && (
+                  <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/droits/${d.id}`))}>
+                    Retirer
+                  </button>
+                )}
               </td>
             </tr>
           ))}

@@ -329,7 +329,7 @@ public class DossierService {
         }
     }
 
-    private void valider(Saisie s, Long saufId) {
+    void valider(Saisie s, Long saufId) {
         if (Textes.nettoyer(s.matricule()) == null || !MATRICULE.matcher(s.matricule().trim()).matches()) {
             throw new ErreurMetier("MATRICULE_INVALIDE", "Le matricule est obligatoire (lettres, chiffres, « . », « / », « - »).");
         }
@@ -378,7 +378,7 @@ public class DossierService {
         }
     }
 
-    private static void validerPeriode(SaisiePeriode s) {
+    static void validerPeriode(SaisiePeriode s) {
         if (s.statutEmploi() == null || s.dateDebut() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le statut d'emploi et la date de début sont obligatoires.");
         }
@@ -446,6 +446,20 @@ public class DossierService {
         v.put("diplome", a.getDiplome());
         v.put("conge_annuel_contrat", a.getCongeAnnuelContrat());
         return v;
+    }
+
+    /** La saisie qui reproduit le dossier tel qu'il est (pour comparer une demande de modification). */
+    public static Saisie saisieDe(Agent a) {
+        return new Saisie(a.getMatricule(), a.getNom(), a.getPrenom(), a.getSexe(), a.getDateNaissance(),
+                a.getLieuNaissance(), a.getNif(), a.getNinu(), a.getTelephone(), a.getCourriel(), a.getAdresse(),
+                a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
+                a.getStatutEmploi(), a.getDateEntree(), a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(),
+                a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte());
+    }
+
+    public static SaisiePeriode saisieDe(PeriodeService p) {
+        return new SaisiePeriode(p.getStatutEmploi(), p.getDateDebut(), p.getDateFin(), p.getPoste(),
+                p.getDirectionId(), p.getActe(), p.getObservations());
     }
 
     static UtilisateurConnecte connecte() {

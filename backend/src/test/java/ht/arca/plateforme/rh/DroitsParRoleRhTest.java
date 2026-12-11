@@ -2,6 +2,7 @@ package ht.arca.plateforme.rh;
 
 import static ht.arca.plateforme.socle.MatriceDroits.ligne;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
@@ -28,34 +29,38 @@ import org.springframework.test.web.servlet.ResultActions;
 class DroitsParRoleRhTest extends TestRhBase {
 
     static final List<String> ROLES = List.of("ADMIN_PLATEFORME", "DIRECTION_GENERALE", "AUDITEUR_INTERNE",
-            "CHEF_SERVICE", "DIRECTEUR", "DGA", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH");
+            "CHEF_SERVICE", "DIRECTEUR", "DGA", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH",
+            "CHEF_SERVICE_RH", "DIRECTEUR_RH");
 
     static final String TOUS = String.join(" ", ROLES);
 
     static final List<MatriceDroits.Ligne> MATRICE = List.of(
             ligne("consulter son propre dossier", TOUS),
-            ligne("chercher dans les dossiers", "GESTIONNAIRE_RH"),
-            ligne("ouvrir le dossier d'un autre agent", "GESTIONNAIRE_RH"),
-            ligne("créer un dossier", "GESTIONNAIRE_RH"),
-            ligne("modifier un dossier", "GESTIONNAIRE_RH"),
-            ligne("relier un compte à un dossier", "GESTIONNAIRE_RH"),
-            ligne("déposer une pièce", "GESTIONNAIRE_RH"),
-            ligne("poser la photo d'un dossier", "GESTIONNAIRE_RH"),
-            ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH"),
-            ligne("ouvrir un départ", "GESTIONNAIRE_RH"),
+            ligne("chercher dans les dossiers", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ouvrir le dossier d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("créer un dossier", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier un dossier", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("relier un compte à un dossier", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("déposer une pièce", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("poser la photo d'un dossier", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ouvrir un départ", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer une période de service", "DIRECTEUR_RH"),
+            ligne("demander une modification de dossier", "GESTIONNAIRE_RH"),
+            ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
-            ligne("saisir un congé pour un agent sans compte", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
+            ligne("saisir un congé pour un agent sans compte", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("donner l'avis du supérieur immédiat", "CHEF_SERVICE"),
             ligne("donner l'avis du directeur", "DIRECTEUR"),
             ligne("donner l'avis du DGA", "DGA"),
-            ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH"),
+            ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
-            ligne("ajuster le droit à congé d'un agent", "GESTIONNAIRE_RH"),
-            ligne("ajouter un jour férié", "GESTIONNAIRE_RH"),
+            ligne("ajuster le droit à congé d'un agent", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter un jour férié", "DIRECTEUR_RH"),
             // Présences (RH-03)
-            ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH"),
-            ligne("saisir les présences", "GESTIONNAIRE_RH"));
+            ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("saisir les présences", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"));
 
     static Stream<Arguments> cas() {
         return MatriceDroits.developper(ROLES, MATRICE);
@@ -68,9 +73,17 @@ class DroitsParRoleRhTest extends TestRhBase {
     @BeforeEach
     void preparer() throws Exception {
         organigramme();
-        gestionnaire = avecRole("rh", "GESTIONNAIRE_RH", null);
+        gestionnaire = avecRole("rh", "DIRECTEUR_RH", null);
         dossier = creerDossier(gestionnaire, comptabilite);
         annuel = jdbc.sql("SELECT id FROM rh.type_conge WHERE code = 'ANNUEL'").query(Long.class).single();
+    }
+
+    /** Une période de service du dossier, créée par le DRH. */
+    private long periode() throws Exception {
+        String r = envoyer(gestionnaire, "/api/rh/agents/" + dossier + "/periodes",
+                Map.of("statutEmploi", "CONTRACTUEL", "dateDebut", "2020-01-01")).andReturn().getResponse()
+                .getContentAsString();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.id")).longValue();
     }
 
     private int semaine = 0;
@@ -144,6 +157,11 @@ class DroitsParRoleRhTest extends TestRhBase {
                     .file(new MockMultipartFile("fichier", "photo.png", "image/png", DossierCompletTest.PNG))
                     .with(en(u)).with(csrf()));
             case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
+            case "retirer une période de service" -> mvc.perform(delete("/api/rh/agents/" + dossier + "/periodes/"
+                    + periode()).with(en(u)).with(csrf()));
+            case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier
+                    + "/demandes-modification", Map.of("saisie", saisieAgent(comptabilite), "motif", "Erreur de saisie"));
+            case "voir les modifications à valider" -> mvc.perform(get("/api/rh/demandes-modification").with(en(u)));
             case "ouvrir un départ" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/depart",
                     Map.of("date", "2027-01-31", "motif", "DEMISSION"));
             case "demander un congé pour soi" -> {

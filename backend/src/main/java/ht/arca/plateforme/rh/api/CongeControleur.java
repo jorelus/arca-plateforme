@@ -139,7 +139,7 @@ public class CongeControleur {
     }
 
     @PutMapping("/agents/{id}/soldes")
-    @PreAuthorize("hasAuthority('RH_DOSSIER_GERER')")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_MODIFIER')")
     public SoldeService.Solde ajusterSolde(@PathVariable Long id, @Valid @RequestBody SaisieSolde s) {
         return soldes.ajuster(id, s.typeId(), s.exercice(), s.joursAcquis(), s.joursReport(), s.observations());
     }
@@ -180,7 +180,7 @@ public class CongeControleur {
 
     @DeleteMapping("/conges/droits/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER') and hasAuthority('RH_DOSSIER_SUPPRIMER')")
     public void retirerDroit(@PathVariable Long id) {
         parametres.retirerDroit(id);
     }
@@ -200,7 +200,7 @@ public class CongeControleur {
 
     @DeleteMapping("/conges/jours-feries/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER') and hasAuthority('RH_DOSSIER_SUPPRIMER')")
     public void retirerFerie(@PathVariable Long id) {
         parametres.retirerFerie(id);
     }

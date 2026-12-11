@@ -1,0 +1,183 @@
+package ht.arca.plateforme.rh.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.depot.DemandeModificationDepot;
+import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
+import ht.arca.plateforme.rh.depot.TitulairesRequetes;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DemandeModification;
+import ht.arca.plateforme.rh.domaine.DemandeModification.Nature;
+import ht.arca.plateforme.rh.domaine.DemandeModification.Statut;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.NotificationService;
+import ht.arca.plateforme.socle.service.Perimetre;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Demandes de modification des gestionnaires RH (Orelus, 11 déc.) : « on peut demander l'autorisation
+ * de ces responsables ». La demande garde la saisie complète ; le dossier ne change qu'à l'acceptation,
+ * par le DRH ou un chef de service RH, qui applique alors la saisie avec ses propres droits.
+ */
+@Service
+public class DemandeModificationService {
+
+    private static final TypeReference<Map<String, Object>> CARTE = new TypeReference<>() { };
+
+    private final DemandeModificationDepot demandes;
+    private final AgentDepot agents;
+    private final PeriodeServiceDepot periodes;
+    private final DossierService dossiers;
+    private final CloisonnementService cloisonnement;
+    private final TitulairesRequetes titulaires;
+    private final NotificationService notifications;
+    private final JournalAudit audit;
+    private final JsonMapper json;
+    private final Clock horloge;
+
+    public DemandeModificationService(DemandeModificationDepot demandes, AgentDepot agents,
+                                      PeriodeServiceDepot periodes, DossierService dossiers,
+                                      CloisonnementService cloisonnement, TitulairesRequetes titulaires,
+                                      NotificationService notifications, JournalAudit audit, JsonMapper json,
+                                      Clock horloge) {
+        this.demandes = demandes;
+        this.agents = agents;
+        this.periodes = periodes;
+        this.dossiers = dossiers;
+        this.cloisonnement = cloisonnement;
+        this.titulaires = titulaires;
+        this.notifications = notifications;
+        this.audit = audit;
+        this.json = json;
+        this.horloge = horloge;
+    }
+
+    @Transactional
+    public DemandeModification proposerDossier(Long agentId, DossierService.Saisie s, String motif) {
+        Agent a = proposable(agentId);
+        dossiers.valider(s, a.getId());
+        return enregistrer(a, Nature.DOSSIER, null, json.convertValue(s, CARTE), motif);
+    }
+
+    @Transactional
+    public DemandeModification proposerPeriode(Long agentId, Long periodeId, DossierService.SaisiePeriode s,
+                                               String motif) {
+        Agent a = proposable(agentId);
+        periodes.findById(periodeId).filter(p -> p.getAgentId().equals(a.getId()))
+                .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
+        DossierService.validerPeriode(s);
+        return enregistrer(a, Nature.PERIODE, periodeId, json.convertValue(s, CARTE), motif);
+    }
+
+    /** Demandes en attente que l'appelant peut trancher (dans sa portée). */
+    @Transactional(readOnly = true)
+    public List<DemandeModification> aTrancher() {
+        Perimetre p = cloisonnement.perimetre(PermissionsRh.MODIFICATION_VALIDER);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Réservé au DRH et aux chefs de service RH.");
+        }
+        return demandes.findByStatutOrderByDemandeeLeAscIdAsc(Statut.EN_ATTENTE).stream()
+                .filter(d -> agents.findById(d.getAgentId()).map(a -> p.couvre(a.getDirectionId())).orElse(false))
+                .toList();
+    }
+
+    /** Demandes faites sur un dossier, pour qui peut le gérer ou y proposer une modification. */
+    @Transactional(readOnly = true)
+    public List<DemandeModification> duDossier(Long agentId) {
+        Agent a = agents.findById(agentId).orElseThrow(DossierService::introuvable);
+        boolean voit = cloisonnement.perimetre(PermissionsRh.MODIFICATION_VALIDER).couvre(a.getDirectionId())
+                || cloisonnement.perimetre(PermissionsRh.MODIFICATION_PROPOSER).couvre(a.getDirectionId());
+        if (!voit) {
+            throw DossierService.introuvable();
+        }
+        return demandes.findByAgentIdOrderByDemandeeLeDescIdDesc(agentId);
+    }
+
+    @Transactional
+    public DemandeModification decider(Long id, boolean accepter, String motifRefus) {
+        UtilisateurConnecte moi = DossierService.connecte();
+        DemandeModification d = demandes.findById(id)
+                .orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
+        Agent a = agents.findById(d.getAgentId()).orElseThrow(DossierService::introuvable);
+        if (!cloisonnement.perimetre(PermissionsRh.MODIFICATION_VALIDER).couvre(a.getDirectionId())) {
+            throw ErreurMetier.introuvable("Demande introuvable.");
+        }
+        if (d.getStatut() != Statut.EN_ATTENTE) {
+            throw new ErreurMetier("DEMANDE_DEJA_TRAITEE", "Cette demande a déjà été traitée.");
+        }
+        if (Objects.equals(d.getDemandeePar(), moi.id())) {
+            throw new ErreurMetier("SOI_MEME", "Vous ne pouvez pas accepter votre propre demande.");
+        }
+        String refus = Textes.nettoyer(motifRefus);
+        if (!accepter && refus == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Indiquez le motif du refus.");
+        }
+        if (accepter) {
+            // La saisie s'applique avec les droits de celui qui accepte (modification tracée à son nom).
+            if (d.getNature() == Nature.DOSSIER) {
+                dossiers.modifier(a.getId(), json.convertValue(d.getContenu(), DossierService.Saisie.class), null);
+            } else {
+                dossiers.modifierPeriode(a.getId(), d.getPeriodeId(),
+                        json.convertValue(d.getContenu(), DossierService.SaisiePeriode.class), null);
+            }
+        }
+        d.decider(accepter, moi.id(), horloge.instant(), refus);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        (accepter ? "Demande de modification acceptée : dossier " : "Demande de modification refusée : dossier ")
+                                + a.getMatricule())
+                .entite("demande_modification", d.getId()).construire());
+        notifications.notifier(d.getDemandeePar(), Module.RH, accepter ? "MODIFICATION_ACCEPTEE" : "MODIFICATION_REFUSEE",
+                (accepter ? "Modification acceptée : " : "Modification refusée : ") + a.getNomComplet(),
+                accepter ? "Votre demande de modification a été appliquée au dossier."
+                        : "Motif du refus : " + refus,
+                "/rh/personnel/" + a.getId());
+        return d;
+    }
+
+    private Agent proposable(Long agentId) {
+        Agent a = agents.findById(agentId).orElseThrow(DossierService::introuvable);
+        Perimetre p = cloisonnement.perimetre(PermissionsRh.MODIFICATION_PROPOSER);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Accès réservé aux gestionnaires RH.");
+        }
+        if (!p.couvre(a.getDirectionId())) {
+            throw DossierService.introuvable();
+        }
+        return a;
+    }
+
+    private DemandeModification enregistrer(Agent a, Nature nature, Long periodeId, Map<String, Object> contenu,
+                                            String motif) {
+        String m = Textes.nettoyer(motif);
+        if (m != null && m.length() > 500) {
+            throw new ErreurMetier("TEXTE_TROP_LONG", "Motif : 500 caractères au plus.");
+        }
+        UtilisateurConnecte moi = DossierService.connecte();
+        DemandeModification d = demandes.save(new DemandeModification(a.getId(), nature, periodeId, contenu, m, moi.id(),
+                horloge.instant()));
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
+                        "Demande de modification du dossier " + a.getMatricule())
+                .entite("demande_modification", d.getId()).construire());
+        List<Long> destinataires = titulaires.titulaires(PermissionsRh.MODIFICATION_VALIDER, a.getDirectionId(),
+                LocalDate.now(horloge)).stream().filter(u -> !u.equals(moi.id())).toList();
+        notifications.notifierTous(destinataires, Module.RH, "MODIFICATION_A_VALIDER",
+                "Modification à valider : " + a.getNomComplet(),
+                (nature == Nature.DOSSIER ? "Fiche d'identité" : "Période de service")
+                        + (m == null ? "" : ". Motif : " + m),
+                "/rh/modifications");
+        return d;
+    }
+}

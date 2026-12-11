@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
 
     static final List<String> ROLES = List.of("ADMIN_PLATEFORME", "DIRECTION_GENERALE", "AUDITEUR_INTERNE",
-            "CHEF_SERVICE", "DIRECTEUR", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH",
+            "CHEF_SERVICE", "DIRECTEUR", "GESTIONNAIRE_STOCK", "GESTIONNAIRE_RH", "CHEF_SERVICE_RH", "DIRECTEUR_RH",
             "GESTIONNAIRE_PARC_INFORMATIQUE", "GESTIONNAIRE_PATRIMOINE");
 
     static final String TOUS = String.join(" ", ROLES);
@@ -78,7 +78,7 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
         organigrammePatrimoine();
         ordinateur = creerBien(parcInfo, "INF");
         meuble = creerBien(patrimoine, "MOB");
-        dossier = creerDossier(avecRole("rh", "GESTIONNAIRE_RH", null), comptabilite);
+        dossier = creerDossier(avecRole("rh", "DIRECTEUR_RH", null), comptabilite);
         logiciel = ((Number) com.jayway.jsonpath.JsonPath.read(envoyer(parcInfo, "/api/patrimoine/logiciels",
                 Map.of("nom", "Logiciel " + System.nanoTime())).andReturn().getResponse().getContentAsString(), "$.id")).longValue();
     }

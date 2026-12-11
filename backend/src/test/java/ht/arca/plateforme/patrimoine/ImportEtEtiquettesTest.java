@@ -33,7 +33,7 @@ class ImportEtEtiquettesTest extends TestPatrimoineBase {
 
     @Test
     void unFichierJusteSeVerifiePuisSImporteEnGardantLesNumeros() throws Exception {
-        Utilisateur rh = avecRole("rh", "GESTIONNAIRE_RH", null);
+        Utilisateur rh = avecRole("rh", "DIRECTEUR_RH", null);
         long dossier = creerDossier(rh, comptabilite);
         String matricule = jdbc.sql("SELECT matricule FROM rh.agent WHERE id = ?").params(dossier).query(String.class).single();
         String ancien = "INV-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();

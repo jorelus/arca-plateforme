@@ -70,6 +70,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class DossierControleur {
 
     private static final String GERER = "hasAuthority('RH_DOSSIER_GERER')";
+    private static final String MODIFIER = "hasAuthority('RH_DOSSIER_MODIFIER')";
+    private static final String SUPPRIMER = "hasAuthority('RH_DOSSIER_SUPPRIMER')";
 
     private final DossierService dossiers;
     private final PieceService pieces;
@@ -130,7 +132,7 @@ public class DossierControleur {
     }
 
     @PutMapping("/agents/{id}")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue modifier(@PathVariable Long id, @RequestParam(required = false) Integer version,
                                @Valid @RequestBody SaisieAgent s) {
         return vue(dossiers.dossierSansTrace(dossiers.modifier(id, s.versService(), version)));
@@ -185,7 +187,7 @@ public class DossierControleur {
     // Compte de la plateforme -------------------------------------------------------------------
 
     @PutMapping("/agents/{id}/compte")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue relierCompte(@PathVariable Long id, @RequestBody LiaisonCompte l) {
         return vue(dossiers.dossierSansTrace(dossiers.relierCompte(id, l == null ? null : l.utilisateurId())));
     }
@@ -210,7 +212,7 @@ public class DossierControleur {
     }
 
     @PutMapping("/agents/{id}/periodes/{periodeId}")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public PeriodeVue modifierPeriode(@PathVariable Long id, @PathVariable Long periodeId,
                                       @RequestParam(required = false) Integer version,
                                       @Valid @RequestBody SaisiePeriode s) {
@@ -219,7 +221,7 @@ public class DossierControleur {
 
     @DeleteMapping("/agents/{id}/periodes/{periodeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public void supprimerPeriode(@PathVariable Long id, @PathVariable Long periodeId) {
         dossiers.supprimerPeriode(id, periodeId);
     }
@@ -248,7 +250,7 @@ public class DossierControleur {
 
     @DeleteMapping("/agents/{id}/photo")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public void retirerPhoto(@PathVariable Long id) {
         photos.retirer(id);
     }
@@ -290,7 +292,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/pieces/{pieceId}/retrait")
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public PieceVue retirerPiece(@PathVariable Long id, @PathVariable Long pieceId, @RequestBody Motif m) {
         return PieceVue.de(pieces.retirer(id, pieceId, m == null ? null : m.texte()));
     }
@@ -304,7 +306,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/depart/annulation")
-    @PreAuthorize(GERER)
+    @PreAuthorize(SUPPRIMER)
     public DossierVue annulerDepart(@PathVariable Long id) {
         return vue(dossiers.dossierSansTrace(departs.annuler(id)));
     }
@@ -316,7 +318,7 @@ public class DossierControleur {
     }
 
     @PostMapping("/agents/{id}/depart/cloture")
-    @PreAuthorize(GERER)
+    @PreAuthorize(MODIFIER)
     public DossierVue cloturerDepart(@PathVariable Long id) {
         return vue(dossiers.dossierSansTrace(departs.cloturer(id)));
     }

@@ -333,4 +333,33 @@ describe('Module RH', () => {
       actif: true,
     })
   })
+  it('le DRH tranche une demande de modification : refus motivé', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),
+      'GET /api/rh/demandes-modification': () => ({
+        corps: [
+          {
+            id: 12, agentId: 5, agent: 'Marie Pierre', matricule: 'M-001', nature: 'DOSSIER', motif: 'Nouveau numéro',
+            statut: 'EN_ATTENTE', demandeePar: 'Gestionnaire RH', demandeeLe: '2026-12-11T14:00:00Z',
+            decideePar: null, decideeLe: null, motifRefus: null,
+            changements: [{ champ: 'telephone', actuel: '3700-0000', demande: '3711-1111' }],
+          },
+        ],
+      }),
+      'POST /api/rh/demandes-modification/12/decision': () => ({ corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/modifications')
+    expect(await screen.findByText('Téléphone')).toBeInTheDocument()
+    expect(screen.getByText('3711-1111')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Refuser' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await u.type(fenetre.getByLabelText('Motif du refus'), 'Pièce manquante')
+    await u.click(fenetre.getByRole('button', { name: 'Refuser la demande' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')).toBe(true))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
+      accepter: false,
+      motifRefus: 'Pièce manquante',
+    })
+  })
 })

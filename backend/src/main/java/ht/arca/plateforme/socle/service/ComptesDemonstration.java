@@ -85,7 +85,10 @@ public class ComptesDemonstration {
             new CompteDemo("demo.agent-certificats", "Certificats", "Agent Certificats", "DEMO-AGR", "AGENT_CERTIFICATS", "DEMO-AGR"),
             new CompteDemo("demo.resp-agrement", "Certificats", "Responsable des agréments", "DEMO-AGR", "RESPONSABLE_AGREMENT", "DEMO-AGR"),
             // Ressources humaines : la DRH tient les dossiers de toute l'ARCA.
+            // Trois niveaux : le DRH seul supprime, le chef de service modifie, le gestionnaire demande.
             new CompteDemo("demo.rh", "RH", "Gestionnaire RH", "DEMO-DRH", "GESTIONNAIRE_RH", null),
+            new CompteDemo("demo.chef-rh", "RH", "Chef de service RH", "DEMO-DRH", "CHEF_SERVICE_RH", null),
+            new CompteDemo("demo.drh", "RH", "Directeur des ressources humaines", "DEMO-DRH", "DIRECTEUR_RH", null),
             new CompteDemo("demo.dga", "Congés", "Directeur général adjoint", "DG", "DGA", null),
             // Patrimoine et équipements (D-25) : l'informatique gère son matériel, la logistique le reste.
             new CompteDemo("demo.informatique", "Patrimoine", "Gestionnaire du parc informatique", "DEMO-DA-INF",

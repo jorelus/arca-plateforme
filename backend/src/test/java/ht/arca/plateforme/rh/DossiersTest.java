@@ -32,7 +32,7 @@ class DossiersTest extends TestRhBase {
     @BeforeEach
     void preparer() {
         organigramme();
-        gestionnaire = avecRole("rh", "GESTIONNAIRE_RH", null);
+        gestionnaire = avecRole("rh", "DIRECTEUR_RH", null);
     }
 
     @AfterEach
@@ -112,7 +112,7 @@ class DossiersTest extends TestRhBase {
     void un_gestionnaire_limite_a_une_direction_ne_voit_que_ses_agents() throws Exception {
         long ici = creerDossier(gestionnaire, comptabilite);
         long ailleurs = creerDossier(gestionnaire, autreDirection);
-        Utilisateur local = avecRole("rh-da", "GESTIONNAIRE_RH", da);
+        Utilisateur local = avecRole("rh-da", "DIRECTEUR_RH", da);
         mvc.perform(get("/api/rh/agents/" + ici).with(en(local))).andExpect(status().isOk());
         mvc.perform(get("/api/rh/agents/" + ailleurs).with(en(local))).andExpect(status().isNotFound());
         envoyer(local, "/api/rh/agents", saisieAgent(autreDirection)).andExpect(status().isNotFound());

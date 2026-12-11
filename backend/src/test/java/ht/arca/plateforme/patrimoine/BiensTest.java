@@ -93,7 +93,7 @@ class BiensTest extends TestPatrimoineBase {
     @Test
     void unBienReformeResteALInventaireEtNePeutPlusEtreAffecte() throws Exception {
         long bureau = creerBien(patrimoine, "MOB");
-        long agent = creerDossier(avecRole("rh", "GESTIONNAIRE_RH", null), comptabilite);
+        long agent = creerDossier(avecRole("rh", "DIRECTEUR_RH", null), comptabilite);
         long affectation = affecterAgent(patrimoine, bureau, agent);
 
         envoyer(patrimoine, "/api/patrimoine/biens/" + bureau + "/reforme", Map.of("decision", "Note DA-2026-15"))

@@ -6,6 +6,7 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
 import FicheDossier from './FicheDossier.tsx'
+import { DemandesDuDossier } from './DemandesModification.tsx'
 import FormulaireAgent from './FormulaireAgent.tsx'
 import {
   LIBELLES_CATEGORIE_PIECE,
@@ -38,6 +39,7 @@ export default function PageDossier() {
   const [periodeARetirer, setPeriodeARetirer] = useState<PeriodeVue | null>(null)
   const [versionPieces, setVersionPieces] = useState(0)
   const [versionSoldes, setVersionSoldes] = useState(0)
+  const [versionDemandes, setVersionDemandes] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
 
   const dossier = modifie && String(modifie.agent.id) === id ? modifie : charge
@@ -45,6 +47,10 @@ export default function PageDossier() {
   if (!dossier) return <p className="chargement">Chargement…</p>
   const a = dossier.agent
   const gerer = dossier.modifiable && aPermission('RH_DOSSIER_GERER')
+  // Droits à la DRH : le DRH supprime, les chefs de service RH modifient, le gestionnaire demande.
+  const modifier = dossier.modifiable && aPermission('RH_DOSSIER_MODIFIER')
+  const supprimer = dossier.modifiable && aPermission('RH_DOSSIER_SUPPRIMER')
+  const proposer = !modifier && aPermission('RH_MODIFICATION_PROPOSER')
   const fermer = () => setFenetre(null)
   const mettreAJour = (d: DossierVue, texte?: string) => {
     setModifie(d)
@@ -66,9 +72,11 @@ export default function PageDossier() {
         </h1>
         {gerer && (
           <div className="barre-actions">
-            <button className="secondaire" onClick={() => setFenetre('compte')}>
-              {a.compte ? 'Changer le compte relié' : 'Relier un compte'}
-            </button>
+            {modifier && (
+              <button className="secondaire" onClick={() => setFenetre('compte')}>
+                {a.compte ? 'Changer le compte relié' : 'Relier un compte'}
+              </button>
+            )}
             {a.statut !== 'SORTI' && (
               <button className="secondaire" onClick={() => setFenetre('depart')}>
                 {a.statut === 'ACTIF' ? 'Enregistrer un départ' : 'Suivre le départ'}
@@ -91,26 +99,38 @@ export default function PageDossier() {
           setModifie(null)
           recharger()
         }}
-        actionsIdentite={bouton('Modifier', 'identite')}
+        actionsIdentite={
+          modifier ? (
+            bouton('Modifier', 'identite')
+          ) : proposer ? (
+            <button className="secondaire" onClick={() => setFenetre('identite')}>
+              Demander une modification
+            </button>
+          ) : undefined
+        }
         actionsCarriere={bouton('Ajouter une période', 'periode')}
         actionsPeriode={
-          gerer
+          modifier || proposer || supprimer
             ? (p) => (
                 <>
-                  <button className="lien" onClick={() => setPeriode(p)}>
-                    Modifier
-                  </button>{' '}
-                  <button className="lien" onClick={() => setPeriodeARetirer(p)}>
-                    Retirer
-                  </button>
+                  {(modifier || proposer) && (
+                    <button className="lien" onClick={() => setPeriode(p)}>
+                      {modifier ? 'Modifier' : 'Demander une modification'}
+                    </button>
+                  )}{' '}
+                  {supprimer && (
+                    <button className="lien" onClick={() => setPeriodeARetirer(p)}>
+                      Retirer
+                    </button>
+                  )}
                 </>
               )
             : undefined
         }
         actionsPieces={bouton('Ajouter une pièce', 'piece')}
-        actionsSoldes={bouton('Ajuster un solde', 'solde')}
+        actionsSoldes={modifier ? bouton('Ajuster un solde', 'solde') : undefined}
         actionsPiece={
-          gerer
+          supprimer
             ? (p) => (
                 <button className="lien" onClick={() => setRetrait(p)}>
                   Retirer
@@ -120,17 +140,36 @@ export default function PageDossier() {
         }
       />
 
-      {fenetre === 'identite' && <FormulaireAgent agent={a} onFermer={fermer} onEnregistre={(d) => mettreAJour(d)} />}
+      {fenetre === 'identite' && (
+        <FormulaireAgent
+          agent={a}
+          demande={!modifier}
+          onFermer={fermer}
+          onEnregistre={(d) => mettreAJour(d)}
+          onDemande={() => {
+            fermer()
+            setMessage("Demande de modification envoyée : elle attend l'accord du DRH ou d'un chef de service RH.")
+            setVersionDemandes((v) => v + 1)
+          }}
+        />
+      )}
       {(fenetre === 'periode' || periode) && (
         <AjoutPeriode
           dossier={dossier}
           periode={periode ?? undefined}
+          demande={!modifier}
           onFermer={() => {
             setPeriode(null)
             fermer()
           }}
-          onFait={async () => {
+          onFait={async (demandee) => {
             setPeriode(null)
+            if (demandee) {
+              fermer()
+              setMessage("Demande de modification envoyée : elle attend l'accord du DRH ou d'un chef de service RH.")
+              setVersionDemandes((v) => v + 1)
+              return
+            }
             mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`))
           }}
         />
@@ -190,7 +229,10 @@ export default function PageDossier() {
           }}
         />
       )}
-      {fenetre === 'depart' && <Depart dossier={dossier} onFermer={fermer} onFait={mettreAJour} />}
+      {(proposer || aPermission('RH_MODIFICATION_VALIDER')) && <DemandesDuDossier agentId={a.id} version={versionDemandes} />}
+      {fenetre === 'depart' && (
+        <Depart dossier={dossier} cloturer={modifier} annuler={supprimer} onFermer={fermer} onFait={mettreAJour} />
+      )}
     </section>
   )
 }
@@ -219,13 +261,15 @@ function Boutons({ onFermer, libelle, desactive }: { onFermer: () => void; libel
 function AjoutPeriode({
   dossier,
   periode,
+  demande = false,
   onFermer,
   onFait,
 }: {
   dossier: DossierVue
   periode?: PeriodeVue
+  demande?: boolean
   onFermer: () => void
-  onFait: () => void
+  onFait: (demandee?: boolean) => void
 }) {
   const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(periode?.statutEmploi ?? dossier.agent.statutEmploi)
   const [dateDebut, setDateDebut] = useState(periode?.dateDebut ?? '')
@@ -248,6 +292,14 @@ function AjoutPeriode({
         acte: acte || null,
         observations: periode?.observations ?? null,
       }
+      if (periode && demande) {
+        await api.post(`/api/rh/agents/${dossier.agent.id}/periodes/${periode.id}/demandes-modification`, {
+          saisie: corps,
+          motif: null,
+        })
+        onFait(true)
+        return
+      }
       if (periode) {
         await api.put(`/api/rh/agents/${dossier.agent.id}/periodes/${periode.id}?version=${periode.version}`, corps)
       } else {
@@ -259,7 +311,10 @@ function AjoutPeriode({
     }
   }
   return (
-    <Dialogue titre={periode ? 'Modifier la période de service' : 'Ajouter une période de service'} onFermer={onFermer}>
+    <Dialogue
+      titre={periode ? (demande ? 'Demander une modification de la période' : 'Modifier la période de service') : 'Ajouter une période de service'}
+      onFermer={onFermer}
+    >
       <form onSubmit={enregistrer}>
         <label>
           Statut
@@ -291,7 +346,7 @@ function AjoutPeriode({
           <input value={acte} onChange={(e) => setActe(e.target.value)} />
         </label>
         <Erreur texte={erreur} />
-        <Boutons onFermer={onFermer} libelle={periode ? 'Enregistrer' : 'Ajouter'} />
+        <Boutons onFermer={onFermer} libelle={periode ? (demande ? 'Envoyer la demande' : 'Enregistrer') : 'Ajouter'} />
       </form>
     </Dialogue>
   )
@@ -516,10 +571,14 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
 
 function Depart({
   dossier,
+  cloturer,
+  annuler,
   onFermer,
   onFait,
 }: {
   dossier: DossierVue
+  cloturer: boolean
+  annuler: boolean
   onFermer: () => void
   onFait: (d: DossierVue, message?: string) => void
 }) {
@@ -595,10 +654,13 @@ function Depart({
       )}
       <Erreur texte={erreur} />
       <div className="actions">
-        <button className="secondaire" onClick={() => agir(() => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart/annulation`))}>
-          Annuler le départ
-        </button>
+        {annuler && (
+          <button className="secondaire" onClick={() => agir(() => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart/annulation`))}>
+            Annuler le départ
+          </button>
+        )}
         <button
+          hidden={!cloturer}
           disabled={!biens || biens.length > 0}
           onClick={() =>
             agir(
