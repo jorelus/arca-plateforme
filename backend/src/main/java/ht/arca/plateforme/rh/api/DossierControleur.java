@@ -217,6 +217,13 @@ public class DossierControleur {
         return PeriodeVue.de(dossiers.modifierPeriode(id, periodeId, s.versService(), version), nomsDirections());
     }
 
+    @DeleteMapping("/agents/{id}/periodes/{periodeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(GERER)
+    public void supprimerPeriode(@PathVariable Long id, @PathVariable Long periodeId) {
+        dossiers.supprimerPeriode(id, periodeId);
+    }
+
     // Pièces ------------------------------------------------------------------------------------
 
     // Photo du dossier ---------------------------------------------------------------------------

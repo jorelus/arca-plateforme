@@ -285,6 +285,21 @@ public class DossierService {
         return p;
     }
 
+    /** Retire une période saisie par erreur ; l'ancienneté est recalculée sur les périodes restantes. */
+    @Transactional
+    public void supprimerPeriode(Long agentId, Long periodeId) {
+        Agent a = gerable(agentId);
+        PeriodeService p = periodes.findById(periodeId).filter(x -> x.getAgentId().equals(a.getId()))
+                .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
+        periodes.delete(p);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION,
+                        "Période de service retirée du dossier " + a.getMatricule())
+                .entite("periode_service", periodeId)
+                .avant(Map.of("agent_id", a.getId(), "statut_emploi", p.getStatutEmploi().name(),
+                        "date_debut", p.getDateDebut().toString()))
+                .construire());
+    }
+
     // Outils ------------------------------------------------------------------------------------
 
     /** Dossier d'un agent que l'appelant vient de créer ou de modifier (droits déjà vérifiés). */

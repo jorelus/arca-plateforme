@@ -15,6 +15,7 @@ export default function PageParametresConges() {
   const circuit = useDonnees<EtapeVue[]>('/api/rh/conges/circuit')
   const droits = useDonnees<DroitVue[]>('/api/rh/conges/droits')
   const [edition, setEdition] = useState<TypeConge | null>(null)
+  const [creation, setCreation] = useState(false)
   const [libelle, setLibelle] = useState('')
   const [date, setDate] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
@@ -52,7 +53,12 @@ export default function PageParametresConges() {
         </p>
       )}
 
-      <h2>Types de congé</h2>
+      <div className="titre-page">
+        <h2>Types de congé</h2>
+        <button className="secondaire" onClick={() => setCreation(true)}>
+          Nouveau type de congé
+        </button>
+      </div>
       <table className="tableau">
         <thead>
           <tr>
@@ -189,48 +195,60 @@ export default function PageParametresConges() {
           }}
         />
       )}
+      {creation && (
+        <EditionType
+          onFermer={() => setCreation(false)}
+          onFait={() => {
+            setCreation(false)
+            types.recharger()
+          }}
+        />
+      )}
     </section>
   )
 }
 
-function EditionType({ type, onFermer, onFait }: { type: TypeConge; onFermer: () => void; onFait: () => void }) {
-  const [libelle, setLibelle] = useState(type.libelle)
-  const [jours, setJours] = useState(type.joursParExercice === null ? '' : String(type.joursParExercice))
-  const [justificatif, setJustificatif] = useState(type.justificatifRequis)
-  const [actif, setActif] = useState(type.actif)
-  const [plafond, setPlafond] = useState(type.plafondJours === null ? '' : String(type.plafondJours))
-  const [parExercice, setParExercice] = useState(type.plafondParExercice)
+/** Modifie un type, ou en crée un sans « type » : un nouveau type ne se déduit d'aucun solde. */
+function EditionType({ type, onFermer, onFait }: { type?: TypeConge; onFermer: () => void; onFait: () => void }) {
+  const [libelle, setLibelle] = useState(type?.libelle ?? '')
+  const [jours, setJours] = useState(type?.joursParExercice == null ? '' : String(type.joursParExercice))
+  const [justificatif, setJustificatif] = useState(type?.justificatifRequis ?? false)
+  const [actif, setActif] = useState(type?.actif ?? true)
+  const [plafond, setPlafond] = useState(type?.plafondJours == null ? '' : String(type.plafondJours))
+  const [parExercice, setParExercice] = useState(type?.plafondParExercice ?? false)
   const [erreur, setErreur] = useState<string | null>(null)
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      await api.put(`/api/rh/conges/types/${type.id}`, {
+      const corps = {
         libelle,
         joursParExercice: jours === '' ? null : Number(jours),
         justificatifRequis: justificatif,
         actif,
         plafondJours: plafond === '' ? null : Number(plafond),
         plafondParExercice: parExercice,
-      })
+      }
+      if (type) await api.put(`/api/rh/conges/types/${type.id}`, corps)
+      else await api.post('/api/rh/conges/types', corps)
       onFait()
     } catch (ex) {
       setErreur(messageErreur(ex))
     }
   }
   return (
-    <Dialogue titre={`Type « ${type.libelle} »`} onFermer={onFermer}>
+    <Dialogue titre={type ? `Type « ${type.libelle} »` : 'Nouveau type de congé'} onFermer={onFermer}>
       <form onSubmit={enregistrer}>
         <label>
           Libellé
           <input required value={libelle} onChange={(e) => setLibelle(e.target.value)} maxLength={100} />
         </label>
-        {type.decompteSolde && (
+        {type?.decompteSolde && (
           <label>
             Jours ouvrables acquis par exercice
             <input type="number" min={0} required value={jours} onChange={(e) => setJours(e.target.value)} />
           </label>
         )}
-        {!type.decompteSolde && (
+        {!type?.decompteSolde && (
           <>
             <label>
               Plafond en jours ouvrables (vide : aucun)

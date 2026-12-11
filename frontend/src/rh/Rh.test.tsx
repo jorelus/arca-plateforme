@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -307,5 +307,30 @@ describe('Module RH', () => {
     expect(screen.getByRole('link', { name: 'Luc Jean' })).toHaveAttribute('href', '/rh/personnel/7')
     expect(screen.getByText('– manque : photo, NINU')).toBeInTheDocument()
     expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
+  })
+  it('crée un nouveau type de congé depuis les paramètres', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_PARAMETRER']) }),
+      'GET /api/rh/conges/types': () => ({ corps: [] }),
+      [`GET /api/rh/conges/jours-feries?annee=${new Date().getFullYear()}`]: () => ({ corps: [] }),
+      'GET /api/rh/conges/circuit': () => ({ corps: [] }),
+      'GET /api/rh/conges/droits': () => ({ corps: [] }),
+      'POST /api/rh/conges/types': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/parametres')
+    await u.click(await screen.findByRole('button', { name: 'Nouveau type de congé' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    await u.type(fenetre.getByLabelText('Libellé'), 'Congé de deuil')
+    await u.type(fenetre.getByLabelText(/Plafond en jours/), '3')
+    await u.click(fenetre.getByLabelText('Justificatif requis'))
+    await u.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/rh/conges/types')).toBe(true))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/types')?.corps).toMatchObject({
+      libelle: 'Congé de deuil',
+      plafondJours: 3,
+      justificatifRequis: true,
+      actif: true,
+    })
   })
 })

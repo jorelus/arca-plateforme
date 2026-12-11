@@ -18,6 +18,7 @@ import {
   type DossierVue,
   type EntiteVue,
   type MotifDepart,
+  type PeriodeVue,
   type PieceVue,
   type StatutEmploi,
   type TypeConge,
@@ -33,6 +34,8 @@ export default function PageDossier() {
   const [modifie, setModifie] = useState<DossierVue | null>(null)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [retrait, setRetrait] = useState<PieceVue | null>(null)
+  const [periode, setPeriode] = useState<PeriodeVue | null>(null)
+  const [periodeARetirer, setPeriodeARetirer] = useState<PeriodeVue | null>(null)
   const [versionPieces, setVersionPieces] = useState(0)
   const [versionSoldes, setVersionSoldes] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
@@ -90,6 +93,20 @@ export default function PageDossier() {
         }}
         actionsIdentite={bouton('Modifier', 'identite')}
         actionsCarriere={bouton('Ajouter une période', 'periode')}
+        actionsPeriode={
+          gerer
+            ? (p) => (
+                <>
+                  <button className="lien" onClick={() => setPeriode(p)}>
+                    Modifier
+                  </button>{' '}
+                  <button className="lien" onClick={() => setPeriodeARetirer(p)}>
+                    Retirer
+                  </button>
+                </>
+              )
+            : undefined
+        }
         actionsPieces={bouton('Ajouter une pièce', 'piece')}
         actionsSoldes={bouton('Ajuster un solde', 'solde')}
         actionsPiece={
@@ -104,12 +121,42 @@ export default function PageDossier() {
       />
 
       {fenetre === 'identite' && <FormulaireAgent agent={a} onFermer={fermer} onEnregistre={(d) => mettreAJour(d)} />}
-      {fenetre === 'periode' && (
+      {(fenetre === 'periode' || periode) && (
         <AjoutPeriode
           dossier={dossier}
-          onFermer={fermer}
-          onFait={async () => mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`))}
+          periode={periode ?? undefined}
+          onFermer={() => {
+            setPeriode(null)
+            fermer()
+          }}
+          onFait={async () => {
+            setPeriode(null)
+            mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`))
+          }}
         />
+      )}
+      {periodeARetirer && (
+        <Dialogue titre="Retirer cette période ?" onFermer={() => setPeriodeARetirer(null)}>
+          <p>
+            Période du {dateFr(periodeARetirer.dateDebut)} {periodeARetirer.dateFin ? `au ${dateFr(periodeARetirer.dateFin)}` : '(en cours)'} :
+            à retirer seulement si elle a été saisie par erreur. L'ancienneté sera recalculée.
+          </p>
+          <div className="actions">
+            <button type="button" className="secondaire" onClick={() => setPeriodeARetirer(null)}>
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.supprimer(`/api/rh/agents/${a.id}/periodes/${periodeARetirer.id}`)
+                setPeriodeARetirer(null)
+                mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`))
+              }}
+            >
+              Retirer la période
+            </button>
+          </div>
+        </Dialogue>
       )}
       {fenetre === 'piece' && (
         <AjoutPiece
@@ -169,34 +216,50 @@ function Boutons({ onFermer, libelle, desactive }: { onFermer: () => void; libel
   )
 }
 
-function AjoutPeriode({ dossier, onFermer, onFait }: { dossier: DossierVue; onFermer: () => void; onFait: () => void }) {
-  const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(dossier.agent.statutEmploi)
-  const [dateDebut, setDateDebut] = useState('')
-  const [dateFin, setDateFin] = useState('')
-  const [poste, setPoste] = useState('')
-  const [directionId, setDirectionId] = useState<number | null>(null)
-  const [acte, setActe] = useState('')
+function AjoutPeriode({
+  dossier,
+  periode,
+  onFermer,
+  onFait,
+}: {
+  dossier: DossierVue
+  periode?: PeriodeVue
+  onFermer: () => void
+  onFait: () => void
+}) {
+  const [statutEmploi, setStatutEmploi] = useState<StatutEmploi>(periode?.statutEmploi ?? dossier.agent.statutEmploi)
+  const [dateDebut, setDateDebut] = useState(periode?.dateDebut ?? '')
+  const [dateFin, setDateFin] = useState(periode?.dateFin ?? '')
+  const [poste, setPoste] = useState(periode?.poste ?? '')
+  const [directionId, setDirectionId] = useState<number | null>(periode?.directionId ?? null)
+  const [acte, setActe] = useState(periode?.acte ?? '')
   const [erreur, setErreur] = useState<string | null>(null)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
 
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      await api.post(`/api/rh/agents/${dossier.agent.id}/periodes`, {
+      const corps = {
         statutEmploi,
         dateDebut,
         dateFin: dateFin || null,
         poste: poste || null,
         directionId,
         acte: acte || null,
-      })
+        observations: periode?.observations ?? null,
+      }
+      if (periode) {
+        await api.put(`/api/rh/agents/${dossier.agent.id}/periodes/${periode.id}?version=${periode.version}`, corps)
+      } else {
+        await api.post(`/api/rh/agents/${dossier.agent.id}/periodes`, corps)
+      }
       onFait()
     } catch (ex) {
       setErreur(messageErreur(ex))
     }
   }
   return (
-    <Dialogue titre="Ajouter une période de service" onFermer={onFermer}>
+    <Dialogue titre={periode ? 'Modifier la période de service' : 'Ajouter une période de service'} onFermer={onFermer}>
       <form onSubmit={enregistrer}>
         <label>
           Statut
@@ -228,7 +291,7 @@ function AjoutPeriode({ dossier, onFermer, onFait }: { dossier: DossierVue; onFe
           <input value={acte} onChange={(e) => setActe(e.target.value)} />
         </label>
         <Erreur texte={erreur} />
-        <Boutons onFermer={onFermer} libelle="Ajouter" />
+        <Boutons onFermer={onFermer} libelle={periode ? 'Enregistrer' : 'Ajouter'} />
       </form>
     </Dialogue>
   )

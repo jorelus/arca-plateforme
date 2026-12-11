@@ -11,6 +11,7 @@ import {
   LIBELLES_STATUT_EMPLOI,
   type CategoriePiece,
   type DossierVue,
+  type PeriodeVue,
   type PieceVue,
   type Solde,
 } from './types.ts'
@@ -20,6 +21,7 @@ export default function FicheDossier({
   dossier,
   actionsIdentite,
   actionsCarriere,
+  actionsPeriode,
   actionsPieces,
   actionsPiece,
   actionsSoldes,
@@ -33,6 +35,7 @@ export default function FicheDossier({
   actionsCarriere?: ReactNode
   actionsPieces?: ReactNode
   actionsPiece?: (p: PieceVue) => ReactNode
+  actionsPeriode?: (p: PeriodeVue) => ReactNode
   actionsSoldes?: ReactNode
   versionPieces?: number
   versionSoldes?: number
@@ -141,6 +144,7 @@ export default function FicheDossier({
                 <th>Poste</th>
                 <th>Affectation</th>
                 <th>Acte</th>
+                {actionsPeriode && <th />}
               </tr>
             </thead>
             <tbody>
@@ -152,6 +156,7 @@ export default function FicheDossier({
                   <td>{p.poste}</td>
                   <td>{p.direction}</td>
                   <td>{p.acte}</td>
+                  {actionsPeriode && <td>{actionsPeriode(p)}</td>}
                 </tr>
               ))}
             </tbody>

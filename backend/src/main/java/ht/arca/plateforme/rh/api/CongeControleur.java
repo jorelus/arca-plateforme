@@ -151,6 +151,14 @@ public class CongeControleur {
         return parametres.types().stream().map(TypeVue::de).toList();
     }
 
+    @PostMapping("/conges/types")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public TypeVue creerType(@Valid @RequestBody SaisieType s) {
+        return TypeVue.de(parametres.creerType(s.libelle(), s.justificatifRequis(), s.plafondJours(),
+                s.plafondParExercice()));
+    }
+
     @PutMapping("/conges/types/{id}")
     @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
     public TypeVue modifierType(@PathVariable Long id, @Valid @RequestBody SaisieType s) {
