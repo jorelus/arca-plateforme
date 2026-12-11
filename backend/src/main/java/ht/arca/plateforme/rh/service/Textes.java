@@ -8,6 +8,14 @@ final class Textes {
     private Textes() {
     }
 
+    private static final java.time.format.DateTimeFormatter DATE_FR =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** 05/03/2026. */
+    static String dateFr(java.time.LocalDate d) {
+        return d == null ? "" : d.format(DATE_FR);
+    }
+
     static String nettoyer(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }

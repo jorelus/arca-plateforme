@@ -280,4 +280,32 @@ describe('Module RH', () => {
       numeroCompte: '1234-5678',
     })
   })
+  it("affiche le tableau de bord RH : chiffres clés et dossiers à compléter", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE']) }),
+      'GET /api/rh/tableau-de-bord': () => ({
+        corps: {
+          date: '2026-12-11',
+          effectif: 12,
+          departsEnCours: 1,
+          parStatutEmploi: [{ cle: 'FONCTIONNAIRE', libelle: null, nombre: 12 }],
+          parSexe: [{ cle: 'F', libelle: 'Femmes', nombre: 7 }],
+          parEntite: [{ cle: '4', libelle: 'Comptabilité', nombre: 12 }],
+          presencesSaisies: 9,
+          enCongeAujourdhui: { total: 1, lignes: [{ agentId: 5, nom: 'Marie Pierre', detail: 'Congé annuel, reprise le 15/12/2026' }] },
+          congesAVenir: { total: 0, lignes: [] },
+          demandesEnCours: 3,
+          departs: { total: 1, lignes: [{ agentId: 6, nom: 'Paul Joseph', detail: 'départ le 31/12/2026' }] },
+          dossiersACompleter: { total: 1, lignes: [{ agentId: 7, nom: 'Luc Jean', detail: 'manque : photo, NINU' }] },
+          anniversaires: { total: 0, lignes: [] },
+        },
+      }),
+    })
+    afficher('/rh')
+    expect(await screen.findByText('agents en activité')).toBeInTheDocument()
+    expect(screen.getByText('présences du jour non saisies').previousSibling).toHaveTextContent('2')
+    expect(screen.getByRole('link', { name: 'Luc Jean' })).toHaveAttribute('href', '/rh/personnel/7')
+    expect(screen.getByText('– manque : photo, NINU')).toBeInTheDocument()
+    expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
+  })
 })

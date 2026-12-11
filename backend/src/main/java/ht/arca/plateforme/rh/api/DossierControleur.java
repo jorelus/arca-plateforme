@@ -20,6 +20,7 @@ import ht.arca.plateforme.rh.service.DepartService;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.rh.service.PieceService;
+import ht.arca.plateforme.rh.service.TableauDeBordRhService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Departement;
@@ -78,10 +79,12 @@ public class DossierControleur {
     private final PhotoAgentService photos;
     private final CommuneDepot communes;
     private final BanqueDepot banques;
+    private final TableauDeBordRhService tableau;
 
     public DossierControleur(DossierService dossiers, PieceService pieces, DepartService departs,
                              DirectionDepot directions, UtilisateurDepot utilisateurs, PhotoAgentService photos,
-                             CommuneDepot communes, BanqueDepot banques) {
+                             CommuneDepot communes, BanqueDepot banques, TableauDeBordRhService tableau) {
+        this.tableau = tableau;
         this.photos = photos;
         this.communes = communes;
         this.banques = banques;
@@ -90,6 +93,13 @@ public class DossierControleur {
         this.departs = departs;
         this.directions = directions;
         this.utilisateurs = utilisateurs;
+    }
+
+    /** Accueil du module RH (gestionnaires RH, dans leur portée). */
+    @GetMapping("/tableau-de-bord")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_LIRE')")
+    public TableauDeBordRhService.TableauDeBord tableauDeBord() {
+        return tableau.calculer();
     }
 
     // Dossiers ----------------------------------------------------------------------------------
