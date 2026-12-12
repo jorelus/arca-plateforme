@@ -31,6 +31,9 @@ a:hover { color: var(--arca-bleu); }
 .entete {
   grid-column: 2;
   grid-row: 1;
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -43,6 +46,14 @@ a:hover { color: var(--arca-bleu); }
 .menu {
   grid-column: 1;
   grid-row: 1 / -1;
+  /* Le menu reste en place quand la page défile ; s'il est plus long que l'écran, il défile seul. */
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -51,6 +62,7 @@ a:hover { color: var(--arca-bleu); }
   color: #fff;
 }
 .menu-marque { display: flex; align-items: center; gap: 10px; padding: 0 8px 12px; }
+.menu a, .menu-section, .menu-marque { flex-shrink: 0; }
 .menu-logo { display: block; width: 44px; height: 44px; flex: none; }
 .menu-titre { font-weight: 700; font-size: 15px; }
 .menu-sous-titre { font-size: 12px; color: #b8c4d6; }
@@ -309,3 +321,62 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .champ-telephone legend { width: 100%; }
 .champ-telephone select { flex: 0 1 220px; }
 .champ-telephone input { flex: 1 1 140px; }
+
+/* Menu repliable, téléphone et tablette.
+   Ordinateur : le bouton ☰ masque le menu (classe menu-reduit) et le contenu prend toute la largeur.
+   Sous 1024 px : le menu devient un tiroir qui glisse par-dessus le contenu (classe tiroir-ouvert). */
+.bouton-menu { flex: none; }
+.entete-titre { display: none; font-weight: 700; color: var(--arca-bleu); letter-spacing: 0.04em; }
+.fermer-menu { display: none; margin-left: auto; color: var(--menu-texte); }
+.voile-menu { display: none; }
+.gabarit.menu-reduit { grid-template-columns: 0 1fr; }
+.gabarit.menu-reduit .menu { display: none; }
+
+@media (max-width: 1023px) {
+  .gabarit, .gabarit.menu-reduit { grid-template-columns: minmax(0, 1fr); }
+  .entete, .bandeau-apercu, .contenu { grid-column: 1; }
+  .gabarit.menu-reduit .menu { display: flex; }
+  .menu {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 60;
+    width: min(288px, 85vw); height: auto; align-self: stretch;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  .gabarit.tiroir-ouvert .menu { transform: none; visibility: visible; box-shadow: 4px 0 24px rgba(0, 0, 0, 0.25); }
+  .gabarit.tiroir-ouvert .voile-menu { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.4); }
+  .fermer-menu { display: inline-block; }
+  .entete-titre { display: inline; }
+  .entete { padding: 0 20px; }
+  .bandeau-apercu { padding: 10px 20px; }
+  .contenu { padding: 20px 20px 36px; }
+}
+
+/* Téléphone */
+@media (max-width: 640px) {
+  .entete { padding: 0 12px; gap: 8px; }
+  .entete-utilisateur { gap: 8px; min-width: 0; }
+  .lien-profil { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bandeau-apercu { padding: 10px 12px; }
+  .contenu { padding: 16px 12px 32px; }
+  .titre-page { flex-wrap: wrap; }
+  .grille-2, .fiche { grid-template-columns: minmax(0, 1fr); }
+  .fiche { padding: 12px 14px; }
+  .fiche dd { margin-bottom: 8px; }
+  .filtres label { min-width: 0; flex: 1 1 100%; }
+  .tdb-grille { grid-template-columns: minmax(0, 1fr); }
+  .tdb-chiffres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Les tableaux larges défilent horizontalement au lieu d'élargir la page. */
+  .tableau { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .panneau-notifications { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
+  .dialogue { padding: 18px 16px; max-width: calc(100vw - 24px); }
+  .dialogue-large { max-height: 92dvh; }
+  .actions { flex-wrap: wrap; }
+  .carte-connexion { padding: 22px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { transition: none; }
+}
+@media print {
+  .voile-menu, .bouton-menu, .entete-titre { display: none !important; }
+}
