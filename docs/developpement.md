@@ -368,6 +368,11 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
   champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
   (204 s'il n'en a pas), sans trace.
+- **Avis du matin à la RH** (Orelus, 12 déc., `AvisRhService`, 7 h, `arca.rh.avis-planification`) :
+  « Retour de congé » pour chaque congé accordé dont la reprise tombe ce jour, « Anniversaire » pour
+  chaque agent actif né ce jour (29 février fêté le 28 les années ordinaires). Destinataires : titulaires
+  de `RH_DOSSIER_LIRE` dont la portée couvre l'affectation de l'agent, sauf l'agent lui-même ; un avis
+  par objet et par jour (`rh.avis_envoye`, V6_09).
 - **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL
   supprime (`RH_DOSSIER_SUPPRIMER` : retrait d'une période, d'une photo, d'une pièce, annulation d'un
   départ, droits et jours fériés) ; « Chef de service RH » (`CHEF_SERVICE_RH`) crée et modifie

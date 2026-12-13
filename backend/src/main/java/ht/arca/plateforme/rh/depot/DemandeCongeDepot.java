@@ -52,4 +52,7 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
               and d.agentId in ?1 and d.dateDebut <= ?3 and d.dateFin >= ?2
             """)
     List<DemandeConge> accordeesSur(Collection<Long> agentIds, LocalDate du, LocalDate au);
+
+    /** Congés accordés dont la reprise du travail tombe ce jour-là. */
+    List<DemandeConge> findByStatutAndDateReprise(StatutConge statut, LocalDate dateReprise);
 }
