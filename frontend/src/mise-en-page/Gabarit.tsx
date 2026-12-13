@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import type { EtatSession } from '../auth/types.ts'
@@ -10,10 +10,54 @@ import { ACCES_PATRIMOINE } from '../patrimoine/acces.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
 
-/** Gabarit commun (charte des maquettes) : menu bleu marine à gauche, barre blanche en haut, contenu. */
+/** Largeur sous laquelle le menu devient un tiroir (téléphone, tablette) ; même valeur que dans index.css. */
+const REQUETE_ECRAN_ETROIT = '(max-width: 1023px)'
+const CLE_MENU_REDUIT = 'siga.menuReduit'
+
+function ecranEtroit() {
+  return typeof window.matchMedia === 'function' && window.matchMedia(REQUETE_ECRAN_ETROIT).matches
+}
+
+function lireMenuReduit() {
+  try {
+    return window.localStorage.getItem(CLE_MENU_REDUIT) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Gabarit commun (charte des maquettes) : menu bleu marine à gauche, barre blanche en haut, contenu.
+ * Le menu et la barre restent en place quand la page défile. Sur ordinateur, le bouton ☰ masque ou
+ * réaffiche le menu (choix gardé sur l'appareil) ; sur téléphone et tablette, il ouvre le menu en tiroir.
+ */
 export default function Gabarit() {
   const { etat, deconnecter, aPermission, mettreAJour } = useAuth()
   const naviguer = useNavigate()
+  const [menuReduit, setMenuReduit] = useState(lireMenuReduit)
+  const [tiroirOuvert, setTiroirOuvert] = useState(false)
+  useEffect(() => {
+    if (!tiroirOuvert) return
+    const surTouche = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTiroirOuvert(false)
+    }
+    window.addEventListener('keydown', surTouche)
+    return () => window.removeEventListener('keydown', surTouche)
+  }, [tiroirOuvert])
+  const basculerMenu = () => {
+    if (ecranEtroit()) {
+      setTiroirOuvert((o) => !o)
+      return
+    }
+    const reduit = !menuReduit
+    setMenuReduit(reduit)
+    try {
+      window.localStorage.setItem(CLE_MENU_REDUIT, reduit ? '1' : '0')
+    } catch {
+      // stockage indisponible (navigation privée) : le choix vaut pour la session.
+    }
+  }
+  const menuVisible = ecranEtroit() ? tiroirOuvert : !menuReduit
   const [erreurApercu, setErreurApercu] = useState<string | null>(null)
   const quitterApercu = async () => {
     setErreurApercu(null)
@@ -68,8 +112,26 @@ export default function Gabarit() {
     { lien: '/patrimoine/parametres', libelle: 'Catégories et lieux', permissions: ACCES_PATRIMOINE.gerer },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))
   return (
-    <div className={etat.apercuPar ? 'gabarit en-apercu' : 'gabarit'}>
+    <div
+      className={['gabarit', etat.apercuPar && 'en-apercu', menuReduit && 'menu-reduit', tiroirOuvert && 'tiroir-ouvert']
+        .filter(Boolean)
+        .join(' ')}
+    >
       <header className="entete">
+        <button
+          className="bouton-icone bouton-menu"
+          title={menuVisible ? 'Masquer le menu' : 'Afficher le menu'}
+          aria-label={menuVisible ? 'Masquer le menu' : 'Afficher le menu'}
+          aria-expanded={menuVisible}
+          aria-controls="menu-principal"
+          onClick={basculerMenu}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <span className="entete-titre">SIGA</span>
         <span className="entete-utilisateur">
           <Cloche />
           <Link to="/profil" className="lien-profil">
@@ -95,13 +157,25 @@ export default function Gabarit() {
           {erreurApercu && <span className="alerte alerte-erreur">{erreurApercu}</span>}
         </div>
       )}
-      <nav className="menu" aria-label="Menu principal">
+      {tiroirOuvert && <div className="voile-menu" aria-hidden="true" onClick={() => setTiroirOuvert(false)} />}
+      <nav
+        className="menu"
+        id="menu-principal"
+        aria-label="Menu principal"
+        // Le tiroir se referme dès qu'on choisit une page.
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest('a')) setTiroirOuvert(false)
+        }}
+      >
         <div className="menu-marque">
           <img className="menu-logo" src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
           <div>
             <div className="menu-titre">SIGA</div>
             <div className="menu-sous-titre">Système intégré de gestion de l'ARCA</div>
           </div>
+          <button className="fermer fermer-menu" aria-label="Fermer le menu" onClick={() => setTiroirOuvert(false)}>
+            ×
+          </button>
         </div>
         <span className="menu-section">Général</span>
         <NavLink to="/" end>
