@@ -188,6 +188,7 @@ export default function FormulaireAgent({
     <Dialogue
       titre={agent ? (demande ? 'Demander une modification du dossier' : 'Modifier le dossier') : 'Nouveau dossier du personnel'}
       onFermer={onFermer}
+      grande
     >
       <form onSubmit={enregistrer}>
         {champ('matricule', 'Matricule', 'text', true)}
