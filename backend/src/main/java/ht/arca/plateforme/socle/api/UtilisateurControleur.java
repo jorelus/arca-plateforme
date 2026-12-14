@@ -59,7 +59,7 @@ public class UtilisateurControleur {
     @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_LIRE')")
     public UtilisateurDetail consulter(@PathVariable Long id) {
         Utilisateur u = service.consulter(id);
-        return new UtilisateurDetail(UtilisateurVue.de(u),
+        return new UtilisateurDetail(UtilisateurVue.de(u, service.ficheTenueAilleurs(id).orElse(null)),
                 service.historiqueRoles(id).stream().map(AttributionVue::de).toList(),
                 photos.versions(List.of(id)).get(id));
     }
@@ -176,14 +176,19 @@ public class UtilisateurControleur {
                                  String courriel, String telephone, String fonction, Long directionId,
                                  String directionLibelle, StatutUtilisateur statut, boolean doitChangerMotDePasse,
                                  boolean verrouille, boolean doubleAuthentification, Instant derniereConnexion,
-                                 int version) {
+                                 int version, String dossierPersonnel) {
         static UtilisateurVue de(Utilisateur u) {
+            return de(u, null);
+        }
+
+        /** {@code dossierPersonnel} : matricule du dossier RH qui tient la fiche, ou null. */
+        static UtilisateurVue de(Utilisateur u, String dossierPersonnel) {
             return new UtilisateurVue(u.getId(), u.getIdentifiant(), u.getSourceAuth(), u.getNom(), u.getPrenom(),
                     u.getCourriel(), u.getTelephone(), u.getFonction(),
                     u.getDirection() == null ? null : u.getDirection().getId(),
                     u.getDirection() == null ? null : u.getDirection().getLibelle(),
                     u.getStatut(), u.isDoitChangerMotDePasse(), u.estVerrouille(Instant.now()), u.isTotpActif(),
-                    u.getDerniereConnexion(), u.getVersion());
+                    u.getDerniereConnexion(), u.getVersion(), dossierPersonnel);
         }
     }
 

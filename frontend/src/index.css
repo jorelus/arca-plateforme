@@ -416,3 +416,20 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
   .badge-carte { border-color: #999; }
   .titre-page .barre-actions { display: none !important; }
 }
+
+/* Fiche d'un agent reprise de son dossier du personnel (création de compte). */
+.fiche-reprise {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+  padding: 0.75rem;
+  border-radius: 6px;
+  background: var(--fond-doux, #f4f6f8);
+}
+.fiche-reprise dt {
+  font-weight: 600;
+}
+.fiche-reprise dd {
+  margin: 0;
+}

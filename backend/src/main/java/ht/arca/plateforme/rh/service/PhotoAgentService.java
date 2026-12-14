@@ -23,7 +23,10 @@ public class PhotoAgentService {
     private final DossierService dossiers;
     private final JournalAudit audit;
 
-    public PhotoAgentService(JdbcClient jdbc, DossierService dossiers, JournalAudit audit) {
+    private final PhotoService photosComptes;
+
+    public PhotoAgentService(JdbcClient jdbc, DossierService dossiers, JournalAudit audit, PhotoService photosComptes) {
+        this.photosComptes = photosComptes;
         this.jdbc = jdbc;
         this.dossiers = dossiers;
         this.audit = audit;
@@ -74,6 +77,22 @@ public class PhotoAgentService {
                         "Photo du dossier de l'agent " + a.getMatricule() + " mise à jour")
                 .entite("agent", a.getId())
                 .construire());
+        recopierVersCompte(a);
+    }
+
+    /** Le compte relié au dossier montre la même photo (saisie unique, Orelus 14 déc.). */
+    @Transactional
+    public void recopierVersCompte(Long agentId) {
+        dossiers.agentRelie(agentId).ifPresent(this::recopierVersCompte);
+    }
+
+    private void recopierVersCompte(Agent a) {
+        if (a.getUtilisateurId() == null) {
+            return;
+        }
+        byte[] contenu = jdbc.sql("SELECT contenu FROM rh.agent_photo WHERE agent_id = :id")
+                .param("id", a.getId()).query(byte[].class).optional().orElse(null);
+        photosComptes.recopier(a.getUtilisateurId(), contenu);
     }
 
     @Transactional
@@ -85,6 +104,7 @@ public class PhotoAgentService {
                             "Photo du dossier de l'agent " + a.getMatricule() + " retirée")
                     .entite("agent", a.getId())
                     .construire());
+            recopierVersCompte(a);
         }
     }
 }

@@ -122,6 +122,7 @@ describe('Administration', () => {
     afficher('/administration/comptes')
     await userEvent.click(await screen.findByRole('button', { name: 'Nouveau compte' }))
     const dialogue = screen.getByRole('dialog', { name: 'Nouveau compte' })
+    await userEvent.click(within(dialogue).getByLabelText(/Compte sans dossier du personnel/))
     await userEvent.type(within(dialogue).getByLabelText('Nom'), 'Joseph')
     await userEvent.type(within(dialogue).getByLabelText('Prénom'), 'Marie')
     await userEvent.type(within(dialogue).getByLabelText('Identifiant de connexion'), 'mjoseph')
@@ -137,6 +138,37 @@ describe('Administration', () => {
     })
     await userEvent.click(screen.getByRole('button', { name: "J'ai noté le mot de passe" }))
     expect(screen.queryByText('Kp7mQ2xR9tLw')).not.toBeInTheDocument()
+  })
+
+  it('ouvre le compte d’un agent à partir de son dossier du personnel, sans ressaisir sa fiche', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_ORGANIGRAMME_LIRE']),
+      }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+      'GET /api/utilisateurs?page=0&taille=25&statut=ACTIF': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/rh/comptes/agents-sans-compte': () => ({
+        corps: [{ id: 5, matricule: 'PIEM-00012', nom: 'Pierre', prenom: 'Marie', poste: 'Comptable', directionId: 4,
+          direction: 'Comptabilité', courriel: 'mpierre@arca.ht', telephone: '+509 3700 0000' }],
+      }),
+      'POST /api/rh/comptes/agents/5': () => ({
+        statut: 201,
+        corps: { utilisateurId: 9, identifiant: 'mpierre', motDePasseProvisoire: 'Kp7mQ2xR9tLw' },
+      }),
+    })
+    afficher('/administration/comptes')
+    await userEvent.click(await screen.findByRole('button', { name: 'Nouveau compte' }))
+    const dialogue = screen.getByRole('dialog', { name: 'Nouveau compte' })
+    await userEvent.selectOptions(within(dialogue).getByLabelText('Agent (dossier du personnel)'),
+      await within(dialogue).findByRole('option', { name: /Pierre Marie \(PIEM-00012\)/ }))
+    expect(within(dialogue).getByText('Comptable')).toBeInTheDocument()
+    expect(within(dialogue).queryByLabelText('Fonction')).not.toBeInTheDocument()
+    expect(within(dialogue).queryByLabelText('Rattachement')).not.toBeInTheDocument()
+    await userEvent.type(within(dialogue).getByLabelText('Identifiant de connexion'), 'mpierre')
+    await userEvent.click(within(dialogue).getByRole('button', { name: 'Créer le compte' }))
+
+    expect(await screen.findByText('Kp7mQ2xR9tLw')).toBeInTheDocument()
+    expect(appels.find((a) => a.cle === 'POST /api/rh/comptes/agents/5')?.corps).toEqual({ identifiant: 'mpierre' })
   })
 
   it("ne propose pas à l'administrateur de modifier ses propres rôles", async () => {

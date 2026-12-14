@@ -95,6 +95,8 @@ export interface UtilisateurVue {
   doubleAuthentification: boolean
   derniereConnexion: string | null
   version: number
+  /** Matricule du dossier du personnel qui tient la fiche (nom, fonction, rattachement…), s'il y en a un. */
+  dossierPersonnel?: string | null
 }
 
 export interface AttributionVue {
