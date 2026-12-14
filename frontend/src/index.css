@@ -315,6 +315,11 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .tdb-barres td { padding: 4px 0; }
 .tdb-barres td.nombre { width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
 .tdb-barre { display: block; height: 10px; min-width: 2px; background: var(--lien); border-radius: 0 4px 4px 0; }
+.tdb-chiffre-alerte { border-color: #e0a100; border-left-width: 4px; }
+.tdb-chiffre-alerte .tdb-valeur { color: #8a5a00; }
+.tdb-pied { margin: 8px 0 0; font-size: 0.9rem; }
+.tdb-raccourcis { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.tdb-liste .pastille { margin-left: 6px; }
 
 /* Téléphone : pays (indicatif) puis numéro sur une ligne. */
 .champ-telephone { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

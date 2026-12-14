@@ -220,4 +220,76 @@ describe('ordonnerEnArbre', () => {
       'DJ:2',
     ])
   })
+  it("affiche l'accueil de l'administrateur : comptes à surveiller, double authentification et journal", async () => {
+    const ilYASeptJours = new Date(Date.now() - 7 * 86_400_000).toLocaleDateString('en-CA', {
+      timeZone: 'America/Port-au-Prince',
+    })
+    const vide = { total: 0, lignes: [] }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_AUDIT_LIRE', 'SOCLE_ROLE_LIRE']),
+      }),
+      'GET /api/administration/tableau-de-bord': () => ({
+        corps: {
+          date: '2026-12-14',
+          actifs: 42,
+          suspendus: 2,
+          desactives: 5,
+          verrouilles: { total: 1, lignes: [{ utilisateurId: 8, nom: 'Marie Pierre', detail: 'mpierre' }] },
+          motsDePasseProvisoires: { total: 3, lignes: [{ utilisateurId: 9, nom: 'Luc Jean', detail: 'ljean' }] },
+          jamaisConnectes: vide,
+          dormants: vide,
+          sansRole: vide,
+          rolesAEcheance: vide,
+          administrateurs: [
+            { utilisateurId: 1, nom: 'Admin ARCA', roles: 'Administrateur de la plateforme', totpActif: true, derniereConnexion: null },
+            { utilisateurId: 2, nom: 'Paul Joseph', roles: 'Administrateur de la plateforme', totpActif: false, derniereConnexion: null },
+          ],
+          titulairesParRole: [{ cle: 'ADMIN_PLATEFORME', libelle: 'Administrateur de la plateforme', nombre: 2 }],
+          parSource: [{ cle: 'LOCAL', libelle: 'LOCAL', nombre: 42 }],
+        },
+      }),
+      'GET /api/rh/comptes/agents-sans-compte': () => ({
+        corps: [{ id: 4, nom: 'Desir', prenom: 'Anne', direction: 'DAF' }],
+      }),
+      [`GET /api/journal?action=ECHEC_CONNEXION&du=${ilYASeptJours}&taille=5`]: () => ({
+        corps: { lignes: [], total: 0, page: 0, taille: 5 },
+      }),
+      'GET /api/journal?taille=8': () => ({
+        corps: {
+          lignes: [
+            {
+              id: 1,
+              horodatage: '2026-12-14T15:00:00Z',
+              utilisateurId: 1,
+              identifiant: 'admin',
+              adresseIp: null,
+              module: 'SOCLE',
+              action: 'ATTRIBUTION_ROLE',
+              entiteType: null,
+              entiteId: null,
+              resume: 'Rôle attribué à ljean',
+              valeursAvant: null,
+              valeursApres: null,
+              resultat: 'SUCCES',
+            },
+          ],
+          total: 1,
+          page: 0,
+          taille: 8,
+        },
+      }),
+    })
+    afficher('/')
+    expect(await screen.findByRole('heading', { name: 'Administration du système' })).toBeInTheDocument()
+    expect(screen.getByText('mots de passe provisoires non changés').previousSibling).toHaveTextContent('3')
+    expect(screen.getByText('administrateurs sans double authentification').previousSibling).toHaveTextContent('1')
+    expect(screen.getByRole('link', { name: 'Marie Pierre' })).toHaveAttribute('href', '/administration/comptes/8')
+    expect(screen.getByText('non configurée')).toBeInTheDocument()
+    expect(await screen.findByText('Anne Desir')).toBeInTheDocument()
+    expect(await screen.findByText('– Rôle attribué à ljean')).toBeInTheDocument()
+    expect(screen.getByText('Aucun échec de connexion.')).toBeInTheDocument()
+    // RG-20 : aucun appel aux dossiers du personnel eux-mêmes.
+    expect(appels.some((a) => a.cle.includes('/api/rh/agents') || a.cle.includes('/api/rh/tableau-de-bord'))).toBe(false)
+  })
 })
