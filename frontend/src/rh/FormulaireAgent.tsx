@@ -208,7 +208,7 @@ export default function FormulaireAgent({
             {reprise ? (
               champ('matricule', 'Matricule actuel', 'text', true)
             ) : (
-              <p className="aide">Le matricule sera attribué à l'enregistrement : 3 lettres du nom, initiale du prénom et un numéro (ex. PIEM-00012).</p>
+              <p className="aide">Le matricule sera attribué à l'enregistrement : nom, initiale du prénom et un numéro (ex. PIERREM-00012).</p>
             )}
           </div>
         )}

@@ -79,13 +79,16 @@ public class DossierControleur {
     private final DirectionDepot directions;
     private final UtilisateurDepot utilisateurs;
     private final PhotoAgentService photos;
+    private final ht.arca.plateforme.rh.service.BadgeService badges;
     private final CommuneDepot communes;
     private final BanqueDepot banques;
     private final TableauDeBordRhService tableau;
 
     public DossierControleur(DossierService dossiers, PieceService pieces, DepartService departs,
                              DirectionDepot directions, UtilisateurDepot utilisateurs, PhotoAgentService photos,
-                             CommuneDepot communes, BanqueDepot banques, TableauDeBordRhService tableau) {
+                             CommuneDepot communes, BanqueDepot banques, TableauDeBordRhService tableau,
+                             ht.arca.plateforme.rh.service.BadgeService badges) {
+        this.badges = badges;
         this.tableau = tableau;
         this.photos = photos;
         this.communes = communes;
@@ -253,6 +256,13 @@ public class DossierControleur {
     @PreAuthorize(SUPPRIMER)
     public void retirerPhoto(@PathVariable Long id) {
         photos.retirer(id);
+    }
+
+    /** Badge à imprimer : nom, poste, entité, matricule et son code-barres (Code 128). */
+    @GetMapping("/agents/{id}/badge")
+    @PreAuthorize(GERER)
+    public ht.arca.plateforme.rh.service.BadgeService.Badge badge(@PathVariable Long id) {
+        return badges.badge(id);
     }
 
     @GetMapping("/agents/{id}/pieces")

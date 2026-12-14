@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api, requete } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
@@ -72,6 +72,9 @@ export default function PageDossier() {
         </h1>
         {gerer && (
           <div className="barre-actions">
+            <Link className="bouton secondaire" to={`/rh/personnel/${a.id}/badge`}>
+              Badge
+            </Link>
             {modifier && (
               <button className="secondaire" onClick={() => setFenetre('compte')}>
                 {a.compte ? 'Changer le compte relié' : 'Relier un compte'}

@@ -419,4 +419,16 @@ describe('Module RH', () => {
     await u.click(screen.getByRole('button', { name: 'Rouvrir' }))
     expect(screen.getByLabelText('Nom')).toHaveValue('Jean')
   })
+  it("affiche le badge de l'agent avec son matricule et son code-barres", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents/5/badge': () => ({
+        corps: { agentId: 5, matricule: 'PIERREM-00012', nom: 'Pierre', prenom: 'Marie', poste: 'Comptable', entite: 'Comptabilité', codeBarreSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' },
+      }),
+    })
+    afficher('/rh/personnel/5/badge')
+    expect(await screen.findByText('PIERREM-00012')).toBeInTheDocument()
+    expect(screen.getByAltText('Code-barres PIERREM-00012')).toBeInTheDocument()
+    expect(screen.getByText('PIERRE')).toBeInTheDocument()
+  })
 })
