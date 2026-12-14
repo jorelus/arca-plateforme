@@ -361,7 +361,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   compte sur la plateforme (décision d'Orelus, 10 déc.). Le compte s'y relie par
   `PUT /api/rh/agents/{id}/compte` (un compte au plus par dossier) ; `GET /api/rh/comptes-a-relier` propose
   les comptes encore libres. C'est `rh.agent.utilisateur_id` qui pointe vers le compte : le socle ne
-  dépend d'aucun module. Le matricule est unique ; rien ne se supprime.
+  dépend d'aucun module. Le matricule est attribué par la plateforme à la création (Orelus, 14 déc.) : 3 lettres du nom, initiale du prénom et numéro de la séquence `rh.matricule_seq` (V6_10), par exemple `PIEM-00012` ; un agent déjà en poste peut garder son matricule (reprise). Il est unique et ne change plus (`MATRICULE_FIGE`) : le même sur le badge et dans tous les dossiers. Rien ne se supprime.
 - **Accès** (RG-20, RH-04) : seuls l'agent lui-même et le rôle « Gestionnaire RH » (`RH_DOSSIER_LIRE`,
   `RH_DOSSIER_GERER`, portée habituelle : toute l'ARCA) voient un dossier. La DG, l'auditeur interne et
   l'administrateur n'y ont pas accès. Chaque ouverture d'un dossier ou d'une pièce par un autre que

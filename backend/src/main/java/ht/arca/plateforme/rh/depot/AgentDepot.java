@@ -43,4 +43,8 @@ public interface AgentDepot extends JpaRepository<Agent, Long> {
     java.util.List<Agent> enActivite(boolean toutes, Collection<Long> directions);
 
     Optional<Agent> findByMatriculeIgnoreCase(String matricule);
+
+    /** Numéro suivant de la séquence des matricules (V6_10). */
+    @Query(value = "SELECT nextval('rh.matricule_seq')", nativeQuery = true)
+    long prochainNumeroMatricule();
 }
