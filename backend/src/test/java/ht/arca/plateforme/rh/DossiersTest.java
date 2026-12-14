@@ -83,7 +83,7 @@ class DossiersTest extends TestRhBase {
                 .andReturn().getResponse().getContentAsString();
         String m1 = JsonPath.read(r1, "$.agent.matricule");
         String m2 = JsonPath.read(r2, "$.agent.matricule");
-        assertThat(m1).matches("[A-Z]{2,16}-\\d{5,}");
+        assertThat(m1).matches("[A-Z]{2,4}-\\d{5,}");
         assertThat(Integer.parseInt(m2.substring(m2.lastIndexOf('-') + 1))).isGreaterThan(Integer.parseInt(m1.substring(m1.lastIndexOf('-') + 1)));
 
         long id = ((Number) JsonPath.read(r1, "$.agent.id")).longValue();
@@ -99,9 +99,9 @@ class DossiersTest extends TestRhBase {
 
     @Test
     void le_prefixe_vient_du_nom_et_du_prenom() {
-        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Pierre", "Marie")).isEqualTo("PIERREM");
+        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Pierre", "Marie")).isEqualTo("PIEM");
         assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Lé", "Élodie")).isEqualTo("LEE");
-        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Saint-Éloi", "Jean-Marc")).isEqualTo("SAINTELOIJ");
+        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Saint-Éloi", "Jean-Marc")).isEqualTo("SAIJ");
     }
 
     @Test

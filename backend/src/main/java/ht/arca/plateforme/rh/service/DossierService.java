@@ -334,7 +334,7 @@ public class DossierService {
 
     /**
      * Le matricule est attribué par la plateforme (Orelus, 14 déc. : nom, prénom et numéro) :
-     * le nom, l'initiale du prénom, puis le numéro de la séquence, par exemple PIERREM-00012 pour
+     * les 3 premières lettres du nom, l'initiale du prénom, puis le numéro de la séquence, par exemple PIEM-00012 pour
      * Marie Pierre. Sauf reprise d'un agent déjà en
      * poste dont le matricule existant est saisi. Il ne change plus ensuite.
      */
@@ -350,10 +350,10 @@ public class DossierService {
         return m;
     }
 
-    /** Le nom (15 lettres au plus) et l'initiale du prénom, en majuscules sans accents ni tirets. */
+    /** Les 3 premières lettres du nom et l'initiale du prénom, en majuscules sans accents ni tirets (PIEM). */
     public static String prefixeMatricule(String nom, String prenom) {
         String n = lettres(nom);
-        return (n.isEmpty() ? "X" : n.substring(0, Math.min(15, n.length()))) + (lettres(prenom) + "X").substring(0, 1);
+        return (n.isEmpty() ? "X" : n.substring(0, Math.min(3, n.length()))) + (lettres(prenom) + "X").substring(0, 1);
     }
 
     private static String lettres(String texte) {

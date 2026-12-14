@@ -207,7 +207,7 @@ export default function FormulaireAgent({
                 value={reprise ? s.matricule : ''}
                 disabled={!reprise}
                 required={reprise}
-                placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIERREM-00012)'}
+                placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIEM-00012)'}
                 onChange={(e) => setS({ ...s, matricule: e.target.value })}
               />
             </label>
