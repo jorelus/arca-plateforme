@@ -174,6 +174,12 @@ public class DossierService {
                 a.getPoste(), a.getDirectionId());
     }
 
+    /** Le dossier, sans contrôle de droits : pour recopier sa fiche ou sa photo vers le compte relié. */
+    @Transactional(readOnly = true)
+    public Optional<Agent> agentRelie(Long agentId) {
+        return agents.findById(agentId).filter(a -> a.getUtilisateurId() != null);
+    }
+
     // Création du compte depuis le dossier (administrateur) -------------------------------------
 
     /**

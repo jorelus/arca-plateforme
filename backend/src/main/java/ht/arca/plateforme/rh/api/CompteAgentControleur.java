@@ -2,6 +2,7 @@ package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.service.DossierService;
+import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.service.CompteService;
@@ -33,8 +34,10 @@ public class CompteAgentControleur {
 
     private final DossierService dossiers;
     private final DirectionDepot directions;
+    private final PhotoAgentService photos;
 
-    public CompteAgentControleur(DossierService dossiers, DirectionDepot directions) {
+    public CompteAgentControleur(DossierService dossiers, DirectionDepot directions, PhotoAgentService photos) {
+        this.photos = photos;
         this.dossiers = dossiers;
         this.directions = directions;
     }
@@ -52,6 +55,7 @@ public class CompteAgentControleur {
     @PreAuthorize(GERER_COMPTES)
     public CompteOuvert ouvrir(@PathVariable Long id, @Valid @RequestBody SaisieIdentifiant s) {
         CompteService.CompteCree c = dossiers.creerCompte(id, s.identifiant());
+        photos.recopierVersCompte(id);
         return new CompteOuvert(c.utilisateur().getId(), c.utilisateur().getIdentifiant(), c.motDePasseProvisoire());
     }
 

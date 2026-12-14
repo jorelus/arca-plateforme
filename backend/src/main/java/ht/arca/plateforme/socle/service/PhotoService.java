@@ -85,6 +85,20 @@ public class PhotoService {
         retirer(chargerGere(utilisateurId));
     }
 
+    /**
+     * Photo recopiée depuis la fiche tenue par un module (dossier du personnel), après les contrôles de ce module :
+     * c'est la même photo partout (saisie unique, Orelus 14 déc.). {@code contenu} null retire la photo.
+     */
+    @Transactional
+    public void recopier(Long utilisateurId, byte[] contenu) {
+        Utilisateur u = charger(utilisateurId);
+        if (contenu == null) {
+            retirer(u);
+        } else {
+            enregistrer(u, contenu);
+        }
+    }
+
     private void enregistrer(Utilisateur u, byte[] contenu) {
         if (contenu == null || contenu.length == 0) {
             throw new ErreurMetier("PHOTO_VIDE", "Choisissez une photo.");

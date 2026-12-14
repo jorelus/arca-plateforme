@@ -192,7 +192,9 @@ public class DossierControleur {
     @PutMapping("/agents/{id}/compte")
     @PreAuthorize(MODIFIER)
     public DossierVue relierCompte(@PathVariable Long id, @RequestBody LiaisonCompte l) {
-        return vue(dossiers.dossierSansTrace(dossiers.relierCompte(id, l == null ? null : l.utilisateurId())));
+        Agent a = dossiers.relierCompte(id, l == null ? null : l.utilisateurId());
+        photos.recopierVersCompte(id);
+        return vue(dossiers.dossierSansTrace(a));
     }
 
     @GetMapping("/comptes-a-relier")

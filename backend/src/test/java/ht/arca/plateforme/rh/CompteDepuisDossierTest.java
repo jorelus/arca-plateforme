@@ -1,6 +1,10 @@
 package ht.arca.plateforme.rh;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 
 /** Saisie unique (Orelus, 14 déc.) : le compte reprend la fiche du dossier du personnel, qui reste la référence. */
 class CompteDepuisDossierTest extends TestRhBase {
@@ -77,5 +82,34 @@ class CompteDepuisDossierTest extends TestRhBase {
 
         mvc.perform(get("/api/rh/comptes/agents-sans-compte").with(en(admin)))
                 .andExpect(jsonPath("$[?(@.id == " + agentId + ")].id").isEmpty());
+    }
+
+    @Test
+    void la_photo_du_dossier_est_celle_du_compte() throws Exception {
+        long agentId = creerDossier(rh, comptabilite);
+        mvc.perform(multipart("/api/rh/agents/" + agentId + "/photo")
+                        .file(new MockMultipartFile("fichier", "photo.png", "image/png", DossierCompletTest.PNG))
+                        .with(en(rh)).with(csrf()))
+                .andExpect(status().isNoContent());
+        String r = envoyer(admin, "/api/rh/comptes/agents/" + agentId,
+                Map.of("identifiant", "p" + UUID.randomUUID().toString().substring(0, 8)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long utilisateurId = ((Number) JsonPath.read(r, "$.utilisateurId")).longValue();
+        mvc.perform(get("/api/utilisateurs/" + utilisateurId + "/photo").with(en(admin)))
+                .andExpect(status().isOk()).andExpect(content().bytes(DossierCompletTest.PNG));
+
+        // La RH change ou retire la photo : le compte suit.
+        byte[] autre = DossierCompletTest.PNG.clone();
+        autre[autre.length - 1] = 7;
+        mvc.perform(multipart("/api/rh/agents/" + agentId + "/photo")
+                        .file(new MockMultipartFile("fichier", "photo.png", "image/png", autre))
+                        .with(en(rh)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/utilisateurs/" + utilisateurId + "/photo").with(en(admin)))
+                .andExpect(content().bytes(autre));
+        mvc.perform(delete("/api/rh/agents/" + agentId + "/photo").with(en(rh)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/utilisateurs/" + utilisateurId + "/photo").with(en(admin)))
+                .andExpect(status().isNotFound());
     }
 }
