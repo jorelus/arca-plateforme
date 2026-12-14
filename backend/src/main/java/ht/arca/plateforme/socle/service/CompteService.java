@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -49,10 +50,13 @@ public class CompteService {
     private final NotificationService notifications;
     private final Clock horloge;
 
+    private final List<FicheTenueAilleurs> fichesTenuesAilleurs;
+
     public CompteService(UtilisateurDepot utilisateurs, DirectionDepot directions, RoleDepot roles,
                          AttributionRoleDepot attributions, PasswordEncoder encodeur, PolitiqueMotDePasse politique,
                          CloisonnementService cloisonnement, DroitsService droits, JournalAudit audit,
-                         NotificationService notifications, Clock horloge) {
+                         NotificationService notifications, Clock horloge, List<FicheTenueAilleurs> fichesTenuesAilleurs) {
+        this.fichesTenuesAilleurs = fichesTenuesAilleurs;
         this.utilisateurs = utilisateurs;
         this.directions = directions;
         this.roles = roles;
@@ -164,6 +168,11 @@ public class CompteService {
         OrganigrammeService.verifierVersion(u.getVersion(), version);
         Map<String, Object> avant = instantane(u);
         cloisonnement.exigerAcces(Permissions.UTILISATEUR_GERER, f.directionId());
+        Optional<String> tenue = ficheTenueAilleurs(id);
+        if (tenue.isPresent() && changeLaFiche(u, f)) {
+            throw new ErreurMetier("FICHE_DU_DOSSIER", "Le nom, le prénom, la fonction, le rattachement, le courriel et le "
+                    + "téléphone viennent du dossier du personnel " + tenue.get() + " : c'est la RH qui les modifie.");
+        }
         u.setNom(f.nom().trim());
         u.setPrenom(f.prenom().trim());
         appliquerFiche(u, f);
@@ -176,6 +185,62 @@ public class CompteService {
                 .apres(instantane(u))
                 .construire());
         return u;
+    }
+
+    /** Référence du dossier qui tient la fiche de ce compte (matricule RH), ou vide. */
+    @Transactional(readOnly = true)
+    public Optional<String> ficheTenueAilleurs(Long utilisateurId) {
+        return fichesTenuesAilleurs.stream().map(x -> x.referenceDe(utilisateurId))
+                .flatMap(Optional::stream).findFirst();
+    }
+
+    /**
+     * Recopie dans le compte la fiche tenue par un module (dossier du personnel), après les contrôles de ce module.
+     * Un champ vide dans le dossier n'efface pas celui du compte.
+     */
+    @Transactional
+    public Utilisateur synchroniserFiche(Long utilisateurId, Fiche f, String reference) {
+        Utilisateur u = utilisateurs.findById(utilisateurId)
+                .orElseThrow(() -> new ErreurMetier("COMPTE_INCONNU", "Compte inconnu."));
+        Fiche complete = new Fiche(u.getIdentifiant(), f.nom(), f.prenom(),
+                vide(f.courriel()) ? u.getCourriel() : f.courriel(),
+                vide(f.telephone()) ? u.getTelephone() : f.telephone(),
+                vide(f.fonction()) ? u.getFonction() : f.fonction(),
+                f.directionId() == null ? directionDe(u) : f.directionId());
+        if (!changeLaFiche(u, complete)) {
+            return u;
+        }
+        Map<String, Object> avant = instantane(u);
+        u.setNom(complete.nom().trim());
+        u.setPrenom(complete.prenom().trim());
+        appliquerFiche(u, complete);
+        boolean mutation = avant.get("direction_id") != null && !avant.get("direction_id").equals(directionDe(u));
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        (mutation ? "Mutation de « " : "Mise à jour du compte « ") + u.getIdentifiant()
+                                + " » depuis le dossier du personnel " + reference)
+                .entite("utilisateur", u.getId())
+                .avant(avant)
+                .apres(instantane(u))
+                .construire());
+        return u;
+    }
+
+    private static boolean vide(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static String net(String s) {
+        return vide(s) ? null : s.trim();
+    }
+
+    private boolean changeLaFiche(Utilisateur u, Fiche f) {
+        String courriel = net(f.courriel()) == null ? null : f.courriel().trim().toLowerCase();
+        return !java.util.Objects.equals(net(f.nom()), u.getNom())
+                || !java.util.Objects.equals(net(f.prenom()), u.getPrenom())
+                || !java.util.Objects.equals(courriel, u.getCourriel())
+                || !java.util.Objects.equals(net(f.telephone()), u.getTelephone())
+                || !java.util.Objects.equals(net(f.fonction()), u.getFonction())
+                || !java.util.Objects.equals(f.directionId(), directionDe(u));
     }
 
     @Transactional

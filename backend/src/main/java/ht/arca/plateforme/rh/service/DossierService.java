@@ -21,6 +21,8 @@ import ht.arca.plateforme.socle.domaine.StatutUtilisateur;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.CompteService;
+import ht.arca.plateforme.socle.service.Permissions;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.Perimetre;
@@ -73,9 +75,12 @@ public class DossierService {
     private final JournalAudit audit;
     private final Clock horloge;
 
+    private final CompteService comptes;
+
     public DossierService(AgentDepot agents, PeriodeServiceDepot periodes, DirectionDepot directions,
                           UtilisateurDepot utilisateurs, CommuneDepot communes, BanqueDepot banques,
-                          CloisonnementService cloisonnement, JournalAudit audit, Clock horloge) {
+                          CloisonnementService cloisonnement, JournalAudit audit, Clock horloge, CompteService comptes) {
+        this.comptes = comptes;
         this.communes = communes;
         this.banques = banques;
         this.agents = agents;
@@ -153,7 +158,59 @@ public class DossierService {
                     .apres(Map.of("champs_modifies", changes))
                     .construire());
         }
+        synchroniserCompte(a);
         return a;
+    }
+
+    /** Le compte relié reprend le nom, la fonction (poste), le rattachement, le courriel et le téléphone du dossier. */
+    private void synchroniserCompte(Agent a) {
+        if (a.getUtilisateurId() != null) {
+            comptes.synchroniserFiche(a.getUtilisateurId(), ficheDuCompte(a, null), a.getMatricule());
+        }
+    }
+
+    private static CompteService.Fiche ficheDuCompte(Agent a, String identifiant) {
+        return new CompteService.Fiche(identifiant, a.getNom(), a.getPrenom(), a.getCourriel(), a.getTelephone(),
+                a.getPoste(), a.getDirectionId());
+    }
+
+    // Création du compte depuis le dossier (administrateur) -------------------------------------
+
+    /**
+     * Agents en activité sans compte, dans le périmètre de l'administrateur : seulement ce qu'il faut
+     * pour ouvrir le compte (RG-20 : le reste du dossier lui reste fermé).
+     */
+    @Transactional(readOnly = true)
+    public List<Agent> agentsSansCompte(String texte) {
+        Perimetre p = cloisonnement.perimetre(Permissions.UTILISATEUR_GERER);
+        String t = Textes.nettoyer(texte) == null ? "" : texte.trim().toLowerCase();
+        return agents.findAll().stream()
+                .filter(a -> a.getUtilisateurId() == null && a.getStatut() != StatutAgent.SORTI)
+                .filter(a -> p.couvre(a.getDirectionId()))
+                .filter(a -> t.isEmpty() || (a.getNomComplet() + " " + a.getMatricule()).toLowerCase().contains(t))
+                .sorted(java.util.Comparator.comparing(Agent::getNom, String.CASE_INSENSITIVE_ORDER)
+                        .thenComparing(Agent::getPrenom, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    /** L'administrateur ouvre le compte d'un agent : la fiche vient du dossier, il ne choisit que l'identifiant. */
+    @Transactional
+    public CompteService.CompteCree creerCompte(Long agentId, String identifiant) {
+        Agent a = agents.findById(agentId).orElseThrow(DossierService::introuvable);
+        if (a.getStatut() == StatutAgent.SORTI) {
+            throw new ErreurMetier("AGENT_SORTI", "Cet agent a quitté l'ARCA.");
+        }
+        if (a.getUtilisateurId() != null) {
+            throw new ErreurMetier("COMPTE_DEJA_RELIE", "Cet agent a déjà un compte.");
+        }
+        CompteService.CompteCree cree = comptes.creer(ficheDuCompte(a, identifiant), List.of());
+        a.setUtilisateurId(cree.utilisateur().getId());
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
+                        "Compte « " + cree.utilisateur().getIdentifiant() + " » ouvert depuis le dossier " + a.getMatricule())
+                .entite("agent", a.getId())
+                .apres(Map.of("utilisateur_id", cree.utilisateur().getId()))
+                .construire());
+        return cree;
     }
 
     // Consultation ------------------------------------------------------------------------------
@@ -225,6 +282,7 @@ public class DossierService {
                         "Ce compte est déjà relié au dossier " + x.getMatricule() + ".");
             });
             a.setUtilisateurId(u.getId());
+            synchroniserCompte(a);
         } else {
             a.setUtilisateurId(null);
         }

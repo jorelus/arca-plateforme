@@ -75,8 +75,14 @@ export default function PageCompte() {
         <h1>
           {u.prenom} {u.nom}
         </h1>
-        {gerer && u.statut !== 'DESACTIVE' && <button onClick={() => setEdition(true)}>Modifier</button>}
+        {gerer && u.statut !== 'DESACTIVE' && !u.dossierPersonnel && <button onClick={() => setEdition(true)}>Modifier</button>}
       </div>
+      {u.dossierPersonnel && (
+        <p className="aide">
+          Fiche tenue par le dossier du personnel {u.dossierPersonnel} : le nom, la fonction, le rattachement, le courriel
+          et le téléphone se modifient dans le dossier, par la RH, et le compte suit.
+        </p>
+      )}
       {motDePasse && (
         <MotDePasseAffiche
           titre="Mot de passe réinitialisé"
