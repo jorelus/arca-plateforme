@@ -1,40 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/useAuth.ts'
 import { dateHeureFr, useDonnees } from '../composants/outils.ts'
-
-interface Ligne {
-  id: number
-  horodatage: string
-  utilisateurId: number | null
-  identifiant: string | null
-  adresseIp: string | null
-  module: string
-  action: string
-  entiteType: string | null
-  entiteId: string | null
-  resume: string
-  valeursAvant: string | null
-  valeursApres: string | null
-  resultat: 'SUCCES' | 'ECHEC'
-}
-
-const ACTIONS: Record<string, string> = {
-  CONNEXION: 'Connexion',
-  ECHEC_CONNEXION: 'Échec de connexion',
-  DECONNEXION: 'Déconnexion',
-  CREATION: 'Création',
-  MODIFICATION: 'Modification',
-  DESACTIVATION: 'Désactivation',
-  ATTRIBUTION_ROLE: 'Attribution de rôle',
-  RETRAIT_ROLE: 'Retrait de rôle',
-  CONSULTATION_SENSIBLE: 'Consultation sensible',
-  EXPORT: 'Export',
-  IMPRESSION: 'Impression',
-  REIMPRESSION: 'Réimpression',
-  ANNULATION: 'Annulation',
-  DEBUT_APERCU: 'Début d\'aperçu (voir comme)',
-  FIN_APERCU: 'Fin d\'aperçu (voir comme)',
-}
+import { LIBELLES_ACTION as ACTIONS, type LigneJournal as Ligne } from './types.ts'
 
 const MODULES = ['SOCLE', 'AGREMENT', 'STOCK', 'VEHICULES', 'PATRIMOINE', 'RH', 'ARCHIVES']
 

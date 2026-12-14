@@ -1,23 +1,14 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
 import { useDonnees } from '../composants/outils.ts'
+import { Barres, Bloc as BlocTdb, Chiffre, type LigneTdb, type ListeTdb, type Repartition } from '../composants/TableauDeBord.tsx'
 import { ACCES_RH } from './acces.ts'
 import { LIBELLES_STATUT_EMPLOI, type StatutEmploi } from './types.ts'
 
-interface Ligne {
+interface Ligne extends LigneTdb {
   agentId: number | null
-  nom: string
-  detail: string | null
 }
-interface Liste {
-  total: number
-  lignes: Ligne[]
-}
-interface Repartition {
-  cle: string
-  libelle: string | null
-  nombre: number
-}
+type Liste = ListeTdb<Ligne>
 export interface TableauDeBordRh {
   date: string
   effectif: number
@@ -34,70 +25,9 @@ export interface TableauDeBordRh {
   anniversaires: Liste
 }
 
-function Chiffre({ valeur, libelle, lien }: { valeur: number; libelle: string; lien?: string }) {
-  const contenu = (
-    <>
-      <span className="tdb-valeur">{valeur}</span>
-      <span className="tdb-libelle">{libelle}</span>
-    </>
-  )
-  return lien ? (
-    <Link className="tdb-chiffre" to={lien}>
-      {contenu}
-    </Link>
-  ) : (
-    <div className="tdb-chiffre">{contenu}</div>
-  )
-}
-
-function Barres({ titre, lignes, total }: { titre: string; lignes: Repartition[]; total: number }) {
-  const max = Math.max(1, ...lignes.map((l) => l.nombre))
-  return (
-    <section className="tdb-bloc">
-      <h2>{titre}</h2>
-      {lignes.length === 0 ? (
-        <p className="discret">Aucun agent.</p>
-      ) : (
-        <table className="tdb-barres">
-          <tbody>
-            {lignes.map((l) => (
-              <tr key={l.cle} title={`${l.libelle} : ${l.nombre} sur ${total}`}>
-                <th scope="row">{l.libelle}</th>
-                <td>
-                  <span className="tdb-barre" style={{ width: `${(l.nombre / max) * 100}%` }} />
-                </td>
-                <td className="nombre">{l.nombre}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
-  )
-}
-
 function Bloc({ titre, liste, vide }: { titre: string; liste: Liste; vide: string }) {
   return (
-    <section className="tdb-bloc">
-      <h2>
-        {titre} {liste.total > 0 && <span className="discret">({liste.total})</span>}
-      </h2>
-      {liste.total === 0 ? (
-        <p className="discret">{vide}</p>
-      ) : (
-        <ul className="tdb-liste">
-          {liste.lignes.map((l, i) => (
-            <li key={`${l.agentId}-${i}`}>
-              {l.agentId ? <Link to={`/rh/personnel/${l.agentId}`}>{l.nom}</Link> : l.nom}
-              {l.detail && <span className="discret"> – {l.detail}</span>}
-            </li>
-          ))}
-          {liste.total > liste.lignes.length && (
-            <li className="discret">et {liste.total - liste.lignes.length} autre(s)</li>
-          )}
-        </ul>
-      )}
-    </section>
+    <BlocTdb titre={titre} liste={liste} vide={vide} lien={(l) => (l.agentId ? `/rh/personnel/${l.agentId}` : null)} />
   )
 }
 
