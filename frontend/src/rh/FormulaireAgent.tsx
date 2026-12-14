@@ -197,19 +197,24 @@ export default function FormulaireAgent({
         {agent ? (
           <label>
             Matricule
-            <input value={agent.matricule} readOnly aria-readonly="true" title="Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers." />
+            <input value={agent.matricule} disabled title="Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers." />
           </label>
         ) : (
           <div className="pleine-largeur">
+            <label>
+              Matricule
+              <input
+                value={reprise ? s.matricule : ''}
+                disabled={!reprise}
+                required={reprise}
+                placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIERREM-00012)'}
+                onChange={(e) => setS({ ...s, matricule: e.target.value })}
+              />
+            </label>
             <label className="case">
               <input type="checkbox" checked={reprise} onChange={(e) => setReprise(e.target.checked)} />
               Agent déjà en poste : garder son matricule actuel
             </label>
-            {reprise ? (
-              champ('matricule', 'Matricule actuel', 'text', true)
-            ) : (
-              <p className="aide">Le matricule sera attribué à l'enregistrement : nom, initiale du prénom et un numéro (ex. PIERREM-00012).</p>
-            )}
           </div>
         )}
         {champ('nom', 'Nom', 'text', true)}
