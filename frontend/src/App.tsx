@@ -42,6 +42,7 @@ import PageParametresConges from './rh/PageParametresConges.tsx'
 import PagePersonnel from './rh/PagePersonnel.tsx'
 import PagePresences from './rh/PagePresences.tsx'
 import PageTableauDeBordRh from './rh/PageTableauDeBordRh.tsx'
+import PageBadge from './rh/PageBadge.tsx'
 import PageModifications from './rh/DemandesModification.tsx'
 import { ACCES_STOCK } from './stock/acces.ts'
 import PageCatalogue from './stock/PageCatalogue.tsx'
@@ -122,6 +123,7 @@ export default function App() {
           <Route path="rh/conges/:id" element={<PageConge />} />
           <Route path="rh/personnel" element={<Reserve permission={ACCES_RH.dossiers}><PagePersonnel /></Reserve>} />
           <Route path="rh/personnel/:id" element={<Reserve permission={ACCES_RH.dossiers}><PageDossier /></Reserve>} />
+          <Route path="rh/personnel/:id/badge" element={<Reserve permission={['RH_DOSSIER_GERER']}><PageBadge /></Reserve>} />
           <Route path="rh/presences" element={<Reserve permission={ACCES_RH.presences}><PagePresences /></Reserve>} />
           <Route path="stock/pieces-maintenance" element={<Reserve permission={ACCES_PATRIMOINE.pieces}><PagePiecesAServir /></Reserve>} />
           <Route path="patrimoine/mes-biens" element={<PageMesBiens />} />

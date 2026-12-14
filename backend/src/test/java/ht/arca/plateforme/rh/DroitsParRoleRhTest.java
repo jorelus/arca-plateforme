@@ -146,6 +146,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "créer un dossier" -> envoyer(u, "/api/rh/agents", saisieAgent(comptabilite));
             case "modifier un dossier" -> {
                 Map<String, Object> s = saisieAgent(comptabilite);
+                s.remove("matricule"); // le matricule ne change pas
                 yield remplacer(u, "/api/rh/agents/" + dossier, s);
             }
             case "relier un compte à un dossier" -> remplacer(u, "/api/rh/agents/" + dossier + "/compte",
@@ -160,7 +161,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "retirer une période de service" -> mvc.perform(delete("/api/rh/agents/" + dossier + "/periodes/"
                     + periode()).with(en(u)).with(csrf()));
             case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier
-                    + "/demandes-modification", Map.of("saisie", saisieAgent(comptabilite), "motif", "Erreur de saisie"));
+                    + "/demandes-modification", Map.of("saisie", sansMatricule(saisieAgent(comptabilite)), "motif", "Erreur de saisie"));
             case "voir les modifications à valider" -> mvc.perform(get("/api/rh/demandes-modification").with(en(u)));
             case "ouvrir un départ" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/depart",
                     Map.of("date", "2027-01-31", "motif", "DEMISSION"));
@@ -195,5 +196,10 @@ class DroitsParRoleRhTest extends TestRhBase {
                     "lignes", List.of(Map.of("agentId", dossier, "statut", "PRESENT", "heureArrivee", "08:00"))));
             default -> throw new IllegalArgumentException("Action sans requête : " + action);
         };
+    }
+
+    private static Map<String, Object> sansMatricule(Map<String, Object> s) {
+        s.remove("matricule");
+        return s;
     }
 }

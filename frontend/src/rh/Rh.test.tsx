@@ -219,6 +219,8 @@ describe('Module RH', () => {
     expect(fenetre.queryByLabelText(/Congé annuel prévu au contrat/)).not.toBeInTheDocument()
     await u.selectOptions(screen.getByLabelText("Statut d'emploi"), 'CONSULTANT')
     await u.type(screen.getByLabelText(/Congé annuel prévu au contrat/), '12')
+    await u.click(screen.getByLabelText(/garder son matricule actuel/))
+    expect(screen.getByLabelText('Matricule')).toBeEnabled()
     await u.type(screen.getByLabelText('Matricule'), 'C-001')
     await u.type(screen.getByLabelText('Nom'), 'Jean')
     await u.type(screen.getByLabelText('Prénom'), 'Luc')
@@ -229,7 +231,7 @@ describe('Module RH', () => {
     await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await screen.findByText('Arrêt du test.')
     const envoi = appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps as Record<string, unknown>
-    expect(envoi).toMatchObject({ statutEmploi: 'CONSULTANT', congeAnnuelContrat: 12, niveauEtude: 'MASTER', diplome: null })
+    expect(envoi).toMatchObject({ matricule: 'C-001', statutEmploi: 'CONSULTANT', congeAnnuelContrat: 12, niveauEtude: 'MASTER', diplome: null })
   })
   it('choisit le lieu de naissance par département, arrondissement et commune, avec état civil et banque', async () => {
     const appels = serveurFactice({
@@ -262,7 +264,6 @@ describe('Module RH', () => {
     expect(fenetre.queryByLabelText('Numéro de compte bancaire')).not.toBeInTheDocument()
     await u.selectOptions(fenetre.getByLabelText('Banque'), 'UNIBANK')
     await u.type(fenetre.getByLabelText('Numéro de compte bancaire'), '1234-5678')
-    await u.type(fenetre.getByLabelText('Matricule'), 'C-002')
     await u.type(fenetre.getByLabelText('Nom'), 'Jean')
     await u.type(fenetre.getByLabelText('Prénom'), 'Luc')
     await fenetre.findByRole('option', { name: 'Comptabilité' })
@@ -375,7 +376,7 @@ describe('Module RH', () => {
     afficher('/rh/personnel')
     await u.click(await screen.findByRole('button', { name: 'Nouveau dossier' }))
     const fenetre = within(screen.getByRole('dialog'))
-    await u.type(fenetre.getByLabelText('Matricule'), 'C-003')
+    expect(fenetre.getByLabelText('Matricule')).toBeDisabled()
     await u.type(fenetre.getByLabelText('Nom'), 'Jean')
     await u.type(fenetre.getByLabelText('Prénom'), 'Luc')
     await u.type(fenetre.getByLabelText('NIF'), '0012345678')
@@ -394,6 +395,7 @@ describe('Module RH', () => {
     await waitFor(() => expect(appels.map((a) => a.cle)).toContain('POST /api/rh/agents'))
     await waitFor(() => expect(appels.some((a) => a.cle.startsWith('POST /api/rh/agents/9/pieces'))).toBe(true))
     expect(appels.find((a) => a.cle === 'POST /api/rh/agents')?.corps).toMatchObject({
+      matricule: null,
       nif: '001-234-567-8',
       telephone: '+509 3712-3456',
       telephoneUrgence: '+1 305 555 0100',
@@ -418,5 +420,17 @@ describe('Module RH', () => {
     expect(screen.getByLabelText('Nom')).not.toBeVisible()
     await u.click(screen.getByRole('button', { name: 'Rouvrir' }))
     expect(screen.getByLabelText('Nom')).toHaveValue('Jean')
+  })
+  it("affiche le badge de l'agent avec son matricule et son code-barres", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),
+      'GET /api/rh/agents/5/badge': () => ({
+        corps: { agentId: 5, matricule: 'PIERREM-00012', nom: 'Pierre', prenom: 'Marie', poste: 'Comptable', entite: 'Comptabilité', codeBarreSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' },
+      }),
+    })
+    afficher('/rh/personnel/5/badge')
+    expect(await screen.findByText('PIERREM-00012')).toBeInTheDocument()
+    expect(screen.getByAltText('Code-barres PIERREM-00012')).toBeInTheDocument()
+    expect(screen.getByText('PIERRE')).toBeInTheDocument()
   })
 })

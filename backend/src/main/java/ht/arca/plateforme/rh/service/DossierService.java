@@ -110,7 +110,7 @@ public class DossierService {
     public Agent creer(Saisie s) {
         valider(s, null);
         exigerGestion(s.directionId());
-        Agent a = new Agent(s.matricule().trim(), s.nom().trim(), s.prenom().trim(), s.directionId(),
+        Agent a = new Agent(matriculeDeCreation(s), s.nom().trim(), s.prenom().trim(), s.directionId(),
                 s.statutEmploi(), s.dateEntree());
         appliquer(a, s);
         agents.save(a);
@@ -133,7 +133,6 @@ public class DossierService {
             exigerGestion(s.directionId());
         }
         Map<String, Object> avant = instantane(a);
-        a.setMatricule(s.matricule().trim());
         a.setNom(s.nom().trim());
         a.setPrenom(s.prenom().trim());
         a.setDirectionId(s.directionId());
@@ -333,12 +332,51 @@ public class DossierService {
         }
     }
 
-    void valider(Saisie s, Long saufId) {
-        if (Textes.nettoyer(s.matricule()) == null || !MATRICULE.matcher(s.matricule().trim()).matches()) {
-            throw new ErreurMetier("MATRICULE_INVALIDE", "Le matricule est obligatoire (lettres, chiffres, « . », « / », « - »).");
+    /**
+     * Le matricule est attribué par la plateforme (Orelus, 14 déc. : nom, prénom et numéro) :
+     * le nom, l'initiale du prénom, puis le numéro de la séquence, par exemple PIERREM-00012 pour
+     * Marie Pierre. Sauf reprise d'un agent déjà en
+     * poste dont le matricule existant est saisi. Il ne change plus ensuite.
+     */
+    private String matriculeDeCreation(Saisie s) {
+        String repris = Textes.nettoyer(s.matricule());
+        if (repris != null) {
+            return repris;
         }
-        if (agents.matriculePris(s.matricule().trim(), saufId)) {
-            throw new ErreurMetier("MATRICULE_PRIS", "Ce matricule est déjà attribué à un autre agent.");
+        String m;
+        do {
+            m = prefixeMatricule(s.nom(), s.prenom()) + String.format("-%05d", agents.prochainNumeroMatricule());
+        } while (agents.matriculePris(m, null));
+        return m;
+    }
+
+    /** Le nom (15 lettres au plus) et l'initiale du prénom, en majuscules sans accents ni tirets. */
+    public static String prefixeMatricule(String nom, String prenom) {
+        String n = lettres(nom);
+        return (n.isEmpty() ? "X" : n.substring(0, Math.min(15, n.length()))) + (lettres(prenom) + "X").substring(0, 1);
+    }
+
+    private static String lettres(String texte) {
+        if (texte == null) {
+            return "";
+        }
+        return java.text.Normalizer.normalize(texte, java.text.Normalizer.Form.NFD)
+                .replaceAll("[^A-Za-z]", "").toUpperCase(java.util.Locale.ROOT);
+    }
+
+    void valider(Saisie s, Long saufId) {
+        String matricule = Textes.nettoyer(s.matricule());
+        if (saufId == null && matricule != null) {
+            if (!MATRICULE.matcher(matricule).matches()) {
+                throw new ErreurMetier("MATRICULE_INVALIDE", "Matricule repris : lettres, chiffres, « . », « / », « - ».");
+            }
+            if (agents.matriculePris(matricule, null)) {
+                throw new ErreurMetier("MATRICULE_PRIS", "Ce matricule est déjà attribué à un autre agent.");
+            }
+        }
+        if (saufId != null && matricule != null
+                && !agents.findById(saufId).map(x -> x.getMatricule().equalsIgnoreCase(matricule)).orElse(true)) {
+            throw new ErreurMetier("MATRICULE_FIGE", "Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers.");
         }
         if (Textes.nettoyer(s.nom()) == null || Textes.nettoyer(s.prenom()) == null) {
             throw new ErreurMetier("NOM_OBLIGATOIRE", "Le nom et le prénom sont obligatoires.");

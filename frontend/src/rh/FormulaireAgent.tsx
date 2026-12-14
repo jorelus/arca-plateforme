@@ -101,6 +101,7 @@ export default function FormulaireAgent({
   const [motif, setMotif] = useState('')
   const [pieces, setPieces] = useState<PieceACreer[]>([])
   const [cree, setCree] = useState<DossierVue | null>(null)
+  const [reprise, setReprise] = useState(false)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
   const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
@@ -133,6 +134,8 @@ export default function FormulaireAgent({
     const corps = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]))
     const complet = {
       ...corps,
+      // Le matricule est attribué par la plateforme, sauf reprise ; il ne change plus ensuite.
+      matricule: agent ? agent.matricule : reprise ? corps.matricule : null,
       niveauEtude: niveauEtude || null,
       etatCivil: etatCivil || null,
       numeroCompte: corps.banqueCode === null ? null : corps.numeroCompte,
@@ -191,7 +194,29 @@ export default function FormulaireAgent({
       grande
     >
       <form onSubmit={enregistrer}>
-        {champ('matricule', 'Matricule', 'text', true)}
+        {agent ? (
+          <label>
+            Matricule
+            <input value={agent.matricule} disabled title="Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers." />
+          </label>
+        ) : (
+          <div className="pleine-largeur">
+            <label>
+              Matricule
+              <input
+                value={reprise ? s.matricule : ''}
+                disabled={!reprise}
+                required={reprise}
+                placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIERREM-00012)'}
+                onChange={(e) => setS({ ...s, matricule: e.target.value })}
+              />
+            </label>
+            <label className="case">
+              <input type="checkbox" checked={reprise} onChange={(e) => setReprise(e.target.checked)} />
+              Agent déjà en poste : garder son matricule actuel
+            </label>
+          </div>
+        )}
         {champ('nom', 'Nom', 'text', true)}
         {champ('prenom', 'Prénom', 'text', true)}
         <label>

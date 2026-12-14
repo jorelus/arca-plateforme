@@ -74,6 +74,56 @@ class DossiersTest extends TestRhBase {
     }
 
     @Test
+    void la_plateforme_attribue_le_matricule_qui_ne_change_plus() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.remove("matricule");
+        String r1 = envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String r2 = envoyer(gestionnaire, "/api/rh/agents", saisieSans(comptabilite)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String m1 = JsonPath.read(r1, "$.agent.matricule");
+        String m2 = JsonPath.read(r2, "$.agent.matricule");
+        assertThat(m1).matches("[A-Z]{2,16}-\\d{5,}");
+        assertThat(Integer.parseInt(m2.substring(m2.lastIndexOf('-') + 1))).isGreaterThan(Integer.parseInt(m1.substring(m1.lastIndexOf('-') + 1)));
+
+        long id = ((Number) JsonPath.read(r1, "$.agent.id")).longValue();
+        int version = JsonPath.read(r1, "$.agent.version");
+        s.put("matricule", "AUTRE-1");
+        remplacer(gestionnaire, "/api/rh/agents/" + id + "?version=" + version, s)
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("MATRICULE_FIGE"));
+        s.put("matricule", m1);
+        s.put("poste", "Comptable principal");
+        remplacer(gestionnaire, "/api/rh/agents/" + id + "?version=" + version, s)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.agent.matricule").value(m1));
+    }
+
+    @Test
+    void le_prefixe_vient_du_nom_et_du_prenom() {
+        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Pierre", "Marie")).isEqualTo("PIERREM");
+        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Lé", "Élodie")).isEqualTo("LEE");
+        assertThat(ht.arca.plateforme.rh.service.DossierService.prefixeMatricule("Saint-Éloi", "Jean-Marc")).isEqualTo("SAINTELOIJ");
+    }
+
+    @Test
+    void le_badge_porte_le_matricule_et_son_code_barres() throws Exception {
+        String r = envoyer(gestionnaire, "/api/rh/agents", saisieSans(comptabilite)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(r, "$.agent.id")).longValue();
+        String matricule = JsonPath.read(r, "$.agent.matricule");
+        mvc.perform(get("/api/rh/agents/" + id + "/badge").with(en(gestionnaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.matricule").value(matricule))
+                .andExpect(jsonPath("$.codeBarreSvg").value(containsString("<svg")));
+        mvc.perform(get("/api/rh/agents/" + id + "/badge").with(en(agent("curieux", comptabilite))))
+                .andExpect(status().isForbidden());
+    }
+
+    private Map<String, Object> saisieSans(ht.arca.plateforme.socle.domaine.Direction d) {
+        Map<String, Object> s = saisieAgent(d);
+        s.remove("matricule");
+        return s;
+    }
+
+    @Test
     void chaque_consultation_par_un_autre_que_l_agent_est_tracee() throws Exception {
         long id = creerDossier(gestionnaire, comptabilite);
         Utilisateur lui = agent("titulaire", comptabilite);
