@@ -22,7 +22,7 @@ export interface EntiteVue {
 }
 
 /** Niveaux dessinés en arbre ; en dessous (services, sections), les entités s'empilent sous leur direction. */
-const EN_ARBRE: TypeDirection[] = ['CONSEIL_ADMINISTRATION', 'DIRECTION_GENERALE', 'DIRECTION', 'UNITE']
+const EN_ARBRE: TypeDirection[] = ['CONSEIL_ADMINISTRATION', 'DIRECTION_GENERALE', 'DIRECTION', 'UNITE', 'CELLULE']
 
 /**
  * Organigramme de l'ARCA (D-56), ouvert à tous les agents : le Conseil d'administration, la Direction

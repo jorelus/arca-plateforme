@@ -99,7 +99,7 @@ export default function PageOrganigramme() {
 
 /** Profondeur sous la DG : 1 direction ou unité, 2 service, 3 section. */
 function niveau(type: TypeDirection): number {
-  return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' ? 1 : 0
+  return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' || type === 'CELLULE' ? 1 : 0
 }
 
 function EditionDirection({
@@ -221,6 +221,7 @@ function EditionDirection({
             <select value={type} onChange={(e) => changerType(e.target.value as TypeDirection)}>
               <option value="DIRECTION">Direction (dirigée par un directeur)</option>
               <option value="UNITE">Unité (dirigée par un coordonnateur)</option>
+              <option value="CELLULE">Cellule (dirigée par un responsable de cellule)</option>
               <option value="SERVICE">Service (dirigé par un chef de service)</option>
               <option value="SECTION">Section (dirigée par un chef de section)</option>
             </select>
@@ -303,6 +304,7 @@ function titreResponsable(type: TypeDirection): string {
     DIRECTION_GENERALE: 'Directeur général',
     DIRECTION: 'Directeur',
     UNITE: 'Coordonnateur',
+    CELLULE: 'Responsable de cellule',
     SERVICE: 'Chef de service',
     SECTION: 'Chef de section',
   }[type]

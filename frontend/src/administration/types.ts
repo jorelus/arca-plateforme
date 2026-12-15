@@ -1,5 +1,5 @@
 /** Conseil d'administration (racine) ; DG ; directions et unités (même rang) ; services ; sections. */
-export type TypeDirection = 'CONSEIL_ADMINISTRATION' | 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'SERVICE' | 'SECTION'
+export type TypeDirection = 'CONSEIL_ADMINISTRATION' | 'DIRECTION_GENERALE' | 'DIRECTION' | 'UNITE' | 'CELLULE' | 'SERVICE' | 'SECTION'
 
 /** Entités fixées à l'installation : ni créées, ni retirées, ni déplacées. */
 export function estFixe(type: TypeDirection): boolean {
@@ -125,6 +125,7 @@ export const LIBELLES_TYPE: Record<TypeDirection, string> = {
   DIRECTION_GENERALE: 'Direction générale',
   DIRECTION: 'Direction',
   UNITE: 'Unité',
+  CELLULE: 'Cellule',
   SERVICE: 'Service',
   SECTION: 'Section',
 }
@@ -134,6 +135,7 @@ export const LIBELLES_NOUVEAU: Record<TypeDirection, string> = {
   DIRECTION_GENERALE: 'Nouvelle direction générale',
   DIRECTION: 'Nouvelle direction',
   UNITE: 'Nouvelle unité',
+  CELLULE: 'Nouvelle cellule',
   SERVICE: 'Nouveau service',
   SECTION: 'Nouvelle section',
 }
@@ -141,9 +143,10 @@ export const LIBELLES_NOUVEAU: Record<TypeDirection, string> = {
 /** Ce qu'on peut rattacher à chaque niveau. */
 export const TYPES_ENFANTS: Record<TypeDirection, TypeDirection[]> = {
   CONSEIL_ADMINISTRATION: [],  // la DG y est rattachée une fois pour toutes
-  DIRECTION_GENERALE: ['DIRECTION', 'UNITE'],
+  DIRECTION_GENERALE: ['DIRECTION', 'UNITE', 'CELLULE'],
   DIRECTION: ['SERVICE'],
   UNITE: ['SERVICE'],
+  CELLULE: ['SERVICE'],
   SERVICE: ['SECTION'],
   SECTION: [],
 }

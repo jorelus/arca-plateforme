@@ -18,6 +18,8 @@ public enum TypeDirection {
     DIRECTION_GENERALE("Directeur général"),
     DIRECTION("Directeur"),
     UNITE("Coordonnateur"),
+    /** Cellule rattachée à la DG (Orelus, 15 déc. 2026) : même rang qu'une unité. */
+    CELLULE("Responsable de cellule"),
     SERVICE("Chef de service"),
     SECTION("Chef de section");
 
@@ -33,11 +35,11 @@ public enum TypeDirection {
     }
 
     /**
-     * Rang « direction » : une direction ou une unité. Quand un circuit de validation vise
+     * Rang « direction » : une direction, une unité ou une cellule. Quand un circuit de validation vise
      * « le directeur », il s'agit du responsable de l'entité de ce rang (le coordonnateur pour une unité).
      */
     public boolean estDeRangDirection() {
-        return this == DIRECTION || this == UNITE;
+        return this == DIRECTION || this == UNITE || this == CELLULE;
     }
 
     /**
@@ -61,7 +63,7 @@ public enum TypeDirection {
         return switch (this) {
             case CONSEIL_ADMINISTRATION -> false;
             case DIRECTION_GENERALE -> parent == CONSEIL_ADMINISTRATION;
-            case DIRECTION, UNITE -> parent == DIRECTION_GENERALE;
+            case DIRECTION, UNITE, CELLULE -> parent == DIRECTION_GENERALE;
             case SERVICE -> parent != null && parent.estDeRangDirection();
             case SECTION -> parent == SERVICE;
         };

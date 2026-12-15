@@ -64,7 +64,7 @@ class OrganigrammeTest extends TestSocleBase {
     void respecteLesNiveaux() throws Exception {
         creer(code("X"), "SERVICE", dg().getId())
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction ou à une unité."));
+                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction, une unité ou une cellule."));
         creer(code("X"), "SECTION", dg().getId())
                 .andExpect(jsonPath("$.detail").value("Une section se rattache à un service."));
         creer(code("X"), "DIRECTION_GENERALE", null).andExpect(jsonPath("$.code").value("DG_UNIQUE"));
@@ -85,6 +85,18 @@ class OrganigrammeTest extends TestSocleBase {
         assertThat(organigramme.entiteDeRangDirection(section)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(ucp)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(dg().getId())).isEmpty();
+    }
+
+    /** Une cellule se rattache à la DG, au rang d'une unité, et peut comprendre des services. */
+    @Test
+    void uneCelluleSeRattacheALaDgEtComprendDesServices() throws Exception {
+        long cel = lireId(creer(code("CEL"), "CELLULE", dg().getId()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titreResponsable").value("Responsable de cellule")));
+        long service = lireId(creer(code("SCE"), "SERVICE", cel).andExpect(status().isCreated()));
+        assertThat(organigramme.entiteDeRangDirection(service)).get().extracting(Direction::getId).isEqualTo(cel);
+        Direction daf = creerDirection("DAF", TypeDirection.DIRECTION, dg());
+        creer(code("X"), "CELLULE", daf.getId())
+                .andExpect(jsonPath("$.detail").value("Une cellule se rattache à la Direction générale."));
     }
 
     /** Des directions pourront s'ouvrir dans d'autres départements du pays. */

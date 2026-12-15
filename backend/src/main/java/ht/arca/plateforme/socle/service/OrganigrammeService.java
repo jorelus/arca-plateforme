@@ -212,7 +212,8 @@ public class OrganigrammeService {
             throw new ErreurMetier("NIVEAU_INVALIDE", switch (type) {
                 case DIRECTION -> "Une direction se rattache à la Direction générale.";
                 case UNITE -> "Une unité se rattache à la Direction générale.";
-                case SERVICE -> "Un service se rattache à une direction ou à une unité.";
+                case CELLULE -> "Une cellule se rattache à la Direction générale.";
+                case SERVICE -> "Un service se rattache à une direction, une unité ou une cellule.";
                 case SECTION -> "Une section se rattache à un service.";
                 case DIRECTION_GENERALE -> "La Direction générale se rattache au Conseil d'administration.";
                 case CONSEIL_ADMINISTRATION -> "Le Conseil d'administration n'a pas de rattachement.";
@@ -310,7 +311,7 @@ public class OrganigrammeService {
     private static int niveau(TypeDirection type) {
         return switch (type) {
             case CONSEIL_ADMINISTRATION, DIRECTION_GENERALE -> 0;
-            case DIRECTION, UNITE -> 1;
+            case DIRECTION, UNITE, CELLULE -> 1;
             case SERVICE -> 2;
             case SECTION -> 3;
         };
