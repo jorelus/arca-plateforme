@@ -49,6 +49,35 @@ describe('App', () => {
     expect(screen.getByRole('navigation', { name: 'Menu principal' })).toBeInTheDocument()
   })
 
+  it("montre « Mon espace » sur l'accueil d'un nouveau compte sans rôle", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: CONNECTE }),
+      'GET /api/rh/mon-dossier': () => ({ corps: { agent: { id: 12 }, periodes: [], anciennete: {}, modifiable: false } }),
+      'GET /api/rh/agents/12/soldes': () => ({
+        corps: [{ typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 3, enAttente: 2, restant: 10 }],
+      }),
+      'GET /api/rh/conges?vue=MES_DEMANDES': () => ({
+        corps: [{ id: 5, type: 'Congé annuel', dateDebut: '2027-01-11', dateFin: '2027-01-12', dateReprise: '2027-01-13', statut: 'EN_COURS', etapeEnAttente: 'Avis du chef de service' }],
+      }),
+      'GET /api/patrimoine/mes-biens': () => ({ corps: [] }),
+      'GET /api/patrimoine/mes-interventions': () => ({ corps: [] }),
+    })
+    afficher()
+    expect(await screen.findByRole('heading', { name: 'Mon espace' })).toBeInTheDocument()
+    expect(await screen.findByText('Jours de congé annuel restants (2026-2027)')).toBeInTheDocument()
+    expect(screen.getByText('Avis du chef de service', { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Demander un congé' })).toHaveAttribute('href', '/rh/conges?nouvelle=1')
+  })
+
+  it("signale sur l'accueil un compte non relié à un dossier du personnel", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: CONNECTE }),
+      'GET /api/rh/mon-dossier': () => ({ statut: 204 }),
+    })
+    afficher()
+    expect(await screen.findByText(/relié à aucun dossier du personnel/)).toBeInTheDocument()
+  })
+
   it('affiche une page introuvable pour une adresse inconnue', async () => {
     serveurFactice({ 'GET /api/auth/session': () => ({ corps: CONNECTE }) })
     afficher('/inconnue')
