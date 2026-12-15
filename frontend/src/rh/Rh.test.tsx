@@ -361,7 +361,38 @@ describe('Module RH', () => {
     expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
       accepter: false,
       motifRefus: 'Pièce manquante',
+      champs: null,
     })
+  })
+  it("n'applique que les changements cochés par le validateur", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),
+      'GET /api/rh/demandes-modification': () => ({
+        corps: [
+          {
+            id: 12, agentId: 5, agent: 'Marie Pierre', matricule: 'M-001', nature: 'DOSSIER', motif: null,
+            statut: 'EN_ATTENTE', demandeePar: 'Gestionnaire RH', demandeeLe: '2026-12-11T14:00:00Z',
+            decideePar: null, decideeLe: null, motifRefus: null,
+            changements: [
+              { champ: 'telephone', actuel: '3700-0000', demande: '3711-1111' },
+              { champ: 'poste', actuel: 'Comptable', demande: 'Chef comptable' },
+            ],
+          },
+        ],
+      }),
+      'POST /api/rh/demandes-modification/12/decision': () => ({ corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/modifications')
+    await u.click(await screen.findByLabelText('Appliquer : Poste'))
+    await u.click(screen.getByRole('button', { name: 'Appliquer 1 changement sur 2' }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
+        accepter: true,
+        motifRefus: null,
+        champs: ['telephone'],
+      }),
+    )
   })
   it('met le NIF et le téléphone au format et joint les pièces dès la création du dossier', async () => {
     const appels = serveurFactice({

@@ -517,7 +517,9 @@ button.bouton-danger:hover { background: #fdecec; }
 }
 
 /* Formulaires en sections : astérisque des champs obligatoires, choix en cartes, aide sous les champs. */
-.marque-requis { color: #a12626; margin-left: 2px; }
+.marque-requis::after { content: '*'; color: #a12626; margin-left: 2px; }
+.marque-requis-texte { color: #a12626; }
+.libelle-modifie::after { content: 'modifié'; }
 .dialogue-grande form.formulaire-entite { display: block; }
 .formulaire-entite fieldset { padding: 12px 16px 2px; margin-bottom: 16px; }
 .formulaire-entite legend { color: var(--arca-bleu); }
@@ -540,3 +542,62 @@ label.carte-choix:has(input:focus-visible) { outline: 2px solid var(--lien); out
 .choix-responsable .photo { margin-top: 22px; }
 .choix-responsable label { flex: 1; }
 .formulaire-entite .alerte ul, .alerte ul { margin: 6px 0 0; padding-left: 20px; }
+
+/* Formulaires (toutes les fenêtres de saisie) : sections, champ actif mis en évidence, aides discrètes. */
+.dialogue form label > .aide, .dialogue form .aide { font-weight: 400; font-size: 0.85rem; }
+.dialogue input:focus, .dialogue select:focus, .dialogue textarea:focus,
+.contenu input:focus, .contenu select:focus, .contenu textarea:focus { outline: 2px solid #b8cbe4; outline-offset: 0; border-color: var(--lien); }
+input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color: var(--texte-discret); }
+.dialogue fieldset legend, .section-formulaire legend { color: var(--arca-bleu); }
+.section-formulaire { padding: 12px 16px 2px; margin-bottom: 16px; min-width: 0; }
+.section-description { margin: 0 0 12px; }
+.champs-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 16px; align-items: start; }
+.champs-colonnes > .pleine-largeur, .champs-colonnes > fieldset, .champs-colonnes > .alerte, .champs-colonnes > .aide { grid-column: 1 / -1; }
+.champs-colonnes fieldset { margin-bottom: 14px; }
+.champs-pile { display: flex; flex-direction: column; }
+.note-requis { margin-top: 0; }
+.dialogue-grande form > .section-formulaire { grid-column: 1 / -1; }
+/* Champ modifié dans une demande de modification. */
+.champ-modifie > input, .champ-modifie > select, .champ-modifie > textarea { border-color: #e0a100; background: #fffaf0; }
+.libelle-modifie { margin-left: 6px; font-size: 0.72rem; padding: 1px 6px; border-radius: 8px; background: #fdf3dc; color: #6b5414; font-weight: 600; }
+/* Cases à cocher en liste (permissions d'un rôle…). */
+.liste-cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 16px; }
+.groupe-cases + .groupe-cases { margin-top: 10px; }
+.groupe-cases h4 { margin: 0 0 6px; font-size: 0.85rem; color: var(--texte-discret); text-transform: uppercase; letter-spacing: 0.04em; }
+/* Modifications à valider : une carte par demande, changements cochables. */
+.pastille-attente { background: #fdf3dc; color: #6b5414; font-size: 0.85rem; padding: 4px 12px; }
+.etat-vide { display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; padding: 32px 16px; background: #fff; border: 1px dashed var(--bordure-champ); border-radius: 8px; }
+.carte-demande { background: #fff; border: 1px solid var(--bordure); border-left: 4px solid #e0a100; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; }
+.carte-demande-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.carte-demande-entete h2 { font-size: 1.05rem; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.motif-demande { margin: 0 0 12px; padding: 8px 12px; background: #f8fafc; border-left: 3px solid var(--bordure-champ); border-radius: 0 6px 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.tableau-changements { margin-bottom: 12px; }
+.tableau-changements .colonne-case { width: 80px; text-align: center; }
+.tableau-changements .valeur-avant { color: var(--texte-discret); text-decoration: line-through; text-decoration-color: #c9a3a3; }
+.tableau-changements .valeur-apres strong { color: #24613a; }
+.tableau-changements tr.ligne-ecartee td { background: #fafbfc; }
+.tableau-changements tr.ligne-ecartee .valeur-avant { text-decoration: none; color: var(--texte); }
+.tableau-changements tr.ligne-ecartee .valeur-apres strong { color: var(--texte-discret); text-decoration: line-through; font-weight: 400; }
+.menu-compteur { margin-left: auto; min-width: 20px; padding: 0 7px; border-radius: 999px; background: #f2b84b; color: #3d2600; font-weight: 700; font-size: 0.75rem; text-align: center; line-height: 20px; }
+.filtre-permissions { max-width: 360px; }
+.groupe-cases h4 .lien { text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+.choix-origine { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.dialogue label.carte-choix { flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 10px 12px; cursor: pointer; border: 1px solid var(--bordure-champ); border-radius: 8px; background: #fff; position: relative; font-weight: 400; }
+.dialogue label.carte-choix input { position: absolute; opacity: 0; pointer-events: none; }
+.dialogue label.carte-choix.carte-choix-active { border-color: var(--arca-bleu); box-shadow: 0 0 0 1px var(--arca-bleu); background: var(--arca-bleu-clair); }
+.dialogue label.carte-choix:has(input:focus-visible) { outline: 2px solid var(--lien); outline-offset: 2px; }
+.recap-conge { display: flex; gap: 18px; align-items: center; padding: 12px 16px; margin-bottom: 14px; border-radius: 8px; background: var(--arca-bleu-clair); border: 1px solid #d6e4f2; }
+.recap-conge > div:first-child { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
+.recap-valeur { font-size: 2rem; font-weight: 700; color: var(--arca-bleu); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.recap-conge dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: 0.9rem; }
+.recap-conge dt { color: var(--texte-discret); }
+.recap-conge dd { margin: 0; }
+.recap-conge-depasse { background: #fdf3dc; border-color: #eed8a0; }
+.recap-conge-depasse .recap-valeur { color: #8a5a00; }
+@media (max-width: 640px) { .recap-conge { flex-direction: column; align-items: flex-start; } }
+.cascade-naissance { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); column-gap: 16px; margin-top: 8px; }
+.champs-colonnes > fieldset.champ-telephone { grid-column: auto; margin-bottom: 14px; padding: 0; border: none; min-width: 0; flex-wrap: nowrap; }
+.champs-colonnes > fieldset.champ-telephone legend { font-weight: 500; color: var(--texte); padding: 0; margin-bottom: 4px; }
+.champs-colonnes > fieldset.champ-telephone select { flex: 0 1 130px; min-width: 0; }
+.champs-colonnes > fieldset.champ-telephone input { flex: 1 1 0; min-width: 0; }
+.champs-colonnes > fieldset.lieu-naissance legend { color: var(--texte); font-weight: 500; }

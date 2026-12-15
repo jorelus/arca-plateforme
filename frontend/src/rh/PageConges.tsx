@@ -206,14 +206,16 @@ function NouvelleDemande({
             ))}
           </select>
         </label>
-        <label>
-          Du
-          <input type="date" required value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} />
-        </label>
-        <label>
-          Au (inclus)
-          <input type="date" required value={dateFin} min={dateDebut} onChange={(e) => setDateFin(e.target.value)} />
-        </label>
+        <div className="grille-2">
+          <label>
+            Du
+            <input type="date" required value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} />
+          </label>
+          <label>
+            Au (inclus)
+            <input type="date" required value={dateFin} min={dateDebut} onChange={(e) => setDateFin(e.target.value)} />
+          </label>
+        </div>
         <label>
           Motif ou précisions
           <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
@@ -241,23 +243,27 @@ function NouvelleDemande({
           <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
         )}
         {simulation && (
-          <dl className="fiche">
-            <dt>Jours ouvrables</dt>
-            <dd>{simulation.joursOuvrables}</dd>
-            <dt>Reprise du travail</dt>
-            <dd>{dateFr(simulation.dateReprise)}</dd>
-            <dt>Exercice</dt>
-            <dd>{simulation.libelleExercice}</dd>
-            {solde && (
-              <>
-                <dt>Solde restant</dt>
-                <dd>
-                  {solde.restant} jour{solde.restant > 1 ? 's' : ''}
-                  {solde.enAttente > 0 && ` (dont ${solde.enAttente} déjà demandés, en attente)`}
-                </dd>
-              </>
-            )}
-          </dl>
+          <div className={`recap-conge${depasse ? ' recap-conge-depasse' : ''}`} aria-label="Récapitulatif">
+            <div>
+              <span className="recap-valeur">{simulation.joursOuvrables}</span>
+              <span className="discret">jour{simulation.joursOuvrables > 1 ? 's' : ''} ouvrable{simulation.joursOuvrables > 1 ? 's' : ''}</span>
+            </div>
+            <dl>
+              <dt>Reprise du travail</dt>
+              <dd>{dateFr(simulation.dateReprise)}</dd>
+              <dt>Exercice</dt>
+              <dd>{simulation.libelleExercice}</dd>
+              {solde && (
+                <>
+                  <dt>Solde restant</dt>
+                  <dd>
+                    {solde.restant} jour{solde.restant > 1 ? 's' : ''}
+                    {solde.enAttente > 0 && ` (dont ${solde.enAttente} déjà demandés, en attente)`}
+                  </dd>
+                </>
+              )}
+            </dl>
+          </div>
         )}
         {depasse && (
           <p className="alerte alerte-info">
@@ -274,7 +280,7 @@ function NouvelleDemande({
             Annuler
           </button>
           <button type="submit" disabled={envoi}>
-            Soumettre la demande
+            {envoi ? 'Envoi…' : 'Soumettre la demande'}
           </button>
         </div>
       </form>

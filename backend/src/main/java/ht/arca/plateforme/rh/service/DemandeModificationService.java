@@ -9,6 +9,7 @@ import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.DemandeModification;
 import ht.arca.plateforme.rh.domaine.DemandeModification.Nature;
 import ht.arca.plateforme.rh.domaine.DemandeModification.Statut;
+import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
@@ -108,6 +109,16 @@ public class DemandeModificationService {
 
     @Transactional
     public DemandeModification decider(Long id, boolean accepter, String motifRefus) {
+        return decider(id, accepter, motifRefus, null);
+    }
+
+    /**
+     * Accepte (tout ou seulement les {@code champs} retenus) ou refuse une demande. Une acceptation
+     * partielle part du dossier actuel et n'y reporte que les champs cochés : le validateur n'a rien à
+     * ressaisir.
+     */
+    @Transactional
+    public DemandeModification decider(Long id, boolean accepter, String motifRefus, List<String> champs) {
         UtilisateurConnecte moi = DossierService.connecte();
         DemandeModification d = demandes.findById(id)
                 .orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
@@ -128,10 +139,16 @@ public class DemandeModificationService {
         if (accepter) {
             // La saisie s'applique avec les droits de celui qui accepte (modification tracée à son nom).
             if (d.getNature() == Nature.DOSSIER) {
-                dossiers.modifier(a.getId(), json.convertValue(d.getContenu(), DossierService.Saisie.class), null);
+                Map<String, Object> contenu = retenus(d.getContenu(), json.convertValue(DossierService.saisieDe(a), CARTE),
+                        champs);
+                dossiers.modifier(a.getId(), json.convertValue(contenu, DossierService.Saisie.class), null);
             } else {
+                PeriodeService p = periodes.findById(d.getPeriodeId())
+                        .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
+                Map<String, Object> contenu = retenus(d.getContenu(), json.convertValue(DossierService.saisieDe(p), CARTE),
+                        champs);
                 dossiers.modifierPeriode(a.getId(), d.getPeriodeId(),
-                        json.convertValue(d.getContenu(), DossierService.SaisiePeriode.class), null);
+                        json.convertValue(contenu, DossierService.SaisiePeriode.class), null);
             }
         }
         d.decider(accepter, moi.id(), horloge.instant(), refus);
@@ -145,6 +162,24 @@ public class DemandeModificationService {
                         : "Motif du refus : " + refus,
                 "/rh/personnel/" + a.getId());
         return d;
+    }
+
+    /** Demande complète, ou état actuel complété des seuls champs retenus. */
+    private static Map<String, Object> retenus(Map<String, Object> demande, Map<String, Object> actuel,
+                                               List<String> champs) {
+        if (champs == null) {
+            return demande;
+        }
+        if (champs.isEmpty()) {
+            throw new ErreurMetier("AUCUN_CHAMP", "Cochez au moins un changement à appliquer, ou refusez la demande.");
+        }
+        Map<String, Object> resultat = new java.util.HashMap<>(actuel);
+        for (String champ : champs) {
+            if (demande.containsKey(champ)) {
+                resultat.put(champ, demande.get(champ));
+            }
+        }
+        return resultat;
     }
 
     private Agent proposable(Long agentId) {

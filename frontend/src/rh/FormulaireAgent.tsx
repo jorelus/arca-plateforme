@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, requete } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChampTelephone from './ChampTelephone.tsx'
 import ChoixEntite from './ChoixEntite.tsx'
@@ -102,9 +103,20 @@ export default function FormulaireAgent({
   const [pieces, setPieces] = useState<PieceACreer[]>([])
   const [cree, setCree] = useState<DossierVue | null>(null)
   const [reprise, setReprise] = useState(false)
+  const [enCours, setEnCours] = useState(false)
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
   const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
+  const depart = initiale(agent)
+  // Demande de modification : les champs changés sont signalés, pour relire avant d'envoyer.
+  const modifie = (cle: keyof Saisie) => demande && s[cle].trim() !== depart[cle].trim()
+  const etiquette = (libelle: string, requis: boolean, change: boolean) => (
+    <span>
+      {libelle}
+      {requis && <Requis />}
+      {change && <span className="libelle-modifie" aria-hidden="true" />}
+    </span>
+  )
   const champ = (
     cle: keyof Saisie,
     libelle: string,
@@ -114,8 +126,8 @@ export default function FormulaireAgent({
     titre?: string,
     indication?: string,
   ) => (
-    <label>
-      {libelle}
+    <label className={modifie(cle) ? 'champ-modifie' : undefined}>
+      {etiquette(libelle, requis, modifie(cle))}
       <input
         type={type}
         value={s[cle]}
@@ -147,6 +159,7 @@ export default function FormulaireAgent({
       setErreur('Choisissez un fichier pour chaque pièce, ou retirez la ligne.')
       return
     }
+    setEnCours(true)
     try {
       if (agent && demande) {
         await api.post(`/api/rh/agents/${agent.id}/demandes-modification`, {
@@ -184,6 +197,8 @@ export default function FormulaireAgent({
       onEnregistre(d)
     } catch (ex) {
       setErreur(messageErreur(ex))
+    } finally {
+      setEnCours(false)
     }
   }
 
@@ -194,120 +209,146 @@ export default function FormulaireAgent({
       grande
     >
       <form onSubmit={enregistrer}>
-        {agent ? (
-          <label>
-            Matricule
-            <input value={agent.matricule} disabled title="Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers." />
-          </label>
-        ) : (
-          <div className="pleine-largeur">
+        <NoteRequis />
+        {demande && (
+          <p className="alerte alerte-info pleine-largeur">
+            Modifiez les champs voulus : ils sont signalés « modifié ». Le DRH ou un chef de service RH acceptera
+            tout ou partie des changements, sans rien ressaisir.
+          </p>
+        )}
+        <Section titre="Identité">
+          {agent ? (
             <label>
               Matricule
-              <input
-                value={reprise ? s.matricule : ''}
-                disabled={!reprise}
-                required={reprise}
-                placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIEM-00012)'}
-                onChange={(e) => setS({ ...s, matricule: e.target.value })}
-              />
+              <input value={agent.matricule} disabled title="Le matricule ne change pas : c'est le même sur le badge et dans tous les dossiers." />
             </label>
-            <label className="case">
-              <input type="checkbox" checked={reprise} onChange={(e) => setReprise(e.target.checked)} />
-              Agent déjà en poste : garder son matricule actuel
-            </label>
+          ) : (
+            <div className="pleine-largeur">
+              <label>
+                Matricule
+                <input
+                  value={reprise ? s.matricule : ''}
+                  disabled={!reprise}
+                  required={reprise}
+                  placeholder={reprise ? 'Matricule actuel de l’agent' : 'Attribué à l’enregistrement (ex. PIEM-00012)'}
+                  onChange={(e) => setS({ ...s, matricule: e.target.value })}
+                />
+              </label>
+              <label className="case">
+                <input type="checkbox" checked={reprise} onChange={(e) => setReprise(e.target.checked)} />
+                Agent déjà en poste : garder son matricule actuel
+              </label>
+            </div>
+          )}
+          {champ('nom', 'Nom', 'text', true)}
+          {champ('prenom', 'Prénom', 'text', true)}
+          <label className={modifie('sexe') ? 'champ-modifie' : undefined}>
+            {etiquette('Sexe', false, modifie('sexe'))}
+            <select value={s.sexe} onChange={(e) => setS({ ...s, sexe: e.target.value })}>
+              <option value="">Non renseigné</option>
+              <option value="F">Féminin</option>
+              <option value="M">Masculin</option>
+            </select>
+          </label>
+          {champ('dateNaissance', 'Date de naissance', 'date')}
+          <label>
+            État civil
+            <select value={etatCivil} onChange={(e) => setEtatCivil(e.target.value as EtatCivil | '')}>
+              <option value="">Non renseigné</option>
+              {Object.entries(LIBELLES_ETAT_CIVIL).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="pleine-largeur">
+            <LieuNaissance communes={referentiels?.communes ?? []} valeur={naissance} onChange={setNaissance} />
           </div>
-        )}
-        {champ('nom', 'Nom', 'text', true)}
-        {champ('prenom', 'Prénom', 'text', true)}
-        <label>
-          Sexe
-          <select value={s.sexe} onChange={(e) => setS({ ...s, sexe: e.target.value })}>
-            <option value="">—</option>
-            <option value="F">Féminin</option>
-            <option value="M">Masculin</option>
-          </select>
-        </label>
-        {champ('dateNaissance', 'Date de naissance', 'date')}
-        <LieuNaissance communes={referentiels?.communes ?? []} valeur={naissance} onChange={setNaissance} />
-        <label>
-          État civil
-          <select value={etatCivil} onChange={(e) => setEtatCivil(e.target.value as EtatCivil | '')}>
-            <option value="">Non renseigné</option>
-            {Object.entries(LIBELLES_ETAT_CIVIL).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          NIF
-          <input
-            value={s.nif}
-            inputMode="numeric"
-            placeholder="000-000-000-0"
-            pattern="\d{3}-\d{3}-\d{3}-\d"
-            title="Dix chiffres : 000-000-000-0"
-            onChange={(e) => setS({ ...s, nif: formaterNif(e.target.value) })}
+          <label className={modifie('nif') ? 'champ-modifie' : undefined}>
+            {etiquette('NIF', false, modifie('nif'))}
+            <input
+              value={s.nif}
+              inputMode="numeric"
+              placeholder="000-000-000-0"
+              pattern="\d{3}-\d{3}-\d{3}-\d"
+              title="Dix chiffres : 000-000-000-0"
+              onChange={(e) => setS({ ...s, nif: formaterNif(e.target.value) })}
+            />
+          </label>
+          {champ('ninu', 'NINU (numéro d’identification nationale unique)')}
+        </Section>
+
+        <Section titre="Coordonnées">
+          <ChampTelephone libelle="Téléphone" valeur={s.telephone} onChange={(v) => setS({ ...s, telephone: v })} />
+          {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht', 'nom@domaine.ht')}
+          <div className="pleine-largeur">{champ('adresse', 'Adresse', 'text', false, undefined, undefined, 'Rue, quartier, commune')}</div>
+          {champ('personneAPrevenir', 'Personne à prévenir', 'text', false, undefined, undefined, 'Nom et lien (ex. épouse)')}
+          <ChampTelephone
+            libelle="Téléphone en cas d'urgence"
+            valeur={s.telephoneUrgence}
+            onChange={(v) => setS({ ...s, telephoneUrgence: v })}
           />
-        </label>
-        {champ('ninu', 'NINU (numéro d’identification nationale unique)')}
-        <ChampTelephone libelle="Téléphone" valeur={s.telephone} onChange={(v) => setS({ ...s, telephone: v })} />
-        {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht', 'nom@domaine.ht')}
-        {champ('adresse', 'Adresse')}
-        {champ('personneAPrevenir', 'Personne à prévenir')}
-        <ChampTelephone
-          libelle="Téléphone en cas d'urgence"
-          valeur={s.telephoneUrgence}
-          onChange={(v) => setS({ ...s, telephoneUrgence: v })}
-        />
-        {champ('poste', 'Poste')}
-        {entites && <ChoixEntite libelle="Affectation" entites={entites} valeur={directionId} onChange={setDirectionId} />}
-        <label>
-          Statut d'emploi
-          <select value={statutEmploi} onChange={(e) => setStatutEmploi(e.target.value as StatutEmploi)}>
-            {Object.entries(LIBELLES_STATUT_EMPLOI).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        {statutEmploi === 'CONSULTANT' && (
-          <>
-            {champ('congeAnnuelContrat', 'Congé annuel prévu au contrat (jours ouvrables par exercice)', 'number')}
-            <p className="aide">Laissez vide si le contrat n'en prévoit pas : le consultant n'aura aucun jour.</p>
-          </>
-        )}
-        {champ('dateEntree', "Date d'entrée à l'ARCA", 'date', true)}
-        <label>
-          Niveau d'étude
-          <select value={niveauEtude} onChange={(e) => setNiveauEtude(e.target.value as NiveauEtude | '')}>
-            <option value="">Non renseigné</option>
-            {Object.entries(LIBELLES_NIVEAU_ETUDE).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
-        <label>
-          Banque
-          <select value={s.banqueCode} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
-            <option value="">Aucun compte renseigné</option>
-            {referentiels?.banques.map((b) => (
-              <option key={b.code} value={b.code}>
-                {b.libelle}
-              </option>
-            ))}
-          </select>
-        </label>
-        {s.banqueCode !== '' && champ('numeroCompte', 'Numéro de compte bancaire', 'text', true)}
+        </Section>
+
+        <Section titre="Emploi">
+          {champ('poste', 'Poste', 'text', false, undefined, undefined, 'Ex. : Comptable')}
+          {entites && <ChoixEntite libelle="Affectation" entites={entites} valeur={directionId} onChange={setDirectionId} />}
+          <label>
+            Statut d'emploi
+            <select value={statutEmploi} onChange={(e) => setStatutEmploi(e.target.value as StatutEmploi)}>
+              {Object.entries(LIBELLES_STATUT_EMPLOI).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          {champ('dateEntree', "Date d'entrée à l'ARCA", 'date', true)}
+          {statutEmploi === 'CONSULTANT' && (
+            <div className="pleine-largeur">
+              {champ('congeAnnuelContrat', 'Congé annuel prévu au contrat (jours ouvrables par exercice)', 'number')}
+              <p className="aide">Laissez vide si le contrat n'en prévoit pas : le consultant n'aura aucun jour.</p>
+            </div>
+          )}
+        </Section>
+
+        <Section titre="Formation">
+          <label>
+            Niveau d'étude
+            <select value={niveauEtude} onChange={(e) => setNiveauEtude(e.target.value as NiveauEtude | '')}>
+              <option value="">Non renseigné</option>
+              {Object.entries(LIBELLES_NIVEAU_ETUDE).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
+        </Section>
+
+        <Section titre="Compte bancaire" description="Pour le versement du salaire.">
+          <label className={modifie('banqueCode') ? 'champ-modifie' : undefined}>
+            {etiquette('Banque', false, modifie('banqueCode'))}
+            <select value={s.banqueCode} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
+              <option value="">Aucun compte renseigné</option>
+              {referentiels?.banques.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          {s.banqueCode !== '' && champ('numeroCompte', 'Numéro de compte bancaire', 'text', true)}
+        </Section>
+
         {!agent && (
-          <fieldset>
+          <fieldset className="section-formulaire">
             <legend>Pièces du dossier (facultatif)</legend>
-            <p className="aide">Carte d'identité, acte de naissance, diplômes… Vous pourrez en ajouter d'autres depuis la fiche.</p>
+            <p className="aide section-description">
+              Carte d'identité, acte de naissance, diplômes… Vous pourrez en ajouter d'autres depuis la fiche.
+            </p>
             {pieces.map((p, i) => (
               <div key={p.cle} className="grille-2">
                 <label>
@@ -356,15 +397,19 @@ export default function FormulaireAgent({
           </fieldset>
         )}
         {demande && (
-          <>
+          <Section titre="Motif de la demande" colonnes={false}>
             <label>
-              Motif de la demande
-              <textarea value={motif} maxLength={500} onChange={(e) => setMotif(e.target.value)} />
+              Motif (facultatif)
+              <textarea
+                value={motif}
+                maxLength={500}
+                rows={3}
+                placeholder="Ex. : nouveau numéro communiqué par l'agent, pièce jointe au dossier"
+                onChange={(e) => setMotif(e.target.value)}
+              />
+              <span className="aide">Aide le validateur à décider. {500 - motif.length} caractères restants.</span>
             </label>
-            <p className="aide">
-              La modification sera appliquée quand le DRH ou un chef de service RH l'aura acceptée.
-            </p>
-          </>
+          </Section>
         )}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
@@ -375,7 +420,9 @@ export default function FormulaireAgent({
           <button type="button" className="secondaire" onClick={onFermer}>
             Annuler
           </button>
-          <button type="submit">{demande ? 'Envoyer la demande' : cree ? 'Ajouter les pièces restantes' : 'Enregistrer'}</button>
+          <button type="submit" disabled={enCours}>
+            {enCours ? 'Envoi…' : demande ? 'Envoyer la demande' : cree ? 'Ajouter les pièces restantes' : 'Enregistrer'}
+          </button>
         </div>
       </form>
     </Dialogue>

@@ -60,32 +60,6 @@ const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Ref
 
 const valeur = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-function TableChangements({ changements }: { changements: Changement[] }) {
-  if (changements.length === 0) return <p className="discret">Aucun changement par rapport au dossier actuel.</p>
-  return (
-    <table className="tableau">
-      <thead>
-        <tr>
-          <th>Champ</th>
-          <th>Actuel</th>
-          <th>Demandé</th>
-        </tr>
-      </thead>
-      <tbody>
-        {changements.map((c) => (
-          <tr key={c.champ}>
-            <td>{CHAMPS[c.champ] ?? c.champ}</td>
-            <td>{valeur(c.actuel)}</td>
-            <td>
-              <strong>{valeur(c.demande)}</strong>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
 /** Demandes de modification d'un dossier, sur sa fiche. */
 export function DemandesDuDossier({ agentId, version }: { agentId: number; version: number }) {
   const { donnees } = useDonnees<DemandeModificationVue[]>(`/api/rh/agents/${agentId}/demandes-modification?v=${version}`)
@@ -121,6 +95,13 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
   )
 }
 
+/** Champs qui ne vont pas l'un sans l'autre : cocher l'un coche l'autre. */
+const LIES: string[][] = [
+  ['communeNaissanceId', 'lieuNaissance'],
+  ['banqueCode', 'numeroCompte'],
+]
+const avecLies = (champ: string) => LIES.find((g) => g.includes(champ)) ?? [champ]
+
 /** File des demandes à trancher (DRH et chefs de service RH). */
 export default function PageModifications() {
   const { donnees, erreur, recharger } = useDonnees<DemandeModificationVue[]>('/api/rh/demandes-modification')
@@ -128,67 +109,166 @@ export default function PageModifications() {
   const [motif, setMotif] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
+  const [enCours, setEnCours] = useState<number | null>(null)
+  // Changements écartés par le validateur, par demande (tout est retenu par défaut).
+  const [ecartes, setEcartes] = useState<Record<number, Set<string>>>({})
+
+  const basculer = (d: DemandeModificationVue, champ: string) =>
+    setEcartes((e) => {
+      const actuel = new Set(e[d.id] ?? [])
+      const groupe = avecLies(champ)
+      if (actuel.has(champ)) groupe.forEach((c) => actuel.delete(c))
+      else groupe.forEach((c) => actuel.add(c))
+      return { ...e, [d.id]: actuel }
+    })
 
   const decider = async (d: DemandeModificationVue, accepter: boolean, motifRefus?: string) => {
     setEchec(null)
+    setEnCours(d.id)
+    const exclus = ecartes[d.id] ?? new Set<string>()
+    const retenus = d.changements.map((c) => c.champ).filter((c) => !exclus.has(c))
     try {
-      await api.post(`/api/rh/demandes-modification/${d.id}/decision`, { accepter, motifRefus: motifRefus ?? null })
-      setMessage(accepter ? `Modification appliquée au dossier de ${d.agent}.` : `Demande refusée pour ${d.agent}.`)
+      await api.post(`/api/rh/demandes-modification/${d.id}/decision`, {
+        accepter,
+        motifRefus: motifRefus ?? null,
+        // Tous retenus : acceptation complète ; sinon seuls les champs cochés sont appliqués.
+        champs: accepter && exclus.size > 0 ? retenus : null,
+      })
+      setMessage(
+        accepter
+          ? exclus.size > 0
+            ? `${retenus.length} changement${retenus.length > 1 ? 's' : ''} appliqué${retenus.length > 1 ? 's' : ''} au dossier de ${d.agent}.`
+            : `Modification appliquée au dossier de ${d.agent}.`
+          : `Demande refusée pour ${d.agent}.`,
+      )
       setRefus(null)
       setMotif('')
       recharger()
     } catch (ex) {
       setEchec(messageErreur(ex))
+    } finally {
+      setEnCours(null)
     }
   }
 
   return (
     <section>
       <div className="titre-page">
-        <h1>Modifications à valider</h1>
+        <div>
+          <h1>Modifications à valider</h1>
+          <p className="discret sous-titre">
+            Demandes des gestionnaires RH. Rien n'est appliqué au dossier avant votre accord, et vous n'avez rien à
+            ressaisir : décochez seulement ce que vous n'acceptez pas.
+          </p>
+        </div>
+        {donnees && donnees.length > 0 && (
+          <span className="pastille pastille-attente">
+            {donnees.length} en attente
+          </span>
+        )}
       </div>
-      <p className="aide">
-        Demandes des gestionnaires RH. Une modification n'est appliquée au dossier qu'après votre accord.
-      </p>
-      {message && <p className="alerte alerte-info">{message}</p>}
+      {message && <p className="alerte alerte-succes">{message}</p>}
       {(erreur || echec) && (
         <p className="alerte alerte-erreur" role="alert">
           {erreur ?? echec}
         </p>
       )}
-      {donnees && donnees.length === 0 && <p className="discret">Aucune demande en attente.</p>}
-      {donnees?.map((d) => (
-        <article key={d.id} className="tdb-bloc" style={{ marginBottom: 12 }}>
-          <h2>
-            <Link to={`/rh/personnel/${d.agentId}`}>{d.agent}</Link>{' '}
-            <span className="discret">
-              ({d.matricule}) · {d.nature === 'DOSSIER' ? "fiche d'identité" : 'période de service'}
-            </span>
-          </h2>
-          <p className="aide">
-            Demandée par {d.demandeePar} le {dateHeureFr(d.demandeeLe)}
-            {d.motif && ` : ${d.motif}`}
-          </p>
-          <TableChangements changements={d.changements} />
-          <div className="actions">
-            <button className="secondaire" onClick={() => setRefus(d)}>
-              Refuser
-            </button>
-            <button onClick={() => decider(d, true)}>Accepter et appliquer</button>
-          </div>
-        </article>
-      ))}
+      {donnees && donnees.length === 0 && (
+        <div className="etat-vide">
+          <strong>Aucune demande en attente.</strong>
+          <span className="discret">Les nouvelles demandes des gestionnaires RH apparaîtront ici et vous serez notifié.</span>
+        </div>
+      )}
+      {donnees?.map((d) => {
+        const exclus = ecartes[d.id] ?? new Set<string>()
+        const nbRetenus = d.changements.filter((c) => !exclus.has(c.champ)).length
+        const partielle = exclus.size > 0
+        return (
+          <article key={d.id} className="carte-demande" aria-label={`Demande pour ${d.agent}`}>
+            <header className="carte-demande-entete">
+              <div>
+                <h2>
+                  <Link to={`/rh/personnel/${d.agentId}`}>{d.agent}</Link>{' '}
+                  <code className="code-entite">{d.matricule}</code>
+                </h2>
+                <span className="discret">
+                  Demandée par <strong>{d.demandeePar}</strong> le {dateHeureFr(d.demandeeLe)}
+                </span>
+              </div>
+              <span className="pastille">{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</span>
+            </header>
+            {d.motif && (
+              <blockquote className="motif-demande">
+                <span className="discret">Motif</span>
+                {d.motif}
+              </blockquote>
+            )}
+            {d.changements.length === 0 ? (
+              <p className="discret">Aucun changement par rapport au dossier actuel.</p>
+            ) : (
+              <table className="tableau tableau-changements">
+                <thead>
+                  <tr>
+                    <th className="colonne-case">Appliquer</th>
+                    <th>Champ</th>
+                    <th>Valeur actuelle</th>
+                    <th>Valeur demandée</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.changements.map((c) => {
+                    const retenu = !exclus.has(c.champ)
+                    const nom = CHAMPS[c.champ] ?? c.champ
+                    return (
+                      <tr key={c.champ} className={retenu ? '' : 'ligne-ecartee'}>
+                        <td className="colonne-case">
+                          <input
+                            type="checkbox"
+                            checked={retenu}
+                            aria-label={`Appliquer : ${nom}`}
+                            onChange={() => basculer(d, c.champ)}
+                          />
+                        </td>
+                        <td>{nom}</td>
+                        <td className="valeur-avant">{valeur(c.actuel)}</td>
+                        <td className="valeur-apres">
+                          <strong>{valeur(c.demande)}</strong>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            <div className="actions">
+              <button className="secondaire bouton-danger" onClick={() => setRefus(d)} disabled={enCours === d.id}>
+                Refuser
+              </button>
+              <button onClick={() => decider(d, true)} disabled={enCours === d.id || nbRetenus === 0}>
+                {partielle
+                  ? `Appliquer ${nbRetenus} changement${nbRetenus > 1 ? 's' : ''} sur ${d.changements.length}`
+                  : 'Accepter et appliquer'}
+              </button>
+            </div>
+          </article>
+        )
+      })}
       {refus && (
         <Dialogue titre={`Refuser la demande pour ${refus.agent}`} onFermer={() => setRefus(null)}>
+          <p className="aide">Le gestionnaire recevra ce motif dans sa notification.</p>
           <label>
             Motif du refus
-            <textarea value={motif} maxLength={500} onChange={(e) => setMotif(e.target.value)} />
+            <textarea value={motif} maxLength={500} rows={4} onChange={(e) => setMotif(e.target.value)} autoFocus />
           </label>
           <div className="actions">
             <button className="secondaire" onClick={() => setRefus(null)}>
               Annuler
             </button>
-            <button disabled={motif.trim() === ''} onClick={() => decider(refus, false, motif.trim())}>
+            <button
+              className="danger"
+              disabled={motif.trim() === '' || enCours === refus.id}
+              onClick={() => decider(refus, false, motif.trim())}
+            >
               Refuser la demande
             </button>
           </div>

@@ -58,6 +58,27 @@ class DemandesModificationTest extends TestRhBase {
     }
 
     @Test
+    void le_validateur_peut_n_accepter_qu_une_partie_des_changements() throws Exception {
+        long id = creerDossier(gestionnaire, comptabilite);
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("matricule", JsonPath.read(mvc.perform(get("/api/rh/agents/" + id).with(en(drh)))
+                .andReturn().getResponse().getContentAsString(), "$.agent.matricule"));
+        s.put("poste", "Chef comptable");
+        s.put("adresse", "Delmas 33");
+        String r = envoyer(gestionnaire, "/api/rh/agents/" + id + "/demandes-modification", Map.of("saisie", s))
+                .andReturn().getResponse().getContentAsString();
+        long demande = ((Number) JsonPath.read(r, "$.id")).longValue();
+        String url = "/api/rh/demandes-modification/" + demande + "/decision";
+        envoyer(drh, url, Map.of("accepter", true, "champs", java.util.List.of()))
+                .andExpect(jsonPath("$.code").value("AUCUN_CHAMP"));
+        envoyer(drh, url, Map.of("accepter", true, "champs", java.util.List.of("adresse")))
+                .andExpect(jsonPath("$.statut").value("ACCEPTEE"));
+        mvc.perform(get("/api/rh/agents/" + id).with(en(drh)))
+                .andExpect(jsonPath("$.agent.adresse").value("Delmas 33"))
+                .andExpect(jsonPath("$.agent.poste").value("Comptable"));
+    }
+
+    @Test
     void un_refus_demande_un_motif_et_ne_change_rien() throws Exception {
         long id = creerDossier(gestionnaire, comptabilite);
         Map<String, Object> s = saisieAgent(comptabilite);

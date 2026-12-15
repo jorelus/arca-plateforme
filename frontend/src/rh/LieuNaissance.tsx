@@ -73,7 +73,7 @@ export default function LieuNaissance({
           <input value={valeur.texte} maxLength={100} onChange={(e) => onChange({ communeId: null, texte: e.target.value })} />
         </label>
       ) : (
-        <>
+        <div className="cascade-naissance">
           <label>
             Département de naissance
             <select
@@ -130,7 +130,7 @@ export default function LieuNaissance({
               ))}
             </select>
           </label>
-        </>
+        </div>
       )}
     </fieldset>
   )

@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { NoteRequis, Requis } from '../composants/Formulaire.tsx'
 import Photo from '../composants/Photo.tsx'
 import type { ResponsableVue } from '../organigramme/PageOrganigrammeArca.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -24,14 +25,6 @@ export type Edition =
   | { mode: 'modification'; direction: DirectionVue }
   | { mode: 'retrait'; direction: DirectionVue }
 
-/** Astérisque des champs obligatoires (le navigateur les contrôle aussi avec `required`). */
-function Requis() {
-  return (
-    <span className="marque-requis" aria-hidden="true">
-      *
-    </span>
-  )
-}
 
 /** Profondeur sous la DG : 1 direction ou unité, 2 service, 3 section. */
 function niveau(type: TypeDirection): number {
@@ -176,13 +169,7 @@ function SaisieEntite({
   return (
     <Dialogue titre={titre} onFermer={onFermer} grande>
       <form onSubmit={soumettre} className="formulaire-entite">
-        <p className="aide pleine-largeur">
-          Les champs marqués d'un astérisque{' '}
-          <span className="marque-requis" aria-hidden="true">
-            *
-          </span>{' '}
-          sont obligatoires.
-        </p>
+        <NoteRequis />
 
         <fieldset>
           <legend>Identification</legend>

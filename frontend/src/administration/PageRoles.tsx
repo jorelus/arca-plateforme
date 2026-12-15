@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import type { PermissionVue, RoleVue } from './types.ts'
 
@@ -93,6 +94,7 @@ function EditionRole({
   const [actif, setActif] = useState(role?.actif ?? true)
   const [choisies, setChoisies] = useState<Set<number>>(new Set(role?.permissions.map((p) => p.id) ?? []))
   const [erreur, setErreur] = useState<string | null>(null)
+  const [enCours, setEnCours] = useState(false)
   const verrouille = role?.code === 'ADMIN_PLATEFORME'
 
   const basculer = (id: number) => {
@@ -115,45 +117,107 @@ function EditionRole({
       actif,
       version: role?.version,
     }
+    setEnCours(true)
     try {
       if (role) await api.put(`/api/roles/${role.id}`, corps)
       else await api.post('/api/roles', corps)
       onEnregistre()
     } catch (ex) {
       setErreur(messageErreur(ex))
+      setEnCours(false)
     }
   }
 
+  // Permissions rangées par module, avec un filtre pour retrouver une permission dans une longue liste.
+  const [filtre, setFiltre] = useState('')
+  const terme = filtre.trim().toLowerCase()
+  const parModule = new Map<string, PermissionVue[]>()
+  for (const p of permissions) {
+    if (terme && !`${p.libelle} ${p.code}`.toLowerCase().includes(terme)) continue
+    parModule.set(p.module, [...(parModule.get(p.module) ?? []), p])
+  }
+  const toutModule = (liste: PermissionVue[], cocher: boolean) => {
+    const s = new Set(choisies)
+    liste.forEach((p) => (cocher ? s.add(p.id) : s.delete(p.id)))
+    setChoisies(s)
+  }
+  const sensibles = permissions.filter((p) => p.sensible && choisies.has(p.id)).length
+
   return (
-    <Dialogue titre={role ? `Modifier « ${role.libelle} »` : 'Nouveau rôle'} onFermer={onFermer}>
+    <Dialogue titre={role ? `Modifier « ${role.libelle} »` : 'Nouveau rôle'} onFermer={onFermer} grande>
       <form onSubmit={soumettre}>
-        {!role && (
-          <label>
-            Code
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="GESTIONNAIRE_STOCK" required />
-          </label>
-        )}
-        <label>
-          Libellé
-          <input value={libelle} onChange={(e) => setLibelle(e.target.value)} required />
-        </label>
-        <label>
-          Description
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
-        </label>
-        {verrouille && (
-          <p className="aide">Les permissions de l'administrateur de la plateforme ne se modifient pas.</p>
-        )}
-        <fieldset disabled={verrouille}>
-          <legend>Permissions</legend>
-          {permissions.map((p) => (
-            <label key={p.id} className="case">
-              <input type="checkbox" checked={choisies.has(p.id)} onChange={() => basculer(p.id)} />
-              {p.libelle} {p.sensible && <span className="pastille pastille-sensible">sensible</span>}
+        <NoteRequis />
+        <Section titre="Identification">
+          {!role && (
+            <label>
+              <span>
+                Code
+                <Requis />
+              </span>
+              <input
+                className="champ-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="GESTIONNAIRE_STOCK"
+                required
+              />
             </label>
-          ))}
+          )}
+          <label>
+            <span>
+              Libellé
+              <Requis />
+            </span>
+            <input value={libelle} onChange={(e) => setLibelle(e.target.value)} required placeholder="Gestionnaire de stock" />
+          </label>
+          <label className="pleine-largeur">
+            Description
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              placeholder="À qui ce rôle est destiné et ce qu'il permet"
+            />
+          </label>
+        </Section>
+        <fieldset className="section-formulaire" disabled={verrouille}>
+          <legend>
+            Permissions <span className="discret">({choisies.size} choisie{choisies.size > 1 ? 's' : ''}
+            {sensibles > 0 && `, dont ${sensibles} sensible${sensibles > 1 ? 's' : ''}`})</span>
+          </legend>
+          {verrouille && (
+            <p className="alerte alerte-info">Les permissions de l'administrateur de la plateforme ne se modifient pas.</p>
+          )}
+          <label className="filtre-permissions">
+            <span className="visuellement-cache">Filtrer les permissions</span>
+            <input type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder="Filtrer les permissions…" />
+          </label>
+          {parModule.size === 0 && <p className="discret">Aucune permission ne correspond.</p>}
+          {[...parModule.entries()].map(([module, liste]) => {
+            const toutes = liste.every((p) => choisies.has(p.id))
+            return (
+              <div key={module} className="groupe-cases">
+                <h4>
+                  {module}{' '}
+                  <button type="button" className="lien" onClick={() => toutModule(liste, !toutes)}>
+                    {toutes ? 'Tout décocher' : 'Tout cocher'}
+                  </button>
+                </h4>
+                <div className="liste-cases">
+                  {liste.map((p) => (
+                    <label key={p.id} className="case">
+                      <input type="checkbox" checked={choisies.has(p.id)} onChange={() => basculer(p.id)} />
+                      {p.libelle} {p.sensible && <span className="pastille pastille-sensible">sensible</span>}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </fieldset>
+        <Section titre="Sécurité et état" colonnes={false}>
           <label className="case">
-            <input type="checkbox" checked={exige2fa} onChange={(e) => setExige2fa(e.target.checked)} />
+            <input type="checkbox" checked={exige2fa} disabled={verrouille} onChange={(e) => setExige2fa(e.target.checked)} />
             Exiger le code à 6 chiffres à la connexion
           </label>
           {role && !role.systeme && (
@@ -162,11 +226,19 @@ function EditionRole({
               Rôle actif
             </label>
           )}
-        </fieldset>
-        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+        </Section>
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
         <div className="actions">
-          <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
-          <button type="submit">Enregistrer</button>
+          <button type="button" className="secondaire" onClick={onFermer}>
+            Annuler
+          </button>
+          <button type="submit" disabled={enCours}>
+            {enCours ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
         </div>
       </form>
     </Dialogue>
