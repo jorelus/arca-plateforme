@@ -90,34 +90,58 @@ public class OrganigrammeService {
         if (!d.isActif()) {
             throw new ErreurMetier("RETIREE", "Une direction retirée ne se modifie plus.");
         }
-        // Code laissé vide : on garde le code actuel.
-        String code = normaliserCode(s.code()) == null ? d.getCode() : normaliserCode(s.code());
+        TypeDirection ancienType = d.getType();
+        TypeDirection type = ancienType.estFixe() || s.type() == null ? ancienType : s.type();
+        boolean changeDeNiveau = niveau(type) != niveau(ancienType);
+        if (type == TypeDirection.DIRECTION_GENERALE && !ancienType.estFixe()) {
+            throw new ErreurMetier("DG_UNIQUE", "Il n'y a qu'une Direction générale.");
+        }
+        if (type == TypeDirection.CONSEIL_ADMINISTRATION && !ancienType.estFixe()) {
+            throw new ErreurMetier("CA_UNIQUE", "Il n'y a qu'un Conseil d'administration.");
+        }
+        // Code laissé vide : recalculé si l'entité change de niveau, sinon inchangé.
+        String saisi = normaliserCode(s.code());
+        String ancienCode = d.getCode();
+        Direction nouveauParent = ancienType.estFixe() ? d.getParent() : parentValide(type, s.parentId());
+        if (!ancienType.estFixe() && estDansLeSousArbre(nouveauParent, d)) {
+            throw new ErreurMetier("RATTACHEMENT_CIRCULAIRE",
+                    "Une entité ne peut pas être rattachée à elle-même ni à une entité qui en dépend.");
+        }
+        String code = saisi != null ? saisi
+                : changeDeNiveau ? genererCode(type, s.libelle(), s.sigle(), nouveauParent, d.getId()) : ancienCode;
         directions.trouverParCode(code).filter(autre -> !autre.getId().equals(id)).ifPresent(autre -> {
             throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
         });
+        // Un service promu direction emmène ses sections, qui deviennent ses services (et l'inverse).
+        List<Direction> descendants = changeDeNiveau ? descendants(d) : List.of();
+        int ecart = niveau(type) - niveau(ancienType);
+        for (Direction enfant : descendants) {
+            int n = niveau(enfant.getType()) + ecart;
+            if (n > niveau(TypeDirection.SECTION)) {
+                throw new ErreurMetier("TROP_DE_NIVEAUX", "« " + enfant.getLibelle() + " » descendrait sous le niveau "
+                        + "section. Déplacez ou retirez d'abord les entités rattachées les plus basses.");
+            }
+        }
         d.setCode(code);
         d.setLibelle(s.libelle().trim());
         d.setSigle(vide(s.sigle()));
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
-        d.setResponsableId(responsableValide(d.getType(), s.responsableId()));
-        // Le conseil et la DG gardent leur niveau et leur place dans l'arbre.
-        if (!d.getType().estFixe()) {
-            TypeDirection type = s.type() == null ? d.getType() : s.type();
-            // Une direction peut devenir une unité (et l'inverse) avec ses services : même rang.
-            boolean memeRang = type.estDeRangDirection() && d.getType().estDeRangDirection();
-            if (type != d.getType() && !memeRang && directions.compterEnfantsActifs(id) > 0) {
-                throw new ErreurMetier("TYPE_AVEC_ENFANTS",
-                        "Impossible de changer le niveau d'une entité qui a des entités rattachées actives.");
+        d.setResponsableId(responsableValide(type, s.responsableId()));
+        d.setType(type);
+        d.setParent(nouveauParent);
+        for (Direction enfant : descendants) {
+            Map<String, Object> avantEnfant = instantane(enfant);
+            enfant.setType(typeDeNiveau(niveau(enfant.getType()) + ecart));
+            if (!code.equals(ancienCode) && enfant.getCode().startsWith(ancienCode + "-")) {
+                enfant.setCode(codeLibre(code + enfant.getCode().substring(ancienCode.length()), enfant.getId()));
             }
-            if (type == TypeDirection.DIRECTION_GENERALE) {
-                throw new ErreurMetier("DG_UNIQUE", "Il n'y a qu'une Direction générale.");
-            }
-            if (type == TypeDirection.CONSEIL_ADMINISTRATION) {
-                throw new ErreurMetier("CA_UNIQUE", "Il n'y a qu'un Conseil d'administration.");
-            }
-            d.setType(type);
-            d.setParent(parentValide(type, s.parentId()));
+            audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                            "« " + enfant.getLibelle() + " » suit « " + d.getLibelle() + " » qui change de niveau")
+                    .entite("direction", enfant.getId())
+                    .avant(avantEnfant)
+                    .apres(instantane(enfant))
+                    .construire());
         }
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
                         "Modification de « " + d.getLibelle() + " » dans l'organigramme")
@@ -250,6 +274,10 @@ public class OrganigrammeService {
      * le code de son entité de rattachement (DAF-SC, DAF-SC-SP). En cas de doublon : -2, -3…
      */
     String genererCode(TypeDirection type, String libelle, String sigle, Direction parent) {
+        return genererCode(type, libelle, sigle, parent, null);
+    }
+
+    String genererCode(TypeDirection type, String libelle, String sigle, Direction parent, Long exclu) {
         String base = lettres(sigle);
         if (base.isEmpty()) {
             base = initiales(libelle);
@@ -260,13 +288,62 @@ public class OrganigrammeService {
         if (parent != null && (type == TypeDirection.SERVICE || type == TypeDirection.SECTION)) {
             base = parent.getCode() + "-" + base;
         }
-        base = couper(base, LONGUEUR_CODE);
+        return codeLibre(base, exclu);
+    }
+
+    /** Le code voulu (coupé à 20 caractères), ou -2, -3… s'il est pris par une autre entité. */
+    private String codeLibre(String voulu, Long exclu) {
+        String base = couper(voulu, LONGUEUR_CODE);
         String code = base;
-        for (int n = 2; directions.trouverParCode(code).isPresent(); n++) {
+        for (int n = 2; prisParUneAutre(code, exclu); n++) {
             String suffixe = "-" + n;
             code = couper(base, LONGUEUR_CODE - suffixe.length()) + suffixe;
         }
         return code;
+    }
+
+    private boolean prisParUneAutre(String code, Long exclu) {
+        return directions.trouverParCode(code).filter(autre -> !autre.getId().equals(exclu)).isPresent();
+    }
+
+    /** Profondeur sous la DG : 1 direction ou unité, 2 service, 3 section (0 pour le conseil et la DG). */
+    private static int niveau(TypeDirection type) {
+        return switch (type) {
+            case CONSEIL_ADMINISTRATION, DIRECTION_GENERALE -> 0;
+            case DIRECTION, UNITE -> 1;
+            case SERVICE -> 2;
+            case SECTION -> 3;
+        };
+    }
+
+    private static TypeDirection typeDeNiveau(int niveau) {
+        return niveau == 2 ? TypeDirection.SERVICE : TypeDirection.SECTION;
+    }
+
+    /** Entités rattachées, directement ou non, retirées comprises. */
+    private List<Direction> descendants(Direction racine) {
+        List<Direction> toutes = directions.toutes();
+        List<Direction> resultat = new java.util.ArrayList<>();
+        java.util.Deque<Long> a_voir = new java.util.ArrayDeque<>(List.of(racine.getId()));
+        while (!a_voir.isEmpty()) {
+            Long parentId = a_voir.pop();
+            for (Direction x : toutes) {
+                if (x.getParent() != null && x.getParent().getId().equals(parentId)) {
+                    resultat.add(x);
+                    a_voir.push(x.getId());
+                }
+            }
+        }
+        return resultat;
+    }
+
+    private static boolean estDansLeSousArbre(Direction candidat, Direction racine) {
+        for (Direction x = candidat; x != null; x = x.getParent()) {
+            if (x.getId().equals(racine.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String sansAccents(String s) {
