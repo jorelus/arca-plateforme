@@ -11,7 +11,6 @@ import FormulaireAgent from './FormulaireAgent.tsx'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_MOTIF_DEPART,
-  LIBELLES_STATUT_AGENT,
   LIBELLES_STATUT_EMPLOI,
   type Bien,
   type CategoriePiece,
@@ -67,34 +66,43 @@ export default function PageDossier() {
   return (
     <section>
       <div className="titre-page">
-        <h1>
-          {a.nom} {a.prenom} <span className="pastille">{LIBELLES_STATUT_AGENT[a.statut]}</span>
-        </h1>
-        {gerer && (
-          <div className="barre-actions">
-            <Link className="bouton secondaire" to={`/rh/personnel/${a.id}/badge`}>
-              Badge
-            </Link>
-            {modifier && (
-              <button className="secondaire" onClick={() => setFenetre('compte')}>
-                {a.compte ? 'Changer le compte relié' : 'Relier un compte'}
-              </button>
-            )}
-            {a.statut !== 'SORTI' && (
-              <button className="secondaire" onClick={() => setFenetre('depart')}>
-                {a.statut === 'ACTIF' ? 'Enregistrer un départ' : 'Suivre le départ'}
-              </button>
-            )}
-          </div>
-        )}
+        <div>
+          <nav className="fil-entite" aria-label="Fil d'Ariane">
+            <Link to="/rh/personnel">Personnel</Link>
+            <span>{a.matricule}</span>
+          </nav>
+          <h1 className="visuellement-cache">
+            Dossier de {a.nom} {a.prenom}
+          </h1>
+        </div>
+        <span className="discret petit">Consultation inscrite au journal d'audit</span>
       </div>
-      <p className="aide">
-        Matricule {a.matricule}. Cette consultation est inscrite au journal d'audit.
-      </p>
-      {message && <p className="alerte alerte-info">{message}</p>}
+      {message && <p className="alerte alerte-succes">{message}</p>}
+      {(proposer || aPermission('RH_MODIFICATION_VALIDER')) && (
+        <DemandesDuDossier agentId={a.id} version={versionDemandes} />
+      )}
 
       <FicheDossier
         dossier={dossier}
+        actionsEntete={
+          gerer ? (
+            <>
+              <Link className="bouton bouton-secondaire" to={`/rh/personnel/${a.id}/badge`}>
+                Badge
+              </Link>
+              {modifier && (
+                <button className="secondaire" onClick={() => setFenetre('compte')}>
+                  {a.compte ? 'Changer le compte relié' : 'Relier un compte'}
+                </button>
+              )}
+              {a.statut !== 'SORTI' && (
+                <button className="secondaire" onClick={() => setFenetre('depart')}>
+                  {a.statut === 'ACTIF' ? 'Enregistrer un départ' : 'Suivre le départ'}
+                </button>
+              )}
+            </>
+          ) : undefined
+        }
         versionPieces={versionPieces}
         versionSoldes={versionSoldes}
         photoModifiable={gerer}
@@ -104,7 +112,7 @@ export default function PageDossier() {
         }}
         actionsIdentite={
           modifier ? (
-            bouton('Modifier', 'identite')
+            bouton('Modifier le dossier', 'identite')
           ) : proposer ? (
             <button className="secondaire" onClick={() => setFenetre('identite')}>
               Demander une modification
@@ -232,7 +240,6 @@ export default function PageDossier() {
           }}
         />
       )}
-      {(proposer || aPermission('RH_MODIFICATION_VALIDER')) && <DemandesDuDossier agentId={a.id} version={versionDemandes} />}
       {fenetre === 'depart' && (
         <Depart dossier={dossier} cloturer={modifier} annuler={supprimer} onFermer={fermer} onFait={mettreAJour} />
       )}

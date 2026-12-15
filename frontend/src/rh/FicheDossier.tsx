@@ -16,9 +16,44 @@ import {
   type Solde,
 } from './types.ts'
 
-/** Identité, carrière, soldes de congé et pièces d'un dossier ; les actions de gestion viennent en plus. */
+type Onglet = 'identite' | 'carriere' | 'conges' | 'pieces'
+
+/** Valeur d'une rubrique, ou « Non renseigné » en gris. */
+function V({ children }: { children: ReactNode }) {
+  const vide = children === null || children === undefined || children === '' || children === false
+  return vide ? <span className="non-renseigne">Non renseigné</span> : <>{children}</>
+}
+
+function Carte({ titre, children, actions }: { titre: string; children: ReactNode; actions?: ReactNode }) {
+  return (
+    <section className="carte-fiche">
+      <header>
+        <h3>{titre}</h3>
+        {actions}
+      </header>
+      <dl>{children}</dl>
+    </section>
+  )
+}
+
+function Ligne({ libelle, children }: { libelle: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{libelle}</dt>
+      <dd>
+        <V>{children}</V>
+      </dd>
+    </>
+  )
+}
+
+/**
+ * Dossier d'un agent en lecture : en-tête (photo, nom, poste, matricule, situation), puis onglets
+ * Identité, Carrière, Congés et Pièces. Les actions de gestion sont passées par la page.
+ */
 export default function FicheDossier({
   dossier,
+  actionsEntete,
   actionsIdentite,
   actionsCarriere,
   actionsPeriode,
@@ -31,6 +66,8 @@ export default function FicheDossier({
   onPhotoModifiee = () => {},
 }: {
   dossier: DossierVue
+  /** Boutons de l'en-tête (badge, compte, départ…). */
+  actionsEntete?: ReactNode
   actionsIdentite?: ReactNode
   actionsCarriere?: ReactNode
   actionsPieces?: ReactNode
@@ -43,222 +80,281 @@ export default function FicheDossier({
   onPhotoModifiee?: () => void
 }) {
   const a = dossier.agent
+  const [onglet, setOnglet] = useState<Onglet>('identite')
   const [nature, setNature] = useState<CategoriePiece | ''>('')
   const { donnees: soldes } = useDonnees<Solde[]>(`/api/rh/agents/${a.id}/soldes?v=${versionSoldes}`)
   const { donnees: pieces, erreur: erreurPieces } = useDonnees<PieceVue[]>(`/api/rh/agents/${a.id}/pieces?v=${versionPieces}`)
 
+  const onglets: { cle: Onglet; libelle: string; compte?: number }[] = [
+    { cle: 'identite', libelle: 'Identité' },
+    { cle: 'carriere', libelle: 'Carrière', compte: dossier.periodes.length },
+    { cle: 'conges', libelle: 'Congés' },
+    { cle: 'pieces', libelle: 'Pièces', compte: pieces?.length },
+  ]
+  const naissance = [
+    dateFr(a.dateNaissance),
+    a.communeNaissance
+      ? `à ${a.communeNaissance.libelle} (${a.communeNaissance.departementLibelle})`
+      : a.lieuNaissance
+        ? `à ${a.lieuNaissance}`
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <>
-      <section>
-        <div className="titre-page">
-          <h2>Identité et affectation</h2>
-          {actionsIdentite}
+      <header className={`profil-agent profil-${a.statut.toLowerCase()}`}>
+        <div className="profil-photo">
+          <ChoixPhoto
+            id={a.id}
+            prenom={a.prenom}
+            nom={a.nom}
+            version={a.photoVersion}
+            url={`/api/rh/agents/${a.id}/photo`}
+            image={`/api/rh/agents/${a.id}/photo`}
+            modifiable={photoModifiable}
+            onModifiee={onPhotoModifiee}
+            aide="JPEG, PNG ou WebP."
+          />
         </div>
-        <ChoixPhoto
-          id={a.id}
-          prenom={a.prenom}
-          nom={a.nom}
-          version={a.photoVersion}
-          url={`/api/rh/agents/${a.id}/photo`}
-          image={`/api/rh/agents/${a.id}/photo`}
-          modifiable={photoModifiable}
-          onModifiee={onPhotoModifiee}
-          aide="Photo du dossier, visible de l'agent et des gestionnaires RH. JPEG, PNG ou WebP."
-        />
-        <dl className="fiche">
-          <dt>Matricule</dt>
-          <dd>{a.matricule}</dd>
-          <dt>Nom et prénom</dt>
-          <dd>
-            {a.nom} {a.prenom}
-          </dd>
-          <dt>Sexe</dt>
-          <dd>{a.sexe === 'F' ? 'Féminin' : a.sexe === 'M' ? 'Masculin' : '—'}</dd>
-          <dt>Naissance</dt>
-          <dd>
-            {dateFr(a.dateNaissance) || '—'}
-            {a.communeNaissance &&
-              ` à ${a.communeNaissance.libelle} (arrondissement de ${a.communeNaissance.arrondissement}, ${a.communeNaissance.departementLibelle})`}
-            {!a.communeNaissance && a.lieuNaissance && ` à ${a.lieuNaissance}`}
-          </dd>
-          <dt>État civil</dt>
-          <dd>{a.etatCivil ? LIBELLES_ETAT_CIVIL[a.etatCivil] : <span className="discret">Non renseigné</span>}</dd>
-          <dt>NIF / NINU</dt>
-          <dd>{[a.nif, a.ninu].filter(Boolean).join(' / ') || '—'}</dd>
-          <dt>Téléphone</dt>
-          <dd>{a.telephone || '—'}</dd>
-          <dt>Courriel</dt>
-          <dd>{a.courriel || '—'}</dd>
-          <dt>Adresse</dt>
-          <dd>{a.adresse || '—'}</dd>
-          <dt>Personne à prévenir</dt>
-          <dd>{[a.personneAPrevenir, a.telephoneUrgence].filter(Boolean).join(', ') || '—'}</dd>
-          <dt>Poste</dt>
-          <dd>{a.poste || '—'}</dd>
-          <dt>Affectation</dt>
-          <dd>{a.direction}</dd>
-          <dt>Statut d'emploi</dt>
-          <dd>
-            {LIBELLES_STATUT_EMPLOI[a.statutEmploi]}
-            {a.statutEmploi === 'CONSULTANT' &&
-              ` ; congé annuel du contrat : ${a.congeAnnuelContrat ?? 0} jour${(a.congeAnnuelContrat ?? 0) > 1 ? 's' : ''} par exercice`}
-          </dd>
-          <dt>Niveau d'étude</dt>
-          <dd>
-            {a.niveauEtude ? LIBELLES_NIVEAU_ETUDE[a.niveauEtude] : <span className="discret">Non renseigné</span>}
-            {a.diplome && ` – ${a.diplome}`}
-          </dd>
-          <dt>Compte bancaire</dt>
-          <dd>{a.banque ? `${a.banque}${a.numeroCompte ? `, n° ${a.numeroCompte}` : ''}` : <span className="discret">Non renseigné</span>}</dd>
-          <dt>Entrée à l'ARCA</dt>
-          <dd>{dateFr(a.dateEntree)}</dd>
-          <dt>Ancienneté</dt>
-          <dd>{ancienneteTexte(dossier.anciennete)}</dd>
-          <dt>Situation</dt>
-          <dd>
-            {LIBELLES_STATUT_AGENT[a.statut]}
-            {a.dateDepart && ` (départ le ${dateFr(a.dateDepart)}`}
-            {a.motifDepart && `, ${LIBELLES_MOTIF_DEPART[a.motifDepart].toLowerCase()}`}
-            {a.dateDepart && ')'}
-            {a.departClotureLe && ` ; dossier clos le ${dateHeureFr(a.departClotureLe)}`}
-          </dd>
-          <dt>Compte de la plateforme</dt>
-          <dd>{a.compte ?? 'Aucun'}</dd>
-        </dl>
-      </section>
-
-      <section>
-        <div className="titre-page">
-          <h2>Carrière</h2>
-          {actionsCarriere}
-        </div>
-        {dossier.periodes.length === 0 ? (
-          <p className="discret">Aucune période saisie : l'ancienneté court depuis la date d'entrée.</p>
-        ) : (
-          <table className="tableau">
-            <thead>
-              <tr>
-                <th>Du</th>
-                <th>Au</th>
-                <th>Statut</th>
-                <th>Poste</th>
-                <th>Affectation</th>
-                <th>Acte</th>
-                {actionsPeriode && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {dossier.periodes.map((p) => (
-                <tr key={p.id}>
-                  <td>{dateFr(p.dateDebut)}</td>
-                  <td>{dateFr(p.dateFin) || 'en cours'}</td>
-                  <td>{LIBELLES_STATUT_EMPLOI[p.statutEmploi]}</td>
-                  <td>{p.poste}</td>
-                  <td>{p.direction}</td>
-                  <td>{p.acte}</td>
-                  {actionsPeriode && <td>{actionsPeriode(p)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section>
-        <div className="titre-page">
-          <h2>Soldes de congé</h2>
-          {actionsSoldes}
-        </div>
-        {soldes && soldes.length === 0 && <p className="discret">Aucun type de congé décompté.</p>}
-        {soldes && soldes.length > 0 && (
-          <table className="tableau">
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Exercice</th>
-                <th>Acquis</th>
-                <th>Report</th>
-                <th>Pris</th>
-                <th>En attente</th>
-                <th>Restant</th>
-              </tr>
-            </thead>
-            <tbody>
-              {soldes.map((s) => (
-                <tr key={`${s.typeId}-${s.exercice}`}>
-                  <td>{s.type}</td>
-                  <td>{s.libelleExercice}</td>
-                  <td>{s.acquis}</td>
-                  <td>{s.report}</td>
-                  <td>{s.pris}</td>
-                  <td>{s.enAttente}</td>
-                  <td>
-                    <strong>{s.restant}</strong>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section>
-        <div className="titre-page">
-          <h2>Pièces du dossier</h2>
-          {actionsPieces}
-        </div>
-        {erreurPieces && <p className="alerte alerte-erreur">{erreurPieces}</p>}
-        {pieces && pieces.length === 0 && <p className="discret">Aucune pièce.</p>}
-        {pieces && pieces.length > 0 && (
-          <>
-            <div className="filtres">
-              <label>
-                Nature
-                <select value={nature} onChange={(e) => setNature(e.target.value as CategoriePiece | '')}>
-                  <option value="">Toutes ({pieces.length})</option>
-                  {(Object.keys(LIBELLES_CATEGORIE_PIECE) as CategoriePiece[])
-                    .filter((c) => pieces.some((p) => p.categorie === c))
-                    .map((c) => (
-                      <option key={c} value={c}>
-                        {LIBELLES_CATEGORIE_PIECE[c]} ({pieces.filter((p) => p.categorie === c).length})
-                      </option>
-                    ))}
-                </select>
-              </label>
+        <div className="profil-identite">
+          <div className="profil-pastilles">
+            <span className={`pastille pastille-statut-${a.statut.toLowerCase()}`}>{LIBELLES_STATUT_AGENT[a.statut]}</span>
+            <span className="pastille">{LIBELLES_STATUT_EMPLOI[a.statutEmploi]}</span>
+          </div>
+          <h2 className="profil-nom">
+            {a.prenom} {a.nom}
+          </h2>
+          <div className="profil-poste">
+            {a.poste || <span className="non-renseigne">Poste non renseigné</span>}
+            {a.direction && <span className="discret"> · {a.direction}</span>}
+          </div>
+          <dl className="profil-chiffres">
+            <div>
+              <dt>Matricule</dt>
+              <dd>
+                <code className="code-entite">{a.matricule}</code>
+              </dd>
             </div>
-            <table className="tableau">
-              <thead>
-                <tr>
-                  <th>Pièce</th>
-                  <th>Nature</th>
-                  <th>Date et référence</th>
-                  <th>Fichier</th>
-                  <th>Ajoutée le</th>
-                  {actionsPiece && <th />}
-                </tr>
-              </thead>
-              <tbody>
-                {pieces
-                  .filter((p) => !nature || p.categorie === nature)
-                  .map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <a href={`/api/rh/agents/${a.id}/pieces/${p.id}/fichier`}>{p.libelle}</a>
-                      </td>
-                      <td>{LIBELLES_CATEGORIE_PIECE[p.categorie]}</td>
-                      <td>{[dateFr(p.dateDocument), p.reference].filter(Boolean).join(', ')}</td>
-                      <td className="discret">
-                        {p.nomFichier} ({tailleTexte(p.taille)})
-                      </td>
-                      <td>{dateHeureFr(p.ajouteeLe)}</td>
-                      {actionsPiece && <td>{actionsPiece(p)}</td>}
-                    </tr>
+            <div>
+              <dt>Entrée à l'ARCA</dt>
+              <dd>{dateFr(a.dateEntree)}</dd>
+            </div>
+            <div>
+              <dt>Ancienneté</dt>
+              <dd>{ancienneteTexte(dossier.anciennete)}</dd>
+            </div>
+            <div>
+              <dt>Compte SIGA</dt>
+              <dd>{a.compte ?? <span className="non-renseigne">Aucun</span>}</dd>
+            </div>
+          </dl>
+          <div className="profil-contacts">
+            {a.telephone && <a href={`tel:${a.telephone.replace(/\s/g, '')}`}>☎ {a.telephone}</a>}
+            {a.courriel && <a href={`mailto:${a.courriel}`}>✉ {a.courriel}</a>}
+          </div>
+        </div>
+        {actionsEntete && <div className="profil-actions">{actionsEntete}</div>}
+      </header>
+
+      {a.statut !== 'ACTIF' && (
+        <p className="alerte alerte-attention">
+          {LIBELLES_STATUT_AGENT[a.statut]}
+          {a.dateDepart && ` : départ le ${dateFr(a.dateDepart)}`}
+          {a.motifDepart && ` (${LIBELLES_MOTIF_DEPART[a.motifDepart].toLowerCase()})`}
+          {a.departClotureLe && `. Dossier clos le ${dateHeureFr(a.departClotureLe)}.`}
+        </p>
+      )}
+
+      <nav className="onglets" role="tablist" aria-label="Rubriques du dossier">
+        {onglets.map((o) => (
+          <button
+            key={o.cle}
+            type="button"
+            role="tab"
+            aria-selected={onglet === o.cle}
+            className={onglet === o.cle ? 'onglet onglet-actif' : 'onglet'}
+            onClick={() => setOnglet(o.cle)}
+          >
+            {o.libelle}
+            {o.compte !== undefined && o.compte > 0 && <span className="onglet-compte">{o.compte}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {onglet === 'identite' && (
+        <div role="tabpanel" aria-label="Identité">
+          {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
+          <div className="grille-cartes">
+            <Carte titre="État civil">
+              <Ligne libelle="Nom">{a.nom}</Ligne>
+              <Ligne libelle="Prénom">{a.prenom}</Ligne>
+              <Ligne libelle="Sexe">{a.sexe === 'F' ? 'Féminin' : a.sexe === 'M' ? 'Masculin' : null}</Ligne>
+              <Ligne libelle="Naissance">{naissance}</Ligne>
+              <Ligne libelle="État civil">{a.etatCivil && LIBELLES_ETAT_CIVIL[a.etatCivil]}</Ligne>
+              <Ligne libelle="NIF">{a.nif && <code className="code-entite">{a.nif}</code>}</Ligne>
+              <Ligne libelle="NINU">{a.ninu && <code className="code-entite">{a.ninu}</code>}</Ligne>
+            </Carte>
+            <Carte titre="Coordonnées">
+              <Ligne libelle="Téléphone">{a.telephone}</Ligne>
+              <Ligne libelle="Courriel">{a.courriel}</Ligne>
+              <Ligne libelle="Adresse">{a.adresse}</Ligne>
+              <Ligne libelle="En cas d'urgence">
+                {[a.personneAPrevenir, a.telephoneUrgence].filter(Boolean).join(', ')}
+              </Ligne>
+            </Carte>
+            <Carte titre="Emploi">
+              <Ligne libelle="Poste">{a.poste}</Ligne>
+              <Ligne libelle="Affectation">{a.direction}</Ligne>
+              <Ligne libelle="Statut">
+                {LIBELLES_STATUT_EMPLOI[a.statutEmploi]}
+                {a.statutEmploi === 'CONSULTANT' &&
+                  ` (congé du contrat : ${a.congeAnnuelContrat ?? 0} j par exercice)`}
+              </Ligne>
+              <Ligne libelle="Entrée à l'ARCA">{dateFr(a.dateEntree)}</Ligne>
+              <Ligne libelle="Ancienneté">{ancienneteTexte(dossier.anciennete)}</Ligne>
+            </Carte>
+            <Carte titre="Formation et banque">
+              <Ligne libelle="Niveau d'étude">{a.niveauEtude && LIBELLES_NIVEAU_ETUDE[a.niveauEtude]}</Ligne>
+              <Ligne libelle="Diplôme">{a.diplome}</Ligne>
+              <Ligne libelle="Banque">{a.banque}</Ligne>
+              <Ligne libelle="N° de compte">{a.numeroCompte && <code className="code-entite">{a.numeroCompte}</code>}</Ligne>
+            </Carte>
+          </div>
+        </div>
+      )}
+
+      {onglet === 'carriere' && (
+        <div role="tabpanel" aria-label="Carrière">
+          {actionsCarriere && <div className="barre-onglet">{actionsCarriere}</div>}
+          {dossier.periodes.length === 0 ? (
+            <div className="etat-vide">
+              <strong>Aucune période saisie</strong>
+              <span className="discret">L'ancienneté court depuis la date d'entrée ({dateFr(a.dateEntree)}).</span>
+            </div>
+          ) : (
+            <ol className="frise">
+              {dossier.periodes.map((p) => (
+                <li key={p.id} className={p.dateFin ? '' : 'frise-en-cours'}>
+                  <div className="frise-dates">
+                    {dateFr(p.dateDebut)} → {p.dateFin ? dateFr(p.dateFin) : <strong>en cours</strong>}
+                  </div>
+                  <div className="frise-corps">
+                    <strong>{p.poste || LIBELLES_STATUT_EMPLOI[p.statutEmploi]}</strong>
+                    <span className="discret">
+                      {[LIBELLES_STATUT_EMPLOI[p.statutEmploi], p.direction].filter(Boolean).join(' · ')}
+                    </span>
+                    {p.acte && <span className="discret">Acte : {p.acte}</span>}
+                  </div>
+                  {actionsPeriode && <div className="frise-actions">{actionsPeriode(p)}</div>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
+      {onglet === 'conges' && (
+        <div role="tabpanel" aria-label="Congés">
+          {actionsSoldes && <div className="barre-onglet">{actionsSoldes}</div>}
+          {soldes && soldes.length === 0 && <p className="discret">Aucun type de congé décompté.</p>}
+          {soldes && soldes.length > 0 && (
+            <div className="grille-cartes">
+              {soldes.map((s) => {
+                const total = Math.max(1, s.acquis + s.report)
+                return (
+                  <section key={`${s.typeId}-${s.exercice}`} className="carte-fiche carte-solde">
+                    <header>
+                      <h3>{s.type}</h3>
+                      <span className="discret">Exercice {s.libelleExercice}</span>
+                    </header>
+                    <div className="solde-restant">
+                      <span className="recap-valeur">{s.restant}</span>
+                      <span className="discret">jour{s.restant > 1 ? 's' : ''} restant{s.restant > 1 ? 's' : ''}</span>
+                    </div>
+                    <div className="jauge" aria-hidden="true">
+                      <span className="jauge-pris" style={{ width: `${(100 * s.pris) / total}%` }} />
+                      <span className="jauge-attente" style={{ width: `${(100 * s.enAttente) / total}%` }} />
+                    </div>
+                    <dl className="solde-details">
+                      <dt>Acquis</dt>
+                      <dd>{s.acquis}</dd>
+                      <dt>Report</dt>
+                      <dd>{s.report}</dd>
+                      <dt>Pris</dt>
+                      <dd>{s.pris}</dd>
+                      <dt>En attente</dt>
+                      <dd>{s.enAttente}</dd>
+                    </dl>
+                  </section>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {onglet === 'pieces' && (
+        <div role="tabpanel" aria-label="Pièces">
+          <div className="barre-onglet">
+            {pieces && pieces.length > 0 && (
+              <div className="puces-filtre" role="group" aria-label="Filtrer par nature">
+                <button type="button" className={nature === '' ? 'puce puce-active' : 'puce'} onClick={() => setNature('')}>
+                  Toutes ({pieces.length})
+                </button>
+                {(Object.keys(LIBELLES_CATEGORIE_PIECE) as CategoriePiece[])
+                  .filter((c) => pieces.some((p) => p.categorie === c))
+                  .map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      className={nature === c ? 'puce puce-active' : 'puce'}
+                      onClick={() => setNature(c)}
+                    >
+                      {LIBELLES_CATEGORIE_PIECE[c]} ({pieces.filter((p) => p.categorie === c).length})
+                    </button>
                   ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </section>
+              </div>
+            )}
+            {actionsPieces}
+          </div>
+          {erreurPieces && <p className="alerte alerte-erreur">{erreurPieces}</p>}
+          {pieces && pieces.length === 0 && (
+            <div className="etat-vide">
+              <strong>Aucune pièce</strong>
+              <span className="discret">Carte d'identité, acte de naissance, diplômes, lettres…</span>
+            </div>
+          )}
+          {pieces && pieces.length > 0 && (
+            <ul className="grille-pieces">
+              {pieces
+                .filter((p) => !nature || p.categorie === nature)
+                .map((p) => (
+                  <li key={p.id} className="carte-piece">
+                    <span className={`icone-piece ${p.typeMime === 'application/pdf' ? 'icone-pdf' : 'icone-image'}`} aria-hidden="true">
+                      {p.typeMime === 'application/pdf' ? 'PDF' : 'IMG'}
+                    </span>
+                    <div className="carte-piece-texte">
+                      <a href={`/api/rh/agents/${a.id}/pieces/${p.id}/fichier`} target="_blank" rel="noreferrer">
+                        {p.libelle}
+                      </a>
+                      <span className="discret">
+                        {LIBELLES_CATEGORIE_PIECE[p.categorie]}
+                        {(p.dateDocument || p.reference) &&
+                          ` · ${[dateFr(p.dateDocument), p.reference].filter(Boolean).join(', ')}`}
+                      </span>
+                      <span className="discret petit">
+                        {tailleTexte(p.taille)} · ajoutée le {dateHeureFr(p.ajouteeLe)}
+                      </span>
+                    </div>
+                    {actionsPiece && <div className="carte-piece-actions">{actionsPiece(p)}</div>}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
     </>
   )
 }
