@@ -73,8 +73,8 @@ describe('Administration', () => {
       'GET /api/directions': () => ({ corps: DIRECTIONS }),
     })
     afficher('/administration/organigramme')
-    await screen.findByText('Libellé DAF')
-    const lignes = screen.getAllByRole('listitem').map((l) => l.textContent)
+    const arbre = await screen.findByRole('list', { name: "Entités de l'organigramme" })
+    const lignes = within(arbre).getAllByRole('listitem').map((l) => l.textContent)
     expect(lignes[0]).toContain('Libellé CA')
     expect(lignes[1]).toContain('Libellé DG')
     expect(lignes[2]).toContain('Libellé DAF')
@@ -84,7 +84,23 @@ describe('Administration', () => {
     expect(screen.queryByRole('button', { name: 'Modifier' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByLabelText('Afficher les entités retirées'))
-    expect(screen.getByText('Libellé ANC')).toBeInTheDocument()
+    expect(within(arbre).getByText('Libellé ANC')).toBeInTheDocument()
+  })
+
+  it('replie une branche et retrouve une entité par la recherche', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['SOCLE_ORGANIGRAMME_LIRE']) }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+    })
+    afficher('/administration/organigramme')
+    const arbre = await screen.findByRole('list', { name: "Entités de l'organigramme" })
+    await userEvent.click(within(arbre).getByRole('button', { name: 'Replier Libellé DAF' }))
+    expect(within(arbre).queryByText('Libellé SL')).not.toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Rechercher une entité'), 'sl')
+    expect(within(arbre).getByText('Libellé SL')).toBeInTheDocument()
+    expect(within(arbre).queryByText('Libellé DJ')).not.toBeInTheDocument()
+    expect(screen.getByText('1 entité trouvée')).toBeInTheDocument()
   })
 
   it('propose une direction ou une unité sous la DG, et une section sous un service', async () => {
@@ -93,18 +109,41 @@ describe('Administration', () => {
       'GET /api/directions': () => ({ corps: DIRECTIONS }),
     })
     afficher('/administration/organigramme')
-    const dg = (await screen.findByText('Libellé DG')).closest('li')!
+    // La fiche de la DG s'ouvre d'emblée.
+    const dg = await screen.findByRole('complementary', { name: 'Fiche : Libellé DG' })
     expect(within(dg).getByRole('button', { name: 'Ajouter direction' })).toBeInTheDocument()
     expect(within(dg).getByRole('button', { name: 'Ajouter unité' })).toBeInTheDocument()
+    expect(within(dg).queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
     // Le conseil et la DG ne se retirent pas ; rien ne s'ajoute sous le conseil (D-55).
-    const ca = screen.getByText('Libellé CA').closest('li')!
+    const arbre = screen.getByRole('list', { name: "Entités de l'organigramme" })
+    await userEvent.click(within(arbre).getByText('Libellé CA'))
+    const ca = screen.getByRole('complementary', { name: 'Fiche : Libellé CA' })
     expect(within(ca).queryByRole('button', { name: /Ajouter/ })).not.toBeInTheDocument()
     expect(within(ca).queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
     expect(within(ca).getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
-    expect(within(dg).queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
-    const sl = screen.getByText('Libellé SL').closest('li')!
+
+    await userEvent.click(within(arbre).getByText('Libellé SL'))
+    const sl = screen.getByRole('complementary', { name: 'Fiche : Libellé SL' })
     await userEvent.click(within(sl).getByRole('button', { name: 'Ajouter section' }))
-    expect(screen.getByRole('heading', { name: 'Nouvelle section' })).toBeInTheDocument()
+    const dialogue = screen.getByRole('dialog', { name: 'Nouvelle section' })
+    // Aperçu du code automatique : code du service + initiales du libellé.
+    await userEvent.type(within(dialogue).getByLabelText(/Libellé/), 'Section des paiements')
+    expect(within(dialogue).getByText('SL-SP')).toBeInTheDocument()
+  })
+
+  it('empêche de retirer une entité qui a encore des entités rattachées', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['SOCLE_ORGANIGRAMME_LIRE', 'SOCLE_ORGANIGRAMME_GERER']) }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+    })
+    afficher('/administration/organigramme')
+    const arbre = await screen.findByRole('list', { name: "Entités de l'organigramme" })
+    await userEvent.click(within(arbre).getByText('Libellé DAF'))
+    const fiche = screen.getByRole('complementary', { name: 'Fiche : Libellé DAF' })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Retirer' }))
+    const dialogue = screen.getByRole('dialog', { name: 'Retirer « Libellé DAF »' })
+    expect(within(dialogue).getByText(/Libellé SL/)).toBeInTheDocument()
+    expect(within(dialogue).getByRole('button', { name: 'Retirer' })).toBeDisabled()
   })
 
   it('montre une seule fois le mot de passe provisoire après la création du compte', async () => {

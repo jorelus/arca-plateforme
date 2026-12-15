@@ -2,10 +2,12 @@ import PageTableauDeBordAdministration from '../administration/PageTableauDeBord
 import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import PageTableauDeBordRh from '../rh/PageTableauDeBordRh.tsx'
+import MonEspace from './MonEspace.tsx'
 
 /**
  * Page d'accueil = tableau de bord (Orelus, 11 déc.) : chacun y voit les tableaux de bord des
- * modules qu'il gère. Les autres modules ajouteront le leur ici, un par un.
+ * modules qu'il gère. Les autres modules ajouteront le leur ici, un par un. Tout agent, même sans
+ * rôle de gestion (nouveau compte), y trouve « Mon espace » (congés, dossier, biens confiés).
  */
 export default function Accueil() {
   const { etat, aPermission } = useAuth()
@@ -18,6 +20,7 @@ export default function Accueil() {
       <p>
         SIGA, le système intégré de gestion de l'Autorité de Régulation et de Contrôle des Assurances.
       </p>
+      <MonEspace />
       {administration && <PageTableauDeBordAdministration />}
       {rh && <PageTableauDeBordRh />}
     </section>
