@@ -126,6 +126,56 @@ class OrganigrammeTest extends TestSocleBase {
                 .andExpect(jsonPath("$.type").value("UNITE"));
     }
 
+    private ResultActions creerSansCode(String corps) throws Exception {
+        return mvc.perform(post("/api/directions").with(en(admin)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(corps));
+    }
+
+    private String lireCode(ResultActions r) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.code");
+    }
+
+    /** Code laissé vide : attribué automatiquement à partir du libellé ou du sigle. */
+    @Test
+    void leCodeEstAttribueAutomatiquement() throws Exception {
+        ResultActions r1 = creerSansCode("""
+                {"libelle":"Direction administrative et financière","type":"DIRECTION","parentId":%d}"""
+                .formatted(dg().getId())).andExpect(status().isCreated());
+        String daf = lireCode(r1);
+        assertThat(daf).matches("DAF(-\\d+)?");
+        long dafId = lireId(r1);
+
+        // Même libellé : un autre code, sans doublon.
+        String daf2 = lireCode(creerSansCode("""
+                {"code":"","libelle":"Direction administrative et financière","type":"DIRECTION","parentId":%d}"""
+                .formatted(dg().getId())).andExpect(status().isCreated()));
+        assertThat(daf2).startsWith("DAF").isNotEqualTo(daf);
+
+        // Un service reprend le code de sa direction ; le sigle passe avant le libellé.
+        ResultActions r3 = creerSansCode("""
+                {"libelle":"Service de la comptabilité","type":"SERVICE","parentId":%d}""".formatted(dafId))
+                .andExpect(status().isCreated());
+        assertThat(lireCode(r3)).isEqualTo(daf + "-SC");
+        String section = lireCode(creerSansCode("""
+                {"libelle":"Section de la paie","sigle":"Paie","type":"SECTION","parentId":%d}""".formatted(lireId(r3)))
+                .andExpect(status().isCreated()));
+        assertThat(section).isEqualTo(couperCode(daf + "-SC-PAIE"));
+
+        // En modification, un code vide garde le code actuel.
+        int version = com.jayway.jsonpath.JsonPath.read(r1.andReturn().getResponse().getContentAsString(), "$.version");
+        mvc.perform(put("/api/directions/" + dafId).with(en(admin)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"libelle":"Direction des affaires financières","type":"DIRECTION","parentId":%d,"version":%d}"""
+                                .formatted(dg().getId(), version)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(daf));
+    }
+
+    private static String couperCode(String c) {
+        return c.length() <= 20 ? c : c.substring(0, 20);
+    }
+
     @Test
     void codeUniqueSansTenirCompteDeLaCasse() throws Exception {
         String c = code("DUP");
