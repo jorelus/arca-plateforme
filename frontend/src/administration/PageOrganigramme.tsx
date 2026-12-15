@@ -97,6 +97,11 @@ export default function PageOrganigramme() {
   )
 }
 
+/** Profondeur sous la DG : 1 direction ou unité, 2 service, 3 section. */
+function niveau(type: TypeDirection): number {
+  return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' ? 1 : 0
+}
+
 function EditionDirection({
   edition,
   directions,
@@ -124,9 +129,19 @@ function EditionDirection({
   const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
   // Le conseil et la DG ne se déplacent pas : pas de choix de rattachement.
   const niveauxParents = estFixe(type) ? [] : typesParents(type)
-  const parentsPossibles = directions.filter((d) => d.actif && niveauxParents.includes(d.type))
-  // Une direction peut devenir une unité (et l'inverse) : même rang.
-  const rangDirection = type === 'DIRECTION' || type === 'UNITE'
+  const parentsPossibles = directions.filter(
+    (d) => d.actif && niveauxParents.includes(d.type) && d.id !== existante?.id,
+  )
+  // Changement de niveau (service promu direction, direction devenue service…) : le code est
+  // recalculé s'il est laissé vide, et les entités rattachées suivent.
+  const changeDeNiveau = existante !== null && niveau(type) !== niveau(existante.type)
+  const codeAutomatique = edition.mode === 'creation' || changeDeNiveau
+  const changerType = (t: TypeDirection) => {
+    setType(t)
+    if (existante) setCode(niveau(t) !== niveau(existante.type) ? '' : existante.code)
+    const valides = directions.filter((d) => d.actif && typesParents(t).includes(d.type) && d.id !== existante?.id)
+    if (!valides.some((d) => d.id === parentId)) setParentId(valides[0]?.id ?? null)
+  }
   // Le responsable se choisit parmi les comptes actifs rattachés à l'entité.
   const { donnees: agents } = useDonnees<PageVue<UtilisateurVue>>(
     edition.mode === 'modification' ? `/api/utilisateurs?directionId=${existante!.id}&statut=ACTIF&taille=100` : null,
@@ -178,15 +193,15 @@ function EditionDirection({
     >
       <form onSubmit={soumettre}>
         <label>
-          Code {edition.mode === 'creation' && '(facultatif)'}
+          Code {codeAutomatique && '(facultatif)'}
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             maxLength={20}
-            placeholder={edition.mode === 'creation' ? 'Automatique' : undefined}
-            required={edition.mode !== 'creation'}
+            placeholder={codeAutomatique ? (changeDeNiveau ? 'Recalculé automatiquement' : 'Automatique') : undefined}
+            required={!codeAutomatique}
           />
-          {edition.mode === 'creation' && (
+          {codeAutomatique && (
             <span className="discret">
               Laissez vide : le code est formé à partir du sigle ou des initiales du libellé.
             </span>
@@ -200,13 +215,21 @@ function EditionDirection({
           Sigle (facultatif)
           <input value={sigle} onChange={(e) => setSigle(e.target.value)} maxLength={20} />
         </label>
-        {edition.mode === 'modification' && rangDirection && (
+        {edition.mode === 'modification' && !estFixe(existante!.type) && (
           <label>
             Niveau
-            <select value={type} onChange={(e) => setType(e.target.value as TypeDirection)}>
+            <select value={type} onChange={(e) => changerType(e.target.value as TypeDirection)}>
               <option value="DIRECTION">Direction (dirigée par un directeur)</option>
               <option value="UNITE">Unité (dirigée par un coordonnateur)</option>
+              <option value="SERVICE">Service (dirigé par un chef de service)</option>
+              <option value="SECTION">Section (dirigée par un chef de section)</option>
             </select>
+            {changeDeNiveau && (
+              <span className="discret">
+                Les entités rattachées changent de niveau avec elle (les sections d'un service promu
+                direction deviennent ses services). Agents, données et historique restent attachés.
+              </span>
+            )}
           </label>
         )}
         {niveauxParents.length > 0 && (

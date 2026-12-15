@@ -172,6 +172,63 @@ class OrganigrammeTest extends TestSocleBase {
                 .andExpect(jsonPath("$.code").value(daf));
     }
 
+    private ResultActions modifierNiveau(Direction d, String type, Long parentId, String code) throws Exception {
+        Direction a_jour = directions.findById(d.getId()).orElseThrow();
+        return mvc.perform(put("/api/directions/" + d.getId()).with(en(admin)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"code":"%s","libelle":"%s","type":"%s","parentId":%d,"version":%d}"""
+                        .formatted(code, a_jour.getLibelle(), type, parentId, a_jour.getVersion())));
+    }
+
+    /** Un service promu direction emmène ses sections, qui deviennent ses services ; son code est recalculé. */
+    @Test
+    void unServicePromuDirectionEmmeneSesSections() throws Exception {
+        // Codes courts, comme dans la réalité (creerDirection donne des codes de 13 caractères).
+        Direction daf = directions.findById(lireId(creerSansCode("""
+                {"libelle":"Direction administrative et financière","type":"DIRECTION","parentId":%d}"""
+                .formatted(dg().getId())))).orElseThrow();
+        long sc = lireId(creerSansCode("""
+                {"libelle":"Service de la comptabilité","type":"SERVICE","parentId":%d}""".formatted(daf.getId())));
+        long paie = lireId(creerSansCode("""
+                {"libelle":"Section paie","sigle":"PAIE","type":"SECTION","parentId":%d}""".formatted(sc)));
+        Direction service = directions.findById(sc).orElseThrow();
+        String ancien = service.getCode();
+        assertThat(ancien).isEqualTo(daf.getCode() + "-SC");
+
+        String nouveau = lireCode(modifierNiveau(service, "DIRECTION", dg().getId(), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("DIRECTION"))
+                .andExpect(jsonPath("$.parentId").value(dg().getId().intValue()))
+                .andExpect(jsonPath("$.titreResponsable").value("Directeur")));
+        assertThat(nouveau).matches("SC(-\\d+)?");
+        Direction section = directions.findById(paie).orElseThrow();
+        assertThat(section.getType()).isEqualTo(TypeDirection.SERVICE);
+        assertThat(section.getCode()).isEqualTo(nouveau + "-PAIE");
+
+        // Et l'inverse : redevenir un service, sous une autre direction ; ses services redeviennent des sections.
+        Direction dg2 = directions.findById(lireId(creerSansCode("""
+                {"libelle":"Direction des ressources humaines","type":"DIRECTION","parentId":%d}"""
+                .formatted(dg().getId())))).orElseThrow();
+        modifierNiveau(directions.findById(sc).orElseThrow(), "SERVICE", dg2.getId(), "")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(dg2.getCode() + "-SC"));
+        assertThat(directions.findById(paie).orElseThrow().getType()).isEqualTo(TypeDirection.SECTION);
+        assertThat(directions.findById(paie).orElseThrow().getCode()).isEqualTo(couperCode(dg2.getCode() + "-SC-PAIE"));
+    }
+
+    @Test
+    void changementDeNiveauRefuseAuDelaDeLaSectionOuEnBoucle() throws Exception {
+        Direction dir = creerDirection("DIR", TypeDirection.DIRECTION, dg());
+        Direction srv = creerDirection("SRV", TypeDirection.SERVICE, dir);
+        creerDirection("SEC", TypeDirection.SECTION, srv);
+        Direction autre = creerDirection("AUT", TypeDirection.DIRECTION, dg());
+        modifierNiveau(dir, "SERVICE", autre.getId(), dir.getCode())
+                .andExpect(jsonPath("$.code").value("TROP_DE_NIVEAUX"));
+        modifierNiveau(dir, "SERVICE", dir.getId(), dir.getCode())
+                .andExpect(jsonPath("$.code").value("RATTACHEMENT_CIRCULAIRE"));
+    }
+
     private static String couperCode(String c) {
         return c.length() <= 20 ? c : c.substring(0, 20);
     }
