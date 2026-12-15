@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import ChoixPhoto from '../composants/ChoixPhoto.tsx'
+import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
 import {
@@ -24,12 +25,32 @@ function V({ children }: { children: ReactNode }) {
   return vide ? <span className="non-renseigne">Non renseigné</span> : <>{children}</>
 }
 
-function Carte({ titre, children, actions }: { titre: string; children: ReactNode; actions?: ReactNode }) {
+/** Teinte de chaque rubrique : la couleur, l'icône et le titre la distinguent d'un coup d'œil. */
+type Teinte = 'bleu' | 'vert' | 'violet' | 'ambre' | 'sarcelle' | 'brique'
+
+function Carte({
+  titre,
+  icone,
+  teinte,
+  sousTitre,
+  children,
+}: {
+  titre: string
+  icone: NomIcone
+  teinte: Teinte
+  sousTitre?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <section className="carte-fiche">
+    <section className={`carte-fiche teinte-${teinte}`}>
       <header>
-        <h3>{titre}</h3>
-        {actions}
+        <span className="vignette">
+          <Icone nom={icone} />
+        </span>
+        <div>
+          <h3>{titre}</h3>
+          {sousTitre && <span className="discret petit">{sousTitre}</span>}
+        </div>
       </header>
       <dl>{children}</dl>
     </section>
@@ -85,12 +106,13 @@ export default function FicheDossier({
   const { donnees: soldes } = useDonnees<Solde[]>(`/api/rh/agents/${a.id}/soldes?v=${versionSoldes}`)
   const { donnees: pieces, erreur: erreurPieces } = useDonnees<PieceVue[]>(`/api/rh/agents/${a.id}/pieces?v=${versionPieces}`)
 
-  const onglets: { cle: Onglet; libelle: string; compte?: number }[] = [
-    { cle: 'identite', libelle: 'Identité' },
-    { cle: 'carriere', libelle: 'Carrière', compte: dossier.periodes.length },
-    { cle: 'conges', libelle: 'Congés' },
-    { cle: 'pieces', libelle: 'Pièces', compte: pieces?.length },
+  const onglets: { cle: Onglet; libelle: string; icone: NomIcone; teinte: Teinte; compte?: number }[] = [
+    { cle: 'identite', libelle: 'Identité', icone: 'personne', teinte: 'bleu' },
+    { cle: 'carriere', libelle: 'Carrière', icone: 'frise', teinte: 'sarcelle', compte: dossier.periodes.length },
+    { cle: 'conges', libelle: 'Congés', icone: 'calendrier', teinte: 'vert' },
+    { cle: 'pieces', libelle: 'Pièces', icone: 'dossier', teinte: 'brique', compte: pieces?.length },
   ]
+  const restantAnnuel = soldes?.find((x) => x.exercice === Math.max(...soldes.map((y) => y.exercice)))?.restant
   const naissance = [
     dateFr(a.dateNaissance),
     a.communeNaissance
@@ -105,57 +127,79 @@ export default function FicheDossier({
   return (
     <>
       <header className={`profil-agent profil-${a.statut.toLowerCase()}`}>
-        <div className="profil-photo">
-          <ChoixPhoto
-            id={a.id}
-            prenom={a.prenom}
-            nom={a.nom}
-            version={a.photoVersion}
-            url={`/api/rh/agents/${a.id}/photo`}
-            image={`/api/rh/agents/${a.id}/photo`}
-            modifiable={photoModifiable}
-            onModifiee={onPhotoModifiee}
-            aide="JPEG, PNG ou WebP."
-          />
+        <div className="profil-banniere" aria-hidden="true" />
+        <div className="profil-corps">
+          <div className="profil-photo">
+            <ChoixPhoto
+              id={a.id}
+              prenom={a.prenom}
+              nom={a.nom}
+              version={a.photoVersion}
+              url={`/api/rh/agents/${a.id}/photo`}
+              image={`/api/rh/agents/${a.id}/photo`}
+              modifiable={photoModifiable}
+              onModifiee={onPhotoModifiee}
+              aide="JPEG, PNG ou WebP."
+            />
+          </div>
+          <div className="profil-identite">
+            <div className="profil-pastilles">
+              <span className={`pastille pastille-statut-${a.statut.toLowerCase()}`}>
+                <span className="point" aria-hidden="true" />
+                {LIBELLES_STATUT_AGENT[a.statut]}
+              </span>
+              <span className="pastille pastille-emploi">{LIBELLES_STATUT_EMPLOI[a.statutEmploi]}</span>
+            </div>
+            <h2 className="profil-nom">
+              {a.prenom} <span className="profil-nom-famille">{a.nom}</span>
+            </h2>
+            <div className="profil-poste">
+              <Icone nom="mallette" taille={16} />
+              {a.poste || <span className="non-renseigne">Poste non renseigné</span>}
+              {a.direction && <span className="discret"> · {a.direction}</span>}
+            </div>
+            <div className="profil-contacts">
+              {a.telephone && (
+                <a href={`tel:${a.telephone.replace(/\s/g, '')}`}>
+                  <Icone nom="telephone" taille={16} /> {a.telephone}
+                </a>
+              )}
+              {a.courriel && (
+                <a href={`mailto:${a.courriel}`}>
+                  <Icone nom="courriel" taille={16} /> {a.courriel}
+                </a>
+              )}
+            </div>
+          </div>
+          {actionsEntete && <div className="profil-actions">{actionsEntete}</div>}
         </div>
-        <div className="profil-identite">
-          <div className="profil-pastilles">
-            <span className={`pastille pastille-statut-${a.statut.toLowerCase()}`}>{LIBELLES_STATUT_AGENT[a.statut]}</span>
-            <span className="pastille">{LIBELLES_STATUT_EMPLOI[a.statutEmploi]}</span>
+        <dl className="profil-tuiles">
+          <div className="tuile teinte-bleu">
+            <span className="vignette"><Icone nom="matricule" /></span>
+            <dt>Matricule</dt>
+            <dd>{a.matricule}</dd>
           </div>
-          <h2 className="profil-nom">
-            {a.prenom} {a.nom}
-          </h2>
-          <div className="profil-poste">
-            {a.poste || <span className="non-renseigne">Poste non renseigné</span>}
-            {a.direction && <span className="discret"> · {a.direction}</span>}
+          <div className="tuile teinte-sarcelle">
+            <span className="vignette"><Icone nom="entree" /></span>
+            <dt>Entrée à l'ARCA</dt>
+            <dd>{dateFr(a.dateEntree)}</dd>
           </div>
-          <dl className="profil-chiffres">
-            <div>
-              <dt>Matricule</dt>
-              <dd>
-                <code className="code-entite">{a.matricule}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Entrée à l'ARCA</dt>
-              <dd>{dateFr(a.dateEntree)}</dd>
-            </div>
-            <div>
-              <dt>Ancienneté</dt>
-              <dd>{ancienneteTexte(dossier.anciennete)}</dd>
-            </div>
-            <div>
-              <dt>Compte SIGA</dt>
-              <dd>{a.compte ?? <span className="non-renseigne">Aucun</span>}</dd>
-            </div>
-          </dl>
-          <div className="profil-contacts">
-            {a.telephone && <a href={`tel:${a.telephone.replace(/\s/g, '')}`}>☎ {a.telephone}</a>}
-            {a.courriel && <a href={`mailto:${a.courriel}`}>✉ {a.courriel}</a>}
+          <div className="tuile teinte-violet">
+            <span className="vignette"><Icone nom="sablier" /></span>
+            <dt>Ancienneté</dt>
+            <dd>{ancienneteTexte(dossier.anciennete)}</dd>
           </div>
-        </div>
-        {actionsEntete && <div className="profil-actions">{actionsEntete}</div>}
+          <div className="tuile teinte-vert">
+            <span className="vignette"><Icone nom="calendrier" /></span>
+            <dt>Congé restant</dt>
+            <dd>{restantAnnuel === undefined ? '—' : `${restantAnnuel} jour${restantAnnuel > 1 ? 's' : ''}`}</dd>
+          </div>
+          <div className="tuile teinte-ambre">
+            <span className="vignette"><Icone nom="cle" /></span>
+            <dt>Compte SIGA</dt>
+            <dd>{a.compte ?? <span className="non-renseigne">Aucun</span>}</dd>
+          </div>
+        </dl>
       </header>
 
       {a.statut !== 'ACTIF' && (
@@ -174,9 +218,10 @@ export default function FicheDossier({
             type="button"
             role="tab"
             aria-selected={onglet === o.cle}
-            className={onglet === o.cle ? 'onglet onglet-actif' : 'onglet'}
+            className={`onglet teinte-${o.teinte}${onglet === o.cle ? ' onglet-actif' : ''}`}
             onClick={() => setOnglet(o.cle)}
           >
+            <Icone nom={o.icone} taille={18} />
             {o.libelle}
             {o.compte !== undefined && o.compte > 0 && <span className="onglet-compte">{o.compte}</span>}
           </button>
@@ -184,10 +229,10 @@ export default function FicheDossier({
       </nav>
 
       {onglet === 'identite' && (
-        <div role="tabpanel" aria-label="Identité">
+        <div role="tabpanel" aria-label="Identité" className="panneau-onglet teinte-bleu">
           {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
           <div className="grille-cartes">
-            <Carte titre="État civil">
+            <Carte titre="État civil" icone="personne" teinte="bleu" sousTitre="Identité et pièces officielles">
               <Ligne libelle="Nom">{a.nom}</Ligne>
               <Ligne libelle="Prénom">{a.prenom}</Ligne>
               <Ligne libelle="Sexe">{a.sexe === 'F' ? 'Féminin' : a.sexe === 'M' ? 'Masculin' : null}</Ligne>
@@ -196,7 +241,7 @@ export default function FicheDossier({
               <Ligne libelle="NIF">{a.nif && <code className="code-entite">{a.nif}</code>}</Ligne>
               <Ligne libelle="NINU">{a.ninu && <code className="code-entite">{a.ninu}</code>}</Ligne>
             </Carte>
-            <Carte titre="Coordonnées">
+            <Carte titre="Coordonnées" icone="telephone" teinte="vert" sousTitre="Pour joindre l'agent ou ses proches">
               <Ligne libelle="Téléphone">{a.telephone}</Ligne>
               <Ligne libelle="Courriel">{a.courriel}</Ligne>
               <Ligne libelle="Adresse">{a.adresse}</Ligne>
@@ -204,7 +249,7 @@ export default function FicheDossier({
                 {[a.personneAPrevenir, a.telephoneUrgence].filter(Boolean).join(', ')}
               </Ligne>
             </Carte>
-            <Carte titre="Emploi">
+            <Carte titre="Emploi" icone="mallette" teinte="violet" sousTitre="Poste et affectation actuels">
               <Ligne libelle="Poste">{a.poste}</Ligne>
               <Ligne libelle="Affectation">{a.direction}</Ligne>
               <Ligne libelle="Statut">
@@ -215,7 +260,7 @@ export default function FicheDossier({
               <Ligne libelle="Entrée à l'ARCA">{dateFr(a.dateEntree)}</Ligne>
               <Ligne libelle="Ancienneté">{ancienneteTexte(dossier.anciennete)}</Ligne>
             </Carte>
-            <Carte titre="Formation et banque">
+            <Carte titre="Formation et banque" icone="diplome" teinte="ambre" sousTitre="Études et versement du salaire">
               <Ligne libelle="Niveau d'étude">{a.niveauEtude && LIBELLES_NIVEAU_ETUDE[a.niveauEtude]}</Ligne>
               <Ligne libelle="Diplôme">{a.diplome}</Ligne>
               <Ligne libelle="Banque">{a.banque}</Ligne>
@@ -226,7 +271,7 @@ export default function FicheDossier({
       )}
 
       {onglet === 'carriere' && (
-        <div role="tabpanel" aria-label="Carrière">
+        <div role="tabpanel" aria-label="Carrière" className="panneau-onglet teinte-sarcelle">
           {actionsCarriere && <div className="barre-onglet">{actionsCarriere}</div>}
           {dossier.periodes.length === 0 ? (
             <div className="etat-vide">
@@ -256,7 +301,7 @@ export default function FicheDossier({
       )}
 
       {onglet === 'conges' && (
-        <div role="tabpanel" aria-label="Congés">
+        <div role="tabpanel" aria-label="Congés" className="panneau-onglet teinte-vert">
           {actionsSoldes && <div className="barre-onglet">{actionsSoldes}</div>}
           {soldes && soldes.length === 0 && <p className="discret">Aucun type de congé décompté.</p>}
           {soldes && soldes.length > 0 && (
@@ -264,10 +309,15 @@ export default function FicheDossier({
               {soldes.map((s) => {
                 const total = Math.max(1, s.acquis + s.report)
                 return (
-                  <section key={`${s.typeId}-${s.exercice}`} className="carte-fiche carte-solde">
+                  <section key={`${s.typeId}-${s.exercice}`} className="carte-fiche carte-solde teinte-vert">
                     <header>
-                      <h3>{s.type}</h3>
-                      <span className="discret">Exercice {s.libelleExercice}</span>
+                      <span className="vignette">
+                        <Icone nom="calendrier" />
+                      </span>
+                      <div>
+                        <h3>{s.type}</h3>
+                        <span className="discret petit">Exercice {s.libelleExercice}</span>
+                      </div>
                     </header>
                     <div className="solde-restant">
                       <span className="recap-valeur">{s.restant}</span>
@@ -296,7 +346,7 @@ export default function FicheDossier({
       )}
 
       {onglet === 'pieces' && (
-        <div role="tabpanel" aria-label="Pièces">
+        <div role="tabpanel" aria-label="Pièces" className="panneau-onglet teinte-brique">
           <div className="barre-onglet">
             {pieces && pieces.length > 0 && (
               <div className="puces-filtre" role="group" aria-label="Filtrer par nature">
