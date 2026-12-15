@@ -56,7 +56,8 @@ public class DemandeModificationControleur {
     public record DemandePeriode(@NotNull @Valid DossierControleur.SaisiePeriode saisie, @Size(max = 500) String motif) {
     }
 
-    public record Decision(boolean accepter, @Size(max = 500) String motifRefus) {
+    /** {@code champs} : changements retenus (acceptation partielle) ; absent = tous. */
+    public record Decision(boolean accepter, @Size(max = 500) String motifRefus, List<String> champs) {
     }
 
     /** Un champ que la demande change : sa valeur actuelle et la valeur demandée. */
@@ -98,7 +99,7 @@ public class DemandeModificationControleur {
     @PostMapping("/demandes-modification/{id}/decision")
     @PreAuthorize("hasAuthority('RH_MODIFICATION_VALIDER')")
     public DemandeVue decider(@PathVariable Long id, @RequestBody Decision d) {
-        return vue(service.decider(id, d.accepter(), d.motifRefus()));
+        return vue(service.decider(id, d.accepter(), d.motifRefus(), d.champs()));
     }
 
     private DemandeVue vue(DemandeModification d) {

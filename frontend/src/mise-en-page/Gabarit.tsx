@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import type { EtatSession } from '../auth/types.ts'
 import { messageErreur } from '../composants/outils.ts'
@@ -36,6 +36,21 @@ export default function Gabarit() {
   const naviguer = useNavigate()
   const [menuReduit, setMenuReduit] = useState(lireMenuReduit)
   const [tiroirOuvert, setTiroirOuvert] = useState(false)
+  // Demandes de modification de dossier en attente : compteur à côté de l'entrée du menu.
+  const { pathname } = useLocation()
+  const valideRh = ACCES_RH.validation.some((p) => aPermission(p))
+  const [aValider, setAValider] = useState(0)
+  useEffect(() => {
+    if (!valideRh) return
+    let annule = false
+    api
+      .get<unknown[]>('/api/rh/demandes-modification')
+      .then((l) => !annule && setAValider(Array.isArray(l) ? l.length : 0))
+      .catch(() => undefined)
+    return () => {
+      annule = true
+    }
+  }, [valideRh, pathname])
   useEffect(() => {
     if (!tiroirOuvert) return
     const surTouche = (e: KeyboardEvent) => {
@@ -198,6 +213,11 @@ export default function Gabarit() {
         {rh.map((e) => (
           <NavLink key={e.lien} to={e.lien} end>
             {e.libelle}
+            {e.lien === '/rh/modifications' && aValider > 0 && (
+              <span className="menu-compteur" aria-label={`${aValider} en attente`}>
+                {aValider}
+              </span>
+            )}
           </NavLink>
         ))}
         <span className="menu-section">Patrimoine</span>

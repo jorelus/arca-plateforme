@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
+import { DemandesDuDossier } from './DemandesModification.tsx'
 import type { DemandeDetail, LignePresence, Simulation, TypeConge } from './types.ts'
 
 const session = (permissions: string[]) => ({
@@ -361,7 +362,63 @@ describe('Module RH', () => {
     expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
       accepter: false,
       motifRefus: 'Pièce manquante',
+      champs: null,
     })
+  })
+  it('propose au validateur, sur la fiche du dossier, de trancher la demande en attente', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),
+      'GET /api/rh/agents/5/demandes-modification?v=0': () => ({
+        corps: [
+          {
+            id: 12, agentId: 5, agent: 'Marie Pierre', matricule: 'M-001', nature: 'DOSSIER', motif: null,
+            statut: 'EN_ATTENTE', demandeePar: 'Gestionnaire RH', demandeeLe: '2026-12-11T14:00:00Z',
+            decideePar: null, decideeLe: null, motifRefus: null,
+            changements: [{ champ: 'poste', actuel: 'Comptable', demande: 'Chef comptable' }],
+          },
+        ],
+      }),
+    })
+    render(
+      <MemoryRouter>
+        <FournisseurAuth>
+          <DemandesDuDossier agentId={5} version={0} />
+        </FournisseurAuth>
+      </MemoryRouter>,
+    )
+    const lien = await screen.findByRole('link', { name: 'Accepter ou refuser' })
+    expect(lien).toHaveAttribute('href', '/rh/modifications#demande-12')
+    expect(screen.getByText('Chef comptable')).toBeInTheDocument()
+  })
+  it("n'applique que les changements cochés par le validateur", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),
+      'GET /api/rh/demandes-modification': () => ({
+        corps: [
+          {
+            id: 12, agentId: 5, agent: 'Marie Pierre', matricule: 'M-001', nature: 'DOSSIER', motif: null,
+            statut: 'EN_ATTENTE', demandeePar: 'Gestionnaire RH', demandeeLe: '2026-12-11T14:00:00Z',
+            decideePar: null, decideeLe: null, motifRefus: null,
+            changements: [
+              { champ: 'telephone', actuel: '3700-0000', demande: '3711-1111' },
+              { champ: 'poste', actuel: 'Comptable', demande: 'Chef comptable' },
+            ],
+          },
+        ],
+      }),
+      'POST /api/rh/demandes-modification/12/decision': () => ({ corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/modifications')
+    await u.click(await screen.findByLabelText('Appliquer : Poste'))
+    await u.click(screen.getByRole('button', { name: 'Appliquer 1 changement sur 2' }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'POST /api/rh/demandes-modification/12/decision')?.corps).toEqual({
+        accepter: true,
+        motifRefus: null,
+        champs: ['telephone'],
+      }),
+    )
   })
   it('met le NIF et le téléphone au format et joint les pièces dès la création du dossier', async () => {
     const appels = serveurFactice({

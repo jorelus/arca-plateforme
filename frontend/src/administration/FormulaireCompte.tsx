@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import ChoixDirection from '../composants/ChoixDirection.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
+import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
 import { messageErreur } from '../composants/outils.ts'
 import { accueilleDesComptes, type DirectionVue, type UtilisateurVue } from './types.ts'
 
@@ -44,6 +45,7 @@ export default function FormulaireCompte({
   const [agents, setAgents] = useState<AgentSansCompte[] | null>(null)
   const [agentId, setAgentId] = useState<number | null>(null)
   const [sansDossier, setSansDossier] = useState(false)
+  const [enCours, setEnCours] = useState(false)
 
   useEffect(() => {
     if (compte) return
@@ -60,11 +62,13 @@ export default function FormulaireCompte({
     e.preventDefault()
     setErreur(null)
     setChamps({})
+    setEnCours(true)
     const corps = { identifiant, nom, prenom, fonction, courriel, telephone, directionId, version: compte?.version }
     try {
       if (depuisDossier) {
         if (!choisi) {
           setErreur('Choisissez l’agent dans les dossiers du personnel.')
+          setEnCours(false)
           return
         }
         const r = await api.post<{ identifiant: string; motDePasseProvisoire: string }>(
@@ -86,18 +90,35 @@ export default function FormulaireCompte({
       setErreur(messageErreur(ex))
       const c = (ex as { champs?: Record<string, string> }).champs
       if (c) setChamps(c)
+      setEnCours(false)
     }
   }
 
   return (
     <Dialogue titre={compte ? `Modifier ${compte.prenom} ${compte.nom}` : 'Nouveau compte'} onFermer={onFermer}>
       <form onSubmit={soumettre}>
+        <NoteRequis />
         {!compte && (
-          <>
+          <Section titre="Agent" colonnes={false}>
+            <div className="choix-origine" role="radiogroup" aria-label="Origine du compte">
+              <label className={`carte-choix${!sansDossier ? ' carte-choix-active' : ''}`}>
+                <input type="radio" name="origine" checked={!sansDossier} onChange={() => setSansDossier(false)} />
+                <strong>Agent de l'ARCA</strong>
+                <span className="aide">Repris de son dossier du personnel</span>
+              </label>
+              <label className={`carte-choix${sansDossier ? ' carte-choix-active' : ''}`}>
+                <input type="radio" name="origine" checked={sansDossier} onChange={() => setSansDossier(true)} />
+                <strong>Compte sans dossier du personnel</strong>
+                <span className="aide">Compte technique ou de démonstration</span>
+              </label>
+            </div>
             {!sansDossier && (
               <>
                 <label>
-                  Agent (dossier du personnel)
+                  <span>
+                    Agent (dossier du personnel)
+                    <Requis />
+                  </span>
                   <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value === '' ? null : Number(e.target.value))} required>
                     <option value="">{agents === null ? 'Chargement…' : agents.length === 0 ? 'Aucun agent sans compte' : 'Choisir l’agent'}</option>
                     {(agents ?? []).map((a) => (
@@ -121,68 +142,74 @@ export default function FormulaireCompte({
                 </p>
               </>
             )}
-            <label className="case">
-              <input type="checkbox" checked={sansDossier} onChange={(e) => setSansDossier(e.target.checked)} />
-              Compte sans dossier du personnel (compte technique ou de démonstration)
-            </label>
-          </>
-        )}
-        {!compte && (
-          <label>
-            Identifiant de connexion
-            <input
-              value={identifiant}
-              onChange={(e) => setIdentifiant(e.target.value)}
-              placeholder="ex. mjoseph (reprendra l'identifiant Active Directory)"
-              required
-            />
-          </label>
+          </Section>
         )}
         {!depuisDossier && (
-          <>
-        <div className="grille-2">
-          <label>
-            Nom
-            <input value={nom} onChange={(e) => setNom(e.target.value)} required />
-          </label>
-          <label>
-            Prénom
-            <input value={prenom} onChange={(e) => setPrenom(e.target.value)} required />
-          </label>
-        </div>
-        <label>
-          Fonction
-          <input value={fonction} onChange={(e) => setFonction(e.target.value)} />
-        </label>
-        <ChoixDirection
-          libelle={compte ? 'Rattachement (un changement est une mutation)' : 'Rattachement'}
-          directions={directions}
-          valeur={directionId}
-          onChange={setDirectionId}
-          filtre={(d) => accueilleDesComptes(d.type)}
-        />
-        <div className="grille-2">
-          <label>
-            Courriel
-            <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} />
-            {champs.courriel && <span className="erreur-champ">{champs.courriel}</span>}
-          </label>
-          <label>
-            Téléphone
-            <input value={telephone} onChange={(e) => setTelephone(e.target.value)} />
-          </label>
-        </div>
-          </>
+          <Section titre="Identité et rattachement">
+            <label>
+              <span>
+                Nom
+                <Requis />
+              </span>
+              <input value={nom} onChange={(e) => setNom(e.target.value)} required />
+            </label>
+            <label>
+              <span>
+                Prénom
+                <Requis />
+              </span>
+              <input value={prenom} onChange={(e) => setPrenom(e.target.value)} required />
+            </label>
+            <label className="pleine-largeur">
+              Fonction
+              <input value={fonction} onChange={(e) => setFonction(e.target.value)} placeholder="Ex. : Comptable" />
+            </label>
+            <div className="pleine-largeur">
+              <ChoixDirection
+                libelle={compte ? 'Rattachement (un changement est une mutation)' : 'Rattachement'}
+                directions={directions}
+                valeur={directionId}
+                onChange={setDirectionId}
+                filtre={(d) => accueilleDesComptes(d.type)}
+              />
+            </div>
+            <label>
+              Courriel
+              <input type="email" value={courriel} onChange={(e) => setCourriel(e.target.value)} placeholder="nom@arca.gouv.ht" />
+              {champs.courriel && <span className="erreur-champ">{champs.courriel}</span>}
+            </label>
+            <label>
+              Téléphone
+              <input value={telephone} onChange={(e) => setTelephone(e.target.value)} placeholder="+509 3712-3456" />
+            </label>
+          </Section>
         )}
         {!compte && (
-          <p className="aide">
-            Un mot de passe provisoire sera généré. Les rôles s'attribuent ensuite depuis la fiche du compte.
-          </p>
+          <Section titre="Connexion" colonnes={false}>
+            <label>
+              <span>
+                Identifiant de connexion
+                <Requis />
+              </span>
+              <input
+                value={identifiant}
+                onChange={(e) => setIdentifiant(e.target.value)}
+                placeholder="ex. mjoseph (reprendra l'identifiant Active Directory)"
+                required
+              />
+            </label>
+            <p className="aide">
+              Un mot de passe provisoire sera généré et affiché une seule fois. Les rôles s'attribuent ensuite depuis la
+              fiche du compte.
+            </p>
+          </Section>
         )}
         {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
         <div className="actions">
           <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
-          <button type="submit">{compte ? 'Enregistrer' : 'Créer le compte'}</button>
+          <button type="submit" disabled={enCours}>
+            {enCours ? 'Enregistrement…' : compte ? 'Enregistrer' : 'Créer le compte'}
+          </button>
         </div>
       </form>
     </Dialogue>
