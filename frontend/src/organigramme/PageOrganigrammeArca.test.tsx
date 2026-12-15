@@ -20,8 +20,13 @@ const entite = (id: number, libelle: string, type: EntiteVue['type'], parentId: 
 
 const ENTITES: EntiteVue[] = [
   entite(10, "Conseil d'administration", 'CONSEIL_ADMINISTRATION', null),
-  entite(1, 'Direction générale', 'DIRECTION_GENERALE', 10,
-    { id: 21, prenom: 'Marie', nom: 'Joseph', fonction: null, photoVersion: 1765300000 }),
+  {
+    ...entite(1, 'Direction générale', 'DIRECTION_GENERALE', 10,
+      { id: 21, prenom: 'Marie', nom: 'Joseph', fonction: null, photoVersion: 1765300000 }),
+    titreAdjoint: 'Directeur général adjoint',
+    adjoint: { id: 23, prenom: 'Luc', nom: 'Jean', fonction: null, photoVersion: null },
+  },
+  entite(4, 'Cellule de communication', 'CELLULE', 1),
   entite(2, 'Direction administrative', 'DIRECTION', 1,
     { id: 22, prenom: 'Paul', nom: 'Pierre', fonction: null, photoVersion: null }),
   entite(3, 'Service logistique', 'SERVICE', 2),
@@ -51,6 +56,10 @@ describe("Organigramme de l'ARCA", () => {
     expect(screen.getByRole('img', { name: 'Photo de Marie Joseph' })).toHaveAttribute(
       'src', '/api/utilisateurs/21/photo?v=1765300000')
     expect(screen.getByText('PP')).toBeInTheDocument()
+    // Le DGA figure sur la carte de la DG ; une cellule est dessinée sous la DG.
+    expect(screen.getByText('Directeur général adjoint')).toBeInTheDocument()
+    expect(screen.getByText('Luc Jean')).toBeInTheDocument()
+    expect(within(conseil).getByText('Cellule de communication')).toBeInTheDocument()
     // Le service est empilé sous sa direction ; sans responsable, c'est dit.
     const pile = screen.getByRole('list', { name: 'Rattachés à Direction administrative' })
     expect(within(pile).getByText('Service logistique')).toBeInTheDocument()

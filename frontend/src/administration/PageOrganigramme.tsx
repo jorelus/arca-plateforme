@@ -121,6 +121,7 @@ export default function PageOrganigramme() {
           <div className="tdb-chiffres">
             <Chiffre valeur={compter('DIRECTION')} libelle="Directions" />
             <Chiffre valeur={compter('UNITE')} libelle="Unités" />
+            <Chiffre valeur={compter('CELLULE')} libelle="Cellules" />
             <Chiffre valeur={compter('SERVICE')} libelle="Services" />
             <Chiffre valeur={compter('SECTION')} libelle="Sections" />
             <Chiffre valeur={sansResponsable} libelle="Sans responsable désigné" alerte />

@@ -35,12 +35,13 @@ function Requis() {
 
 /** Profondeur sous la DG : 1 direction ou unité, 2 service, 3 section. */
 function niveau(type: TypeDirection): number {
-  return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' ? 1 : 0
+  return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' || type === 'CELLULE' ? 1 : 0
 }
 
 const NIVEAUX: { type: TypeDirection; aide: string }[] = [
   { type: 'DIRECTION', aide: 'dirigée par un directeur' },
   { type: 'UNITE', aide: 'dirigée par un coordonnateur' },
+  { type: 'CELLULE', aide: 'dirigée par un responsable de cellule' },
   { type: 'SERVICE', aide: 'dirigé par un chef de service' },
   { type: 'SECTION', aide: 'dirigée par un chef de section' },
 ]
@@ -107,6 +108,7 @@ function SaisieEntite({
   const [departement, setDepartement] = useState<Departement | null>(existante?.departement ?? null)
   const [localite, setLocalite] = useState(existante?.localite ?? '')
   const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
+  const [adjointId, setAdjointId] = useState<number | null>(existante?.adjointId ?? null)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
 
@@ -154,6 +156,7 @@ function SaisieEntite({
         type,
         parentId,
         responsableId,
+        adjointId,
         departement,
         localite,
         version: existante?.version,
@@ -375,6 +378,23 @@ function SaisieEntite({
                 </span>
               </label>
             </div>
+          )}
+          {existante && type === 'DIRECTION_GENERALE' && (
+            <label>
+              Directeur général adjoint
+              <select value={adjointId ?? ''} onChange={(e) => setAdjointId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Non désigné</option>
+                {existante.adjointId && agents && !agents.elements.some((a) => a.id === existante.adjointId) && (
+                  <option value={existante.adjointId}>Adjoint actuel (compte rattaché ailleurs)</option>
+                )}
+                {agents?.elements.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.prenom} {a.nom}
+                    {a.fonction ? ` – ${a.fonction}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
         </fieldset>
 

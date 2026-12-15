@@ -82,6 +82,7 @@ export function titreResponsable(type: TypeDirection): string {
     DIRECTION_GENERALE: 'Directeur général',
     DIRECTION: 'Directeur',
     UNITE: 'Coordonnateur',
+    CELLULE: 'Responsable de cellule',
     SERVICE: 'Chef de service',
     SECTION: 'Chef de section',
   }[type]

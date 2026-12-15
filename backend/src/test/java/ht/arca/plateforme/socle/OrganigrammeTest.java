@@ -64,7 +64,7 @@ class OrganigrammeTest extends TestSocleBase {
     void respecteLesNiveaux() throws Exception {
         creer(code("X"), "SERVICE", dg().getId())
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction ou à une unité."));
+                .andExpect(jsonPath("$.detail").value("Un service se rattache à une direction, une unité ou une cellule."));
         creer(code("X"), "SECTION", dg().getId())
                 .andExpect(jsonPath("$.detail").value("Une section se rattache à un service."));
         creer(code("X"), "DIRECTION_GENERALE", null).andExpect(jsonPath("$.code").value("DG_UNIQUE"));
@@ -85,6 +85,49 @@ class OrganigrammeTest extends TestSocleBase {
         assertThat(organigramme.entiteDeRangDirection(section)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(ucp)).get().extracting(Direction::getId).isEqualTo(ucp);
         assertThat(organigramme.entiteDeRangDirection(dg().getId())).isEmpty();
+    }
+
+    /** Une cellule se rattache à la DG, au rang d'une unité, et peut comprendre des services. */
+    @Test
+    void uneCelluleSeRattacheALaDgEtComprendDesServices() throws Exception {
+        long cel = lireId(creer(code("CEL"), "CELLULE", dg().getId()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.titreResponsable").value("Responsable de cellule")));
+        long service = lireId(creer(code("SCE"), "SERVICE", cel).andExpect(status().isCreated()));
+        assertThat(organigramme.entiteDeRangDirection(service)).get().extracting(Direction::getId).isEqualTo(cel);
+        Direction daf = creerDirection("DAF", TypeDirection.DIRECTION, dg());
+        creer(code("X"), "CELLULE", daf.getId())
+                .andExpect(jsonPath("$.detail").value("Une cellule se rattache à la Direction générale."));
+    }
+
+    private ResultActions modifierAdjoint(Direction d, Long adjointId) throws Exception {
+        Direction a_jour = directions.findById(d.getId()).orElseThrow();
+        return mvc.perform(put("/api/directions/" + d.getId()).with(en(admin)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"code":"%s","libelle":"%s","type":"%s","parentId":%s,"responsableId":%s,"adjointId":%s,"version":%d}"""
+                        .formatted(a_jour.getCode(), a_jour.getLibelle(), a_jour.getType(),
+                                a_jour.getParent() == null ? null : a_jour.getParent().getId(),
+                                a_jour.getResponsableId(), adjointId, a_jour.getVersion())));
+    }
+
+    /** Le DGA est désigné à la Direction générale, sans niveau propre (choix d'Orelus, 15 déc. 2026). */
+    @Test
+    void leDirecteurGeneralAdjointSeDesigneALaDirectionGenerale() throws Exception {
+        Utilisateur dga = creerUtilisateur(identifiantUnique("dga"), "MotDePasse-2026", false);
+        try {
+            modifierAdjoint(dg(), dga.getId()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.adjointId").value(dga.getId().intValue()))
+                    .andExpect(jsonPath("$.titreAdjoint").value("Directeur général adjoint"));
+            mvc.perform(get("/api/organigramme").with(en(admin)))
+                    .andExpect(jsonPath("$[?(@.type == 'DIRECTION_GENERALE')].adjoint.id")
+                            .value(org.hamcrest.Matchers.contains(dga.getId().intValue())))
+                    .andExpect(jsonPath("$[?(@.type == 'DIRECTION_GENERALE')].titreAdjoint")
+                            .value(org.hamcrest.Matchers.contains("Directeur général adjoint")));
+            Direction dir = creerDirection("DIR", TypeDirection.DIRECTION, dg());
+            modifierAdjoint(dir, dga.getId()).andExpect(jsonPath("$.code").value("ADJOINT_DG_SEULEMENT"));
+        } finally {
+            modifierAdjoint(dg(), null).andExpect(status().isOk());
+        }
     }
 
     /** Des directions pourront s'ouvrir dans d'autres départements du pays. */

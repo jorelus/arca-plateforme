@@ -42,6 +42,10 @@ public class Direction extends EntiteSuivie {
     @Column(name = "responsable_id")
     private Long responsableId;
 
+    /** Directeur général adjoint : seulement sur la Direction générale. */
+    @Column(name = "adjoint_id")
+    private Long adjointId;
+
     /** Implantation hors du siège ; vide = celle de l'entité de rattachement. */
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
@@ -98,6 +102,8 @@ public class Direction extends EntiteSuivie {
     public void setParent(Direction parent) { this.parent = parent; }
     public Long getResponsableId() { return responsableId; }
     public void setResponsableId(Long responsableId) { this.responsableId = responsableId; }
+    public Long getAdjointId() { return adjointId; }
+    public void setAdjointId(Long adjointId) { this.adjointId = adjointId; }
     public boolean isActif() { return actif; }
     public void setActif(boolean actif) { this.actif = actif; }
     public LocalDate getDateDebut() { return dateDebut; }

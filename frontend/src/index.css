@@ -161,6 +161,8 @@ legend { font-weight: 600; padding: 0 4px; }
 .pastille-direction { background: #d6e4f2; color: var(--arca-bleu); }
 .pastille-service { background: #e3f1e6; color: #24613a; }
 .pastille-unite { background: #e6dff3; color: #4a2f80; }
+.pastille-cellule { background: #dff3ec; color: #1f6b52; }
+.org-adjoint { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid #e3e8ef; }
 .pastille-section { background: #f4efe0; color: #6b5414; }
 .pastille-sensible { background: #fdecec; color: #8a1c1c; margin-left: 6px; }
 
