@@ -136,8 +136,11 @@ public class OrganigrammeService {
         for (Direction enfant : descendants) {
             Map<String, Object> avantEnfant = instantane(enfant);
             enfant.setType(typeDeNiveau(niveau(enfant.getType()) + ecart));
+            // Un code formé automatiquement à partir de celui de l'entité est renuméroté à son nouveau niveau
+            // (les parents passent avant leurs enfants dans descendants()).
             if (!code.equals(ancienCode) && enfant.getCode().startsWith(ancienCode + "-")) {
-                enfant.setCode(codeLibre(code + enfant.getCode().substring(ancienCode.length()), enfant.getId()));
+                enfant.setCode(genererCode(enfant.getType(), enfant.getLibelle(), enfant.getSigle(),
+                        enfant.getParent(), enfant.getId()));
             }
             audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
                             "« " + enfant.getLibelle() + " » suit « " + d.getLibelle() + " » qui change de niveau")
@@ -287,41 +290,33 @@ public class OrganigrammeService {
     /** Longueur maximale d'un code (colonne direction.code). */
     static final int LONGUEUR_CODE = 20;
 
-    private static final java.util.Set<String> MOTS_VIDES = java.util.Set.of(
-            "DE", "DES", "DU", "D", "LA", "LE", "LES", "L", "ET", "A", "AU", "AUX", "EN", "POUR", "SUR", "PAR");
-
     /**
-     * Code attribué automatiquement : le sigle s'il est saisi, sinon les initiales du libellé sans les
-     * petits mots (« Direction administrative et financière » → DAF). Un service ou une section reprend
-     * le code de son entité de rattachement (DAF-SC, DAF-SC-SP). En cas de doublon : -2, -3…
+     * Code attribué automatiquement, numéroté par niveau (choix d'Orelus, 15 déc. 2026) : DIR-01,
+     * UNI-01, CEL-01 ; un service prend le code de son rattachement suivi de -S01 (DIR-01-S01) ; une
+     * section, celui de son service suivi de -01 (DIR-01-S01-01). Ni le sigle ni le libellé n'entrent
+     * dans le code : il ne change pas quand on renomme. Premier numéro libre.
      */
     String genererCode(TypeDirection type, String libelle, String sigle, Direction parent) {
         return genererCode(type, libelle, sigle, parent, null);
     }
 
     String genererCode(TypeDirection type, String libelle, String sigle, Direction parent, Long exclu) {
-        String base = lettres(sigle);
-        if (base.isEmpty()) {
-            base = initiales(libelle);
+        String prefixe = switch (type == null ? TypeDirection.DIRECTION : type) {
+            case DIRECTION -> "DIR-";
+            case UNITE -> "UNI-";
+            case CELLULE -> "CEL-";
+            case SERVICE -> (parent == null ? "" : parent.getCode() + "-") + "S";
+            case SECTION -> parent == null ? "SEC-" : parent.getCode() + "-";
+            default -> "ENT-";
+        };
+        for (int n = 1; ; n++) {
+            String numero = String.format("%02d", n);
+            int place = LONGUEUR_CODE - numero.length();
+            String code = (prefixe.length() <= place ? prefixe : prefixe.substring(0, place)) + numero;
+            if (!prisParUneAutre(code, exclu)) {
+                return code;
+            }
         }
-        if (base.isEmpty()) {
-            base = type == null ? "ENT" : type.name().substring(0, 3);
-        }
-        if (parent != null && (type == TypeDirection.SERVICE || type == TypeDirection.SECTION)) {
-            base = parent.getCode() + "-" + base;
-        }
-        return codeLibre(base, exclu);
-    }
-
-    /** Le code voulu (coupé à 20 caractères), ou -2, -3… s'il est pris par une autre entité. */
-    private String codeLibre(String voulu, Long exclu) {
-        String base = couper(voulu, LONGUEUR_CODE);
-        String code = base;
-        for (int n = 2; prisParUneAutre(code, exclu); n++) {
-            String suffixe = "-" + n;
-            code = couper(base, LONGUEUR_CODE - suffixe.length()) + suffixe;
-        }
-        return code;
     }
 
     private boolean prisParUneAutre(String code, Long exclu) {
@@ -366,30 +361,6 @@ public class OrganigrammeService {
             }
         }
         return false;
-    }
-
-    private static String sansAccents(String s) {
-        return java.text.Normalizer.normalize(s == null ? "" : s, java.text.Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "").toUpperCase();
-    }
-
-    private static String lettres(String s) {
-        return sansAccents(s).replaceAll("[^A-Z0-9]", "");
-    }
-
-    private static String initiales(String libelle) {
-        StringBuilder sb = new StringBuilder();
-        for (String mot : sansAccents(libelle).split("[^A-Z0-9]+")) {
-            if (!mot.isEmpty() && !MOTS_VIDES.contains(mot)) {
-                sb.append(mot.charAt(0));
-            }
-        }
-        return sb.toString();
-    }
-
-    private static String couper(String s, int max) {
-        String c = s.length() <= max ? s : s.substring(0, max);
-        return c.endsWith("-") ? c.substring(0, c.length() - 1) : c;
     }
 
     private static String vide(String s) {

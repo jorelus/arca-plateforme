@@ -1,63 +1,41 @@
 import type { DirectionVue, TypeDirection } from './types.ts'
 
-/** Mêmes petits mots ignorés que le serveur (OrganigrammeService.MOTS_VIDES). */
-const MOTS_VIDES = new Set([
-  'DE',
-  'DES',
-  'DU',
-  'D',
-  'LA',
-  'LE',
-  'LES',
-  'L',
-  'ET',
-  'A',
-  'AU',
-  'AUX',
-  'EN',
-  'POUR',
-  'SUR',
-  'PAR',
-])
 const LONGUEUR_CODE = 20
 
-const sansAccents = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
-const lettres = (s: string) => sansAccents(s).replace(/[^A-Z0-9]/g, '')
-const initiales = (libelle: string) =>
-  sansAccents(libelle)
-    .split(/[^A-Z0-9]+/)
-    .filter((m) => m && !MOTS_VIDES.has(m))
-    .map((m) => m[0])
-    .join('')
-const couper = (s: string, max: number) => {
-  const c = s.length <= max ? s : s.slice(0, max)
-  return c.endsWith('-') ? c.slice(0, -1) : c
-}
-
 /**
- * Aperçu du code que le serveur attribuera si le champ Code reste vide : le sigle, sinon les
- * initiales du libellé ; un service ou une section reprend le code de son rattachement (DAF-SC) ;
- * -2, -3… en cas de doublon. Le serveur reste seul juge : ce n'est qu'un aperçu.
+ * Aperçu du code que le serveur attribuera si le champ Code reste vide (OrganigrammeService.genererCode) :
+ * numéroté par niveau, DIR-01, UNI-01, CEL-01 ; un service reprend le code de son rattachement suivi
+ * de -S01 (DIR-01-S01) ; une section, celui de son service suivi de -01. Premier numéro libre.
+ * Le serveur reste seul juge : ce n'est qu'un aperçu.
  */
 export function apercuCode(
   type: TypeDirection,
-  libelle: string,
-  sigle: string,
+  _libelle: string,
+  _sigle: string,
   parent: DirectionVue | null,
   directions: DirectionVue[],
   exclu?: number,
 ): string {
-  let base = lettres(sigle) || initiales(libelle)
-  if (!base) return ''
-  if (parent && (type === 'SERVICE' || type === 'SECTION')) base = `${parent.code}-${base}`
-  const pris = new Set(directions.filter((d) => d.id !== exclu).map((d) => d.code))
-  const voulu = couper(base, LONGUEUR_CODE)
-  let code = voulu
-  for (let n = 2; pris.has(code); n++) {
-    const suffixe = `-${n}`
-    code = couper(voulu, LONGUEUR_CODE - suffixe.length) + suffixe
+  const prefixe =
+    type === 'DIRECTION'
+      ? 'DIR-'
+      : type === 'UNITE'
+        ? 'UNI-'
+        : type === 'CELLULE'
+          ? 'CEL-'
+          : type === 'SERVICE'
+            ? `${parent ? `${parent.code}-` : ''}S`
+            : type === 'SECTION'
+              ? parent
+                ? `${parent.code}-`
+                : 'SEC-'
+              : 'ENT-'
+  const pris = new Set(directions.filter((d) => d.id !== exclu).map((d) => d.code.toUpperCase()))
+  for (let n = 1; ; n++) {
+    const numero = String(n).padStart(2, '0')
+    const code = prefixe.slice(0, LONGUEUR_CODE - numero.length) + numero
+    if (!pris.has(code)) return code
   }
-  return code
 }
 
 /** Chemin d'une entité depuis la racine : « DG › DAF › Service comptable ». */

@@ -182,37 +182,37 @@ class OrganigrammeTest extends TestSocleBase {
     @Test
     void leCodeEstAttribueAutomatiquement() throws Exception {
         ResultActions r1 = creerSansCode("""
-                {"libelle":"Direction administrative et financière","type":"DIRECTION","parentId":%d}"""
+                {"libelle":"Direction administrative et financière","sigle":"DAF","type":"DIRECTION","parentId":%d}"""
                 .formatted(dg().getId())).andExpect(status().isCreated());
-        String daf = lireCode(r1);
-        assertThat(daf).matches("DAF(-\\d+)?");
-        long dafId = lireId(r1);
+        String dir = lireCode(r1);
+        // Numéroté par niveau : ni le sigle ni le libellé (choix d'Orelus).
+        assertThat(dir).matches("DIR-\\d{2,}");
+        long dirId = lireId(r1);
 
-        // Même libellé : un autre code, sans doublon.
-        String daf2 = lireCode(creerSansCode("""
+        String dir2 = lireCode(creerSansCode("""
                 {"code":"","libelle":"Direction administrative et financière","type":"DIRECTION","parentId":%d}"""
                 .formatted(dg().getId())).andExpect(status().isCreated()));
-        assertThat(daf2).startsWith("DAF").isNotEqualTo(daf);
+        assertThat(dir2).matches("DIR-\\d{2,}").isNotEqualTo(dir);
+        assertThat(lireCode(creer("", "UNITE", dg().getId()))).matches("UNI-\\d{2,}");
+        assertThat(lireCode(creer("", "CELLULE", dg().getId()))).matches("CEL-\\d{2,}");
 
-        // Un service reprend le code de sa direction ; le sigle passe avant le libellé.
+        // Un service reprend le code de sa direction (-S01, -S02), une section celui de son service (-01).
         ResultActions r3 = creerSansCode("""
-                {"libelle":"Service de la comptabilité","type":"SERVICE","parentId":%d}""".formatted(dafId))
+                {"libelle":"Service de la comptabilité","type":"SERVICE","parentId":%d}""".formatted(dirId))
                 .andExpect(status().isCreated());
-        assertThat(lireCode(r3)).isEqualTo(daf + "-SC");
-        String section = lireCode(creerSansCode("""
-                {"libelle":"Section de la paie","sigle":"Paie","type":"SECTION","parentId":%d}""".formatted(lireId(r3)))
-                .andExpect(status().isCreated()));
-        assertThat(section).isEqualTo(couperCode(daf + "-SC-PAIE"));
+        assertThat(lireCode(r3)).isEqualTo(dir + "-S01");
+        assertThat(lireCode(creer("", "SERVICE", dirId))).isEqualTo(dir + "-S02");
+        assertThat(lireCode(creer("", "SECTION", lireId(r3)))).isEqualTo(dir + "-S01-01");
 
         // En modification, un code vide garde le code actuel.
         int version = com.jayway.jsonpath.JsonPath.read(r1.andReturn().getResponse().getContentAsString(), "$.version");
-        mvc.perform(put("/api/directions/" + dafId).with(en(admin)).with(csrf())
+        mvc.perform(put("/api/directions/" + dirId).with(en(admin)).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"libelle":"Direction des affaires financières","type":"DIRECTION","parentId":%d,"version":%d}"""
                                 .formatted(dg().getId(), version)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(daf));
+                .andExpect(jsonPath("$.code").value(dir));
     }
 
     private ResultActions modifierNiveau(Direction d, String type, Long parentId, String code) throws Exception {
@@ -237,17 +237,17 @@ class OrganigrammeTest extends TestSocleBase {
                 {"libelle":"Section paie","sigle":"PAIE","type":"SECTION","parentId":%d}""".formatted(sc)));
         Direction service = directions.findById(sc).orElseThrow();
         String ancien = service.getCode();
-        assertThat(ancien).isEqualTo(daf.getCode() + "-SC");
+        assertThat(ancien).isEqualTo(daf.getCode() + "-S01");
 
         String nouveau = lireCode(modifierNiveau(service, "DIRECTION", dg().getId(), "")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("DIRECTION"))
                 .andExpect(jsonPath("$.parentId").value(dg().getId().intValue()))
                 .andExpect(jsonPath("$.titreResponsable").value("Directeur")));
-        assertThat(nouveau).matches("SC(-\\d+)?");
+        assertThat(nouveau).matches("DIR-\\d{2,}");
         Direction section = directions.findById(paie).orElseThrow();
         assertThat(section.getType()).isEqualTo(TypeDirection.SERVICE);
-        assertThat(section.getCode()).isEqualTo(nouveau + "-PAIE");
+        assertThat(section.getCode()).isEqualTo(nouveau + "-S01");
 
         // Et l'inverse : redevenir un service, sous une autre direction ; ses services redeviennent des sections.
         Direction dg2 = directions.findById(lireId(creerSansCode("""
@@ -255,9 +255,9 @@ class OrganigrammeTest extends TestSocleBase {
                 .formatted(dg().getId())))).orElseThrow();
         modifierNiveau(directions.findById(sc).orElseThrow(), "SERVICE", dg2.getId(), "")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(dg2.getCode() + "-SC"));
+                .andExpect(jsonPath("$.code").value(dg2.getCode() + "-S01"));
         assertThat(directions.findById(paie).orElseThrow().getType()).isEqualTo(TypeDirection.SECTION);
-        assertThat(directions.findById(paie).orElseThrow().getCode()).isEqualTo(couperCode(dg2.getCode() + "-SC-PAIE"));
+        assertThat(directions.findById(paie).orElseThrow().getCode()).isEqualTo(dg2.getCode() + "-S01-01");
     }
 
     @Test
@@ -270,10 +270,6 @@ class OrganigrammeTest extends TestSocleBase {
                 .andExpect(jsonPath("$.code").value("TROP_DE_NIVEAUX"));
         modifierNiveau(dir, "SERVICE", dir.getId(), dir.getCode())
                 .andExpect(jsonPath("$.code").value("RATTACHEMENT_CIRCULAIRE"));
-    }
-
-    private static String couperCode(String c) {
-        return c.length() <= 20 ? c : c.substring(0, 20);
     }
 
     @Test
