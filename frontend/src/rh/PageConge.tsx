@@ -2,8 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
-import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail } from './types.ts'
+import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
+
+/** Couleur de la demande selon son état. */
+const TEINTE_CONGE: Record<StatutConge, Teinte> = { EN_COURS: 'ambre', ACCORDEE: 'vert', REFUSEE: 'brique', ANNULEE: 'sarcelle' }
 
 const TITRES_TRAITEMENT = {
   AVIS: 'Donner votre avis',
@@ -27,104 +32,134 @@ export default function PageConge() {
     setFenetre(null)
   }
 
+  const solde = d.solde
+  const autorises = solde ? solde.acquis + solde.report : 0
   return (
     <section>
-      <p>
-        <Link to="/rh/conges">← Congés</Link>
-      </p>
-      <div className="titre-page">
-        <h1>
-          {r.type} de {r.agent} <span className="pastille">{LIBELLES_STATUT_CONGE[r.statut]}</span>
-        </h1>
-        <div className="barre-actions">
-          {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
-          {d.actions.annuler && (
-            <button className="secondaire" onClick={() => setFenetre('annuler')}>
-              Annuler la demande
-            </button>
-          )}
-        </div>
-      </div>
-      <dl className="fiche">
-        <dt>Agent</dt>
-        <dd>
-          {r.agent} (matricule {r.matricule}){r.poste && `, ${r.poste}`}
-        </dd>
-        <dt>Affectation</dt>
-        <dd>{r.direction}</dd>
-        <dt>Période</dt>
-        <dd>
-          du {dateFr(r.dateDebut)} au {dateFr(r.dateFin)}, reprise le {dateFr(r.dateReprise)}
-        </dd>
-        <dt>Jours ouvrables</dt>
-        <dd>{r.joursOuvrables}</dd>
-        <dt>Exercice</dt>
-        <dd>{r.exercice}</dd>
-        {d.solde && (
+      <nav className="fil-entite fil-fiche" aria-label="Fil d'Ariane">
+        <Link to="/rh/conges">Congés</Link>
+        <span>Demande n° {r.id}</span>
+      </nav>
+      <EnteteFiche
+        icone="plage"
+        teinte={TEINTE_CONGE[r.statut]}
+        surtitre={`Exercice ${r.exercice}`}
+        titre={`${r.type} de ${r.agent}`}
+        sousTitre={[r.poste, r.direction].filter(Boolean).join(' · ')}
+        pastilles={
           <>
-            <dt>Solde de l'exercice</dt>
-            <dd>
-              {d.solde.acquis + d.solde.report} jours autorisés, {d.solde.pris} pris, {d.solde.enAttente} en attente,{' '}
-              <strong>{d.solde.restant} restants</strong>
-            </dd>
+            <span className="pastille">
+              <span className="point" aria-hidden="true" />
+              {LIBELLES_STATUT_CONGE[r.statut]}
+            </span>
+            {r.etapeEnAttente && <span className="pastille">En attente de : {r.etapeEnAttente}</span>}
           </>
-        )}
-        {d.motif && (
+        }
+        actions={
+          (d.actions.traiter || d.actions.annuler) && (
+            <>
+              {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
+              {d.actions.annuler && (
+                <button className="secondaire" onClick={() => setFenetre('annuler')}>
+                  Annuler la demande
+                </button>
+              )}
+            </>
+          )
+        }
+        tuiles={
           <>
-            <dt>Motif</dt>
-            <dd>{d.motif}</dd>
+            <Tuile libelle="Départ" icone="entree" teinte="bleu">
+              {dateFr(r.dateDebut)}
+            </Tuile>
+            <Tuile libelle="Fin" icone="calendrier" teinte="violet">
+              {dateFr(r.dateFin)}
+            </Tuile>
+            <Tuile libelle="Reprise" icone="horloge" teinte="sarcelle">
+              {dateFr(r.dateReprise)}
+            </Tuile>
+            <Tuile libelle="Jours ouvrables" icone="sablier" teinte="ambre">
+              {r.joursOuvrables}
+            </Tuile>
+            {solde && (
+              <Tuile libelle="Solde restant" icone="plage" teinte={solde.restant < 0 ? 'brique' : 'vert'}>
+                {solde.restant} jour{Math.abs(solde.restant) > 1 ? 's' : ''}
+              </Tuile>
+            )}
           </>
-        )}
-        <dt>Saisie par</dt>
-        <dd>
-          {d.saisiePar}
-          {r.pourLeCompte && ' pour le compte de l’agent (formulaire papier signé)'}, le {dateHeureFr(r.soumiseLe)}
-        </dd>
-        {d.pieceJointeId && (
-          <>
-            <dt>Pièce jointe</dt>
-            <dd>
-              <a href={`/api/rh/conges/${r.id}/justificatif`}>Ouvrir le justificatif</a>
-            </dd>
-          </>
-        )}
-        {d.derogation && (
-          <>
-            <dt>Dérogation au solde</dt>
-            <dd>{d.derogation}</dd>
-          </>
-        )}
-        {r.etapeEnAttente && (
-          <>
-            <dt>En attente de</dt>
-            <dd>{r.etapeEnAttente}</dd>
-          </>
-        )}
-      </dl>
+        }
+      />
 
-      <h2>Circuit de la demande</h2>
-      <table className="tableau">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Étape</th>
-            <th>Par</th>
-            <th>Avis</th>
-            <th>Commentaire</th>
-          </tr>
-        </thead>
-        <tbody>
+      <div className="grille-cartes">
+        <CarteFiche titre="Agent" icone="personne" teinte="bleu" sousTitre="Qui part en congé">
+          <Ligne libelle="Nom">{r.agent}</Ligne>
+          <Ligne libelle="Matricule">{r.matricule}</Ligne>
+          <Ligne libelle="Poste">{r.poste}</Ligne>
+          <Ligne libelle="Affectation">{r.direction}</Ligne>
+        </CarteFiche>
+        <CarteFiche titre="Demande" icone="document" teinte="violet" sousTitre="Ce qui a été demandé et par qui">
+          <Ligne libelle="Période">
+            du {dateFr(r.dateDebut)} au {dateFr(r.dateFin)}, reprise le {dateFr(r.dateReprise)}
+          </Ligne>
+          <Ligne libelle="Motif">{d.motif}</Ligne>
+          <Ligne libelle="Saisie par">
+            {d.saisiePar}
+            {r.pourLeCompte && ' pour le compte de l’agent (formulaire papier signé)'}, le {dateHeureFr(r.soumiseLe)}
+          </Ligne>
+          {d.pieceJointeId && (
+            <Ligne libelle="Pièce jointe">
+              <a href={`/api/rh/conges/${r.id}/justificatif`}>Ouvrir le justificatif</a>
+            </Ligne>
+          )}
+          {d.derogation && <Ligne libelle="Dérogation au solde">{d.derogation}</Ligne>}
+        </CarteFiche>
+        {solde && (
+          <CarteFiche titre="Solde de l'exercice" icone="plage" teinte="vert" sousTitre={`Exercice ${r.exercice}`} libre>
+            <div className="solde-restant">
+              <strong className="chiffre-solde">{solde.restant}</strong>
+              <span>jours restants sur {autorises}</span>
+            </div>
+            <div className="jauge" aria-hidden="true">
+              <span className="jauge-pris" style={{ width: `${autorises ? (solde.pris / autorises) * 100 : 0}%` }} />
+              <span className="jauge-attente" style={{ width: `${autorises ? (solde.enAttente / autorises) * 100 : 0}%` }} />
+            </div>
+            <p className="petit discret">
+              {autorises} jours autorisés, {solde.pris} pris, {solde.enAttente} en attente, <strong>{solde.restant} restants</strong>
+            </p>
+          </CarteFiche>
+        )}
+      </div>
+
+      <CarteFiche
+        titre="Circuit de la demande"
+        icone="frise"
+        teinte="sarcelle"
+        sousTitre={`${d.historique.length} étape${d.historique.length > 1 ? 's' : ''}`}
+        libre
+        className="carte-circuit"
+      >
+        <ol className="frise frise-circuit">
           {d.historique.map((h, i) => (
-            <tr key={i}>
-              <td>{dateHeureFr(h.date)}</td>
-              <td>{h.etape ?? LIBELLES_HISTORIQUE[h.nature] ?? h.nature}</td>
-              <td>{h.auteur}</td>
-              <td>{h.avis === 'FAVORABLE' ? 'Favorable' : h.avis === 'DEFAVORABLE' ? 'Défavorable' : ''}</td>
-              <td>{h.commentaire}</td>
-            </tr>
+            <li
+              key={i}
+              className={
+                h.avis === 'FAVORABLE' ? 'frise-favorable' : h.avis === 'DEFAVORABLE' ? 'frise-defavorable' : undefined
+              }
+            >
+              <span className="frise-dates">{dateHeureFr(h.date)}</span>
+              <span className="frise-corps">
+                <strong>{h.etape ?? LIBELLES_HISTORIQUE[h.nature] ?? h.nature}</strong>
+                <span className="discret">{h.auteur}</span>
+                {h.commentaire && <span className="frise-commentaire">« {h.commentaire} »</span>}
+              </span>
+              <span>
+                {h.avis === 'FAVORABLE' && <span className="pastille pastille-statut-actif">Favorable</span>}
+                {h.avis === 'DEFAVORABLE' && <span className="pastille pastille-defavorable">Défavorable</span>}
+              </span>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ol>
+      </CarteFiche>
 
       {fenetre === 'traiter' && d.actions.traiter && (
         <Traitement demande={d} onFermer={() => setFenetre(null)} onFait={fait} />
@@ -173,11 +208,14 @@ function Traitement({
   return (
     <Dialogue titre={TITRES_TRAITEMENT[nature]} onFermer={onFermer}>
       <form onSubmit={envoyer}>
-        {nature === 'AVIS' && (
-          <p className="aide">Un avis défavorable doit être motivé ; la demande poursuit son circuit.</p>
-        )}
-        {nature !== 'AVIS' && <p className="aide">Un refus est motivé et clôt la demande.</p>}
-        <fieldset>
+        <Intro icone="valide" teinte="sarcelle" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
+          {demande.demande.joursOuvrables} jours ouvrables, du {dateFr(demande.demande.dateDebut)} au{' '}
+          {dateFr(demande.demande.dateFin)}.{' '}
+          {nature === 'AVIS'
+            ? 'Un avis défavorable doit être motivé ; la demande poursuit son circuit.'
+            : 'Un refus est motivé et clôt la demande.'}
+        </Intro>
+        <fieldset className="choix-avis">
           {(['FAVORABLE', 'DEFAVORABLE'] as Avis[]).map((a) => (
             <label key={a} className="case">
               <input type="radio" name="avis" checked={avis === a} onChange={() => setAvis(a)} />
@@ -239,7 +277,9 @@ function Annulation({
   return (
     <Dialogue titre="Annuler la demande" onFermer={onFermer}>
       <form onSubmit={envoyer}>
-        {accordee && <p className="aide">Le congé est déjà accordé : l'annulation doit être motivée.</p>}
+        <Intro icone="alerte" teinte="brique" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
+          {accordee ? "Le congé est déjà accordé : l'annulation doit être motivée." : 'La demande sera retirée du circuit.'}
+        </Intro>
         <label>
           Motif{accordee ? '' : ' (facultatif)'}
           <input value={texte} required={accordee} onChange={(e) => setTexte(e.target.value)} maxLength={500} />

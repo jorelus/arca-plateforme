@@ -549,7 +549,24 @@ label.carte-choix:has(input:focus-visible) { outline: 2px solid var(--lien); out
 .contenu input:focus, .contenu select:focus, .contenu textarea:focus { outline: 2px solid #b8cbe4; outline-offset: 0; border-color: var(--lien); }
 input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color: var(--texte-discret); }
 .dialogue fieldset legend, .section-formulaire legend { color: var(--arca-bleu); }
-.section-formulaire { padding: 12px 16px 2px; margin-bottom: 16px; min-width: 0; }
+.section-formulaire {
+  padding: 12px 16px 2px; margin-bottom: 18px; min-width: 0; border-radius: 10px;
+  border: 1px solid var(--bordure); border-left: 4px solid var(--teinte, var(--arca-bleu));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--teinte-pale, #f1f5fa) 55%, #fff) 0, #fff 64px);
+}
+.section-formulaire > legend {
+  display: inline-flex; align-items: center; gap: 8px; padding: 2px 10px 2px 4px; font-size: 0.98rem;
+  color: var(--teinte, var(--arca-bleu)) !important; background: #fff; border-radius: 999px;
+}
+.vignette-petite { width: 28px; height: 28px; border-radius: 8px; }
+.intro-formulaire {
+  display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 12px 14px; border-radius: 10px;
+  background: linear-gradient(90deg, var(--teinte-pale), #fff); border: 1px solid color-mix(in srgb, var(--teinte) 22%, #fff);
+}
+.intro-formulaire strong { color: var(--teinte); display: block; }
+.intro-texte { font-size: 0.9rem; color: #33414f; }
+.intro-texte p { margin: 0; }
+.champs-colonnes > fieldset.champ-telephone, .champs-colonnes > fieldset.lieu-naissance { background: none; }
 .section-description { margin: 0 0 12px; }
 .champs-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 16px; align-items: start; }
 .champs-colonnes > .pleine-largeur, .champs-colonnes > fieldset, .champs-colonnes > .alerte, .champs-colonnes > .aide { grid-column: 1 / -1; }
@@ -703,7 +720,49 @@ button.onglet.onglet-actif {
   display: flex; align-items: center; gap: 12px; margin: 0 -18px 12px; padding: 12px 18px;
   background: linear-gradient(90deg, var(--teinte-pale, #f1f5fa), #fff 85%); border-bottom: 1px solid #eef1f4;
 }
-.carte-fiche header > div { display: flex; flex-direction: column; }
+.carte-fiche header > .carte-fiche-titre { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.carte-fiche-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.carte-fiche-libre { font-size: 0.93rem; }
+.carte-fiche-libre > .tableau { margin: 0; }
+.carte-fiche-libre > p:first-child { margin-top: 0; }
+.carte-fiche.pleine { grid-column: 1 / -1; }
+/* En-tête générique d'une fiche (bien, demande de congé…) : bandeau teinté et tuiles. */
+.entete-fiche { position: relative; background: #fff; border: 1px solid var(--bordure); border-radius: 14px; overflow: hidden; margin-bottom: 18px; box-shadow: 0 6px 22px rgba(15, 39, 71, 0.08); }
+.entete-fiche-bandeau {
+  display: flex; align-items: center; gap: 18px; padding: 20px 26px; color: #fff;
+  background:
+    radial-gradient(circle at 88% -30%, rgba(255, 255, 255, 0.18) 0 110px, transparent 111px),
+    linear-gradient(120deg, #0f2747 0%, var(--teinte, #1d4e89) 70%, color-mix(in srgb, var(--teinte, #1d4e89) 70%, #fff) 100%);
+  border-bottom: 4px solid #c9a227;
+}
+.entete-fiche-bandeau .vignette { width: 64px; height: 64px; border-radius: 16px; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.entete-fiche-texte { flex: 1; min-width: 0; }
+.entete-fiche-texte h1, .entete-fiche-texte h2 { margin: 4px 0 2px; color: #fff; font-size: 1.6rem; letter-spacing: -0.01em; }
+.entete-fiche-texte p { margin: 0; color: rgba(255, 255, 255, 0.85); }
+.entete-fiche-surtitre { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.75); }
+.entete-fiche-pastilles { margin-top: 8px; }
+.entete-fiche-bandeau .pastille { background: rgba(255, 255, 255, 0.92); color: #13233a; }
+.entete-fiche-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 26px 0; }
+.entete-fiche .profil-tuiles { padding-top: 14px; }
+.entete-fiche-annexe { flex: none; background: #fff; border-radius: 10px; padding: 6px; }
+.entete-fiche-annexe .qr { margin: 0; }
+.fil-fiche { margin-bottom: 10px; }
+.chiffre-solde { font-size: 2rem; color: var(--teinte); line-height: 1; }
+.carte-circuit { margin-bottom: 20px; }
+.frise-circuit { margin: 4px 0 0 6px; }
+.frise-circuit li { grid-template-columns: 150px minmax(0, 1fr) auto; }
+.frise li.frise-favorable::before { background: #24613a; border-color: #24613a; }
+.frise li.frise-defavorable::before { background: #a8382c; border-color: #a8382c; }
+.frise-commentaire { font-style: italic; color: #33414f; }
+.pastille-defavorable { background: #fbe9e6; color: #a8382c; }
+fieldset.choix-avis { display: flex; gap: 10px; flex-wrap: wrap; border: none; padding: 0; }
+fieldset.choix-avis label.case { flex: 1 1 160px; border: 1px solid var(--bordure-champ); border-radius: 10px; padding: 10px 12px; margin: 0; cursor: pointer; }
+fieldset.choix-avis label.case:has(input:checked) { border-color: var(--lien); background: #e8f0fa; box-shadow: 0 0 0 1px var(--lien); }
+.encart-teinte { background: var(--teinte-pale, #f1f5fa); border-left: 3px solid var(--teinte, var(--arca-bleu)); border-radius: 6px; padding: 8px 12px; }
+.pastille-intervention-ouverte { background: #fbe9e6; color: #a8382c; }
+.pastille-intervention-en_cours { background: #fdf3dc; color: #6b5414; }
+.pastille-intervention-resolue { background: #e3f1e6; color: #24613a; }
+.pastille-intervention-annulee { background: #eef1f4; color: #44505c; }
 .carte-fiche h3 { margin: 0; font-size: 1rem; color: var(--teinte, var(--arca-bleu)); }
 .carte-fiche dl { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 0 12px; margin: 0; font-size: 0.93rem; }
 .carte-fiche dt { color: var(--texte-discret); padding: 6px 0; border-bottom: 1px dashed #eef1f4; }
@@ -741,6 +800,8 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
   .profil-identite { padding-top: 0; }
   .profil-pastilles, .profil-poste, .profil-contacts { justify-content: center; }
   .profil-tuiles { padding: 14px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .entete-fiche-bandeau { flex-wrap: wrap; padding: 16px; }
+  .entete-fiche-actions { padding: 12px 16px 0; }
   .profil-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
   .frise li { grid-template-columns: minmax(0, 1fr); }
   .carte-fiche dl { grid-template-columns: minmax(0, 1fr); gap: 0; }

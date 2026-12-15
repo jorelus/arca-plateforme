@@ -130,6 +130,9 @@ function DialogueLogiciel({ onFermer, onFait }: { onFermer: () => void; onFait: 
     <FormulaireDialogue
       titre="Nouveau logiciel"
       onFermer={onFermer}
+      icone="ordinateur"
+      teinte="sarcelle"
+      intro="Ajoutez le logiciel au catalogue avant d'en enregistrer les licences."
       envoyer={async () => {
         await api.post('/api/patrimoine/logiciels', { nom: nom.trim(), editeur: vide(editeur), actif: true })
         onFait()
@@ -171,6 +174,9 @@ function DialogueLicence({
     <FormulaireDialogue
       titre={licence ? `Licence ${licence.logiciel}` : 'Nouvelle licence'}
       onFermer={onFermer}
+      icone="cle"
+      teinte="violet"
+      intro="Nombre de postes, échéance et coût : les échéances proches apparaissent dans la page des échéances."
       envoyer={async () => {
         const corps = {
           logicielId,
@@ -272,12 +278,14 @@ function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFerm
     <FormulaireDialogue
       titre={`Attribuer un poste de ${licence.logiciel}`}
       onFermer={onFermer}
+      icone="ordinateur"
+      teinte="bleu"
+      intro="Un poste va à un ordinateur ou à un agent (licence nominative)."
       envoyer={async () => {
         await api.post(`/api/patrimoine/licences/${licence.id}/postes`, { bienId, agentId })
         onFait()
       }}
     >
-      <p className="aide">Un poste va à un ordinateur ou à un agent (licence nominative).</p>
       <label>
         Ordinateur (numéro d'inventaire)
         <input type="search" value={numero} onChange={(e) => setNumero(e.target.value)} />
