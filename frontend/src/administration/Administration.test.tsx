@@ -126,9 +126,9 @@ describe('Administration', () => {
     const sl = screen.getByRole('complementary', { name: 'Fiche : Libellé SL' })
     await userEvent.click(within(sl).getByRole('button', { name: 'Ajouter section' }))
     const dialogue = screen.getByRole('dialog', { name: 'Nouvelle section' })
-    // Aperçu du code automatique : code du service + initiales du libellé.
+    // Aperçu du code automatique : code du service + numéro (ni sigle ni libellé).
     await userEvent.type(within(dialogue).getByLabelText(/Libellé/), 'Section des paiements')
-    expect(within(dialogue).getByText('SL-SP')).toBeInTheDocument()
+    expect(within(dialogue).getByText('SL-01')).toBeInTheDocument()
   })
 
   it('empêche de retirer une entité qui a encore des entités rattachées', async () => {

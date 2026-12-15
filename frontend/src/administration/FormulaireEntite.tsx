@@ -210,7 +210,7 @@ function SaisieEntite({
                       Laissé vide, il sera : <code className="code-entite">{codePropose}</code>
                     </>
                   ) : (
-                    'Laissez vide : formé à partir du sigle ou des initiales du libellé.'
+                    'Laissez vide : numéroté automatiquement selon le niveau (DIR-01, DIR-01-S01…).'
                   )}
                 </span>
               ) : (
