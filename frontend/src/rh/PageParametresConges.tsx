@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { LIBELLES_STATUT_EMPLOI, type DroitVue, type EtapeVue, type FerieVue, type StatutEmploi, type TypeConge } from './types.ts'
 
@@ -242,6 +243,9 @@ function EditionType({ type, onFermer, onFait }: { type?: TypeConge; onFermer: (
   return (
     <Dialogue titre={type ? `Type « ${type.libelle} »` : 'Nouveau type de congé'} onFermer={onFermer}>
       <form onSubmit={enregistrer}>
+        <Intro icone="plage" teinte="vert">
+          Le type de congé et ses règles : jours acquis, plafond, justificatif, proposé ou non aux agents.
+        </Intro>
         <label>
           Libellé
           <input required value={libelle} onChange={(e) => setLibelle(e.target.value)} maxLength={100} />

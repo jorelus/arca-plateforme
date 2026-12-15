@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, requete } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { ACCES_RH } from './acces.ts'
 import {
@@ -177,6 +178,9 @@ function NouvelleDemande({
   return (
     <Dialogue titre="Nouvelle demande de congé" onFermer={onFermer}>
       <form onSubmit={soumettre}>
+        <Intro icone="plage" teinte="vert">
+          Week-ends et jours fériés ne comptent pas. La demande recueille les avis, puis passe au contrôle de la DRH et à la décision de la Direction générale.
+        </Intro>
         {pourAutrui && (
           <label>
             Pour

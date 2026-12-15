@@ -133,6 +133,9 @@ function DialogueCategorie({
     <FormulaireDialogue
       titre={categorie ? `Catégorie ${categorie.code}` : 'Nouvelle catégorie'}
       onFermer={onFermer}
+      icone="etiquette"
+      teinte="bleu"
+      intro="Le code de la catégorie sert de préfixe aux numéros d'inventaire générés."
       envoyer={async () => {
         const corps = {
           code: code.trim(),
@@ -190,6 +193,9 @@ function DialogueLieu({ lieu, onFermer, onFait }: { lieu: Lieu | null; onFermer:
     <FormulaireDialogue
       titre={lieu ? `Lieu ${lieu.libelle}` : 'Nouveau lieu'}
       onFermer={onFermer}
+      icone="lieu"
+      teinte="violet"
+      intro="Un lieu (bureau, salle, entrepôt) où l'on peut ranger ou affecter un bien."
       envoyer={async () => {
         const corps = {
           libelle: libelle.trim(),

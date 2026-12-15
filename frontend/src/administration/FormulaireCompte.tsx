@@ -99,7 +99,7 @@ export default function FormulaireCompte({
       <form onSubmit={soumettre}>
         <NoteRequis />
         {!compte && (
-          <Section titre="Agent" colonnes={false}>
+          <Section titre="Agent" icone="personne" teinte="bleu" colonnes={false}>
             <div className="choix-origine" role="radiogroup" aria-label="Origine du compte">
               <label className={`carte-choix${!sansDossier ? ' carte-choix-active' : ''}`}>
                 <input type="radio" name="origine" checked={!sansDossier} onChange={() => setSansDossier(false)} />
@@ -145,7 +145,7 @@ export default function FormulaireCompte({
           </Section>
         )}
         {!depuisDossier && (
-          <Section titre="Identité et rattachement">
+          <Section titre="Identité et rattachement" icone="mallette" teinte="violet">
             <label>
               <span>
                 Nom
@@ -185,7 +185,7 @@ export default function FormulaireCompte({
           </Section>
         )}
         {!compte && (
-          <Section titre="Connexion" colonnes={false}>
+          <Section titre="Connexion" icone="cle" teinte="ambre" colonnes={false}>
             <label>
               <span>
                 Identifiant de connexion

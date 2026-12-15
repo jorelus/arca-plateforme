@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, requete } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
 import FicheDossier from './FicheDossier.tsx'
@@ -187,10 +188,13 @@ export default function PageDossier() {
       )}
       {periodeARetirer && (
         <Dialogue titre="Retirer cette période ?" onFermer={() => setPeriodeARetirer(null)}>
-          <p>
-            Période du {dateFr(periodeARetirer.dateDebut)} {periodeARetirer.dateFin ? `au ${dateFr(periodeARetirer.dateFin)}` : '(en cours)'} :
-            à retirer seulement si elle a été saisie par erreur. L'ancienneté sera recalculée.
-          </p>
+          <Intro
+            icone="alerte"
+            teinte="brique"
+            titre={`Période du ${dateFr(periodeARetirer.dateDebut)} ${periodeARetirer.dateFin ? `au ${dateFr(periodeARetirer.dateFin)}` : '(en cours)'}`}
+          >
+            À retirer seulement si elle a été saisie par erreur. L'ancienneté sera recalculée.
+          </Intro>
           <div className="actions">
             <button type="button" className="secondaire" onClick={() => setPeriodeARetirer(null)}>
               Annuler
@@ -326,6 +330,9 @@ function AjoutPeriode({
       onFermer={onFermer}
     >
       <form onSubmit={enregistrer}>
+        <Intro icone="frise" teinte="sarcelle">
+          Chaque période de service (statut, poste, affectation, acte) compte dans l'ancienneté de l'agent.
+        </Intro>
         <label>
           Statut
           <select value={statutEmploi} onChange={(e) => setStatutEmploi(e.target.value as StatutEmploi)}>
@@ -388,6 +395,9 @@ function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: 
   return (
     <Dialogue titre="Ajouter une pièce au dossier" onFermer={onFermer}>
       <form onSubmit={enregistrer}>
+        <Intro icone="dossier" teinte="brique">
+          Un PDF ou une photo (JPG, PNG) : pièce d'identité, diplôme, lettre, décision…
+        </Intro>
         <label>
           Nature
           <select value={categorie} onChange={(e) => setCategorie(e.target.value as CategoriePiece)}>
@@ -448,7 +458,9 @@ function RetraitPiece({
   return (
     <Dialogue titre={`Retirer « ${piece.libelle} »`} onFermer={onFermer}>
       <form onSubmit={enregistrer}>
-        <p className="aide">La pièce n'est pas effacée : elle sort du dossier et le retrait est tracé.</p>
+        <Intro icone="alerte" teinte="brique">
+          La pièce n'est pas effacée : elle sort du dossier et le retrait est tracé.
+        </Intro>
         <label>
           Motif du retrait
           <input required value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
@@ -481,9 +493,9 @@ function LiaisonCompte({
   }
   return (
     <Dialogue titre="Compte de la plateforme" onFermer={onFermer}>
-      <p className="aide">
+      <Intro icone="cle" teinte="ambre">
         Relier le dossier au compte de l'agent lui permet de voir son dossier et de demander ses congés lui-même.
-      </p>
+      </Intro>
       {dossier.agent.compte && (
         <p>
           Compte relié : <strong>{dossier.agent.compte}</strong>{' '}
@@ -542,10 +554,10 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
   return (
     <Dialogue titre="Ajuster un solde de congé" onFermer={onFermer}>
       <form onSubmit={enregistrer}>
-        <p className="aide">
+        <Intro icone="plage" teinte="vert">
           Sans ajustement, l'agent acquiert le nombre de jours prévu pour le type de congé. L'exercice est désigné
           par l'année où il commence.
-        </p>
+        </Intro>
         <label>
           Type
           <select value={type ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
@@ -617,10 +629,10 @@ function Depart({
             agir(() => api.post<DossierVue>(`/api/rh/agents/${a.id}/depart`, { date, motif, observations: observations || null }))
           }}
         >
-          <p className="aide">
+          <Intro icone="entree" teinte="ambre" titre={`${a.prenom} ${a.nom} quitte l'ARCA`}>
             Le dossier ne sera clos qu'après la restitution de tous les biens affectés à l'agent (matériel, mobilier,
             véhicule).
-          </p>
+          </Intro>
           <label>
             Date du départ
             <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
@@ -648,9 +660,9 @@ function Depart({
 
   return (
     <Dialogue titre="Départ en cours" onFermer={onFermer}>
-      <p>
-        Départ le {dateFr(a.dateDepart)} ({a.motifDepart && LIBELLES_MOTIF_DEPART[a.motifDepart].toLowerCase()}).
-      </p>
+      <Intro icone="entree" teinte="ambre" titre={`Départ le ${dateFr(a.dateDepart)}`}>
+        {a.motifDepart && LIBELLES_MOTIF_DEPART[a.motifDepart]}
+      </Intro>
       <h3>Biens à restituer</h3>
       {biens && biens.length === 0 && <p className="alerte alerte-info">Aucun bien n'est plus affecté à l'agent.</p>}
       {biens && biens.length > 0 && (

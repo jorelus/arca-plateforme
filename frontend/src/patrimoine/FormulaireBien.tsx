@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
@@ -46,6 +47,7 @@ export default function FormulaireBien({
   const [directionId, setDirectionId] = useState<number | null>(bien?.directionId ?? null)
   const [statut, setStatut] = useState<StatutBien>(bien?.statut ?? 'EN_SERVICE')
   const [erreur, setErreur] = useState<string | null>(null)
+  const [enCours, setEnCours] = useState(false)
   const { donnees: categories } = useDonnees<Categorie[]>('/api/patrimoine/categories')
   const { donnees: lieux } = useDonnees<Lieu[]>('/api/patrimoine/lieux')
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/organigramme')
@@ -54,7 +56,10 @@ export default function FormulaireBien({
 
   const champ = (cle: keyof Saisie, libelle: string, type = 'text', requis = false) => (
     <label>
-      {libelle}
+      <span>
+        {libelle}
+        {requis && <Requis />}
+      </span>
       <input
         type={type}
         step={type === 'number' ? '0.01' : undefined}
@@ -68,6 +73,7 @@ export default function FormulaireBien({
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)
+    setEnCours(true)
     const corps = {
       ...Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()])),
       categorieId,
@@ -83,100 +89,106 @@ export default function FormulaireBien({
       onEnregistre(b)
     } catch (ex) {
       setErreur(messageErreur(ex))
+    } finally {
+      setEnCours(false)
     }
   }
 
   return (
-    <Dialogue titre={bien ? `Modifier ${bien.numeroInventaire}` : 'Nouveau bien'} onFermer={onFermer}>
+    <Dialogue titre={bien ? `Modifier ${bien.numeroInventaire}` : 'Nouveau bien'} onFermer={onFermer} grande>
       <form onSubmit={enregistrer}>
-        {!bien && (
-          <>
-            {champ('numeroInventaire', "Numéro d'inventaire")}
-            <p className="aide">Laissez vide pour un bien neuf : la plateforme génère le numéro.</p>
-          </>
-        )}
-        <label>
-          Catégorie
-          <select
-            value={categorieId ?? ''}
-            required
-            onChange={(e) => setCategorieId(e.target.value === '' ? null : Number(e.target.value))}
-          >
-            <option value="">— Choisir —</option>
-            {categories
-              ?.filter((c) => c.actif || c.id === bien?.categorieId)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.libelle} ({c.code})
-                </option>
-              ))}
-          </select>
-        </label>
-        {champ('designation', 'Désignation', 'text', true)}
-        <div className="grille-2">
-          {champ('marque', 'Marque')}
-          {champ('modele', 'Modèle')}
-        </div>
-        {champ('numeroSerie', 'Numéro de série')}
-        <div className="grille-2">
-          {champ('dateAchat', "Date d'achat", 'date')}
-          {champ('valeurAchat', "Valeur d'achat (HTG)", 'number')}
-        </div>
-        <div className="grille-2">
-          {champ('fournisseur', 'Fournisseur')}
-          {champ('finGarantie', 'Fin de garantie', 'date')}
-        </div>
-        <label>
-          Lieu
-          <select value={lieuId ?? ''} onChange={(e) => setLieuId(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">—</option>
-            {lieux
-              ?.filter((l) => l.actif || l.id === bien?.lieuId)
-              .map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.libelle}
-                </option>
-              ))}
-          </select>
-        </label>
-        {entites && (
-          <ChoixEntite
-            libelle="Service gestionnaire"
-            entites={entites}
-            valeur={directionId}
-            onChange={setDirectionId}
-            videAutorise
-            libelleVide="Mon service"
-          />
-        )}
-        {informatique && (
-          <fieldset>
-            <legend>Caractéristiques informatiques</legend>
-            <div className="grille-2">
-              {champ('nomReseau', 'Nom sur le réseau')}
-              {champ('adresseMac', 'Adresse MAC')}
+        <NoteRequis />
+        <Section titre="Identification" icone="etiquette" teinte="bleu" description="Ce qui distingue le bien et permet de le retrouver.">
+          {!bien && (
+            <div className="pleine-largeur">
+              {champ('numeroInventaire', "Numéro d'inventaire")}
+              <p className="aide">Laissez vide pour un bien neuf : la plateforme génère le numéro.</p>
             </div>
-            {champ('systemeExploitation', "Système d'exploitation")}
-            <div className="grille-2">
-              {champ('processeur', 'Processeur')}
-              {champ('memoire', 'Mémoire')}
-            </div>
-            {champ('stockage', 'Stockage')}
-          </fieldset>
-        )}
-        {bien && bien.statut !== 'REFORME' && (
+          )}
           <label>
-            État
-            <select value={statut} onChange={(e) => setStatut(e.target.value as StatutBien)}>
-              <option value="EN_SERVICE">En service</option>
-              <option value="EN_REPARATION">En réparation</option>
+            <span>
+              Catégorie
+              <Requis />
+            </span>
+            <select
+              value={categorieId ?? ''}
+              required
+              onChange={(e) => setCategorieId(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              <option value="">— Choisir —</option>
+              {categories
+                ?.filter((c) => c.actif || c.id === bien?.categorieId)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.libelle} ({c.code})
+                  </option>
+                ))}
             </select>
           </label>
+          {champ('designation', 'Désignation', 'text', true)}
+          {champ('marque', 'Marque')}
+          {champ('modele', 'Modèle')}
+          {champ('numeroSerie', 'Numéro de série')}
+        </Section>
+        <Section titre="Acquisition" icone="argent" teinte="vert" description="Achat et garantie, pour le suivi des échéances.">
+          {champ('dateAchat', "Date d'achat", 'date')}
+          {champ('valeurAchat', "Valeur d'achat (HTG)", 'number')}
+          {champ('fournisseur', 'Fournisseur')}
+          {champ('finGarantie', 'Fin de garantie', 'date')}
+        </Section>
+        <Section titre="Emplacement" icone="lieu" teinte="violet" description="Où se trouve le bien et quel service le gère.">
+          <label>
+            Lieu
+            <select value={lieuId ?? ''} onChange={(e) => setLieuId(e.target.value === '' ? null : Number(e.target.value))}>
+              <option value="">—</option>
+              {lieux
+                ?.filter((l) => l.actif || l.id === bien?.lieuId)
+                .map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.libelle}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {entites && (
+            <ChoixEntite
+              libelle="Service gestionnaire"
+              entites={entites}
+              valeur={directionId}
+              onChange={setDirectionId}
+              videAutorise
+              libelleVide="Mon service"
+            />
+          )}
+          {bien && bien.statut !== 'REFORME' && (
+            <label>
+              État
+              <select value={statut} onChange={(e) => setStatut(e.target.value as StatutBien)}>
+                <option value="EN_SERVICE">En service</option>
+                <option value="EN_REPARATION">En réparation</option>
+              </select>
+            </label>
+          )}
+          <label className="pleine-largeur">
+            Observations
+            <textarea value={s.observations} onChange={(e) => setS({ ...s, observations: e.target.value })} />
+          </label>
+        </Section>
+        {informatique && (
+          <Section
+            titre="Caractéristiques informatiques"
+            icone="puce"
+            teinte="sarcelle"
+            description="Pour retrouver l'appareil sur le réseau et suivre sa configuration."
+          >
+            {champ('nomReseau', 'Nom sur le réseau')}
+            {champ('adresseMac', 'Adresse MAC')}
+            {champ('systemeExploitation', "Système d'exploitation")}
+            {champ('processeur', 'Processeur')}
+            {champ('memoire', 'Mémoire')}
+            {champ('stockage', 'Stockage')}
+          </Section>
         )}
-        <label>
-          Observations
-          <textarea value={s.observations} onChange={(e) => setS({ ...s, observations: e.target.value })} />
-        </label>
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}
@@ -186,7 +198,9 @@ export default function FormulaireBien({
           <button type="button" className="secondaire" onClick={onFermer}>
             Annuler
           </button>
-          <button type="submit">Enregistrer</button>
+          <button type="submit" disabled={enCours}>
+            {enCours ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
         </div>
       </form>
     </Dialogue>

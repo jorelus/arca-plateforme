@@ -130,6 +130,9 @@ function DialogueCloture({
       titre={nature === 'resolution' ? 'Résoudre la demande' : 'Annuler la demande'}
       libelleEnvoi={nature === 'resolution' ? 'Marquer résolue' : 'Annuler la demande'}
       onFermer={onFermer}
+      icone={nature === 'resolution' ? 'valide' : 'alerte'}
+      teinte={nature === 'resolution' ? 'vert' : 'brique'}
+      intro={`« ${intervention.objet} », demandée par ${intervention.demandeur}.`}
       envoyer={async () => {
         await api.post(`/api/patrimoine/interventions/${intervention.id}/${nature}`, { texte: texte.trim() || null })
         onFait()
