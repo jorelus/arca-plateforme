@@ -758,6 +758,16 @@ button.onglet.onglet-actif {
 fieldset.choix-avis { display: flex; gap: 10px; flex-wrap: wrap; border: none; padding: 0; }
 fieldset.choix-avis label.case { flex: 1 1 160px; border: 1px solid var(--bordure-champ); border-radius: 10px; padding: 10px 12px; margin: 0; cursor: pointer; }
 fieldset.choix-avis label.case:has(input:checked) { border-color: var(--lien); background: #e8f0fa; box-shadow: 0 0 0 1px var(--lien); }
+.pastille-compte-actif { background: #e3f1e6; color: #24613a; }
+.pastille-compte-suspendu { background: #fdf3dc; color: #6b5414; }
+.pastille-compte-desactive { background: #fbe9e6; color: #a8382c; }
+.compte-statut-suspendu .profil-banniere { background: linear-gradient(120deg, #5c4200 0%, #9a6700 60%, #c98a00 100%); }
+.compte-statut-desactive .profil-banniere { background: linear-gradient(120deg, #3b4652 0%, #64707d 100%); border-bottom-color: #9aa5b4; }
+.actions-compte { display: flex; flex-direction: column; gap: 8px; }
+.actions-compte button { display: inline-flex; align-items: center; gap: 10px; justify-content: flex-start; width: 100%; }
+.carte-roles { margin-bottom: 20px; }
+.pastille-module { font-size: 0.72rem; background: #e2f3f3; color: #0f6e74; margin-top: 2px; }
+.icone-echec { color: #a8382c; margin-right: 4px; vertical-align: -3px; }
 .encart-teinte { background: var(--teinte-pale, #f1f5fa); border-left: 3px solid var(--teinte, var(--arca-bleu)); border-radius: 6px; padding: 8px 12px; }
 .pastille-intervention-ouverte { background: #fbe9e6; color: #a8382c; }
 .pastille-intervention-en_cours { background: #fdf3dc; color: #6b5414; }

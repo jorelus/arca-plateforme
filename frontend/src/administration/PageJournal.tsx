@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useAuth } from '../auth/useAuth.ts'
 import { dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { LIBELLES_ACTION as ACTIONS, type LigneJournal as Ligne } from './types.ts'
+import { Section } from '../composants/Formulaire.tsx'
+import Icone from '../composants/Icone.tsx'
 
 const MODULES = ['SOCLE', 'AGREMENT', 'STOCK', 'VEHICULES', 'PATRIMOINE', 'RH', 'ARCHIVES']
 
@@ -47,7 +49,12 @@ export default function PageJournal() {
           </a>
         )}
       </div>
-      <div className="filtres">
+      <Section
+        titre="Rechercher dans le journal"
+        icone="document"
+        teinte="sarcelle"
+        description="Chaque consultation et chaque changement de la plateforme y est inscrit, avec son auteur et son poste."
+      >
         <label>
           Identifiant
           <input value={identifiant} onChange={(e) => changer(setIdentifiant)(e.target.value)} />
@@ -91,7 +98,7 @@ export default function PageJournal() {
           }} />
           Échecs seulement
         </label>
-      </div>
+      </Section>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       <table className="tableau">
         <thead>
@@ -109,8 +116,15 @@ export default function PageJournal() {
               <td>{dateHeureFr(l.horodatage)}</td>
               <td>{l.identifiant}</td>
               <td>
+                {l.resultat === 'ECHEC' && (
+                  <span className="icone-echec" title="Échec">
+                    <Icone nom="alerte" taille={16} />
+                  </span>
+                )}
                 {ACTIONS[l.action] ?? l.action}
-                <div className="discret">{l.module}</div>
+                <div>
+                  <span className="pastille pastille-module">{l.module}</span>
+                </div>
               </td>
               <td>
                 {l.resume}

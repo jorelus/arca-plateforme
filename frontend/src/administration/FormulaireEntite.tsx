@@ -1,7 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
-import { NoteRequis, Requis } from '../composants/Formulaire.tsx'
+import { NoteRequis, Requis, Intro } from '../composants/Formulaire.tsx'
+import Icone from '../composants/Icone.tsx'
 import Photo from '../composants/Photo.tsx'
 import type { ResponsableVue } from '../organigramme/PageOrganigrammeArca.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -171,8 +172,13 @@ function SaisieEntite({
       <form onSubmit={soumettre} className="formulaire-entite">
         <NoteRequis />
 
-        <fieldset>
-          <legend>Identification</legend>
+        <fieldset className="section-formulaire teinte-bleu">
+          <legend>
+            <span className="vignette vignette-petite" aria-hidden="true">
+              <Icone nom="etiquette" taille={16} />
+            </span>
+            Identification
+          </legend>
           <label>
             <span>
               Libellé
@@ -220,8 +226,13 @@ function SaisieEntite({
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>Place dans l'organigramme</legend>
+        <fieldset className="section-formulaire teinte-violet">
+          <legend>
+            <span className="vignette vignette-petite" aria-hidden="true">
+              <Icone nom="frise" taille={16} />
+            </span>
+            Place dans l'organigramme
+          </legend>
           {existante && !fixe && (
             <div className="choix-niveau" role="radiogroup" aria-label="Niveau">
               {NIVEAUX.map((n) => (
@@ -285,8 +296,13 @@ function SaisieEntite({
           )}
         </fieldset>
 
-        <fieldset>
-          <legend>Implantation</legend>
+        <fieldset className="section-formulaire teinte-sarcelle">
+          <legend>
+            <span className="vignette vignette-petite" aria-hidden="true">
+              <Icone nom="lieu" taille={16} />
+            </span>
+            Implantation
+          </legend>
           <div className="grille-2">
             <label>
               Département
@@ -315,8 +331,13 @@ function SaisieEntite({
           </div>
         </fieldset>
 
-        <fieldset>
-          <legend>{titreResponsable(type)}</legend>
+        <fieldset className="section-formulaire teinte-ambre">
+          <legend>
+            <span className="vignette vignette-petite" aria-hidden="true">
+              <Icone nom="personne" taille={16} />
+            </span>
+            {titreResponsable(type)}
+          </legend>
           {!accueilleDesComptes(type) ? (
             <p className="aide">Les membres du conseil n'ont pas de compte sur la plateforme.</p>
           ) : !existante ? (
@@ -435,10 +456,10 @@ function RetraitEntite({
   return (
     <Dialogue titre={`Retirer « ${direction.libelle} »`} onFermer={onFermer}>
       <form onSubmit={soumettre}>
-        <p>
+        <Intro icone="alerte" teinte="brique">
           L'entité reste dans l'historique avec sa date de fin. Les comptes qui y sont rattachés doivent d'abord être
           déplacés.
-        </p>
+        </Intro>
         {rattachees.length > 0 && (
           <div className="alerte alerte-attention">
             Déplacez ou retirez d'abord {rattachees.length > 1 ? 'les entités rattachées' : "l'entité rattachée"} :
