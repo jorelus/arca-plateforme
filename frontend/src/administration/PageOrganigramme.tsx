@@ -178,8 +178,19 @@ function EditionDirection({
     >
       <form onSubmit={soumettre}>
         <label>
-          Code
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={20} required />
+          Code {edition.mode === 'creation' && '(facultatif)'}
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            maxLength={20}
+            placeholder={edition.mode === 'creation' ? 'Automatique' : undefined}
+            required={edition.mode !== 'creation'}
+          />
+          {edition.mode === 'creation' && (
+            <span className="discret">
+              Laissez vide : le code est formé à partir du sigle ou des initiales du libellé.
+            </span>
+          )}
         </label>
         <label>
           Libellé

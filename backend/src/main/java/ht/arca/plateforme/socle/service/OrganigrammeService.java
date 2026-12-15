@@ -50,6 +50,11 @@ public class OrganigrammeService {
     @Transactional
     public Direction creer(Saisie s) {
         String code = normaliserCode(s.code());
+        if (code == null) {
+            // Code laissé vide : attribué automatiquement (demande d'Orelus, 15 déc. 2026).
+            Direction parent = s.parentId() == null ? null : directions.findById(s.parentId()).orElse(null);
+            code = genererCode(s.type(), s.libelle(), s.sigle(), parent);
+        }
         if (directions.trouverParCode(code).isPresent()) {
             throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
         }
@@ -85,7 +90,8 @@ public class OrganigrammeService {
         if (!d.isActif()) {
             throw new ErreurMetier("RETIREE", "Une direction retirée ne se modifie plus.");
         }
-        String code = normaliserCode(s.code());
+        // Code laissé vide : on garde le code actuel.
+        String code = normaliserCode(s.code()) == null ? d.getCode() : normaliserCode(s.code());
         directions.trouverParCode(code).filter(autre -> !autre.getId().equals(id)).ifPresent(autre -> {
             throw new ErreurMetier("CODE_PRIS", "Le code « " + code + " » est déjà utilisé.");
         });
@@ -229,7 +235,62 @@ public class OrganigrammeService {
     }
 
     private static String normaliserCode(String code) {
-        return code == null ? null : code.trim().toUpperCase();
+        return code == null || code.isBlank() ? null : code.trim().toUpperCase();
+    }
+
+    /** Longueur maximale d'un code (colonne direction.code). */
+    static final int LONGUEUR_CODE = 20;
+
+    private static final java.util.Set<String> MOTS_VIDES = java.util.Set.of(
+            "DE", "DES", "DU", "D", "LA", "LE", "LES", "L", "ET", "A", "AU", "AUX", "EN", "POUR", "SUR", "PAR");
+
+    /**
+     * Code attribué automatiquement : le sigle s'il est saisi, sinon les initiales du libellé sans les
+     * petits mots (« Direction administrative et financière » → DAF). Un service ou une section reprend
+     * le code de son entité de rattachement (DAF-SC, DAF-SC-SP). En cas de doublon : -2, -3…
+     */
+    String genererCode(TypeDirection type, String libelle, String sigle, Direction parent) {
+        String base = lettres(sigle);
+        if (base.isEmpty()) {
+            base = initiales(libelle);
+        }
+        if (base.isEmpty()) {
+            base = type == null ? "ENT" : type.name().substring(0, 3);
+        }
+        if (parent != null && (type == TypeDirection.SERVICE || type == TypeDirection.SECTION)) {
+            base = parent.getCode() + "-" + base;
+        }
+        base = couper(base, LONGUEUR_CODE);
+        String code = base;
+        for (int n = 2; directions.trouverParCode(code).isPresent(); n++) {
+            String suffixe = "-" + n;
+            code = couper(base, LONGUEUR_CODE - suffixe.length()) + suffixe;
+        }
+        return code;
+    }
+
+    private static String sansAccents(String s) {
+        return java.text.Normalizer.normalize(s == null ? "" : s, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toUpperCase();
+    }
+
+    private static String lettres(String s) {
+        return sansAccents(s).replaceAll("[^A-Z0-9]", "");
+    }
+
+    private static String initiales(String libelle) {
+        StringBuilder sb = new StringBuilder();
+        for (String mot : sansAccents(libelle).split("[^A-Z0-9]+")) {
+            if (!mot.isEmpty() && !MOTS_VIDES.contains(mot)) {
+                sb.append(mot.charAt(0));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String couper(String s, int max) {
+        String c = s.length() <= max ? s : s.substring(0, max);
+        return c.endsWith("-") ? c.substring(0, c.length() - 1) : c;
     }
 
     private static String vide(String s) {

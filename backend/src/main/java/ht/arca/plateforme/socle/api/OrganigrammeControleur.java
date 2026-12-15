@@ -58,7 +58,7 @@ public class OrganigrammeControleur {
     }
 
     public record SaisieDirection(
-            @NotBlank(message = "Le code est obligatoire.") @Size(max = 20, message = "20 caractères au plus.") String code,
+            @Size(max = 20, message = "20 caractères au plus.") String code, // vide : attribué automatiquement
             @NotBlank(message = "Le libellé est obligatoire.") @Size(max = 150, message = "150 caractères au plus.") String libelle,
             @Size(max = 20, message = "20 caractères au plus.") String sigle,
             @NotNull(message = "Le niveau est obligatoire.") TypeDirection type,
