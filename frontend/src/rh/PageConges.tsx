@@ -21,7 +21,8 @@ type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES'
 export default function PageConges() {
   const { aPermission } = useAuth()
   const [params, setParams] = useSearchParams()
-  const [creation, setCreation] = useState(false)
+  // ?nouvelle=1 (lien « Demander un congé » de l'accueil) ouvre directement le formulaire.
+  const [creation, setCreation] = useState(() => params.get('nouvelle') === '1')
   const navigate = useNavigate()
   const traite = ACCES_RH.traitement.some(aPermission)
   const onglets: { vue: Vue; libelle: string; visible: boolean }[] = [
