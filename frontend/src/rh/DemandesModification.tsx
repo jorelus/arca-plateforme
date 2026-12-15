@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 
 export interface Changement {
@@ -308,7 +309,9 @@ export default function PageModifications() {
       })}
       {refus && (
         <Dialogue titre={`Refuser la demande pour ${refus.agent}`} onFermer={() => setRefus(null)}>
-          <p className="aide">Le gestionnaire recevra ce motif dans sa notification.</p>
+          <Intro icone="alerte" teinte="brique">
+            Le gestionnaire recevra ce motif dans sa notification.
+          </Intro>
           <label>
             Motif du refus
             <textarea value={motif} maxLength={500} rows={4} onChange={(e) => setMotif(e.target.value)} autoFocus />

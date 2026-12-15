@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import type { Teinte } from './Fiche.tsx'
+import Icone, { type NomIcone } from './Icone.tsx'
 
 /** Astérisque d'un champ obligatoire (le navigateur le contrôle aussi avec `required`). */
 export function Requis() {
@@ -26,18 +28,59 @@ export function Section({
   description,
   children,
   colonnes = true,
+  icone,
+  teinte = 'bleu',
 }: {
   titre: string
   description?: ReactNode
   children: ReactNode
   /** false : les champs s'empilent sur toute la largeur. */
   colonnes?: boolean
+  /** Icône de la rubrique, dans une vignette de sa couleur. */
+  icone?: NomIcone
+  /** Couleur de la rubrique (la même que sur la fiche en lecture). */
+  teinte?: Teinte
 }) {
   return (
-    <fieldset className="section-formulaire">
-      <legend>{titre}</legend>
+    <fieldset className={`section-formulaire teinte-${teinte}`}>
+      <legend>
+        {icone && (
+          <span className="vignette vignette-petite" aria-hidden="true">
+            <Icone nom={icone} taille={16} />
+          </span>
+        )}
+        {titre}
+      </legend>
       {description && <p className="aide section-description">{description}</p>}
       <div className={colonnes ? 'champs-colonnes' : 'champs-pile'}>{children}</div>
     </fieldset>
+  )
+}
+
+/**
+ * Bandeau d'introduction d'un formulaire court (dialogue) : la vignette de la rubrique et une
+ * phrase qui dit ce que le formulaire va faire.
+ */
+export function Intro({
+  icone,
+  teinte = 'bleu',
+  titre,
+  children,
+}: {
+  icone: NomIcone
+  teinte?: Teinte
+  titre?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div className={`intro-formulaire teinte-${teinte}`}>
+      <span className="vignette" aria-hidden="true">
+        <Icone nom={icone} />
+      </span>
+      <div>
+        {titre && <strong>{titre}</strong>}
+        {children && <div className="intro-texte">{children}</div>}
+      </div>
+    </div>
   )
 }

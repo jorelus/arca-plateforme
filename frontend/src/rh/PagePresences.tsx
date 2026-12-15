@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
 import { heure, moisCourant } from './outils.ts'
@@ -251,10 +252,10 @@ function ImportPointeuse({ onFermer, onFait }: { onFermer: () => void; onFait: (
   }
   return (
     <Dialogue titre="Importer le fichier de la pointeuse" onFermer={onFermer}>
-      <p className="aide">
-        Fichier CSV, une ligne par pointage : <code>matricule;date;arrivée;départ</code> (date AAAA-MM-JJ, heures HH:MM).
-        Un fichier qui contient une seule erreur n'est pas importé : les erreurs sont listées avec leur ligne.
-      </p>
+      <Intro icone="horloge" teinte="sarcelle" titre="Fichier CSV, une ligne par pointage">
+        <code>matricule;date;arrivée;départ</code> (date AAAA-MM-JJ, heures HH:MM). Un fichier qui contient une seule
+        erreur n'est pas importé : les erreurs sont listées avec leur ligne.
+      </Intro>
       <label>
         Fichier
         <input type="file" accept=".csv,text/csv" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />

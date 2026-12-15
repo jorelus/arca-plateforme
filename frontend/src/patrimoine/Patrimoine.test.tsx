@@ -158,7 +158,7 @@ describe('Module Patrimoine', () => {
     })
     const u = userEvent.setup()
     afficher('/patrimoine/biens/12')
-    expect(await screen.findByText('Marie Pierre (M-001)')).toBeInTheDocument()
+    expect((await screen.findAllByText('Marie Pierre (M-001)')).length).toBeGreaterThan(0)
     expect(screen.getByRole('img', { name: /Code QR/ })).toHaveAttribute('src', '/api/patrimoine/biens/12/qr')
     await u.click(screen.getByRole('button', { name: 'Enregistrer la restitution' }))
     await u.type(screen.getByLabelText('État au retour'), 'Bon état')

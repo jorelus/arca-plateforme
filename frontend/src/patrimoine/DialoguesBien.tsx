@@ -1,6 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import type { Teinte } from '../composants/Fiche.tsx'
+import { Intro } from '../composants/Formulaire.tsx'
+import type { NomIcone } from '../composants/Icone.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
@@ -24,12 +27,20 @@ export function FormulaireDialogue({
   onFermer,
   envoyer,
   libelleEnvoi = 'Enregistrer',
+  icone,
+  teinte = 'bleu',
+  intro,
   children,
 }: {
   titre: string
   onFermer: () => void
   envoyer: () => Promise<void>
   libelleEnvoi?: string
+  /** Vignette du bandeau d'introduction (avec `intro`). */
+  icone?: NomIcone
+  teinte?: Teinte
+  /** Phrase d'introduction : ce que le formulaire va faire. */
+  intro?: ReactNode
   children: ReactNode
 }) {
   const [erreur, setErreur] = useState<string | null>(null)
@@ -49,6 +60,11 @@ export function FormulaireDialogue({
   return (
     <Dialogue titre={titre} onFermer={onFermer}>
       <form onSubmit={soumettre}>
+        {icone && (
+          <Intro icone={icone} teinte={teinte}>
+            {intro}
+          </Intro>
+        )}
         {children}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
@@ -60,7 +76,7 @@ export function FormulaireDialogue({
             Annuler
           </button>
           <button type="submit" disabled={envoi}>
-            {libelleEnvoi}
+            {envoi ? 'Envoi…' : libelleEnvoi}
           </button>
         </div>
       </form>
@@ -85,6 +101,9 @@ export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBie
     <FormulaireDialogue
       titre={`Affecter ${bien.numeroInventaire}`}
       onFermer={onFermer}
+      icone="personne"
+      teinte="bleu"
+      intro={`${bien.designation} passe sous la responsabilité de son bénéficiaire, qui le restituera avant son départ.`}
       envoyer={async () => {
         await api.post(`/api/patrimoine/biens/${bien.id}/affectations`, {
           type,
@@ -177,12 +196,14 @@ export function DialogueRestitution({ bien, onFermer, onFait }: { bien: FicheBie
     <FormulaireDialogue
       titre={`Restitution de ${bien.numeroInventaire}`}
       onFermer={onFermer}
+      icone="entree"
+      teinte="vert"
+      intro={`Bien confié à ${a.beneficiaire} depuis le ${a.dateDebut.split('-').reverse().join('/')}.`}
       envoyer={async () => {
         await api.post(`/api/patrimoine/affectations/${a.id}/restitution`, { dateFin, observations: vide(observations) })
         onFait()
       }}
     >
-      <p>Bien confié à {a.beneficiaire} depuis le {a.dateDebut.split('-').reverse().join('/')}.</p>
       <label>
         Rendu le
         <input type="date" value={dateFin} required onChange={(e) => setDateFin(e.target.value)} />
@@ -215,7 +236,6 @@ export function DialogueReforme({ bien, onFermer, onFait }: { bien: FicheBien; o
         onFait()
       }}
     >
-      <p className="alerte alerte-info">La réforme est définitive. Le bien doit d'abord être restitué.</p>
       <label>
         Date de la réforme
         <input type="date" value={date} required onChange={(e) => setDate(e.target.value)} />
@@ -256,6 +276,9 @@ export function DialogueMaintenance({
     <FormulaireDialogue
       titre={`Maintenance de ${bien.numeroInventaire}`}
       onFermer={onFermer}
+      icone="outil"
+      teinte="ambre"
+      intro="Le bien passe « en réparation » tant que la maintenance n'est pas terminée."
       envoyer={async () => {
         await api.post(`/api/patrimoine/biens/${bien.id}/maintenances`, {
           interventionId,
@@ -317,7 +340,6 @@ export function DialogueMaintenance({
         Coût (HTG)
         <input type="number" step="0.01" min="0" value={cout} onChange={(e) => setCout(e.target.value)} />
       </label>
-      <p className="aide">Le bien passe « en réparation » tant que la maintenance n'est pas terminée.</p>
     </FormulaireDialogue>
   )
 }
@@ -338,6 +360,9 @@ export function DialogueFinMaintenance({
     <FormulaireDialogue
       titre="Terminer la maintenance"
       onFermer={onFermer}
+      icone="valide"
+      teinte="vert"
+      intro="Le bien redevient « en service » une fois la maintenance terminée."
       envoyer={async () => {
         await api.post(`/api/patrimoine/maintenances/${maintenance.id}/fin`, {
           dateFin,

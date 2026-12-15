@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import ChoixPhoto from '../composants/ChoixPhoto.tsx'
+import { CarteFiche as Carte, Ligne, type Teinte } from '../composants/Fiche.tsx'
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
@@ -18,55 +19,6 @@ import {
 } from './types.ts'
 
 type Onglet = 'identite' | 'carriere' | 'conges' | 'pieces'
-
-/** Valeur d'une rubrique, ou « Non renseigné » en gris. */
-function V({ children }: { children: ReactNode }) {
-  const vide = children === null || children === undefined || children === '' || children === false
-  return vide ? <span className="non-renseigne">Non renseigné</span> : <>{children}</>
-}
-
-/** Teinte de chaque rubrique : la couleur, l'icône et le titre la distinguent d'un coup d'œil. */
-type Teinte = 'bleu' | 'vert' | 'violet' | 'ambre' | 'sarcelle' | 'brique'
-
-function Carte({
-  titre,
-  icone,
-  teinte,
-  sousTitre,
-  children,
-}: {
-  titre: string
-  icone: NomIcone
-  teinte: Teinte
-  sousTitre?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <section className={`carte-fiche teinte-${teinte}`}>
-      <header>
-        <span className="vignette">
-          <Icone nom={icone} />
-        </span>
-        <div>
-          <h3>{titre}</h3>
-          {sousTitre && <span className="discret petit">{sousTitre}</span>}
-        </div>
-      </header>
-      <dl>{children}</dl>
-    </section>
-  )
-}
-
-function Ligne({ libelle, children }: { libelle: string; children: ReactNode }) {
-  return (
-    <>
-      <dt>{libelle}</dt>
-      <dd>
-        <V>{children}</V>
-      </dd>
-    </>
-  )
-}
 
 /**
  * Dossier d'un agent en lecture : en-tête (photo, nom, poste, matricule, situation), puis onglets

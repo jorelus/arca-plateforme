@@ -3,6 +3,7 @@ import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
+import Icone from '../composants/Icone.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import type { PermissionVue, RoleVue } from './types.ts'
 
@@ -147,7 +148,7 @@ function EditionRole({
     <Dialogue titre={role ? `Modifier « ${role.libelle} »` : 'Nouveau rôle'} onFermer={onFermer} grande>
       <form onSubmit={soumettre}>
         <NoteRequis />
-        <Section titre="Identification">
+        <Section titre="Identification" icone="etiquette" teinte="bleu">
           {!role && (
             <label>
               <span>
@@ -180,8 +181,11 @@ function EditionRole({
             />
           </label>
         </Section>
-        <fieldset className="section-formulaire" disabled={verrouille}>
+        <fieldset className="section-formulaire teinte-violet" disabled={verrouille}>
           <legend>
+            <span className="vignette vignette-petite" aria-hidden="true">
+              <Icone nom="cle" taille={16} />
+            </span>
             Permissions <span className="discret">({choisies.size} choisie{choisies.size > 1 ? 's' : ''}
             {sensibles > 0 && `, dont ${sensibles} sensible${sensibles > 1 ? 's' : ''}`})</span>
           </legend>
@@ -215,7 +219,7 @@ function EditionRole({
             )
           })}
         </fieldset>
-        <Section titre="Sécurité et état" colonnes={false}>
+        <Section titre="Sécurité et état" icone="bouclier" teinte="brique" colonnes={false}>
           <label className="case">
             <input type="checkbox" checked={exige2fa} disabled={verrouille} onChange={(e) => setExige2fa(e.target.checked)} />
             Exiger le code à 6 chiffres à la connexion

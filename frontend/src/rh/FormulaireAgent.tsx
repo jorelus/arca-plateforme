@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, requete } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { NoteRequis, Requis, Section } from '../composants/Formulaire.tsx'
+import Icone from '../composants/Icone.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChampTelephone from './ChampTelephone.tsx'
 import ChoixEntite from './ChoixEntite.tsx'
@@ -216,7 +217,7 @@ export default function FormulaireAgent({
             tout ou partie des changements, sans rien ressaisir.
           </p>
         )}
-        <Section titre="Identité">
+        <Section titre="Identité" icone="personne" teinte="bleu">
           {agent ? (
             <label>
               Matricule
@@ -279,7 +280,7 @@ export default function FormulaireAgent({
           {champ('ninu', 'NINU (numéro d’identification nationale unique)')}
         </Section>
 
-        <Section titre="Coordonnées">
+        <Section titre="Coordonnées" icone="telephone" teinte="vert">
           <ChampTelephone libelle="Téléphone" valeur={s.telephone} onChange={(v) => setS({ ...s, telephone: v })} />
           {champ('courriel', 'Courriel', 'email', false, '[^\\s@]+@[^\\s@]+\\.[^\\s@]+', 'Une adresse de la forme nom@domaine.ht', 'nom@domaine.ht')}
           <div className="pleine-largeur">{champ('adresse', 'Adresse', 'text', false, undefined, undefined, 'Rue, quartier, commune')}</div>
@@ -291,7 +292,7 @@ export default function FormulaireAgent({
           />
         </Section>
 
-        <Section titre="Emploi">
+        <Section titre="Emploi" icone="mallette" teinte="violet">
           {champ('poste', 'Poste', 'text', false, undefined, undefined, 'Ex. : Comptable')}
           {entites && <ChoixEntite libelle="Affectation" entites={entites} valeur={directionId} onChange={setDirectionId} />}
           <label>
@@ -313,7 +314,7 @@ export default function FormulaireAgent({
           )}
         </Section>
 
-        <Section titre="Formation">
+        <Section titre="Formation" icone="diplome" teinte="ambre">
           <label>
             Niveau d'étude
             <select value={niveauEtude} onChange={(e) => setNiveauEtude(e.target.value as NiveauEtude | '')}>
@@ -328,7 +329,7 @@ export default function FormulaireAgent({
           {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
         </Section>
 
-        <Section titre="Compte bancaire" description="Pour le versement du salaire.">
+        <Section titre="Compte bancaire" icone="banque" teinte="ambre" description="Pour le versement du salaire.">
           <label className={modifie('banqueCode') ? 'champ-modifie' : undefined}>
             {etiquette('Banque', false, modifie('banqueCode'))}
             <select value={s.banqueCode} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
@@ -344,8 +345,13 @@ export default function FormulaireAgent({
         </Section>
 
         {!agent && (
-          <fieldset className="section-formulaire">
-            <legend>Pièces du dossier (facultatif)</legend>
+          <fieldset className="section-formulaire teinte-brique">
+            <legend>
+              <span className="vignette vignette-petite" aria-hidden="true">
+                <Icone nom="dossier" taille={16} />
+              </span>
+              Pièces du dossier (facultatif)
+            </legend>
             <p className="aide section-description">
               Carte d'identité, acte de naissance, diplômes… Vous pourrez en ajouter d'autres depuis la fiche.
             </p>
@@ -397,7 +403,7 @@ export default function FormulaireAgent({
           </fieldset>
         )}
         {demande && (
-          <Section titre="Motif de la demande" colonnes={false}>
+          <Section titre="Motif de la demande" icone="commentaire" teinte="sarcelle" colonnes={false}>
             <label>
               Motif (facultatif)
               <textarea

@@ -116,6 +116,9 @@ function DialogueDemande({ bien, onFermer, onFait }: { bien: BienConfie | null; 
       titre={bien ? `Problème sur ${bien.numeroInventaire}` : "Demande d'intervention"}
       libelleEnvoi="Envoyer la demande"
       onFermer={onFermer}
+      icone="alerte"
+      teinte="brique"
+      intro="Décrivez le problème : le service informatique reçoit la demande et vous tient informé."
       envoyer={async () => {
         await api.post('/api/patrimoine/interventions', {
           bienId: bien?.id ?? null,
