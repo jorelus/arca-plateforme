@@ -187,6 +187,40 @@ public class CompteService {
         return u;
     }
 
+    /**
+     * L'administrateur change la fonction (poste) d'un compte, le sien compris (Orelus, 15 déc.). Si la fiche est
+     * tenue par le dossier du personnel, le poste y est écrit aussi : les deux restent d'accord.
+     */
+    @Transactional
+    public Utilisateur changerFonction(Long id, String fonction, Integer version) {
+        Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
+        OrganigrammeService.verifierVersion(u.getVersion(), version);
+        if (u.getStatut() == StatutUtilisateur.DESACTIVE) {
+            throw new ErreurMetier("DESACTIVE", "Ce compte est désactivé.");
+        }
+        String nouvelle = net(fonction);
+        if (nouvelle == null) {
+            throw new ErreurMetier("FONCTION_OBLIGATOIRE", "Indiquez la fonction (poste).");
+        }
+        if (nouvelle.length() > 150) {
+            throw new ErreurMetier("FONCTION_TROP_LONGUE", "La fonction tient en 150 caractères au plus.");
+        }
+        if (nouvelle.equals(u.getFonction())) {
+            return u;
+        }
+        Map<String, Object> avant = instantane(u);
+        fichesTenuesAilleurs.forEach(x -> x.changerFonction(id, nouvelle));
+        u.setFonction(nouvelle);
+        String dossier = ficheTenueAilleurs(id).map(r -> " (reporté dans le dossier du personnel " + r + ")").orElse("");
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Changement de poste du compte « " + u.getIdentifiant() + " »" + dossier)
+                .entite("utilisateur", u.getId())
+                .avant(avant)
+                .apres(instantane(u))
+                .construire());
+        return u;
+    }
+
     /** Référence du dossier qui tient la fiche de ce compte (matricule RH), ou vide. */
     @Transactional(readOnly = true)
     public Optional<String> ficheTenueAilleurs(Long utilisateurId) {

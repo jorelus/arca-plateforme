@@ -37,6 +37,7 @@ export default function PageCompte() {
   const [motDePasse, setMotDePasse] = useState<string | null>(null)
   const [edition, setEdition] = useState(false)
   const [ajoutRole, setAjoutRole] = useState(false)
+  const [changementPoste, setChangementPoste] = useState(false)
 
   const gerer = aPermission('SOCLE_UTILISATEUR_GERER')
   const attribuer = aPermission('SOCLE_ROLE_ATTRIBUER')
@@ -76,11 +77,15 @@ export default function PageCompte() {
           {u.prenom} {u.nom}
         </h1>
         {gerer && u.statut !== 'DESACTIVE' && !u.dossierPersonnel && <button onClick={() => setEdition(true)}>Modifier</button>}
+        {gerer && u.statut !== 'DESACTIVE' && u.dossierPersonnel && (
+          <button onClick={() => setChangementPoste(true)}>Changer le poste</button>
+        )}
       </div>
       {u.dossierPersonnel && (
         <p className="aide">
-          Fiche tenue par le dossier du personnel {u.dossierPersonnel} : le nom, la fonction, le rattachement, le courriel
-          et le téléphone se modifient dans le dossier, par la RH, et le compte suit.
+          Fiche tenue par le dossier du personnel {u.dossierPersonnel} : le nom, le rattachement, le courriel et le
+          téléphone se modifient dans le dossier, par la RH, et le compte suit. Le poste peut aussi être changé ici : il
+          est alors écrit dans le dossier.
         </p>
       )}
       {motDePasse && (
@@ -277,6 +282,17 @@ export default function PageCompte() {
           }}
         />
       )}
+      {changementPoste && (
+        <DialoguePoste
+          compte={u}
+          onFermer={() => setChangementPoste(false)}
+          onEnregistre={() => {
+            setChangementPoste(false)
+            setMessage(u.dossierPersonnel ? `Poste changé, dans le compte et dans le dossier ${u.dossierPersonnel}.` : 'Poste changé.')
+            recharger()
+          }}
+        />
+      )}
       {ajoutRole && directions && (
         <AttributionRole
           utilisateurId={u.id}
@@ -380,6 +396,50 @@ function AttributionRole({
         <div className="actions">
           <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
           <button type="submit">Attribuer</button>
+        </div>
+      </form>
+    </Dialogue>
+  )
+}
+
+/** Changement du poste par l'administrateur : le dossier du personnel est mis à jour en même temps. */
+function DialoguePoste({
+  compte,
+  onFermer,
+  onEnregistre,
+}: {
+  compte: UtilisateurVue
+  onFermer: () => void
+  onEnregistre: () => void
+}) {
+  const [fonction, setFonction] = useState(compte.fonction ?? '')
+  const [erreur, setErreur] = useState<string | null>(null)
+
+  const soumettre = async (e: FormEvent) => {
+    e.preventDefault()
+    setErreur(null)
+    try {
+      await api.put(`/api/utilisateurs/${compte.id}/fonction`, { fonction, version: compte.version })
+      onEnregistre()
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+
+  return (
+    <Dialogue titre="Changer le poste" onFermer={onFermer}>
+      <form onSubmit={soumettre}>
+        <label>
+          Fonction (poste)
+          <input value={fonction} onChange={(e) => setFonction(e.target.value)} maxLength={150} required autoFocus />
+        </label>
+        {compte.dossierPersonnel && (
+          <p className="aide">Le nouveau poste sera aussi écrit dans le dossier du personnel {compte.dossierPersonnel}, et tracé au journal.</p>
+        )}
+        {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
+        <div className="actions">
+          <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
+          <button type="submit">Enregistrer</button>
         </div>
       </form>
     </Dialogue>
