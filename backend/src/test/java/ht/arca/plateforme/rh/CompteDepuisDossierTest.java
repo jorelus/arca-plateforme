@@ -85,6 +85,46 @@ class CompteDepuisDossierTest extends TestRhBase {
     }
 
     @Test
+    void l_administrateur_change_le_poste_et_le_dossier_suit() throws Exception {
+        long agentId = creerDossier(rh, comptabilite);
+        String identifiant = "a" + UUID.randomUUID().toString().substring(0, 8);
+        String r = envoyer(admin, "/api/rh/comptes/agents/" + agentId, Map.of("identifiant", identifiant))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long utilisateurId = ((Number) JsonPath.read(r, "$.utilisateurId")).longValue();
+        String compte = mvc.perform(get("/api/utilisateurs/" + utilisateurId).with(en(admin)))
+                .andReturn().getResponse().getContentAsString();
+
+        Map<String, Object> d = new HashMap<>();
+        d.put("fonction", "Chef comptable");
+        d.put("version", JsonPath.read(compte, "$.utilisateur.version"));
+        remplacer(rh, "/api/utilisateurs/" + utilisateurId + "/fonction", d).andExpect(status().isForbidden());
+        remplacer(admin, "/api/utilisateurs/" + utilisateurId + "/fonction", d)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fonction").value("Chef comptable"))
+                .andExpect(jsonPath("$.dossierPersonnel").isNotEmpty());
+
+        // Le dossier du personnel porte le nouveau poste : les deux restent d'accord.
+        mvc.perform(get("/api/rh/agents/" + agentId).with(en(rh)))
+                .andExpect(jsonPath("$.agent.poste").value("Chef comptable"));
+
+        d.put("fonction", " ");
+        remplacer(admin, "/api/utilisateurs/" + utilisateurId + "/fonction", d)
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void l_administrateur_change_son_propre_poste() throws Exception {
+        Map<String, Object> d = new HashMap<>();
+        d.put("fonction", "Administrateur système");
+        String moi = mvc.perform(get("/api/utilisateurs/" + admin.getId()).with(en(admin)))
+                .andReturn().getResponse().getContentAsString();
+        d.put("version", JsonPath.read(moi, "$.utilisateur.version"));
+        remplacer(admin, "/api/utilisateurs/" + admin.getId() + "/fonction", d)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fonction").value("Administrateur système"));
+    }
+
+    @Test
     void la_photo_du_dossier_est_celle_du_compte() throws Exception {
         long agentId = creerDossier(rh, comptabilite);
         mvc.perform(multipart("/api/rh/agents/" + agentId + "/photo")

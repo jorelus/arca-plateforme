@@ -79,6 +79,19 @@ public class UtilisateurControleur {
         return UtilisateurVue.de(service.modifier(id, s.versFiche(), s.version()));
     }
 
+    /** Changement de poste par l'administrateur, même si la fiche est tenue par le dossier du personnel. */
+    @PutMapping("/{id}/fonction")
+    @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_GERER')")
+    public UtilisateurVue changerFonction(@PathVariable Long id, @Valid @RequestBody DemandeFonction d) {
+        return UtilisateurVue.de(service.changerFonction(id, d.fonction(), d.version()),
+                service.ficheTenueAilleurs(id).orElse(null));
+    }
+
+    public record DemandeFonction(
+            @NotBlank(message = "La fonction est obligatoire.") @Size(max = 150, message = "150 caractères au plus.") String fonction,
+            Integer version) {
+    }
+
     @PostMapping("/{id}/mot-de-passe-provisoire")
     @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_GERER')")
     public MotDePasseProvisoire reinitialiserMotDePasse(@PathVariable Long id) {
