@@ -39,7 +39,8 @@ public class OrganigrammeService {
     }
 
     public record Saisie(String code, String libelle, String sigle, TypeDirection type, Long parentId,
-                         Long responsableId, LocalDate dateDebut, Departement departement, String localite) {
+                         Long responsableId, LocalDate dateDebut, Departement departement, String localite,
+                         Long adjointId) {
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +72,7 @@ public class OrganigrammeService {
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(s.type(), s.responsableId()));
+        d.setAdjointId(adjointValide(s.type(), s.adjointId(), d.getResponsableId()));
         d.setDateDebut(s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut());
         directions.save(d);
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CREATION,
@@ -128,6 +130,7 @@ public class OrganigrammeService {
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
         d.setResponsableId(responsableValide(type, s.responsableId()));
+        d.setAdjointId(adjointValide(type, s.adjointId(), d.getResponsableId()));
         d.setType(type);
         d.setParent(nouveauParent);
         for (Direction enfant : descendants) {
@@ -247,6 +250,24 @@ public class OrganigrammeService {
             throw new ErreurMetier("RESPONSABLE_INCONNU", "Responsable introuvable.");
         }
         return responsableId;
+    }
+
+    /** Le DGA (choix d'Orelus, 15 déc. 2026) : un adjoint, sans niveau propre, seulement à la DG. */
+    private Long adjointValide(TypeDirection type, Long adjointId, Long responsableId) {
+        if (adjointId == null) {
+            return null;
+        }
+        if (type != TypeDirection.DIRECTION_GENERALE) {
+            throw new ErreurMetier("ADJOINT_DG_SEULEMENT",
+                    "Seule la Direction générale a un adjoint (le directeur général adjoint).");
+        }
+        if (adjointId.equals(responsableId)) {
+            throw new ErreurMetier("ADJOINT_RESPONSABLE", "Le directeur général adjoint doit être une autre personne que le DG.");
+        }
+        if (!utilisateurs.existsById(adjointId)) {
+            throw new ErreurMetier("ADJOINT_INCONNU", "Directeur général adjoint introuvable.");
+        }
+        return adjointId;
     }
 
     Direction charger(Long id) {
@@ -383,6 +404,7 @@ public class OrganigrammeService {
         m.put("type", d.getType().name());
         m.put("parent_id", d.getParent() == null ? null : d.getParent().getId());
         m.put("responsable_id", d.getResponsableId());
+        m.put("adjoint_id", d.getAdjointId());
         m.put("departement", d.getDepartement() == null ? null : d.getDepartement().name());
         m.put("localite", d.getLocalite());
         m.put("actif", d.isActif());

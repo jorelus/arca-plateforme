@@ -40,24 +40,30 @@ public class OrganigrammeArcaControleur {
     @Transactional(readOnly = true)
     public List<EntiteVue> schema() {
         List<Direction> actives = organigramme.lister().stream().filter(Direction::isActif).toList();
-        Set<Long> ids = actives.stream().map(Direction::getResponsableId).filter(Objects::nonNull)
-                .collect(Collectors.toSet());
+        Set<Long> ids = actives.stream().flatMap(d -> java.util.stream.Stream.of(d.getResponsableId(), d.getAdjointId()))
+                .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, Utilisateur> responsables = utilisateurs.findAllById(ids).stream()
                 .filter(u -> u.getStatut() != StatutUtilisateur.DESACTIVE)
                 .collect(Collectors.toMap(Utilisateur::getId, Function.identity()));
         Map<Long, Long> versionsPhoto = photos.versions(responsables.keySet());
         return actives.stream().map(d -> {
             Utilisateur r = d.getResponsableId() == null ? null : responsables.get(d.getResponsableId());
+            Utilisateur a = d.getAdjointId() == null ? null : responsables.get(d.getAdjointId());
             Long parentId = d.getParent() == null ? null : d.getParent().getId();
             return new EntiteVue(d.getId(), d.getCode(), d.getLibelle(), d.getSigle(), d.getType(), parentId,
                     d.getType().titreResponsable(),
-                    r == null ? null : new ResponsableVue(r.getId(), r.getPrenom(), r.getNom(), r.getFonction(),
-                            versionsPhoto.get(r.getId())));
+                    vue(r, versionsPhoto), d.getType().titreAdjoint(), vue(a, versionsPhoto));
         }).toList();
     }
 
+    private static ResponsableVue vue(Utilisateur u, Map<Long, Long> versionsPhoto) {
+        return u == null ? null
+                : new ResponsableVue(u.getId(), u.getPrenom(), u.getNom(), u.getFonction(), versionsPhoto.get(u.getId()));
+    }
+
     public record EntiteVue(Long id, String code, String libelle, String sigle, TypeDirection type, Long parentId,
-                            String titreResponsable, ResponsableVue responsable) {
+                            String titreResponsable, ResponsableVue responsable,
+                            String titreAdjoint, ResponsableVue adjoint) {
     }
 
     public record ResponsableVue(Long id, String prenom, String nom, String fonction, Long photoVersion) {

@@ -127,6 +127,7 @@ function EditionDirection({
   const [departement, setDepartement] = useState<Departement | null>(existante?.departement ?? null)
   const [localite, setLocalite] = useState(existante?.localite ?? '')
   const [responsableId, setResponsableId] = useState<number | null>(existante?.responsableId ?? null)
+  const [adjointId, setAdjointId] = useState<number | null>(existante?.adjointId ?? null)
   // Le conseil et la DG ne se déplacent pas : pas de choix de rattachement.
   const niveauxParents = estFixe(type) ? [] : typesParents(type)
   const parentsPossibles = directions.filter(
@@ -154,7 +155,7 @@ function EditionDirection({
       if (edition.mode === 'retrait') {
         await api.post(`/api/directions/${existante!.id}/retrait`, { dateFin, version: existante!.version })
       } else {
-        const corps = { code, libelle, sigle, type, parentId, responsableId, departement, localite, version: existante?.version }
+        const corps = { code, libelle, sigle, type, parentId, responsableId, adjointId, departement, localite, version: existante?.version }
         if (edition.mode === 'creation') await api.post('/api/directions', corps)
         else await api.put(`/api/directions/${existante!.id}`, corps)
       }
@@ -278,6 +279,22 @@ function EditionDirection({
               <option value="">Non désigné</option>
               {existante?.responsableId && !agents?.elements.some((a) => a.id === existante.responsableId) && (
                 <option value={existante.responsableId}>Responsable actuel (compte rattaché ailleurs)</option>
+              )}
+              {agents?.elements.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.prenom} {a.nom}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {edition.mode === 'modification' && type === 'DIRECTION_GENERALE' && (
+          <label>
+            Directeur général adjoint
+            <select value={adjointId ?? ''} onChange={(e) => setAdjointId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">Non désigné</option>
+              {existante?.adjointId && !agents?.elements.some((a) => a.id === existante.adjointId) && (
+                <option value={existante.adjointId}>Adjoint actuel (compte rattaché ailleurs)</option>
               )}
               {agents?.elements.map((a) => (
                 <option key={a.id} value={a.id}>

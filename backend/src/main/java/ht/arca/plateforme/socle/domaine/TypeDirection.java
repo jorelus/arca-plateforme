@@ -29,6 +29,11 @@ public enum TypeDirection {
         this.titreResponsable = titreResponsable;
     }
 
+    /** Intitulé de l'adjoint du responsable, s'il y en a un : seulement le DGA à la Direction générale. */
+    public String titreAdjoint() {
+        return this == DIRECTION_GENERALE ? "Directeur général adjoint" : null;
+    }
+
     /** Intitulé de la personne qui dirige l'entité (directeur, coordonnateur, chef de service…). */
     public String titreResponsable() {
         return titreResponsable;

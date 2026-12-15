@@ -48,6 +48,9 @@ export interface DirectionVue {
   responsableId: number | null
   /** Directeur, Coordonnateur, Chef de service… selon le niveau. */
   titreResponsable: string
+  /** Directeur général adjoint : seulement à la Direction générale. */
+  adjointId?: number | null
+  titreAdjoint?: string | null
   /** Vide : même implantation que l'entité de rattachement. */
   departement: Departement | null
   localite: string | null

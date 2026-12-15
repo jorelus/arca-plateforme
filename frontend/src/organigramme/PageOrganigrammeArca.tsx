@@ -19,6 +19,9 @@ export interface EntiteVue {
   parentId: number | null
   titreResponsable: string
   responsable: ResponsableVue | null
+  /** Le directeur général adjoint, à la Direction générale seulement. */
+  titreAdjoint?: string | null
+  adjoint?: ResponsableVue | null
 }
 
 /** Niveaux dessinés en arbre ; en dessous (services, sections), les entités s'empilent sous leur direction. */
@@ -108,6 +111,17 @@ function Carte({ entite: e, compacte }: { entite: EntiteVue; compacte?: boolean 
         )}
         {!r && !conseil && <span className="discret">{e.titreResponsable} : non désigné</span>}
         {conseil && <span className="discret">La Direction générale lui rend compte</span>}
+        {e.adjoint && (
+          <span className="org-adjoint">
+            <Photo id={e.adjoint.id} prenom={e.adjoint.prenom} nom={e.adjoint.nom} version={e.adjoint.photoVersion} taille={32} />
+            <span>
+              <span className="org-nom">
+                {e.adjoint.prenom} {e.adjoint.nom}
+              </span>{' '}
+              <span className="discret">{e.titreAdjoint}</span>
+            </span>
+          </span>
+        )}
       </div>
     </div>
   )
