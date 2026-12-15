@@ -601,3 +601,6 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color:
 .champs-colonnes > fieldset.champ-telephone select { flex: 0 1 130px; min-width: 0; }
 .champs-colonnes > fieldset.champ-telephone input { flex: 1 1 0; min-width: 0; }
 .champs-colonnes > fieldset.lieu-naissance legend { color: var(--texte); font-weight: 500; }
+.bandeau-demande { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.carte-demande { scroll-margin-top: 80px; }
+.carte-demande-visee { box-shadow: 0 0 0 2px var(--lien); }

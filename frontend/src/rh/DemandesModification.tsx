@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth.ts'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -60,19 +61,38 @@ const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Ref
 
 const valeur = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v))
 
-/** Demandes de modification d'un dossier, sur sa fiche. */
+/** Demandes de modification d'un dossier, sur sa fiche. Le validateur y trouve le bouton pour trancher. */
 export function DemandesDuDossier({ agentId, version }: { agentId: number; version: number }) {
-  const { donnees } = useDonnees<DemandeModificationVue[]>(`/api/rh/agents/${agentId}/demandes-modification?v=${version}`)
+  const { aPermission } = useAuth()
+  const valide = aPermission('RH_MODIFICATION_VALIDER')
+  const { donnees } = useDonnees<DemandeModificationVue[]>(
+    `/api/rh/agents/${agentId}/demandes-modification?v=${version}`,
+  )
   if (!donnees || donnees.length === 0) return null
+  const enAttente = donnees.filter((d) => d.statut === 'EN_ATTENTE')
   return (
     <section>
       <h2>Demandes de modification</h2>
+      {enAttente.length > 0 && (
+        <div className="alerte alerte-attention bandeau-demande">
+          <span>
+            {enAttente.length > 1 ? `${enAttente.length} demandes attendent` : 'Une demande attend'} l'accord du DRH ou
+            d'un chef de service RH. Le dossier n'est pas modifié avant.
+          </span>
+          {valide && (
+            <Link className="bouton" to={`/rh/modifications#demande-${enAttente[0].id}`}>
+              Accepter ou refuser
+            </Link>
+          )}
+        </div>
+      )}
       <table className="tableau">
         <thead>
           <tr>
             <th>Demandée le</th>
             <th>Par</th>
             <th>Objet</th>
+            <th>Changements</th>
             <th>Statut</th>
           </tr>
         </thead>
@@ -83,9 +103,31 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
               <td>{d.demandeePar}</td>
               <td>{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</td>
               <td>
-                {STATUTS[d.statut]}
-                {d.decideePar && ` par ${d.decideePar}`}
-                {d.motifRefus && ` : ${d.motifRefus}`}
+                {d.changements.length > 0 ? (
+                  d.changements.map((c) => (
+                    <div key={c.champ}>
+                      {CHAMPS[c.champ] ?? c.champ} : <span className="discret">{valeur(c.actuel)}</span> →{' '}
+                      <strong>{valeur(c.demande)}</strong>
+                    </div>
+                  ))
+                ) : (
+                  <span className="discret">—</span>
+                )}
+              </td>
+              <td>
+                {d.statut === 'EN_ATTENTE' ? (
+                  valide ? (
+                    <Link to={`/rh/modifications#demande-${d.id}`}>En attente : accepter ou refuser</Link>
+                  ) : (
+                    <span className="pastille pastille-attente">En attente de validation</span>
+                  )
+                ) : (
+                  <>
+                    {STATUTS[d.statut]}
+                    {d.decideePar && ` par ${d.decideePar}`}
+                    {d.motifRefus && ` : ${d.motifRefus}`}
+                  </>
+                )}
               </td>
             </tr>
           ))}
@@ -112,6 +154,12 @@ export default function PageModifications() {
   const [enCours, setEnCours] = useState<number | null>(null)
   // Changements écartés par le validateur, par demande (tout est retenu par défaut).
   const [ecartes, setEcartes] = useState<Record<number, Set<string>>>({})
+  // Arrivée depuis la fiche d'un dossier (#demande-12) : la demande visée vient à l'écran.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!donnees || !hash) return
+    document.getElementById(hash.slice(1))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+  }, [donnees, hash])
 
   const basculer = (d: DemandeModificationVue, champ: string) =>
     setEcartes((e) => {
@@ -162,9 +210,7 @@ export default function PageModifications() {
           </p>
         </div>
         {donnees && donnees.length > 0 && (
-          <span className="pastille pastille-attente">
-            {donnees.length} en attente
-          </span>
+          <span className="pastille pastille-attente">{donnees.length} en attente</span>
         )}
       </div>
       {message && <p className="alerte alerte-succes">{message}</p>}
@@ -176,7 +222,9 @@ export default function PageModifications() {
       {donnees && donnees.length === 0 && (
         <div className="etat-vide">
           <strong>Aucune demande en attente.</strong>
-          <span className="discret">Les nouvelles demandes des gestionnaires RH apparaîtront ici et vous serez notifié.</span>
+          <span className="discret">
+            Les nouvelles demandes des gestionnaires RH apparaîtront ici et vous serez notifié.
+          </span>
         </div>
       )}
       {donnees?.map((d) => {
@@ -184,7 +232,12 @@ export default function PageModifications() {
         const nbRetenus = d.changements.filter((c) => !exclus.has(c.champ)).length
         const partielle = exclus.size > 0
         return (
-          <article key={d.id} className="carte-demande" aria-label={`Demande pour ${d.agent}`}>
+          <article
+            key={d.id}
+            id={`demande-${d.id}`}
+            className={`carte-demande${hash === `#demande-${d.id}` ? ' carte-demande-visee' : ''}`}
+            aria-label={`Demande pour ${d.agent}`}
+          >
             <header className="carte-demande-entete">
               <div>
                 <h2>
