@@ -299,6 +299,16 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void le_contractuel_n_a_pas_de_cumul() throws Exception {
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.report").value(15));
+        jdbc.sql("UPDATE rh.agent SET statut_emploi = 'CONTRACTUEL' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.acquis").value(15))
+                .andExpect(jsonPath("$.solde.report").value(0));
+    }
+
+    @Test
     void chacun_voit_ce_qui_le_concerne() throws Exception {
         long id = id(demander(employe, null, "2027-09-06", "2027-09-10"));
         mvc.perform(get("/api/rh/conges").param("vue", "A_TRAITER").with(en(chef)))

@@ -96,6 +96,11 @@ public class SoldeService {
      * jours accordés), si l'agent était en service pendant cet exercice.
      */
     private int reportAutomatique(Agent a, TypeConge t, int exercice) {
+        // Pas de cumul de congé pour un contractuel (Orelus, 16 déc. 2026) : son contrat ne dépasse pas
+        // l'exercice fiscal (décret de 2005, art. 14).
+        if (a.getStatutEmploi() == StatutEmploi.CONTRACTUEL) {
+            return 0;
+        }
         int precedent = exercice - 1;
         if (a.getDateEntree() == null || a.getDateEntree().isAfter(calendrier.finExercice(precedent))) {
             return 0;
