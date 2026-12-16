@@ -65,8 +65,8 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  * Une étape d'avis est passée, et l'historique le dit, quand elle ne s'applique pas (agent rattaché
  * directement à une direction : pas de chef de service), quand le demandeur en est lui-même le
- * titulaire, ou quand personne n'en est titulaire. Le contrôle et la décision ne se passent jamais ;
- * nul ne traite sa propre demande.
+ * titulaire, ou quand personne n'en est titulaire. Le contrôle n'est passé que pour la demande du DRH
+ * (la DG décide alors directement) ; la décision ne se passe jamais ; nul ne traite sa propre demande.
  */
 @Service
 public class CongeService {
@@ -646,6 +646,14 @@ public class CongeService {
                     continue;
                 }
             }
+            if (e.getNature() == NatureEtapeCircuit.CONTROLE && demandeur != null && t.contains(demandeur)
+                    && estDirecteurRh(demandeur, d)) {
+                // Le DRH ne contrôle pas sa propre demande, et ses subordonnés de la DRH ne contrôlent pas
+                // celle de leur directeur (Orelus, 16 déc. 2026) : la DG décide directement.
+                d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
+                        "Demande du directeur des ressources humaines : contrôle passé, la Direction générale décide.");
+                continue;
+            }
             d.setEtapeOrdre(e.getOrdre());
             List<Long> destinataires = t.stream().filter(i -> !i.equals(demandeur)).toList();
             notifications.notifierTous(destinataires, Module.RH, "CONGE_A_TRAITER", "Demande de congé : " + e.getLibelle().toLowerCase(),
@@ -686,6 +694,12 @@ public class CongeService {
         }
         return d.getStatut() == StatutConge.ACCORDEE && d.getDateDebut().isAfter(droits.aujourdhui())
                 && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+    }
+
+    /** Le DRH : seul titulaire de la suppression des dossiers (Orelus, 11 déc. 2026). */
+    private boolean estDirecteurRh(Long utilisateur, DemandeConge d) {
+        return titulaires.titulaires(PermissionsRh.DOSSIER_SUPPRIMER, d.getDirectionId(), droits.aujourdhui())
+                .contains(utilisateur);
     }
 
     private List<Long> titulairesDe(EtapeCircuitConge e, DemandeConge d) {

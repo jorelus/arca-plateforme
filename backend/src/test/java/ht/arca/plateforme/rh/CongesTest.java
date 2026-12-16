@@ -168,6 +168,33 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void la_demande_du_drh_passe_le_controle_et_va_a_la_dg() throws Exception {
+        Utilisateur chefRh = avecRole("chefrh", "CHEF_SERVICE_RH", null);
+        long dossierDrh = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDrh + "/compte", Map.of("utilisateurId", rh.getId()));
+        long id = id(demander(rh, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated()));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value(org.hamcrest.Matchers.not("Contrôle et approbation de la DRH")));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"))
+                .andExpect(jsonPath("$.historique[?(@.etapeCode == 'CONTROLE_DRH')].nature").value("ETAPE_PASSEE"));
+        traiter(chefRh, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk());
+    }
+
+    @Test
+    void le_controle_reste_pour_les_autres_agents_de_la_rh() throws Exception {
+        Utilisateur chefRh = avecRole("chefrh", "CHEF_SERVICE_RH", null);
+        long dossierChefRh = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierChefRh + "/compte", Map.of("utilisateurId", chefRh.getId()));
+        long id = id(demander(chefRh, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated()));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(chefRh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+    }
+
+    @Test
     void la_feuille_de_conge_porte_les_avis_et_l_etat_de_carriere() throws Exception {
         long id = id(demander(employe, null, "2027-06-07", "2027-06-11"));
         traiter(chef, id, "FAVORABLE", "Bon pour moi");
