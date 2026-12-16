@@ -245,6 +245,7 @@ export interface AgentCourt {
   id: number
   matricule: string
   nomComplet: string
+  avecCompte?: boolean
 }
 
 export interface PieceVue {

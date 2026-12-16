@@ -215,6 +215,13 @@ public class CongeService {
                         "fin", s.dateFin().toString(), "jours", jours))
                 .construire());
         avancer(d, a, Integer.MIN_VALUE);
+        if (pourLeCompte && a.getUtilisateurId() != null) {
+            notifications.notifierTous(List.of(a.getUtilisateurId()), Module.RH, "CONGE_SAISI_POUR_VOUS",
+                    "Demande de congé n° " + d.getId() + " saisie pour vous",
+                    "La RH a saisi pour vous une demande de " + t.getLibelle().toLowerCase() + " du " + JOUR.format(s.dateDebut())
+                            + " au " + JOUR.format(s.dateFin()) + " (" + jours + " jour(s) ouvrable(s)), d'après votre formulaire signé.",
+                    lien(d));
+        }
         return charge(d);
     }
 
@@ -619,8 +626,12 @@ public class CongeService {
         if (p.estVide()) {
             throw ErreurMetier.interdit("Saisie pour le compte d'un agent réservée au chef de service et à la RH.");
         }
+        var rh = cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER);
+        UtilisateurConnecte moi = connecte();
+        // Agents sans compte ; pour la RH, aussi les agents qui ont un compte (Orelus, 16 déc. 2026).
         return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions()).stream()
-                .filter(a -> a.getUtilisateurId() == null && a.getStatut() == StatutAgent.ACTIF).toList();
+                .filter(a -> a.getStatut() == StatutAgent.ACTIF && !DossierService.estLuiMeme(a, moi))
+                .filter(a -> a.getUtilisateurId() == null || rh.couvre(a.getDirectionId())).toList();
     }
 
     // Circuit -----------------------------------------------------------------------------------
@@ -772,8 +783,11 @@ public class CongeService {
         if (!cloisonnement.perimetre(PermissionsRh.CONGE_SAISIR_POUR_AUTRUI).couvre(a.getDirectionId())) {
             throw DossierService.introuvable();
         }
-        if (a.getUtilisateurId() != null) {
-            throw new ErreurMetier("AGENT_AVEC_COMPTE", "Cet agent a un compte : il fait sa demande lui-même.");
+        // Un agent qui a un compte fait sa demande lui-même ; seule la RH peut la saisir pour lui
+        // (absent, malade…), formulaire signé joint (Orelus, 16 déc. 2026).
+        if (a.getUtilisateurId() != null && !cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(a.getDirectionId())) {
+            throw new ErreurMetier("AGENT_AVEC_COMPTE",
+                    "Cet agent a un compte : il fait sa demande lui-même, ou la RH la saisit pour lui.");
         }
         return a;
     }

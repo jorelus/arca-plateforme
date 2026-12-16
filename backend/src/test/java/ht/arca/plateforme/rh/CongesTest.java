@@ -229,6 +229,18 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void la_rh_saisit_pour_un_agent_qui_a_un_compte_et_le_previent() throws Exception {
+        mvc.perform(get("/api/rh/conges/agents-sans-compte").with(en(rh))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + dossierEmploye + ")].avecCompte").value(true));
+        long id = id(demander(rh, dossierEmploye, "2027-06-14", "2027-06-18").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.pourLeCompte").value(true)));
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql(
+                "SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'CONGE_SAISI_POUR_VOUS'")
+                .param(employe.getId()).query(Long.class).single()).isEqualTo(1L);
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(status().isOk());
+    }
+
+    @Test
     void le_chef_saisit_pour_un_employe_sans_compte_de_son_service_seulement() throws Exception {
         long sansCompte = dossierRelie(null);
         long id = id(demander(chef, sansCompte, "2027-06-07", "2027-06-11").andExpect(status().isCreated())
