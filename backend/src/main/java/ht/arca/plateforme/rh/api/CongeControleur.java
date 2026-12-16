@@ -120,6 +120,18 @@ public class CongeControleur {
         return detail(conges.modifier(id, s.versService()));
     }
 
+    /** Correction par la DRH d'une erreur du demandeur, raison obligatoire. */
+    @PutMapping("/conges/{id}/correction")
+    public DemandeDetail corriger(@PathVariable Long id, @Valid @RequestBody SaisieCorrection c) {
+        return detail(conges.corriger(id, new CongeService.Saisie(null, c.typeId(), c.dateDebut(), c.dateFin(), c.motif(),
+                null), c.raison()));
+    }
+
+    public record SaisieCorrection(@NotNull(message = "Le type de congé est obligatoire.") Long typeId,
+                                   @NotNull LocalDate dateDebut, @NotNull LocalDate dateFin,
+                                   @Size(max = 500) String motif, @Size(max = 500) String raison) {
+    }
+
     /** Suppression par le demandeur, tant qu'aucun supérieur n'a réagi. */
     @DeleteMapping("/conges/{id}")
     public DemandeDetail supprimer(@PathVariable Long id) {

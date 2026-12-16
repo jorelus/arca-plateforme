@@ -856,3 +856,10 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
   .feuille-conge { border: 0; border-radius: 0; padding: 0; max-width: none; font-size: 10.5pt; }
   @page { size: A4; margin: 12mm; }
 }
+
+/* En-tête ARCA du formulaire de demande de congé. */
+.entete-demande-conge { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--arca-bleu); padding-bottom: 10px; margin-bottom: 12px; }
+.entete-demande-conge div { display: flex; flex-direction: column; line-height: 1.3; }
+.entete-demande-conge strong { text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.02em; }
+.entete-demande-conge span { font-size: 0.85rem; color: var(--texte-discret); }
+.entete-demande-conge .entete-demande-titre { font-size: 1rem; font-weight: 600; color: var(--arca-bleu); margin-top: 2px; }

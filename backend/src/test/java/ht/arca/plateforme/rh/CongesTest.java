@@ -99,7 +99,9 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.historique[2].avis").value("DEFAVORABLE"))
                 .andExpect(jsonPath("$.historique[2].commentaire").value("Clôture des comptes en janvier"))
                 .andExpect(jsonPath("$.solde.pris").value(5))
-                .andExpect(jsonPath("$.solde.restant").value(10));
+                // 15 jours du droit + 15 reportés de l'exercice 2025-2026 (en service depuis 2024), moins 5 pris.
+                .andExpect(jsonPath("$.solde.report").value(15))
+                .andExpect(jsonPath("$.solde.restant").value(25));
         assertThat(notifications(employe, "CONGE_ACCORDE")).isEqualTo(1);
 
         mvc.perform(get("/api/rh/agents/" + dossierEmploye + "/soldes").param("exercice", "2026").with(en(employe)))
@@ -118,8 +120,8 @@ class CongesTest extends TestRhBase {
 
     @Test
     void rg18_depasser_le_solde_demande_une_derogation_motivee_de_la_drh() throws Exception {
-        // Trois semaines et un jour : 16 jours ouvrables pour un droit de 15.
-        long id = id(demander(employe, null, "2027-02-15", "2027-03-08").andExpect(status().isCreated()));
+        // Huit semaines : plus que le droit (15) et le report de l'exercice passé (15) réunis.
+        long id = id(demander(employe, null, "2027-02-15", "2027-04-09").andExpect(status().isCreated()));
         traiter(chef, id, "FAVORABLE", null);
         traiter(directeur, id, "FAVORABLE", null);
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
@@ -251,6 +253,49 @@ class CongesTest extends TestRhBase {
         mvc.perform(delete("/api/rh/conges/" + id).with(en(employe)).with(csrf()))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("DEJA_EXAMINEE"));
         mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.modifier").value(false));
+    }
+
+    @Test
+    void la_drh_corrige_l_erreur_du_demandeur_meme_apres_les_avis() throws Exception {
+        long id = id(demander(employe, null, "2027-11-01", "2027-11-05"));
+        traiter(chef, id, "FAVORABLE", null);
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh))).andExpect(jsonPath("$.actions.corriger").value(true));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.corriger").value(false));
+        Map<String, Object> c = new HashMap<>(Map.of("typeId", annuel, "dateDebut", "2027-11-08", "dateFin", "2027-11-12"));
+        remplacer(rh, "/api/rh/conges/" + id + "/correction", c).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
+        remplacer(chef, "/api/rh/conges/" + id + "/correction", Map.of("typeId", annuel, "dateDebut", "2027-11-08",
+                "dateFin", "2027-11-12", "raison", "x")).andExpect(status().isForbidden());
+        c.put("raison", "L'agent s'est trompé de semaine");
+        remplacer(rh, "/api/rh/conges/" + id + "/correction", c).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.dateDebut").value("2027-11-08"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur"))
+                .andExpect(jsonPath("$.historique[2].nature").value("MODIFICATION"))
+                .andExpect(jsonPath("$.historique[2].commentaire").value(org.hamcrest.Matchers.startsWith(
+                        "Correction par la DRH : L'agent s'est trompé de semaine.")));
+        assertThat(notifications(employe, "CONGE_CORRIGE")).isEqualTo(1);
+        assertThat(notifications(directeur, "CONGE_CORRIGE")).isEqualTo(1);
+    }
+
+    @Test
+    void pas_de_conge_dans_le_passe_et_avant_l_ouverture_seulement_le_report() throws Exception {
+        demander(employe, null, "2026-12-01", "2026-12-04").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DATE_PASSEE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("date passée")));
+        // Entré le 15 mars 2024 : les jours de l'exercice 2027-2028 s'ouvrent à la date anniversaire, le
+        // 15 mars 2028 ; avant, seul le report de 2026-2027 (15 jours, rien de pris) est utilisable.
+        jdbc.sql("UPDATE rh.agent SET date_entree = DATE '2024-03-15' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-11-01", "dateFin", "2027-11-05"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solde.report").value(15))
+                .andExpect(jsonPath("$.solde.anneesService").value(3))
+                .andExpect(jsonPath("$.solde.ouverture").value("2028-03-15"));
+        demander(employe, null, "2027-11-01", "2027-11-26").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("AVANT_OUVERTURE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
+                        "ne sont utilisables qu'à partir du 15/03/2028")));
+        // Un congé qui chevauche l'ouverture ne compte sur le report que pour ses jours d'avant.
+        demander(employe, null, "2028-03-06", "2028-03-24").andExpect(status().isCreated());
     }
 
     @Test

@@ -17,6 +17,7 @@ import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -56,13 +57,21 @@ public class SoldeService {
     }
 
     /** Solde d'un type pour un exercice. */
+    /**
+     * {@code anneesService} : années de service au début de l'exercice (art. 110) ; {@code ouverture} :
+     * jour où les jours de l'exercice deviennent utilisables (congé annuel), le report l'étant dès le début.
+     */
     public record Solde(Long typeId, String type, int exercice, String libelleExercice, int acquis, int report,
-                        int pris, int enAttente, int restant) {
+                        int pris, int enAttente, int restant, int anneesService, LocalDate ouverture) {
     }
 
+    /**
+     * Solde d'un exercice. Congé annuel : sans ajustement de la DRH, le report est ce qui reste de
+     * l'exercice précédent (cumul d'un exercice sur l'autre, Orelus 16 déc. 2026).
+     */
     public Solde calculer(Agent a, TypeConge t, int exercice) {
         int acquis = droitParDefaut(a, t, exercice);
-        int report = 0;
+        int report = estAnnuel(t) ? reportAutomatique(a, t, exercice) : 0;
         var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice);
         if (s.isPresent()) {
             acquis = s.get().getJoursAcquis();
@@ -71,7 +80,40 @@ public class SoldeService {
         int pris = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.ACCORDEE));
         int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
         return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
-                pris, attente, acquis + report - pris);
+                pris, attente, acquis + report - pris, anneesService(a, exercice),
+                estAnnuel(t) ? calendrier.ouverture(exercice, a.getDateEntree()) : calendrier.debutExercice(exercice));
+    }
+
+    public static boolean estAnnuel(TypeConge t) {
+        return "ANNUEL".equals(t.getCode());
+    }
+
+    /**
+     * Cumul limité à deux exercices (Code du travail, art. 130) : seuls les jours non pris de
+     * l'exercice précédent se reportent ; ceux des exercices plus anciens sont perdus.
+     *
+     * Jours non pris de l'exercice précédent (son droit, plus le report que la DRH y a saisi, moins les
+     * jours accordés), si l'agent était en service pendant cet exercice.
+     */
+    private int reportAutomatique(Agent a, TypeConge t, int exercice) {
+        int precedent = exercice - 1;
+        if (a.getDateEntree() == null || a.getDateEntree().isAfter(calendrier.finExercice(precedent))) {
+            return 0;
+        }
+        int acquis = droitParDefaut(a, t, precedent);
+        int report = 0;
+        var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), precedent);
+        if (s.isPresent()) {
+            acquis = s.get().getJoursAcquis();
+            report = s.get().getJoursReport();
+        }
+        int pris = demandes.joursPris(a.getId(), t.getId(), precedent, List.of(StatutConge.ACCORDEE, StatutConge.EN_COURS));
+        return Math.max(0, acquis + report - pris);
+    }
+
+    private int anneesService(Agent a, int exercice) {
+        return a.getDateEntree() == null ? 0 : Anciennete.calculer(a.getDateEntree(), a.getDateDepart(),
+                periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId()), calendrier.debutExercice(exercice)).annees();
     }
 
     /** Droit selon l'échelle (statut, années de service accomplies au début de l'exercice), sinon celui du type. */

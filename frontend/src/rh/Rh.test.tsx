@@ -34,11 +34,11 @@ const simulation: Simulation = {
   dateReprise: '2027-01-18',
   exercice: 2026,
   libelleExercice: '2026-2027',
-  solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15 },
+  solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15, anneesService: 2, ouverture: '2026-10-01' },
 }
 
 const demande = (
-  actions: Omit<DemandeDetail['actions'], 'modifier'> & { modifier?: boolean },
+  actions: Omit<DemandeDetail['actions'], 'modifier' | 'corriger'> & { modifier?: boolean; corriger?: boolean },
   joursOuvrables = 5,
 ): DemandeDetail => ({
   demande: {
@@ -66,12 +66,33 @@ const demande = (
   saisiePar: 'Marie Pierre',
   historique: [{ etapeCode: null, etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
   solde: { ...simulation.solde!, restant: 3, enAttente: joursOuvrables },
-  actions: { modifier: false, ...actions },
+  actions: { modifier: false, corriger: false, ...actions },
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Module RH', () => {
+  it('laisse la DRH corriger une demande avec la raison', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_CONTROLER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, corriger: true }) }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation?demande=31': () => ({ corps: simulation }),
+      'PUT /api/rh/conges/31/correction': () => ({ corps: demande({ traiter: null, annuler: false, corriger: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Corriger (DRH)' }))
+    await u.type(screen.getByLabelText('Erreur corrigée (obligatoire)'), "L'agent s'est trompé de semaine")
+    await screen.findByRole('option', { name: 'Congé annuel' })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer la correction' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'PUT /api/rh/conges/31/correction')).toBe(true))
+    expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/31/correction')!.corps).toMatchObject({
+      raison: "L'agent s'est trompé de semaine",
+      dateDebut: '2027-01-11',
+    })
+  })
+
   it('laisse le demandeur modifier sa demande tant qu’aucun supérieur n’a réagi', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session([]) }),
@@ -84,6 +105,7 @@ describe('Module RH', () => {
     afficher('/rh/conges/31')
     await u.click(await screen.findByRole('button', { name: 'Modifier' }))
     expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument()
+    expect(screen.getByText("Demande d'autorisation de congé")).toBeInTheDocument()
     const du = await screen.findByLabelText('Du')
     expect(du).toHaveValue('2027-01-11')
     await u.clear(screen.getByLabelText('Au (inclus)'))

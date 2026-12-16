@@ -23,7 +23,7 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | null>(null)
   const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
 
@@ -67,6 +67,11 @@ export default function PageConge() {
             {d.actions.modifier && (
               <button className="secondaire" onClick={() => setFenetre('supprimer')}>
                 Supprimer
+              </button>
+            )}
+            {d.actions.corriger && (
+              <button className="secondaire" onClick={() => setFenetre('corriger')}>
+                Corriger (DRH)
               </button>
             )}
             {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
@@ -179,6 +184,15 @@ export default function PageConge() {
         <FormulaireDemande
           pourAutrui={aPermission('RH_CONGE_SAISIR_POUR_AUTRUI')}
           existante={d}
+          onFermer={() => setFenetre(null)}
+          onFait={fait}
+        />
+      )}
+      {fenetre === 'corriger' && (
+        <FormulaireDemande
+          pourAutrui={false}
+          existante={d}
+          correction
           onFermer={() => setFenetre(null)}
           onFait={fait}
         />

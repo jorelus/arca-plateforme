@@ -268,6 +268,10 @@ export interface Solde {
   pris: number
   enAttente: number
   restant: number
+  /** Années de service au début de l'exercice (art. 110). */
+  anneesService: number
+  /** Jour où les jours de l'exercice deviennent utilisables ; avant, seul le report l'est. */
+  ouverture: string
 }
 
 export interface TypeConge {
@@ -327,7 +331,7 @@ export interface DemandeDetail {
     commentaire: string | null
   }[]
   solde: Solde | null
-  actions: { traiter: NatureEtape | null; annuler: boolean; modifier: boolean }
+  actions: { traiter: NatureEtape | null; annuler: boolean; modifier: boolean; corriger: boolean }
 }
 
 /** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */
