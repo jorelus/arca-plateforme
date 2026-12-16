@@ -92,32 +92,41 @@ export default function PageConges() {
         </table>
       )}
       {creation && (
-        <NouvelleDemande
+        <FormulaireDemande
           pourAutrui={aPermission('RH_CONGE_SAISIR_POUR_AUTRUI')}
           onFermer={() => setCreation(false)}
-          onCree={(id) => navigate(`/rh/conges/${id}`)}
+          onFait={(d) => navigate(`/rh/conges/${d.demande.id}`)}
         />
       )}
     </section>
   )
 }
 
-function NouvelleDemande({
+/**
+ * Formulaire d'une demande de congé : nouvelle demande, ou modification de {@code existante} par le
+ * demandeur tant qu'aucun supérieur n'a réagi.
+ */
+export function FormulaireDemande({
   pourAutrui,
+  existante,
   onFermer,
-  onCree,
+  onFait,
 }: {
   pourAutrui: boolean
+  existante?: DemandeDetail
   onFermer: () => void
-  onCree: (id: number) => void
+  onFait: (d: DemandeDetail) => void
 }) {
+  const e0 = existante?.demande
   const { donnees: types } = useDonnees<TypeConge[]>('/api/rh/conges/types')
-  const { donnees: sansCompte } = useDonnees<AgentCourt[]>(pourAutrui ? '/api/rh/conges/agents-sans-compte' : null)
-  const [agentId, setAgentId] = useState<number | null>(null)
-  const [typeId, setTypeId] = useState<number | null>(null)
-  const [dateDebut, setDateDebut] = useState('')
-  const [dateFin, setDateFin] = useState('')
-  const [motif, setMotif] = useState('')
+  const { donnees: sansCompte } = useDonnees<AgentCourt[]>(
+    pourAutrui && !existante ? '/api/rh/conges/agents-sans-compte' : null,
+  )
+  const [agentId, setAgentId] = useState<number | null>(e0?.pourLeCompte ? e0.agentId : null)
+  const [typeId, setTypeId] = useState<number | null>(e0?.typeId ?? null)
+  const [dateDebut, setDateDebut] = useState(e0?.dateDebut ?? '')
+  const [dateFin, setDateFin] = useState(e0?.dateFin ?? '')
+  const [motif, setMotif] = useState(existante?.motif ?? '')
   const [fichier, setFichier] = useState<File | null>(null)
   const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -131,7 +140,12 @@ function NouvelleDemande({
     if (!type || !dateDebut || !dateFin || dateFin < dateDebut) return
     let annule = false
     api
-      .post<Simulation>('/api/rh/conges/simulation', { agentId, typeId: type.id, dateDebut, dateFin })
+      .post<Simulation>(`/api/rh/conges/simulation${e0 ? `?demande=${e0.id}` : ''}`, {
+        agentId,
+        typeId: type.id,
+        dateDebut,
+        dateFin,
+      })
       .then((s) => {
         if (!annule) {
           setSimulation(s)
@@ -147,12 +161,12 @@ function NouvelleDemande({
     return () => {
       annule = true
     }
-  }, [agentId, type, dateDebut, dateFin])
+  }, [agentId, type, dateDebut, dateFin, e0])
 
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)
-    if (agentId && !fichier) {
+    if (agentId && !fichier && !existante) {
       setErreur("Joignez le formulaire de demande signé par l'agent.")
       return
     }
@@ -165,8 +179,11 @@ function NouvelleDemande({
         const suffixe = agentId ? `?agentId=${agentId}` : ''
         pieceJointeId = (await requete<PieceVue>('POST', `/api/rh/conges/justificatifs${suffixe}`, donnees)).id
       }
-      const d = await api.post<DemandeDetail>('/api/rh/conges', { ...corps, pieceJointeId })
-      onCree(d.demande.id)
+      onFait(
+        existante
+          ? await api.put<DemandeDetail>(`/api/rh/conges/${existante.demande.id}`, { ...corps, pieceJointeId })
+          : await api.post<DemandeDetail>('/api/rh/conges', { ...corps, pieceJointeId }),
+      )
     } catch (ex) {
       setErreur(messageErreur(ex))
       setEnvoi(false)
@@ -177,12 +194,18 @@ function NouvelleDemande({
   const depasse = solde && simulation && simulation.joursOuvrables > solde.restant - solde.enAttente
 
   return (
-    <Dialogue titre="Nouvelle demande de congé" onFermer={onFermer}>
+    <Dialogue titre={existante ? `Modifier la demande n° ${existante.demande.id}` : 'Nouvelle demande de congé'} onFermer={onFermer}>
       <form onSubmit={soumettre}>
         <Intro icone="plage" teinte="vert">
           Week-ends et jours fériés ne comptent pas. La demande recueille l'avis de votre chef de service, puis de votre directeur, passe au contrôle de la DRH et à la décision de la Direction générale.
         </Intro>
-        {pourAutrui && (
+        {existante && (
+          <p className="alerte alerte-info">
+            Vous pouvez modifier votre demande tant qu'aucun supérieur n'a donné son avis. La personne qui doit
+            l'examiner sera prévenue du changement.
+          </p>
+        )}
+        {pourAutrui && !existante && (
           <label>
             Pour
             <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value ? Number(e.target.value) : null)}>
@@ -195,7 +218,7 @@ function NouvelleDemande({
             </select>
           </label>
         )}
-        {agentId && (
+        {agentId && !existante && (
           <p className="alerte alerte-info">
             Saisie pour le compte d'un agent sans compte : joignez son formulaire de demande signé. La saisie est
             tracée à votre nom et la demande suit le circuit habituel.
@@ -226,7 +249,7 @@ function NouvelleDemande({
           <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
         </label>
         <label>
-          {agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
+          {existante ? 'Nouvelle pièce jointe (facultative, remplace la précédente)' : agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
           <input
             type="file"
             accept=".pdf,.jpg,.jpeg,.png"
@@ -289,7 +312,7 @@ function NouvelleDemande({
             Annuler
           </button>
           <button type="submit" disabled={envoi}>
-            {envoi ? 'Envoi…' : 'Soumettre la demande'}
+            {envoi ? 'Envoi…' : existante ? 'Enregistrer les changements' : 'Soumettre la demande'}
           </button>
         </div>
       </form>

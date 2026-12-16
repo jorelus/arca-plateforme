@@ -79,8 +79,9 @@ public class CongeControleur {
     }
 
     @PostMapping("/conges/simulation")
-    public CongeService.Simulation simuler(@Valid @RequestBody SaisieDemande s) {
-        return conges.simuler(s.versService());
+    public CongeService.Simulation simuler(@Valid @RequestBody SaisieDemande s,
+                                           @RequestParam(required = false) Long demande) {
+        return conges.simuler(s.versService(), demande);
     }
 
     @PostMapping("/conges")
@@ -111,6 +112,18 @@ public class CongeControleur {
     @PostMapping("/conges/{id}/traitement")
     public DemandeDetail traiter(@PathVariable Long id, @Valid @RequestBody SaisieAvis s) {
         return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
+    }
+
+    /** Modification par le demandeur, tant qu'aucun supérieur n'a réagi. */
+    @PutMapping("/conges/{id}")
+    public DemandeDetail modifier(@PathVariable Long id, @Valid @RequestBody SaisieDemande s) {
+        return detail(conges.modifier(id, s.versService()));
+    }
+
+    /** Suppression par le demandeur, tant qu'aucun supérieur n'a réagi. */
+    @DeleteMapping("/conges/{id}")
+    public DemandeDetail supprimer(@PathVariable Long id) {
+        return detail(conges.supprimer(id));
     }
 
     @PostMapping("/conges/{id}/annulation")
@@ -297,7 +310,7 @@ public class CongeControleur {
     }
 
     public record DemandeResume(Long id, Long agentId, String agent, String matricule, String poste, String direction,
-                                String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
+                                Long typeId, String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
                                 int joursOuvrables, String exercice, StatutConge statut, String etapeEnAttente,
                                 boolean pourLeCompte, Instant soumiseLe) {
     }
@@ -322,7 +335,7 @@ public class CongeControleur {
         Agent a = conges.agent(d);
         return new DemandeResume(d.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
                 directions.findById(d.getDirectionId()).map(x -> x.getLibelle()).orElse("—"),
-                d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
+                d.getType().getId(), d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
                 calendrier.libelleExercice(d.getExercice()), d.getStatut(),
                 conges.etapeEnAttente(d).map(EtapeCircuitConge::getLibelle).orElse(null), d.isPourLeCompte(),
                 d.getSoumiseLe());

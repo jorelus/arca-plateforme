@@ -2,6 +2,8 @@ package ht.arca.plateforme.rh;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -206,14 +208,49 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void deux_demandes_ne_se_chevauchent_pas_et_l_agent_annule_la_sienne() throws Exception {
+    void deux_demandes_ne_se_chevauchent_pas_et_l_agent_supprime_la_sienne_avant_tout_avis() throws Exception {
         long id = id(demander(employe, null, "2027-08-02", "2027-08-06"));
         demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("CHEVAUCHEMENT"));
-        envoyer(chef, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isForbidden());
-        envoyer(employe, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"));
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(chef)).with(csrf())).andExpect(status().isForbidden());
+        // L'agent n'« annule » plus une demande en cours : il la supprime tant que personne n'a réagi.
+        envoyer(employe, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(employe)).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"))
+                .andExpect(jsonPath("$.historique[1].commentaire").value("Supprimée par le demandeur avant tout avis."));
+        assertThat(notifications(chef, "CONGE_SUPPRIME")).isEqualTo(1);
         demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isCreated());
+    }
+
+    @Test
+    void le_demandeur_modifie_sa_demande_tant_qu_aucun_superieur_n_a_reagi() throws Exception {
+        long id = id(demander(employe, null, "2027-10-04", "2027-10-08"));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.modifier").value(true));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(chef))).andExpect(jsonPath("$.actions.modifier").value(false));
+        // Sa propre période ne compte pas comme un chevauchement.
+        remplacer(employe, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.joursOuvrables").value(5))
+                .andExpect(jsonPath("$.demande.dateReprise").value("2027-10-13"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du chef de service (supérieur hiérarchique immédiat)"))
+                .andExpect(jsonPath("$.historique[1].nature").value("MODIFICATION"));
+        remplacer(chef, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-07"))
+                .andExpect(status().isForbidden());
+        assertThat(notifications(chef, "CONGE_MODIFIE")).isEqualTo(1);
+
+        // Dès que le chef réagit, le demandeur reçoit un message précis et ne peut plus rien changer.
+        traiter(chef, id, "DEFAVORABLE", "Inventaire du service cette semaine").andExpect(status().isOk());
+        String message = jdbc.sql("SELECT message FROM socle.notification WHERE destinataire_id = ? AND type = 'CONGE_AVIS_RENDU'")
+                .param(employe.getId()).query(String.class).single();
+        assertThat(message).contains("a donné un avis défavorable le").contains("Inventaire du service cette semaine")
+                .contains("avis du directeur").contains("ne peut plus être modifiée ni supprimée");
+        remplacer(employe, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-07"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DEJA_EXAMINEE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("avis défavorable le")));
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(employe)).with(csrf()))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("DEJA_EXAMINEE"));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.modifier").value(false));
     }
 
     @Test

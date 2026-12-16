@@ -37,7 +37,10 @@ const simulation: Simulation = {
   solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15 },
 }
 
-const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): DemandeDetail => ({
+const demande = (
+  actions: Omit<DemandeDetail['actions'], 'modifier'> & { modifier?: boolean },
+  joursOuvrables = 5,
+): DemandeDetail => ({
   demande: {
     id: 31,
     agentId: 5,
@@ -45,6 +48,7 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
     matricule: 'M-001',
     poste: 'Comptable',
     direction: 'Service de la comptabilité',
+    typeId: 1,
     type: 'Congé annuel',
     dateDebut: '2027-01-11',
     dateFin: '2027-01-15',
@@ -62,12 +66,34 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
   saisiePar: 'Marie Pierre',
   historique: [{ etapeCode: null, etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
   solde: { ...simulation.solde!, restant: 3, enAttente: joursOuvrables },
-  actions,
+  actions: { modifier: false, ...actions },
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Module RH', () => {
+  it('laisse le demandeur modifier sa demande tant qu’aucun supérieur n’a réagi', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, modifier: true }) }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation?demande=31': () => ({ corps: simulation }),
+      'PUT /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, modifier: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Modifier' }))
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument()
+    const du = await screen.findByLabelText('Du')
+    expect(du).toHaveValue('2027-01-11')
+    await u.clear(screen.getByLabelText('Au (inclus)'))
+    await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-14')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer les changements' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'PUT /api/rh/conges/31')).toBe(true))
+    const put = appels.find((a) => a.cle === 'PUT /api/rh/conges/31')!
+    expect(put.corps).toMatchObject({ typeId: 1, dateDebut: '2027-01-11', dateFin: '2027-01-14' })
+  })
+
   it('imprime la feuille de congé avec les avis rendus et les articles du décret', async () => {
     const d = demande({ traiter: null, annuler: false })
     d.historique.push({
