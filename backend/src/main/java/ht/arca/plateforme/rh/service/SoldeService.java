@@ -81,7 +81,13 @@ public class SoldeService {
         int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
         return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
                 pris, attente, acquis + report - pris, anneesService(a, exercice),
-                estAnnuel(t) ? calendrier.ouverture(exercice, a.getDateEntree()) : calendrier.debutExercice(exercice));
+                estAnnuel(t) ? ouverture(a, exercice) : calendrier.debutExercice(exercice));
+    }
+
+    private LocalDate ouverture(Agent a, int exercice) {
+        return a.getStatutEmploi() == StatutEmploi.CONTRACTUEL
+                ? calendrier.ouvertureContractuel(exercice, a.getDateContrat() != null ? a.getDateContrat() : a.getDateEntree())
+                : calendrier.ouverture(exercice, a.getDateEntree());
     }
 
     public static boolean estAnnuel(TypeConge t) {
@@ -96,6 +102,11 @@ public class SoldeService {
      * jours accordés), si l'agent était en service pendant cet exercice.
      */
     private int reportAutomatique(Agent a, TypeConge t, int exercice) {
+        // Pas de cumul de congé pour un contractuel (Orelus, 16 déc. 2026) : son contrat ne dépasse pas
+        // l'exercice fiscal (décret de 2005, art. 14).
+        if (a.getStatutEmploi() == StatutEmploi.CONTRACTUEL) {
+            return 0;
+        }
         int precedent = exercice - 1;
         if (a.getDateEntree() == null || a.getDateEntree().isAfter(calendrier.finExercice(precedent))) {
             return 0;

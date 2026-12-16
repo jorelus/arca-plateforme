@@ -168,6 +168,33 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void la_demande_du_drh_passe_le_controle_et_va_a_la_dg() throws Exception {
+        Utilisateur chefRh = avecRole("chefrh", "CHEF_SERVICE_RH", null);
+        long dossierDrh = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDrh + "/compte", Map.of("utilisateurId", rh.getId()));
+        long id = id(demander(rh, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated()));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value(org.hamcrest.Matchers.not("Contrôle et approbation de la DRH")));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"))
+                .andExpect(jsonPath("$.historique[?(@.etapeCode == 'CONTROLE_DRH')].nature").value("ETAPE_PASSEE"));
+        traiter(chefRh, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk());
+    }
+
+    @Test
+    void le_controle_reste_pour_les_autres_agents_de_la_rh() throws Exception {
+        Utilisateur chefRh = avecRole("chefrh", "CHEF_SERVICE_RH", null);
+        long dossierChefRh = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierChefRh + "/compte", Map.of("utilisateurId", chefRh.getId()));
+        long id = id(demander(chefRh, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated()));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(chefRh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+    }
+
+    @Test
     void la_feuille_de_conge_porte_les_avis_et_l_etat_de_carriere() throws Exception {
         long id = id(demander(employe, null, "2027-06-07", "2027-06-11"));
         traiter(chef, id, "FAVORABLE", "Bon pour moi");
@@ -296,6 +323,39 @@ class CongesTest extends TestRhBase {
                         "ne sont utilisables qu'à partir du 15/03/2028")));
         // Un congé qui chevauche l'ouverture ne compte sur le report que pour ses jours d'avant.
         demander(employe, null, "2028-03-06", "2028-03-24").andExpect(status().isCreated());
+    }
+
+    @Test
+    void le_contractuel_n_a_pas_de_cumul() throws Exception {
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.report").value(15));
+        jdbc.sql("UPDATE rh.agent SET statut_emploi = 'CONTRACTUEL' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.acquis").value(15))
+                .andExpect(jsonPath("$.solde.report").value(0));
+    }
+
+    @Test
+    void le_contractuel_a_droit_au_conge_des_le_troisieme_mois_du_contrat() throws Exception {
+        // Contrat signé le 2 novembre 2026 : congé possible dès le 2 février 2027 (un fonctionnaire
+        // entré le même jour attendrait le 2 novembre 2027).
+        jdbc.sql("UPDATE rh.agent SET statut_emploi = 'CONTRACTUEL', date_entree = DATE '2026-11-02' WHERE id = ?")
+                .param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-02-08", "dateFin", "2027-02-09"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-02-02"));
+        demander(employe, null, "2027-01-25", "2027-01-26").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("AVANT_OUVERTURE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
+                        "troisième mois après la signature de votre contrat, soit le 02/02/2027")));
+        demander(employe, null, "2027-02-15", "2027-02-16").andExpect(status().isCreated());
+        // La date du contrat inscrite au dossier prime sur la date d'entrée (contrat renouvelé).
+        jdbc.sql("UPDATE rh.agent SET date_contrat = DATE '2027-01-04' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-04-12", "dateFin", "2027-04-13"))
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-04-04"));
+        // Exercice suivant : ses jours sont utilisables dès le 1er octobre.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-10-01"));
     }
 
     @Test

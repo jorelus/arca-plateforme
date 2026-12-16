@@ -346,12 +346,13 @@ public class DossierControleur {
                               @Size(max = 150) String poste, Long directionId, StatutEmploi statutEmploi,
                               LocalDate dateEntree, NiveauEtude niveauEtude, @Size(max = 200) String diplome,
                               Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
-                              @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte) {
+                              @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte,
+                              LocalDate dateContrat) {
         DossierService.Saisie versService() {
             return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, ninu,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
                     statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat, etatCivil, communeNaissanceId,
-                    banqueCode, numeroCompte);
+                    banqueCode, numeroCompte, dateContrat);
         }
     }
 
@@ -394,7 +395,7 @@ public class DossierControleur {
                               Long directionId, String direction, StatutEmploi statutEmploi, LocalDate dateEntree,
                               StatutAgent statut, LocalDate dateDepart, MotifDepart motifDepart,
                               String observationsDepart, Instant departClotureLe, Long utilisateurId,
-                              String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat,
+                              String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat, LocalDate dateContrat,
                               String banqueCode, String banque, String numeroCompte, Long photoVersion, int version) {
     }
 
@@ -431,7 +432,7 @@ public class DossierControleur {
                 a.getAdresse(), a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 noms.get(a.getDirectionId()), a.getStatutEmploi(), a.getDateEntree(), a.getStatut(), a.getDateDepart(),
                 a.getMotifDepart(), a.getObservationsDepart(), a.getDepartClotureLe(), a.getUtilisateurId(), compte,
-                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getBanqueCode(),
+                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getDateContrat(), a.getBanqueCode(),
                 Optional.ofNullable(a.getBanqueCode()).flatMap(banques::findById).map(Banque::getLibelle).orElse(null),
                 a.getNumeroCompte(), photos.version(a.getId()),
                 a.getVersion());

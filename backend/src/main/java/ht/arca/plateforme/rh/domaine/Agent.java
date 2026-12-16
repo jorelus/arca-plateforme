@@ -89,6 +89,10 @@ public class Agent extends EntiteSuivie {
     private String diplome;
 
     /** Jours de congé annuel par exercice prévus au contrat d'un consultant. */
+    /** Date de signature du contrat en cours d'un contractuel (son congé s'ouvre 3 mois après). */
+    @Column(name = "date_contrat")
+    private LocalDate dateContrat;
+
     @Column(name = "conge_annuel_contrat")
     private Integer congeAnnuelContrat;
 
@@ -184,6 +188,8 @@ public class Agent extends EntiteSuivie {
     public void setNiveauEtude(NiveauEtude niveauEtude) { this.niveauEtude = niveauEtude; }
     public String getDiplome() { return diplome; }
     public void setDiplome(String diplome) { this.diplome = diplome; }
+    public LocalDate getDateContrat() { return dateContrat; }
+    public void setDateContrat(LocalDate dateContrat) { this.dateContrat = dateContrat; }
     public Integer getCongeAnnuelContrat() { return congeAnnuelContrat; }
     public void setCongeAnnuelContrat(Integer congeAnnuelContrat) { this.congeAnnuelContrat = congeAnnuelContrat; }
     public Long getDirectionId() { return directionId; }

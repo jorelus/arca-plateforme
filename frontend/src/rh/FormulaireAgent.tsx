@@ -40,6 +40,7 @@ type Saisie = Record<
   | 'dateEntree'
   | 'diplome'
   | 'congeAnnuelContrat'
+  | 'dateContrat'
   | 'banqueCode'
   | 'numeroCompte',
   string
@@ -63,6 +64,7 @@ function initiale(a?: AgentDetail): Saisie {
     dateEntree: a?.dateEntree ?? '',
     diplome: a?.diplome ?? '',
     congeAnnuelContrat: a?.congeAnnuelContrat == null ? '' : String(a.congeAnnuelContrat),
+    dateContrat: a?.dateContrat ?? '',
     banqueCode: a?.banqueCode ?? '',
     numeroCompte: a?.numeroCompte ?? '',
   }
@@ -306,6 +308,15 @@ export default function FormulaireAgent({
             </select>
           </label>
           {champ('dateEntree', "Date d'entrée à l'ARCA", 'date', true)}
+          {statutEmploi === 'CONTRACTUEL' && (
+            <div className="pleine-largeur">
+              {champ('dateContrat', 'Date de signature du contrat', 'date')}
+              <p className="aide">
+                Le contractuel a droit au congé annuel dès le troisième mois après cette date. Vide : la date d'entrée
+                sert de point de départ. À mettre à jour à chaque renouvellement du contrat.
+              </p>
+            </div>
+          )}
           {statutEmploi === 'CONSULTANT' && (
             <div className="pleine-largeur">
               {champ('congeAnnuelContrat', 'Congé annuel prévu au contrat (jours ouvrables par exercice)', 'number')}
