@@ -56,16 +56,17 @@ export default function PageConge() {
           </>
         }
         actions={
-          (d.actions.traiter || d.actions.annuler) && (
-            <>
-              {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
-              {d.actions.annuler && (
-                <button className="secondaire" onClick={() => setFenetre('annuler')}>
-                  Annuler la demande
-                </button>
-              )}
-            </>
-          )
+          <>
+            <Link className="bouton bouton-secondaire" to={`/rh/conges/${r.id}/feuille`}>
+              Feuille à imprimer
+            </Link>
+            {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
+            {d.actions.annuler && (
+              <button className="secondaire" onClick={() => setFenetre('annuler')}>
+                Annuler la demande
+              </button>
+            )}
+          </>
         }
         tuiles={
           <>

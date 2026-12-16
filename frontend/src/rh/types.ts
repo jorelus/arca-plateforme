@@ -316,6 +316,7 @@ export interface DemandeDetail {
   pieceJointeId: number | null
   saisiePar: string
   historique: {
+    etapeCode: string | null
     etape: string | null
     nature: string
     avis: Avis | null
@@ -325,6 +326,17 @@ export interface DemandeDetail {
   }[]
   solde: Solde | null
   actions: { traiter: NatureEtape | null; annuler: boolean }
+}
+
+/** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */
+export interface FeuilleConge {
+  detail: DemandeDetail
+  codeType: string
+  statutEmploi: StatutEmploi
+  dateEntree: string | null
+  carriere: { statutEmploi: StatutEmploi; debut: string; fin: string | null }[]
+  anciennete: { annees: number; mois: number }
+  etapes: { id: number; ordre: number; code: string; libelle: string; nature: NatureEtape; actif: boolean }[]
 }
 
 export interface Simulation {

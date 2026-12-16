@@ -104,13 +104,17 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "AVIS_SUPERIEUR" -> List.of();
             case "AVIS_DIRECTEUR" -> List.of(chefFixe);
             case "AVIS_DGA" -> List.of(chefFixe, directeurFixe);
-            case "CONTROLE_DRH" -> List.of(chefFixe, directeurFixe, dgaFixe);
-            default -> List.of(chefFixe, directeurFixe, dgaFixe, gestionnaire);
+            case "CONTROLE_DRH" -> List.of(chefFixe, directeurFixe);
+            default -> List.of(chefFixe, directeurFixe, gestionnaire);
         };
         for (Utilisateur u : avant) {
             envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
         }
         return id;
+    }
+
+    private void activerEtapeDga(boolean actif) {
+        jdbc.sql("UPDATE rh.etape_circuit_conge SET actif = ? WHERE code = 'AVIS_DGA'").param(actif).update();
     }
 
     private ResultActions avis(Utilisateur u, long id) throws Exception {
@@ -182,7 +186,15 @@ class DroitsParRoleRhTest extends TestRhBase {
             }
             case "donner l'avis du supérieur immédiat" -> avis(u, demandeA("AVIS_SUPERIEUR"));
             case "donner l'avis du directeur" -> avis(u, demandeA("AVIS_DIRECTEUR"));
-            case "donner l'avis du DGA" -> avis(u, demandeA("AVIS_DGA"));
+            case "donner l'avis du DGA" -> {
+                // Étape désactivée par défaut depuis V6_12 : on la réactive le temps du cas.
+                activerEtapeDga(true);
+                try {
+                    yield avis(u, demandeA("AVIS_DGA"));
+                } finally {
+                    activerEtapeDga(false);
+                }
+            }
             case "contrôler et approuver un congé (DRH)" -> avis(u, demandeA("CONTROLE_DRH"));
             case "décider d'un congé (DG)" -> avis(u, demandeA("DECISION_DG"));
             case "ajuster le droit à congé d'un agent" -> remplacer(u, "/api/rh/agents/" + dossier + "/soldes",

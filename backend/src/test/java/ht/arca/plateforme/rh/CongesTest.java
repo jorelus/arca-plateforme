@@ -67,13 +67,13 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void circuit_complet_avis_du_chef_du_directeur_et_du_dga_puis_drh_puis_dg() throws Exception {
+    void circuit_complet_avis_du_chef_de_service_du_directeur_puis_drh_puis_dg() throws Exception {
         long id = id(demander(employe, null, "2027-01-11", "2027-01-15")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.demande.joursOuvrables").value(5))
                 .andExpect(jsonPath("$.demande.dateReprise").value("2027-01-18"))
                 .andExpect(jsonPath("$.demande.exercice").value("2026-2027"))
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du supérieur hiérarchique immédiat")));
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du chef de service (supérieur hiérarchique immédiat)")));
         assertThat(notifications(chef, "CONGE_A_TRAITER")).isEqualTo(1);
 
         // L'ordre est imposé : ni le directeur ni la DG avant leur tour, ni l'agent sur sa propre demande.
@@ -87,9 +87,9 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
         // Un avis défavorable est rendu, motivé, et le circuit continue jusqu'à la décision.
         traiter(directeur, id, "DEFAVORABLE", "Clôture des comptes en janvier").andExpect(status().isOk())
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur général adjoint"));
-        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        // Le DGA n'est plus dans le circuit (V6_12) : il ne donne pas d'avis.
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
@@ -120,7 +120,6 @@ class CongesTest extends TestRhBase {
         long id = id(demander(employe, null, "2027-02-15", "2027-03-08").andExpect(status().isCreated()));
         traiter(chef, id, "FAVORABLE", null);
         traiter(directeur, id, "FAVORABLE", null);
-        traiter(dga, id, "FAVORABLE", null);
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("DEPASSE_SOLDE"));
         envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE",
@@ -134,7 +133,6 @@ class CongesTest extends TestRhBase {
         long id = id(demander(employe, null, "2027-04-05", "2027-04-09"));
         traiter(chef, id, "FAVORABLE", null);
         traiter(directeur, id, "FAVORABLE", null);
-        traiter(dga, id, "FAVORABLE", null);
         traiter(rh, id, "DEFAVORABLE", "Solde de l'exercice déjà engagé").andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent());
@@ -148,6 +146,39 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur")));
         mvc.perform(get("/api/rh/conges/" + id).with(en(chef)))
                 .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
+    }
+
+    @Test
+    void la_demande_du_directeur_passe_directement_a_la_drh() throws Exception {
+        Utilisateur autreDirecteur = avecRole("dir2", "DIRECTEUR", da);
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        long id = id(demander(directeur, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH")));
+        // Rattaché à la direction : pas d'étape du chef de service ; son propre avis de directeur est passé.
+        mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
+                .andExpect(jsonPath("$.historique[1].etapeCode").value("AVIS_DIRECTEUR"))
+                .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
+        traiter(autreDirecteur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void la_feuille_de_conge_porte_les_avis_et_l_etat_de_carriere() throws Exception {
+        long id = id(demander(employe, null, "2027-06-07", "2027-06-11"));
+        traiter(chef, id, "FAVORABLE", "Bon pour moi");
+        mvc.perform(get("/api/rh/conges/" + id + "/feuille").with(en(employe)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codeType").value("ANNUEL"))
+                .andExpect(jsonPath("$.statutEmploi").exists())
+                .andExpect(jsonPath("$.anciennete.annees").exists())
+                .andExpect(jsonPath("$.etapes[*].code").value(org.hamcrest.Matchers.contains(
+                        "AVIS_SUPERIEUR", "AVIS_DIRECTEUR", "CONTROLE_DRH", "DECISION_DG")))
+                .andExpect(jsonPath("$.detail.historique[1].etapeCode").value("AVIS_SUPERIEUR"))
+                .andExpect(jsonPath("$.detail.historique[1].avis").value("FAVORABLE"));
+        // Comme la demande : invisible d'un agent qui n'y a aucune part.
+        Utilisateur autre = agent("autre", comptabilite);
+        mvc.perform(get("/api/rh/conges/" + id + "/feuille").with(en(autre))).andExpect(status().isNotFound());
     }
 
     @Test

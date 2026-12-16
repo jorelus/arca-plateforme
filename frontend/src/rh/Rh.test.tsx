@@ -5,7 +5,7 @@ import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import { DemandesDuDossier } from './DemandesModification.tsx'
-import type { DemandeDetail, LignePresence, Simulation, TypeConge } from './types.ts'
+import type { DemandeDetail, FeuilleConge, LignePresence, Simulation, TypeConge } from './types.ts'
 
 const session = (permissions: string[]) => ({
   connecte: true,
@@ -60,7 +60,7 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
   derogation: null,
   pieceJointeId: null,
   saisiePar: 'Marie Pierre',
-  historique: [{ etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
+  historique: [{ etapeCode: null, etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
   solde: { ...simulation.solde!, restant: 3, enAttente: joursOuvrables },
   actions,
 })
@@ -68,6 +68,48 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Module RH', () => {
+  it('imprime la feuille de congé avec les avis rendus et les articles du décret', async () => {
+    const d = demande({ traiter: null, annuler: false })
+    d.historique.push({
+      etapeCode: 'AVIS_SUPERIEUR',
+      etape: 'Avis du chef de service (supérieur hiérarchique immédiat)',
+      nature: 'AVIS',
+      avis: 'FAVORABLE',
+      auteur: 'Chef Comptable',
+      date: '2026-12-11T14:00:00Z',
+      commentaire: null,
+    })
+    const feuille: FeuilleConge = {
+      detail: d,
+      codeType: 'ANNUEL',
+      statutEmploi: 'CONTRACTUEL',
+      dateEntree: '2013-01-02',
+      carriere: [
+        { statutEmploi: 'CONTRACTUEL', debut: '2013-01-02', fin: '2015-09-30' },
+        { statutEmploi: 'FONCTIONNAIRE', debut: '2015-10-01', fin: null },
+      ],
+      anciennete: { annees: 13, mois: 11 },
+      etapes: [
+        { id: 1, ordre: 10, code: 'AVIS_SUPERIEUR', libelle: 'Avis du chef de service (supérieur hiérarchique immédiat)', nature: 'AVIS', actif: true },
+        { id: 2, ordre: 20, code: 'AVIS_DIRECTEUR', libelle: 'Avis du directeur', nature: 'AVIS', actif: true },
+        { id: 4, ordre: 40, code: 'CONTROLE_DRH', libelle: 'Contrôle et approbation de la DRH', nature: 'CONTROLE', actif: true },
+        { id: 5, ordre: 50, code: 'DECISION_DG', libelle: 'Décision de la Direction générale', nature: 'DECISION', actif: true },
+      ],
+    }
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges/31/feuille': () => ({ corps: feuille }),
+    })
+    afficher('/rh/conges/31/feuille')
+    expect(await screen.findByRole('heading', { name: /Demande d'autorisation de congé annuel/ })).toBeInTheDocument()
+    expect(screen.getByText(/Contractuel de 02\/01\/2013 à 30\/09\/2015/)).toBeInTheDocument()
+    expect(screen.getByText(/Rendu dans SIGA par Chef Comptable/)).toBeInTheDocument()
+    expect(screen.getByText('Avis du directeur')).toBeInTheDocument()
+    expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
+    expect(screen.getByText('Article 110')).toBeInTheDocument()
+    expect(screen.getByText('Article 13')).toBeInTheDocument()
+    expect(screen.getByText(/même échelle de congé annuel/)).toBeInTheDocument()
+  })
   it("ouvre à tout agent son dossier et ses congés, et le reste selon ses droits", async () => {
     serveurFactice({ 'GET /api/auth/session': () => ({ corps: session([]) }) })
     afficher('/')

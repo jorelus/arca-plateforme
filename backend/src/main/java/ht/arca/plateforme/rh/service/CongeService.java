@@ -4,6 +4,7 @@ import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.depot.DemandeCongeDepot;
 import ht.arca.plateforme.rh.depot.EtapeCircuitCongeDepot;
+import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.depot.PieceJointeDepot;
 import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.depot.TypeCongeDepot;
@@ -14,6 +15,7 @@ import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
 import ht.arca.plateforme.rh.domaine.NatureHistorique;
+import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
@@ -49,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
  * saisit « pour son compte », formulaire papier signé joint. La demande suit ensuite les étapes
  * paramétrées du circuit ({@code rh.etape_circuit_conge}), dans l'ordre :
  * <ul>
- *   <li>AVIS (supérieur immédiat, directeur, DGA) : favorable ou défavorable, avec motif ; le circuit
+ *   <li>AVIS (chef de service, puis directeur ; l'étape du DGA existe mais est inactive depuis V6_12) : favorable ou défavorable, avec motif ; le circuit
  *       continue et la DRH comme la DG voient chaque avis ;</li>
  *   <li>CONTROLE (DRH) : contrôle du solde et approbation, ou refus ; une demande qui dépasse le solde
  *       n'est approuvée qu'avec une dérogation motivée (RG-18) ;</li>
@@ -81,13 +83,16 @@ public class CongeService {
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
+    private final PeriodeServiceDepot periodes;
 
     public CongeService(DemandeCongeDepot demandes, TypeCongeDepot types, EtapeCircuitCongeDepot circuit,
                         AgentDepot agents, PieceJointeDepot pieces, PieceService pieceService,
                         TitulairesRequetes titulaires,
                         DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
-                        NotificationService notifications, JournalAudit audit, Clock horloge) {
+                        NotificationService notifications, JournalAudit audit, Clock horloge,
+                        PeriodeServiceDepot periodes) {
+        this.periodes = periodes;
         this.demandes = demandes;
         this.types = types;
         this.circuit = circuit;
@@ -291,6 +296,22 @@ public class CongeService {
         return charge(d);
     }
 
+    /**
+     * Ce que porte la feuille de congé imprimable, comme le formulaire papier de la DRH : la demande,
+     * l'agent et son état de carrière au service de l'État (périodes et ancienneté au départ en congé).
+     * Visible de ceux qui voient la demande (l'agent, le circuit d'avis, la RH).
+     */
+    public record Feuille(DemandeConge demande, Agent agent, List<PeriodeService> carriere, Anciennete anciennete) {
+    }
+
+    @Transactional(readOnly = true)
+    public Feuille feuille(Long id) {
+        DemandeConge d = consulter(id);
+        Agent a = agent(d);
+        List<PeriodeService> p = periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId());
+        return new Feuille(d, a, p, Anciennete.calculer(a.getDateEntree(), a.getDateDepart(), p, d.getDateDebut()));
+    }
+
     /** Le justificatif joint à une demande, pour ceux qui voient la demande (circuit d'avis compris). */
     @Transactional
     public PieceService.Fichier justificatif(Long id) {
@@ -309,7 +330,8 @@ public class CongeService {
             case MES_DEMANDES -> demandes.findAll().stream().filter(d -> d.getSaisiePar().equals(moi.id())
                     || moiAgent.map(a -> a.getId().equals(d.getAgentId())).orElse(false));
             case A_TRAITER -> {
-                List<EtapeCircuitConge> etapes = circuit.findByActifTrueOrderByOrdreAsc();
+                // Toutes les étapes : une demande reste en attente d'une étape désactivée depuis.
+                List<EtapeCircuitConge> etapes = circuit.findAllByOrderByOrdreAsc();
                 yield demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS).stream().filter(d -> {
                     EtapeCircuitConge e = etapes.stream().filter(x -> x.getOrdre() == d.getEtapeOrdre()).findFirst().orElse(null);
                     return e != null && peutAgir(d, agents.findById(d.getAgentId()).orElseThrow(), e, moi);

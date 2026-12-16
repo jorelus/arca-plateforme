@@ -15,6 +15,7 @@ import {
   type Simulation,
   type TypeConge,
 } from './types.ts'
+import ExtraitDecret from './ExtraitDecret.tsx'
 
 type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES'
 
@@ -179,7 +180,7 @@ function NouvelleDemande({
     <Dialogue titre="Nouvelle demande de congé" onFermer={onFermer}>
       <form onSubmit={soumettre}>
         <Intro icone="plage" teinte="vert">
-          Week-ends et jours fériés ne comptent pas. La demande recueille les avis, puis passe au contrôle de la DRH et à la décision de la Direction générale.
+          Week-ends et jours fériés ne comptent pas. La demande recueille l'avis de votre chef de service, puis de votre directeur, passe au contrôle de la DRH et à la décision de la Direction générale.
         </Intro>
         {pourAutrui && (
           <label>
@@ -246,6 +247,10 @@ function NouvelleDemande({
         {type?.justificatifRequis && !agentId && (
           <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
         )}
+        <details className="details-decret">
+          <summary>Ce que dit le décret de 2005 (fonctionnaires et contractuels)</summary>
+          <ExtraitDecret codeType={type?.code} />
+        </details>
         {simulation && (
           <div className={`recap-conge${depasse ? ' recap-conge-depasse' : ''}`} aria-label="Récapitulatif">
             <div>
