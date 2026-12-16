@@ -47,6 +47,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -694,6 +696,26 @@ public class CongeService {
         }
         return d.getStatut() == StatutConge.ACCORDEE && d.getDateDebut().isAfter(droits.aujourdhui())
                 && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+    }
+
+    /**
+     * Rattrapage au démarrage : une demande du DRH déposée avant que son contrôle ne soit passé
+     * (PR #65) reste au « contrôle de la DRH » ; elle passe désormais à la décision de la DG.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void rattraperDemandesDuDrh() {
+        for (DemandeConge d : demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS)) {
+            if (d.getEtapeOrdre() == null) {
+                continue;
+            }
+            EtapeCircuitConge e = etapeCourante(d);
+            Agent a = agents.findById(d.getAgentId()).orElse(null);
+            if (e.getNature() == NatureEtapeCircuit.CONTROLE && a != null && a.getUtilisateurId() != null
+                    && estDirecteurRh(a.getUtilisateurId(), d)) {
+                avancer(d, a, e.getOrdre() - 1);
+            }
+        }
     }
 
     /** Le DRH : seul titulaire de la suppression des dossiers (Orelus, 11 déc. 2026). */
