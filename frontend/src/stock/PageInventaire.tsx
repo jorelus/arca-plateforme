@@ -192,7 +192,7 @@ function Abandon({ id, onFermer, onFait }: { id: number; onFermer: () => void; o
     }
   }
   return (
-    <Dialogue titre="Abandonner l'inventaire" onFermer={onFermer}>
+    <Dialogue titre="Abandonner l'inventaire" onFermer={onFermer} agrandissable={false}>
       <form onSubmit={soumettre}>
         <p className="aide">Aucune quantité ne change ; les entrées et les sorties reprennent.</p>
         <label>

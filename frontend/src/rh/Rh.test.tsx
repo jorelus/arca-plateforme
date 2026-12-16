@@ -568,6 +568,26 @@ describe('Module RH', () => {
     await u.click(screen.getByRole('button', { name: 'Rouvrir' }))
     expect(screen.getByLabelText('Nom')).toHaveValue('Jean')
   })
+  it('agrandit la demande de congé en plein écran puis la rétablit sans perdre la saisie', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges?vue=MES_DEMANDES': () => ({ corps: [] }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation': () => ({ corps: simulation }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges')
+    await u.click(await screen.findByRole('button', { name: 'Nouvelle demande' }))
+    await u.type(screen.getByLabelText('Motif ou précisions'), 'Voyage')
+    await u.click(screen.getByRole('button', { name: 'Agrandir' }))
+    expect(document.querySelector('.dialogue-plein-ecran')).not.toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Rétablir la taille' }))
+    expect(document.querySelector('.dialogue-plein-ecran')).toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Réduire' }))
+    await u.click(screen.getByRole('button', { name: 'Rouvrir' }))
+    expect(screen.getByLabelText('Motif ou précisions')).toHaveValue('Voyage')
+  })
+
   it("affiche le badge de l'agent avec son matricule et son code-barres", async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_DOSSIER_GERER']) }),

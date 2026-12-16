@@ -308,7 +308,7 @@ export default function PageModifications() {
         )
       })}
       {refus && (
-        <Dialogue titre={`Refuser la demande pour ${refus.agent}`} onFermer={() => setRefus(null)}>
+        <Dialogue titre={`Refuser la demande pour ${refus.agent}`} onFermer={() => setRefus(null)} agrandissable={false}>
           <Intro icone="alerte" teinte="brique">
             Le gestionnaire recevra ce motif dans sa notification.
           </Intro>

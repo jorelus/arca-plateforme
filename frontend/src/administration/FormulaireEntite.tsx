@@ -454,7 +454,7 @@ function RetraitEntite({
   }
 
   return (
-    <Dialogue titre={`Retirer « ${direction.libelle} »`} onFermer={onFermer}>
+    <Dialogue titre={`Retirer « ${direction.libelle} »`} onFermer={onFermer} agrandissable={false}>
       <form onSubmit={soumettre}>
         <Intro icone="alerte" teinte="brique">
           L'entité reste dans l'historique avec sa date de fin. Les comptes qui y sont rattachés doivent d'abord être

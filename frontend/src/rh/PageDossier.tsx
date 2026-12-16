@@ -187,7 +187,7 @@ export default function PageDossier() {
         />
       )}
       {periodeARetirer && (
-        <Dialogue titre="Retirer cette période ?" onFermer={() => setPeriodeARetirer(null)}>
+        <Dialogue titre="Retirer cette période ?" onFermer={() => setPeriodeARetirer(null)} agrandissable={false}>
           <Intro
             icone="alerte"
             teinte="brique"
@@ -456,7 +456,7 @@ function RetraitPiece({
     }
   }
   return (
-    <Dialogue titre={`Retirer « ${piece.libelle} »`} onFermer={onFermer}>
+    <Dialogue titre={`Retirer « ${piece.libelle} »`} onFermer={onFermer} agrandissable={false}>
       <form onSubmit={enregistrer}>
         <Intro icone="alerte" teinte="brique">
           La pièce n'est pas effacée : elle sort du dossier et le retrait est tracé.
