@@ -329,7 +329,7 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .champ-telephone select { flex: 0 1 220px; }
 .champ-telephone input { flex: 1 1 140px; }
 
-/* Longs formulaires (dossier du personnel) : plus larges, deux colonnes, plein écran ou réduits. */
+/* Fenêtres : longs formulaires plus larges sur deux colonnes ; tout formulaire peut passer en plein écran ou être réduit. */
 .dialogue-boutons { display: flex; gap: 4px; align-items: center; }
 .dialogue-grande { max-width: 980px; }
 .dialogue-grande form { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); column-gap: 20px; align-items: start; }
@@ -339,6 +339,10 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .dialogue-grande form > .actions,
 .dialogue-grande form > .pleine-largeur { grid-column: 1 / -1; }
 .dialogue-plein-ecran { max-width: none; width: calc(100vw - 32px); height: calc(100vh - 32px); max-height: none; }
+/* Tout formulaire agrandi : champs sur deux colonnes (une seule sur petit écran) ; le reste
+   (en-têtes, explications, récapitulatifs, boutons) garde toute la largeur. */
+.dialogue-plein-ecran:not(.dialogue-grande) > div > form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+.dialogue-plein-ecran:not(.dialogue-grande) > div > form > :not(label) { grid-column: 1 / -1; }
 .voile-reduit { position: fixed; right: 16px; bottom: 16px; z-index: 50; }
 .dialogue-barre { padding: 10px 16px; max-width: 420px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
 .dialogue-barre .dialogue-entete { margin-bottom: 0; gap: 12px; }
@@ -391,6 +395,7 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
   .panneau-notifications { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
   .dialogue { padding: 18px 16px; max-width: calc(100vw - 24px); }
   .dialogue-large { max-height: 92dvh; }
+  .dialogue-plein-ecran:not(.dialogue-grande) > div > form { grid-template-columns: minmax(0, 1fr); }
   .actions { flex-wrap: wrap; }
   .carte-connexion { padding: 22px 18px; }
 }
@@ -603,15 +608,7 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color:
 .dialogue label.carte-choix input { position: absolute; opacity: 0; pointer-events: none; }
 .dialogue label.carte-choix.carte-choix-active { border-color: var(--arca-bleu); box-shadow: 0 0 0 1px var(--arca-bleu); background: var(--arca-bleu-clair); }
 .dialogue label.carte-choix:has(input:focus-visible) { outline: 2px solid var(--lien); outline-offset: 2px; }
-.recap-conge { display: flex; gap: 18px; align-items: center; padding: 12px 16px; margin-bottom: 14px; border-radius: 8px; background: var(--arca-bleu-clair); border: 1px solid #d6e4f2; }
-.recap-conge > div:first-child { display: flex; flex-direction: column; align-items: center; min-width: 90px; }
 .recap-valeur { font-size: 2rem; font-weight: 700; color: var(--arca-bleu); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.recap-conge dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: 0.9rem; }
-.recap-conge dt { color: var(--texte-discret); }
-.recap-conge dd { margin: 0; }
-.recap-conge-depasse { background: #fdf3dc; border-color: #eed8a0; }
-.recap-conge-depasse .recap-valeur { color: #8a5a00; }
-@media (max-width: 640px) { .recap-conge { flex-direction: column; align-items: flex-start; } }
 .cascade-naissance { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); column-gap: 16px; margin-top: 8px; }
 .champs-colonnes > fieldset.champ-telephone { grid-column: auto; margin-bottom: 14px; padding: 0; border: none; min-width: 0; flex-wrap: nowrap; }
 .champs-colonnes > fieldset.champ-telephone legend { font-weight: 500; color: var(--texte); padding: 0; margin-bottom: 4px; }
@@ -868,6 +865,11 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 }
 
 /* En-tête ARCA du formulaire de demande de congé. */
+/* Demande de congé : en-tête officiel, sections et tuiles du récapitulatif. */
+.dialogue-grande form.formulaire-conge > :not(label) { grid-column: 1 / -1; }
+.tuiles-conge { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.tuiles-conge .tuile dd { font-size: 0.95rem; }
+.aides-type-conge .aide { margin: 0 0 8px; }
 .entete-demande-conge { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--arca-bleu); padding-bottom: 10px; margin-bottom: 12px; }
 .entete-demande-conge div { display: flex; flex-direction: column; line-height: 1.3; }
 .entete-demande-conge strong { text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.02em; }

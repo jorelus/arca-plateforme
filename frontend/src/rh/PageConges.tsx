@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api, requete } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
-import { Intro } from '../composants/Formulaire.tsx'
+import { Tuile } from '../composants/Fiche.tsx'
+import { Intro, Section } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { ACCES_RH } from './acces.ts'
 import {
@@ -204,6 +205,7 @@ export function FormulaireDemande({
 
   const solde = simulation?.solde
   const depasse = solde && simulation && simulation.joursOuvrables > solde.restant - solde.enAttente
+  const pluriel = (n: number) => (n > 1 ? 's' : '')
 
   return (
     <Dialogue
@@ -215,8 +217,9 @@ export function FormulaireDemande({
             : 'Nouvelle demande de congé'
       }
       onFermer={onFermer}
+      grande
     >
-      <form onSubmit={soumettre}>
+      <form onSubmit={soumettre} className="formulaire-conge">
         <header className="entete-demande-conge">
           <img src="/logo/arca-simplifie.svg" alt="" width="44" height="44" />
           <div>
@@ -225,20 +228,22 @@ export function FormulaireDemande({
             <span className="entete-demande-titre">Demande d'autorisation de congé</span>
           </div>
         </header>
-        <Intro icone="plage" teinte="vert">
-          Week-ends et jours fériés ne comptent pas. La demande recueille l'avis de votre chef de service, puis de votre directeur, passe au contrôle de la DRH et à la décision de la Direction générale.
+        <Intro icone="plage" teinte="vert" titre="Circuit de la demande">
+          Avis du chef de service, puis du directeur, contrôle de la DRH et décision de la Direction générale.
+          Week-ends et jours fériés ne comptent pas.
         </Intro>
+
         {correction && (
-          <>
-            <p className="alerte alerte-info">
-              Correction par la DRH d'une erreur du demandeur. Le circuit reste où il en est ; le demandeur et la personne
-              qui doit examiner la demande sont prévenus, avec la raison.
+          <Section titre="Correction par la DRH" icone="alerte" teinte="brique" colonnes={false}>
+            <p className="aide">
+              Correction d'une erreur du demandeur. Le circuit reste où il en est ; le demandeur et la personne qui
+              doit examiner la demande sont prévenus, avec la raison.
             </p>
             <label>
               Erreur corrigée (obligatoire)
               <input value={raison} required onChange={(e) => setRaison(e.target.value)} maxLength={500} />
             </label>
-          </>
+          </Section>
         )}
         {existante && !correction && (
           <p className="alerte alerte-info">
@@ -246,36 +251,59 @@ export function FormulaireDemande({
             l'examiner sera prévenue du changement.
           </p>
         )}
+
         {pourAutrui && !existante && (
+          <Section titre="Demandeur" icone="personne" teinte="bleu">
+            <label>
+              Pour
+              <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Moi-même</option>
+                {sansCompte?.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nomComplet} ({a.matricule}), sans compte
+                  </option>
+                ))}
+              </select>
+            </label>
+            {agentId && (
+              <p className="alerte alerte-info">
+                Saisie pour le compte d'un agent sans compte : joignez son formulaire de demande signé. La saisie est
+                tracée à votre nom et la demande suit le circuit habituel.
+              </p>
+            )}
+          </Section>
+        )}
+
+        <Section titre="Congé demandé" icone="plage" teinte="vert">
           <label>
-            Pour
-            <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value ? Number(e.target.value) : null)}>
-              <option value="">Moi-même</option>
-              {sansCompte?.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nomComplet} ({a.matricule}), sans compte
+            Type de congé
+            <select value={type?.id ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
+              {actifs.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.libelle}
                 </option>
               ))}
             </select>
           </label>
-        )}
-        {agentId && !existante && (
-          <p className="alerte alerte-info">
-            Saisie pour le compte d'un agent sans compte : joignez son formulaire de demande signé. La saisie est
-            tracée à votre nom et la demande suit le circuit habituel.
-          </p>
-        )}
-        <label>
-          Type de congé
-          <select value={type?.id ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
-            {actifs.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.libelle}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grille-2">
+          <div className="aides-type-conge">
+            {type?.plafondJours && (
+              <p className="aide">
+                {type.libelle} : {type.plafondJours} jours ouvrables au plus {type.plafondParExercice ? 'par exercice' : 'par demande'}.
+              </p>
+            )}
+            {type?.imputeSur && (
+              <p className="aide">
+                Absence payée, comme tout congé. Les jours sont comptés sur le {type.imputeSur.toLowerCase()} : ils
+                diminuent les jours qui vous restent cette année, pas le salaire (décret de 2005, art. 109).
+              </p>
+            )}
+            {type?.justificatifRequis && !agentId && (
+              <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
+            )}
+          </div>
+        </Section>
+
+        <Section titre="Période" icone="calendrier" teinte="violet">
           <label>
             Du
             <input
@@ -290,81 +318,71 @@ export function FormulaireDemande({
             Au (inclus)
             <input type="date" required value={dateFin} min={dateDebut} onChange={(e) => setDateFin(e.target.value)} />
           </label>
-        </div>
-        <label>
-          Motif ou précisions
-          <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
-        </label>
-        <label>
-          {correction ? 'Pièce jointe' : existante ? 'Nouvelle pièce jointe (facultative, remplace la précédente)' : agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
-          <input
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
-            onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        {type?.plafondJours && (
-          <p className="aide">
-            {type.libelle} : {type.plafondJours} jours ouvrables au plus {type.plafondParExercice ? 'par exercice' : 'par demande'}.
-          </p>
+          {simulation ? (
+            <dl className="tuiles-conge pleine-largeur" aria-label="Récapitulatif">
+              <Tuile libelle="Durée" icone="sablier" teinte="violet">
+                {simulation.joursOuvrables} jour{pluriel(simulation.joursOuvrables)} ouvrable{pluriel(simulation.joursOuvrables)}
+              </Tuile>
+              <Tuile libelle="Reprise du travail" icone="entree" teinte="vert">
+                {dateFr(simulation.dateReprise)}
+              </Tuile>
+              <Tuile libelle="Exercice" icone="calendrier" teinte="bleu">
+                {simulation.libelleExercice}
+              </Tuile>
+            </dl>
+          ) : (
+            <p className="aide">Choisissez les dates : la durée en jours ouvrables et la date de reprise s'affichent ici.</p>
+          )}
+        </Section>
+
+        {solde && (
+          <Section titre="Votre solde" icone="argent" teinte={depasse ? 'brique' : 'ambre'}>
+            <dl className="tuiles-conge pleine-largeur">
+              <Tuile libelle="Droit de l'exercice" icone="diplome" teinte="ambre">
+                {solde.acquis} jours ({solde.anneesService} an{pluriel(solde.anneesService)} de service)
+              </Tuile>
+              {solde.report > 0 && (
+                <Tuile libelle="Reste de l'exercice passé" icone="frise" teinte="sarcelle">
+                  {solde.report} jours, utilisables tout de suite
+                </Tuile>
+              )}
+              {type?.code === 'ANNUEL' && (
+                <Tuile libelle="Utilisables à partir du" icone="horloge" teinte="bleu">
+                  {dateFr(solde.ouverture)}
+                </Tuile>
+              )}
+              <Tuile libelle="Solde restant" icone="valide" teinte={depasse ? 'brique' : 'vert'}>
+                {solde.restant} jour{pluriel(solde.restant)}
+                {solde.enAttente > 0 && ` (dont ${solde.enAttente} déjà demandés, en attente)`}
+              </Tuile>
+            </dl>
+            {depasse && (
+              <p className="alerte alerte-info">
+                La demande dépasse le solde restant : la DRH devra accorder une dérogation motivée.
+              </p>
+            )}
+          </Section>
         )}
-        {type?.imputeSur && (
-          <p className="aide">
-            Absence payée, comme tout congé. Les jours sont comptés sur le {type.imputeSur.toLowerCase()} : ils
-            diminuent les jours qui vous restent cette année, pas le salaire (décret de 2005, art. 109).
-          </p>
-        )}
-        {type?.justificatifRequis && !agentId && (
-          <p className="aide">Ce type de congé demande un justificatif : la DRH le vérifiera au contrôle.</p>
-        )}
+
+        <Section titre="Motif et pièce jointe" icone="commentaire" teinte="sarcelle">
+          <label>
+            Motif ou précisions
+            <input value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+          </label>
+          <label>
+            {correction ? 'Pièce jointe' : existante ? 'Nouvelle pièce jointe (facultative, remplace la précédente)' : agentId ? 'Formulaire signé' : type?.justificatifRequis ? 'Justificatif (certificat…)' : 'Pièce jointe (facultative)'}
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </Section>
+
         <details className="details-decret">
           <summary>Ce que dit le décret de 2005 (fonctionnaires et contractuels)</summary>
           <ExtraitDecret codeType={type?.code} />
         </details>
-        {simulation && (
-          <div className={`recap-conge${depasse ? ' recap-conge-depasse' : ''}`} aria-label="Récapitulatif">
-            <div>
-              <span className="recap-valeur">{simulation.joursOuvrables}</span>
-              <span className="discret">jour{simulation.joursOuvrables > 1 ? 's' : ''} ouvrable{simulation.joursOuvrables > 1 ? 's' : ''}</span>
-            </div>
-            <dl>
-              <dt>Reprise du travail</dt>
-              <dd>{dateFr(simulation.dateReprise)}</dd>
-              <dt>Exercice</dt>
-              <dd>{simulation.libelleExercice}</dd>
-              {solde && (
-                <>
-                  <dt>Droit de l'exercice</dt>
-                  <dd>
-                    {solde.acquis} jours ({solde.anneesService} an{solde.anneesService > 1 ? 's' : ''} de service)
-                  </dd>
-                  {solde.report > 0 && (
-                    <>
-                      <dt>Reste de l'exercice passé</dt>
-                      <dd>{solde.report} jours, utilisables tout de suite</dd>
-                    </>
-                  )}
-                  {type?.code === 'ANNUEL' && (
-                    <>
-                      <dt>Jours de l'exercice utilisables à partir du</dt>
-                      <dd>{dateFr(solde.ouverture)}</dd>
-                    </>
-                  )}
-                  <dt>Solde restant</dt>
-                  <dd>
-                    {solde.restant} jour{solde.restant > 1 ? 's' : ''}
-                    {solde.enAttente > 0 && ` (dont ${solde.enAttente} déjà demandés, en attente)`}
-                  </dd>
-                </>
-              )}
-            </dl>
-          </div>
-        )}
-        {depasse && (
-          <p className="alerte alerte-info">
-            La demande dépasse le solde restant : la DRH devra accorder une dérogation motivée.
-          </p>
-        )}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}

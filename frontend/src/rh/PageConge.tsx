@@ -308,7 +308,7 @@ function Annulation({
     }
   }
   return (
-    <Dialogue titre="Annuler la demande" onFermer={onFermer}>
+    <Dialogue titre="Annuler la demande" onFermer={onFermer} agrandissable={false}>
       <form onSubmit={envoyer}>
         <Intro icone="alerte" teinte="brique" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
           {accordee ? "Le congé est déjà accordé : l'annulation doit être motivée." : 'La demande sera retirée du circuit.'}
@@ -353,7 +353,7 @@ function Suppression({
     }
   }
   return (
-    <Dialogue titre="Supprimer la demande" onFermer={onFermer}>
+    <Dialogue titre="Supprimer la demande" onFermer={onFermer} agrandissable={false}>
       <form onSubmit={envoyer}>
         <Intro icone="alerte" teinte="brique" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
           Aucun supérieur n'a encore donné son avis : la demande sort du circuit et la personne qui devait

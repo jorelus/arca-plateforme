@@ -1,20 +1,23 @@
 import { useState, type ReactNode } from 'react'
 
 /**
- * Fenêtre de dialogue. Les longs formulaires passent `grande` : fenêtre plus large, champs sur
- * deux colonnes, et boutons pour l'agrandir en plein écran ou la réduire en barre (la saisie est
- * conservée) afin de consulter la page derrière.
+ * Fenêtre de dialogue. Chaque formulaire peut être agrandi en plein écran (champs sur deux
+ * colonnes) ou réduit en barre (la saisie est conservée) afin de consulter la page derrière.
+ * Les longs formulaires passent `grande` : fenêtre plus large, champs sur deux colonnes dès
+ * l'ouverture. Les courtes confirmations passent `agrandissable={false}` : ni agrandir ni réduire.
  */
 export default function Dialogue({
   titre,
   children,
   onFermer,
   grande = false,
+  agrandissable = true,
 }: {
   titre: string
   children: ReactNode
   onFermer: () => void
   grande?: boolean
+  agrandissable?: boolean
 }) {
   const [etat, setEtat] = useState<'normale' | 'plein-ecran' | 'reduite'>('normale')
   const reduite = etat === 'reduite'
@@ -32,7 +35,7 @@ export default function Dialogue({
         <div className="dialogue-entete">
           <h2>{titre}</h2>
           <div className="dialogue-boutons">
-            {grande && (
+            {(grande || agrandissable) && (
               <>
                 <button
                   type="button"
