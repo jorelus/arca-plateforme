@@ -98,7 +98,7 @@ public class DossierService {
                          String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
                          Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree, NiveauEtude niveauEtude,
                          String diplome, Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
-                         String banqueCode, String numeroCompte) {
+                         String banqueCode, String numeroCompte, LocalDate dateContrat) {
     }
 
     public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -540,6 +540,8 @@ public class DossierService {
         a.setDiplome(Textes.nettoyer(s.diplome()));
         // Le droit du contrat ne vaut que pour un consultant.
         a.setCongeAnnuelContrat(s.statutEmploi() == StatutEmploi.CONSULTANT ? s.congeAnnuelContrat() : null);
+        // La date du contrat ne vaut que pour un contractuel.
+        a.setDateContrat(s.statutEmploi() == StatutEmploi.CONTRACTUEL ? s.dateContrat() : null);
     }
 
     private static void appliquer(PeriodeService p, SaisiePeriode s) {
@@ -576,6 +578,7 @@ public class DossierService {
         v.put("niveau_etude", a.getNiveauEtude());
         v.put("diplome", a.getDiplome());
         v.put("conge_annuel_contrat", a.getCongeAnnuelContrat());
+        v.put("date_contrat", a.getDateContrat());
         return v;
     }
 
@@ -585,7 +588,7 @@ public class DossierService {
                 a.getLieuNaissance(), a.getNif(), a.getNinu(), a.getTelephone(), a.getCourriel(), a.getAdresse(),
                 a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 a.getStatutEmploi(), a.getDateEntree(), a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(),
-                a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte());
+                a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte(), a.getDateContrat());
     }
 
     public static SaisiePeriode saisieDe(PeriodeService p) {

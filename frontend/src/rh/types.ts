@@ -179,6 +179,7 @@ export interface AgentDetail {
   niveauEtude: NiveauEtude | null
   diplome: string | null
   congeAnnuelContrat: number | null
+  dateContrat: string | null
   banqueCode: string | null
   banque: string | null
   numeroCompte: string | null

@@ -57,15 +57,15 @@ public class CalendrierConges {
 
     /**
      * Ouverture des jours de l'exercice pour un agent contractuel : il a droit au congé dès le
-     * troisième mois après la signature de son contrat (règle ARCA, Orelus 16 déc. 2026), donc trois
-     * mois après son entrée en service, et au plus tôt au début de l'exercice.
+     * troisième mois après la signature de son contrat (règle ARCA, Orelus 16 déc. 2026) : date du
+     * contrat (à défaut, d'entrée en service) plus trois mois, et au plus tôt le début de l'exercice.
      */
-    public LocalDate ouvertureContractuel(int exercice, LocalDate dateEntree) {
+    public LocalDate ouvertureContractuel(int exercice, LocalDate dateContrat) {
         LocalDate debut = debutExercice(exercice);
-        if (dateEntree == null) {
+        if (dateContrat == null) {
             return debut;
         }
-        LocalDate d = dateEntree.plusMonths(3);
+        LocalDate d = dateContrat.plusMonths(3);
         return d.isBefore(debut) ? debut : d;
     }
 

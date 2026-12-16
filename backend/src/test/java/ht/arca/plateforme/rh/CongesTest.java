@@ -349,6 +349,10 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
                         "troisième mois après la signature de votre contrat, soit le 02/02/2027")));
         demander(employe, null, "2027-02-15", "2027-02-16").andExpect(status().isCreated());
+        // La date du contrat inscrite au dossier prime sur la date d'entrée (contrat renouvelé).
+        jdbc.sql("UPDATE rh.agent SET date_contrat = DATE '2027-01-04' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-04-12", "dateFin", "2027-04-13"))
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-04-04"));
         // Exercice suivant : ses jours sont utilisables dès le 1er octobre.
         envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
                 .andExpect(jsonPath("$.solde.ouverture").value("2027-10-01"));

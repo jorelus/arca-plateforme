@@ -75,6 +75,18 @@ class DossierCompletTest extends TestRhBase {
     }
 
     @Test
+    void la_date_du_contrat_ne_vaut_que_pour_un_contractuel() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("dateContrat", "2026-10-01");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.dateContrat").doesNotExist());
+        s.put("matricule", matricule());
+        s.put("statutEmploi", "CONTRACTUEL");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.dateContrat").value("2026-10-01"));
+    }
+
+    @Test
     void la_rh_pose_la_photo_d_un_agent_sans_compte() throws Exception {
         long id = creerDossier(gestionnaire, comptabilite);
         mvc.perform(get("/api/rh/agents/" + id + "/photo").with(en(gestionnaire))).andExpect(status().isNotFound());

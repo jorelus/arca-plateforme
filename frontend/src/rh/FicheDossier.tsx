@@ -209,6 +209,9 @@ export default function FicheDossier({
                 {a.statutEmploi === 'CONSULTANT' &&
                   ` (congé du contrat : ${a.congeAnnuelContrat ?? 0} j par exercice)`}
               </Ligne>
+              {a.statutEmploi === 'CONTRACTUEL' && (
+                <Ligne libelle="Contrat signé le">{a.dateContrat ? dateFr(a.dateContrat) : null}</Ligne>
+              )}
               <Ligne libelle="Entrée à l'ARCA">{dateFr(a.dateEntree)}</Ligne>
               <Ligne libelle="Ancienneté">{ancienneteTexte(dossier.anciennete)}</Ligne>
             </Carte>

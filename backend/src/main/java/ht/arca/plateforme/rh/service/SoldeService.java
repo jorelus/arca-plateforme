@@ -86,7 +86,7 @@ public class SoldeService {
 
     private LocalDate ouverture(Agent a, int exercice) {
         return a.getStatutEmploi() == StatutEmploi.CONTRACTUEL
-                ? calendrier.ouvertureContractuel(exercice, a.getDateEntree())
+                ? calendrier.ouvertureContractuel(exercice, a.getDateContrat() != null ? a.getDateContrat() : a.getDateEntree())
                 : calendrier.ouverture(exercice, a.getDateEntree());
     }
 
