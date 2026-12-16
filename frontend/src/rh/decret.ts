@@ -59,7 +59,7 @@ export const ARTICLES_CONTRACTUELS: Article[] = [
 ]
 
 export const REGLE_ARCA_CONTRACTUELS =
-  "Règle de l'ARCA : l'agent contractuel bénéficie de la même échelle de congé annuel que le fonctionnaire (art. 110). Le consultant a les jours prévus par son contrat ; le stagiaire n'a pas de congé annuel. Les jours d'un exercice sont utilisables à la date anniversaire de l'entrée en service, au plus tôt un an après l'entrée (Code du travail, art. 123) ; avant, seuls les jours restants de l'exercice passé le sont. Le cumul ne dépasse pas deux exercices (Code du travail, art. 130) ; l'agent contractuel n'a pas de cumul : ses jours non pris ne se reportent pas."
+  "Règle de l'ARCA : l'agent contractuel bénéficie de la même échelle de congé annuel que le fonctionnaire (art. 110). Le consultant a les jours prévus par son contrat ; le stagiaire n'a pas de congé annuel. Les jours d'un exercice sont utilisables à la date anniversaire de l'entrée en service, au plus tôt un an après l'entrée (Code du travail, art. 123) ; avant, seuls les jours restants de l'exercice passé le sont. Le cumul ne dépasse pas deux exercices (Code du travail, art. 130) ; l'agent contractuel a droit au congé annuel dès le troisième mois après la signature de son contrat ; son contrat ne dure qu'un exercice, même renouvelé (art. 14), il n'a donc pas de cumul : ses jours non pris ne se reportent pas."
 
 /** Article propre à chaque autre type de congé, selon le code du type. */
 export const ARTICLES_PAR_TYPE: Record<string, Article[]> = {

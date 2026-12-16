@@ -309,6 +309,25 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void le_contractuel_a_droit_au_conge_des_le_troisieme_mois_du_contrat() throws Exception {
+        // Contrat signé le 2 novembre 2026 : congé possible dès le 2 février 2027 (un fonctionnaire
+        // entré le même jour attendrait le 2 novembre 2027).
+        jdbc.sql("UPDATE rh.agent SET statut_emploi = 'CONTRACTUEL', date_entree = DATE '2026-11-02' WHERE id = ?")
+                .param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-02-08", "dateFin", "2027-02-09"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-02-02"));
+        demander(employe, null, "2027-01-25", "2027-01-26").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("AVANT_OUVERTURE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
+                        "troisième mois après la signature de votre contrat, soit le 02/02/2027")));
+        demander(employe, null, "2027-02-15", "2027-02-16").andExpect(status().isCreated());
+        // Exercice suivant : ses jours sont utilisables dès le 1er octobre.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
+                .andExpect(jsonPath("$.solde.ouverture").value("2027-10-01"));
+    }
+
+    @Test
     void chacun_voit_ce_qui_le_concerne() throws Exception {
         long id = id(demander(employe, null, "2027-09-06", "2027-09-10"));
         mvc.perform(get("/api/rh/conges").param("vue", "A_TRAITER").with(en(chef)))

@@ -81,7 +81,13 @@ public class SoldeService {
         int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
         return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
                 pris, attente, acquis + report - pris, anneesService(a, exercice),
-                estAnnuel(t) ? calendrier.ouverture(exercice, a.getDateEntree()) : calendrier.debutExercice(exercice));
+                estAnnuel(t) ? ouverture(a, exercice) : calendrier.debutExercice(exercice));
+    }
+
+    private LocalDate ouverture(Agent a, int exercice) {
+        return a.getStatutEmploi() == StatutEmploi.CONTRACTUEL
+                ? calendrier.ouvertureContractuel(exercice, a.getDateEntree())
+                : calendrier.ouverture(exercice, a.getDateEntree());
     }
 
     public static boolean estAnnuel(TypeConge t) {

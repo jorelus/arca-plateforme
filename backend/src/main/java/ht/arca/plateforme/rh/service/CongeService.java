@@ -20,6 +20,7 @@ import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutConge;
+import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
@@ -793,6 +794,12 @@ public class CongeService {
         LocalDate finAvant = s.dateFin().isBefore(ouverture) ? s.dateFin() : ouverture.minusDays(1);
         int joursAvant = calendrier.joursOuvrables(s.dateDebut(), finAvant);
         int disponible = Math.max(0, solde.report() - solde.pris() - solde.enAttente() + dejaCompte);
+        if (joursAvant > disponible && a.getStatutEmploi() == StatutEmploi.CONTRACTUEL) {
+            throw new ErreurMetier("AVANT_OUVERTURE", "En tant qu'agent contractuel, vous avez droit au congé annuel "
+                    + "à partir du troisième mois après la signature de votre contrat, soit le " + JOUR.format(ouverture)
+                    + ". Votre demande commence le " + JOUR.format(s.dateDebut()) + " : commencez votre congé à partir du "
+                    + JOUR.format(ouverture) + ". Les jours non pris d'un contrat précédent ne se reportent pas.");
+        }
         if (joursAvant > disponible) {
             String precedent = calendrier.libelleExercice(exercice - 1);
             throw new ErreurMetier("AVANT_OUVERTURE", "Vos jours de congé annuel de l'exercice "
