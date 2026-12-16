@@ -13,6 +13,7 @@ import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.CalendrierConges;
 import ht.arca.plateforme.rh.service.CongeService;
 import ht.arca.plateforme.rh.service.ParametresCongeService;
@@ -78,8 +79,9 @@ public class CongeControleur {
     }
 
     @PostMapping("/conges/simulation")
-    public CongeService.Simulation simuler(@Valid @RequestBody SaisieDemande s) {
-        return conges.simuler(s.versService());
+    public CongeService.Simulation simuler(@Valid @RequestBody SaisieDemande s,
+                                           @RequestParam(required = false) Long demande) {
+        return conges.simuler(s.versService(), demande);
     }
 
     @PostMapping("/conges")
@@ -93,10 +95,47 @@ public class CongeControleur {
         return detail(conges.consulter(id));
     }
 
+    /** Feuille de congé imprimable : demande, avis du circuit, état de carrière de l'agent. */
+    @GetMapping("/conges/{id}/feuille")
+    public FeuilleVue feuille(@PathVariable Long id) {
+        CongeService.Feuille f = conges.feuille(id);
+        List<EtapeVue> etapes = parametres.circuit().stream()
+                .filter(e -> e.isActif() || f.demande().getHistorique().stream().anyMatch(h -> e.getCode().equals(h.getEtapeCode())))
+                .map(EtapeVue::de).toList();
+        return new FeuilleVue(detail(f.demande()), f.demande().getType().getCode(), f.agent().getStatutEmploi(),
+                f.agent().getDateEntree(),
+                f.carriere().stream().map(p -> new PeriodeCarriere(p.getStatutEmploi(), p.getDateDebut(), p.getDateFin())).toList(),
+                f.anciennete(), etapes);
+    }
+
     /** Avis, contrôle ou décision de l'étape en attente. */
     @PostMapping("/conges/{id}/traitement")
     public DemandeDetail traiter(@PathVariable Long id, @Valid @RequestBody SaisieAvis s) {
         return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
+    }
+
+    /** Modification par le demandeur, tant qu'aucun supérieur n'a réagi. */
+    @PutMapping("/conges/{id}")
+    public DemandeDetail modifier(@PathVariable Long id, @Valid @RequestBody SaisieDemande s) {
+        return detail(conges.modifier(id, s.versService()));
+    }
+
+    /** Correction par la DRH d'une erreur du demandeur, raison obligatoire. */
+    @PutMapping("/conges/{id}/correction")
+    public DemandeDetail corriger(@PathVariable Long id, @Valid @RequestBody SaisieCorrection c) {
+        return detail(conges.corriger(id, new CongeService.Saisie(null, c.typeId(), c.dateDebut(), c.dateFin(), c.motif(),
+                null), c.raison()));
+    }
+
+    public record SaisieCorrection(@NotNull(message = "Le type de congé est obligatoire.") Long typeId,
+                                   @NotNull LocalDate dateDebut, @NotNull LocalDate dateFin,
+                                   @Size(max = 500) String motif, @Size(max = 500) String raison) {
+    }
+
+    /** Suppression par le demandeur, tant qu'aucun supérieur n'a réagi. */
+    @DeleteMapping("/conges/{id}")
+    public DemandeDetail supprimer(@PathVariable Long id) {
+        return detail(conges.supprimer(id));
     }
 
     @PostMapping("/conges/{id}/annulation")
@@ -283,13 +322,20 @@ public class CongeControleur {
     }
 
     public record DemandeResume(Long id, Long agentId, String agent, String matricule, String poste, String direction,
-                                String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
+                                Long typeId, String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
                                 int joursOuvrables, String exercice, StatutConge statut, String etapeEnAttente,
                                 boolean pourLeCompte, Instant soumiseLe) {
     }
 
-    public record HistoriqueVue(String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
+    public record HistoriqueVue(String etapeCode, String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
                                 String commentaire) {
+    }
+
+    public record PeriodeCarriere(StatutEmploi statutEmploi, LocalDate debut, LocalDate fin) {
+    }
+
+    public record FeuilleVue(DemandeDetail detail, String codeType, StatutEmploi statutEmploi, LocalDate dateEntree,
+                             List<PeriodeCarriere> carriere, Anciennete anciennete, List<EtapeVue> etapes) {
     }
 
     public record DemandeDetail(DemandeResume demande, String motif, String derogation, Long pieceJointeId,
@@ -301,7 +347,7 @@ public class CongeControleur {
         Agent a = conges.agent(d);
         return new DemandeResume(d.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
                 directions.findById(d.getDirectionId()).map(x -> x.getLibelle()).orElse("—"),
-                d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
+                d.getType().getId(), d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
                 calendrier.libelleExercice(d.getExercice()), d.getStatut(),
                 conges.etapeEnAttente(d).map(EtapeCircuitConge::getLibelle).orElse(null), d.isPourLeCompte(),
                 d.getSoumiseLe());
@@ -318,7 +364,7 @@ public class CongeControleur {
         SoldeService.Solde solde = d.getType().typeSolde() != null ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice()) : null;
         return new DemandeDetail(resume(d), d.getMotif(), d.getDerogation(), d.getPieceJointeId(),
                 noms.getOrDefault(d.getSaisiePar(), "—"),
-                d.getHistorique().stream().map(h -> new HistoriqueVue(
+                d.getHistorique().stream().map(h -> new HistoriqueVue(h.getEtapeCode(),
                         h.getEtapeCode() == null ? null : libelles.getOrDefault(h.getEtapeCode(), h.getEtapeCode()),
                         h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
                         h.getCommentaire())).toList(),

@@ -5,7 +5,7 @@ import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import { DemandesDuDossier } from './DemandesModification.tsx'
-import type { DemandeDetail, LignePresence, Simulation, TypeConge } from './types.ts'
+import type { DemandeDetail, FeuilleConge, LignePresence, Simulation, TypeConge } from './types.ts'
 
 const session = (permissions: string[]) => ({
   connecte: true,
@@ -34,10 +34,13 @@ const simulation: Simulation = {
   dateReprise: '2027-01-18',
   exercice: 2026,
   libelleExercice: '2026-2027',
-  solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15 },
+  solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15, anneesService: 2, ouverture: '2026-10-01' },
 }
 
-const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): DemandeDetail => ({
+const demande = (
+  actions: Omit<DemandeDetail['actions'], 'modifier' | 'corriger'> & { modifier?: boolean; corriger?: boolean },
+  joursOuvrables = 5,
+): DemandeDetail => ({
   demande: {
     id: 31,
     agentId: 5,
@@ -45,6 +48,7 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
     matricule: 'M-001',
     poste: 'Comptable',
     direction: 'Service de la comptabilité',
+    typeId: 1,
     type: 'Congé annuel',
     dateDebut: '2027-01-11',
     dateFin: '2027-01-15',
@@ -60,14 +64,100 @@ const demande = (actions: DemandeDetail['actions'], joursOuvrables = 5): Demande
   derogation: null,
   pieceJointeId: null,
   saisiePar: 'Marie Pierre',
-  historique: [{ etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
+  historique: [{ etapeCode: null, etape: null, nature: 'SOUMISSION', avis: null, auteur: 'Marie Pierre', date: '2026-12-10T14:00:00Z', commentaire: null }],
   solde: { ...simulation.solde!, restant: 3, enAttente: joursOuvrables },
-  actions,
+  actions: { modifier: false, corriger: false, ...actions },
 })
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Module RH', () => {
+  it('laisse la DRH corriger une demande avec la raison', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_CONTROLER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, corriger: true }) }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation?demande=31': () => ({ corps: simulation }),
+      'PUT /api/rh/conges/31/correction': () => ({ corps: demande({ traiter: null, annuler: false, corriger: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Corriger (DRH)' }))
+    await u.type(screen.getByLabelText('Erreur corrigée (obligatoire)'), "L'agent s'est trompé de semaine")
+    await screen.findByRole('option', { name: 'Congé annuel' })
+    await u.click(screen.getByRole('button', { name: 'Enregistrer la correction' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'PUT /api/rh/conges/31/correction')).toBe(true))
+    expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/31/correction')!.corps).toMatchObject({
+      raison: "L'agent s'est trompé de semaine",
+      dateDebut: '2027-01-11',
+    })
+  })
+
+  it('laisse le demandeur modifier sa demande tant qu’aucun supérieur n’a réagi', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, modifier: true }) }),
+      'GET /api/rh/conges/types': () => ({ corps: types }),
+      'POST /api/rh/conges/simulation?demande=31': () => ({ corps: simulation }),
+      'PUT /api/rh/conges/31': () => ({ corps: demande({ traiter: null, annuler: false, modifier: true }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Modifier' }))
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument()
+    expect(screen.getByText("Demande d'autorisation de congé")).toBeInTheDocument()
+    const du = await screen.findByLabelText('Du')
+    expect(du).toHaveValue('2027-01-11')
+    await u.clear(screen.getByLabelText('Au (inclus)'))
+    await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-14')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer les changements' }))
+    await waitFor(() => expect(appels.some((a) => a.cle === 'PUT /api/rh/conges/31')).toBe(true))
+    const put = appels.find((a) => a.cle === 'PUT /api/rh/conges/31')!
+    expect(put.corps).toMatchObject({ typeId: 1, dateDebut: '2027-01-11', dateFin: '2027-01-14' })
+  })
+
+  it('imprime la feuille de congé avec les avis rendus et les articles du décret', async () => {
+    const d = demande({ traiter: null, annuler: false })
+    d.historique.push({
+      etapeCode: 'AVIS_SUPERIEUR',
+      etape: 'Avis du chef de service (supérieur hiérarchique immédiat)',
+      nature: 'AVIS',
+      avis: 'FAVORABLE',
+      auteur: 'Chef Comptable',
+      date: '2026-12-11T14:00:00Z',
+      commentaire: null,
+    })
+    const feuille: FeuilleConge = {
+      detail: d,
+      codeType: 'ANNUEL',
+      statutEmploi: 'CONTRACTUEL',
+      dateEntree: '2013-01-02',
+      carriere: [
+        { statutEmploi: 'CONTRACTUEL', debut: '2013-01-02', fin: '2015-09-30' },
+        { statutEmploi: 'FONCTIONNAIRE', debut: '2015-10-01', fin: null },
+      ],
+      anciennete: { annees: 13, mois: 11 },
+      etapes: [
+        { id: 1, ordre: 10, code: 'AVIS_SUPERIEUR', libelle: 'Avis du chef de service (supérieur hiérarchique immédiat)', nature: 'AVIS', actif: true },
+        { id: 2, ordre: 20, code: 'AVIS_DIRECTEUR', libelle: 'Avis du directeur', nature: 'AVIS', actif: true },
+        { id: 4, ordre: 40, code: 'CONTROLE_DRH', libelle: 'Contrôle et approbation de la DRH', nature: 'CONTROLE', actif: true },
+        { id: 5, ordre: 50, code: 'DECISION_DG', libelle: 'Décision de la Direction générale', nature: 'DECISION', actif: true },
+      ],
+    }
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges/31/feuille': () => ({ corps: feuille }),
+    })
+    afficher('/rh/conges/31/feuille')
+    expect(await screen.findByRole('heading', { name: /Demande d'autorisation de congé annuel/ })).toBeInTheDocument()
+    expect(screen.getByText(/Contractuel de 02\/01\/2013 à 30\/09\/2015/)).toBeInTheDocument()
+    expect(screen.getByText(/Rendu dans SIGA par Chef Comptable/)).toBeInTheDocument()
+    expect(screen.getByText('Avis du directeur')).toBeInTheDocument()
+    expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
+    expect(screen.getByText('Article 110')).toBeInTheDocument()
+    expect(screen.getByText('Article 13')).toBeInTheDocument()
+    expect(screen.getByText(/même échelle de congé annuel/)).toBeInTheDocument()
+  })
   it("ouvre à tout agent son dossier et ses congés, et le reste selon ses droits", async () => {
     serveurFactice({ 'GET /api/auth/session': () => ({ corps: session([]) }) })
     afficher('/')

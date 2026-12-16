@@ -5,6 +5,8 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { useAuth } from '../auth/useAuth.ts'
+import { FormulaireDemande } from './PageConges.tsx'
 import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
 
 /** Couleur de la demande selon son état. */
@@ -21,7 +23,8 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | null>(null)
+  const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
 
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
@@ -56,16 +59,28 @@ export default function PageConge() {
           </>
         }
         actions={
-          (d.actions.traiter || d.actions.annuler) && (
-            <>
-              {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
-              {d.actions.annuler && (
-                <button className="secondaire" onClick={() => setFenetre('annuler')}>
-                  Annuler la demande
-                </button>
-              )}
-            </>
-          )
+          <>
+            <Link className="bouton bouton-secondaire" to={`/rh/conges/${r.id}/feuille`}>
+              Feuille à imprimer
+            </Link>
+            {d.actions.modifier && <button onClick={() => setFenetre('modifier')}>Modifier</button>}
+            {d.actions.modifier && (
+              <button className="secondaire" onClick={() => setFenetre('supprimer')}>
+                Supprimer
+              </button>
+            )}
+            {d.actions.corriger && (
+              <button className="secondaire" onClick={() => setFenetre('corriger')}>
+                Corriger (DRH)
+              </button>
+            )}
+            {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
+            {d.actions.annuler && (
+              <button className="secondaire" onClick={() => setFenetre('annuler')}>
+                Annuler la demande
+              </button>
+            )}
+          </>
         }
         tuiles={
           <>
@@ -165,6 +180,24 @@ export default function PageConge() {
         <Traitement demande={d} onFermer={() => setFenetre(null)} onFait={fait} />
       )}
       {fenetre === 'annuler' && <Annulation demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
+      {fenetre === 'modifier' && (
+        <FormulaireDemande
+          pourAutrui={aPermission('RH_CONGE_SAISIR_POUR_AUTRUI')}
+          existante={d}
+          onFermer={() => setFenetre(null)}
+          onFait={fait}
+        />
+      )}
+      {fenetre === 'corriger' && (
+        <FormulaireDemande
+          pourAutrui={false}
+          existante={d}
+          correction
+          onFermer={() => setFenetre(null)}
+          onFait={fait}
+        />
+      )}
+      {fenetre === 'supprimer' && <Suppression demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
     </section>
   )
 }
@@ -294,6 +327,48 @@ function Annulation({
             Retour
           </button>
           <button type="submit">Annuler la demande</button>
+        </div>
+      </form>
+    </Dialogue>
+  )
+}
+
+/** Suppression par le demandeur, tant qu'aucun supérieur n'a réagi (la demande reste à l'historique, annulée). */
+function Suppression({
+  demande,
+  onFermer,
+  onFait,
+}: {
+  demande: DemandeDetail
+  onFermer: () => void
+  onFait: (d: DemandeDetail) => void
+}) {
+  const [erreur, setErreur] = useState<string | null>(null)
+  const envoyer = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      onFait(await api.supprimer<DemandeDetail>(`/api/rh/conges/${demande.demande.id}`))
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Supprimer la demande" onFermer={onFermer}>
+      <form onSubmit={envoyer}>
+        <Intro icone="alerte" teinte="brique" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
+          Aucun supérieur n'a encore donné son avis : la demande sort du circuit et la personne qui devait
+          l'examiner est prévenue.
+        </Intro>
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <div className="actions">
+          <button type="button" className="secondaire" onClick={onFermer}>
+            Retour
+          </button>
+          <button type="submit">Supprimer la demande</button>
         </div>
       </form>
     </Dialogue>

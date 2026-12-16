@@ -2,6 +2,8 @@ package ht.arca.plateforme.rh;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,13 +69,13 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void circuit_complet_avis_du_chef_du_directeur_et_du_dga_puis_drh_puis_dg() throws Exception {
+    void circuit_complet_avis_du_chef_de_service_du_directeur_puis_drh_puis_dg() throws Exception {
         long id = id(demander(employe, null, "2027-01-11", "2027-01-15")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.demande.joursOuvrables").value(5))
                 .andExpect(jsonPath("$.demande.dateReprise").value("2027-01-18"))
                 .andExpect(jsonPath("$.demande.exercice").value("2026-2027"))
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du supérieur hiérarchique immédiat")));
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du chef de service (supérieur hiérarchique immédiat)")));
         assertThat(notifications(chef, "CONGE_A_TRAITER")).isEqualTo(1);
 
         // L'ordre est imposé : ni le directeur ni la DG avant leur tour, ni l'agent sur sa propre demande.
@@ -87,9 +89,9 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
         // Un avis défavorable est rendu, motivé, et le circuit continue jusqu'à la décision.
         traiter(directeur, id, "DEFAVORABLE", "Clôture des comptes en janvier").andExpect(status().isOk())
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur général adjoint"));
-        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        // Le DGA n'est plus dans le circuit (V6_12) : il ne donne pas d'avis.
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
@@ -97,7 +99,9 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.historique[2].avis").value("DEFAVORABLE"))
                 .andExpect(jsonPath("$.historique[2].commentaire").value("Clôture des comptes en janvier"))
                 .andExpect(jsonPath("$.solde.pris").value(5))
-                .andExpect(jsonPath("$.solde.restant").value(10));
+                // 15 jours du droit + 15 reportés de l'exercice 2025-2026 (en service depuis 2024), moins 5 pris.
+                .andExpect(jsonPath("$.solde.report").value(15))
+                .andExpect(jsonPath("$.solde.restant").value(25));
         assertThat(notifications(employe, "CONGE_ACCORDE")).isEqualTo(1);
 
         mvc.perform(get("/api/rh/agents/" + dossierEmploye + "/soldes").param("exercice", "2026").with(en(employe)))
@@ -116,11 +120,10 @@ class CongesTest extends TestRhBase {
 
     @Test
     void rg18_depasser_le_solde_demande_une_derogation_motivee_de_la_drh() throws Exception {
-        // Trois semaines et un jour : 16 jours ouvrables pour un droit de 15.
-        long id = id(demander(employe, null, "2027-02-15", "2027-03-08").andExpect(status().isCreated()));
+        // Huit semaines : plus que le droit (15) et le report de l'exercice passé (15) réunis.
+        long id = id(demander(employe, null, "2027-02-15", "2027-04-09").andExpect(status().isCreated()));
         traiter(chef, id, "FAVORABLE", null);
         traiter(directeur, id, "FAVORABLE", null);
-        traiter(dga, id, "FAVORABLE", null);
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("DEPASSE_SOLDE"));
         envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE",
@@ -134,7 +137,6 @@ class CongesTest extends TestRhBase {
         long id = id(demander(employe, null, "2027-04-05", "2027-04-09"));
         traiter(chef, id, "FAVORABLE", null);
         traiter(directeur, id, "FAVORABLE", null);
-        traiter(dga, id, "FAVORABLE", null);
         traiter(rh, id, "DEFAVORABLE", "Solde de l'exercice déjà engagé").andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent());
@@ -148,6 +150,39 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur")));
         mvc.perform(get("/api/rh/conges/" + id).with(en(chef)))
                 .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
+    }
+
+    @Test
+    void la_demande_du_directeur_passe_directement_a_la_drh() throws Exception {
+        Utilisateur autreDirecteur = avecRole("dir2", "DIRECTEUR", da);
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        long id = id(demander(directeur, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH")));
+        // Rattaché à la direction : pas d'étape du chef de service ; son propre avis de directeur est passé.
+        mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
+                .andExpect(jsonPath("$.historique[1].etapeCode").value("AVIS_DIRECTEUR"))
+                .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
+        traiter(autreDirecteur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void la_feuille_de_conge_porte_les_avis_et_l_etat_de_carriere() throws Exception {
+        long id = id(demander(employe, null, "2027-06-07", "2027-06-11"));
+        traiter(chef, id, "FAVORABLE", "Bon pour moi");
+        mvc.perform(get("/api/rh/conges/" + id + "/feuille").with(en(employe)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codeType").value("ANNUEL"))
+                .andExpect(jsonPath("$.statutEmploi").exists())
+                .andExpect(jsonPath("$.anciennete.annees").exists())
+                .andExpect(jsonPath("$.etapes[*].code").value(org.hamcrest.Matchers.contains(
+                        "AVIS_SUPERIEUR", "AVIS_DIRECTEUR", "CONTROLE_DRH", "DECISION_DG")))
+                .andExpect(jsonPath("$.detail.historique[1].etapeCode").value("AVIS_SUPERIEUR"))
+                .andExpect(jsonPath("$.detail.historique[1].avis").value("FAVORABLE"));
+        // Comme la demande : invisible d'un agent qui n'y a aucune part.
+        Utilisateur autre = agent("autre", comptabilite);
+        mvc.perform(get("/api/rh/conges/" + id + "/feuille").with(en(autre))).andExpect(status().isNotFound());
     }
 
     @Test
@@ -175,14 +210,92 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void deux_demandes_ne_se_chevauchent_pas_et_l_agent_annule_la_sienne() throws Exception {
+    void deux_demandes_ne_se_chevauchent_pas_et_l_agent_supprime_la_sienne_avant_tout_avis() throws Exception {
         long id = id(demander(employe, null, "2027-08-02", "2027-08-06"));
         demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("CHEVAUCHEMENT"));
-        envoyer(chef, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isForbidden());
-        envoyer(employe, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"));
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(chef)).with(csrf())).andExpect(status().isForbidden());
+        // L'agent n'« annule » plus une demande en cours : il la supprime tant que personne n'a réagi.
+        envoyer(employe, "/api/rh/conges/" + id + "/annulation", Map.of()).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(employe)).with(csrf())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"))
+                .andExpect(jsonPath("$.historique[1].commentaire").value("Supprimée par le demandeur avant tout avis."));
+        assertThat(notifications(chef, "CONGE_SUPPRIME")).isEqualTo(1);
         demander(employe, null, "2027-08-05", "2027-08-10").andExpect(status().isCreated());
+    }
+
+    @Test
+    void le_demandeur_modifie_sa_demande_tant_qu_aucun_superieur_n_a_reagi() throws Exception {
+        long id = id(demander(employe, null, "2027-10-04", "2027-10-08"));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.modifier").value(true));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(chef))).andExpect(jsonPath("$.actions.modifier").value(false));
+        // Sa propre période ne compte pas comme un chevauchement.
+        remplacer(employe, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.joursOuvrables").value(5))
+                .andExpect(jsonPath("$.demande.dateReprise").value("2027-10-13"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du chef de service (supérieur hiérarchique immédiat)"))
+                .andExpect(jsonPath("$.historique[1].nature").value("MODIFICATION"));
+        remplacer(chef, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-07"))
+                .andExpect(status().isForbidden());
+        assertThat(notifications(chef, "CONGE_MODIFIE")).isEqualTo(1);
+
+        // Dès que le chef réagit, le demandeur reçoit un message précis et ne peut plus rien changer.
+        traiter(chef, id, "DEFAVORABLE", "Inventaire du service cette semaine").andExpect(status().isOk());
+        String message = jdbc.sql("SELECT message FROM socle.notification WHERE destinataire_id = ? AND type = 'CONGE_AVIS_RENDU'")
+                .param(employe.getId()).query(String.class).single();
+        assertThat(message).contains("a donné un avis défavorable le").contains("Inventaire du service cette semaine")
+                .contains("avis du directeur").contains("ne peut plus être modifiée ni supprimée");
+        remplacer(employe, "/api/rh/conges/" + id, Map.of("typeId", annuel, "dateDebut", "2027-10-06", "dateFin", "2027-10-07"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DEJA_EXAMINEE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("avis défavorable le")));
+        mvc.perform(delete("/api/rh/conges/" + id).with(en(employe)).with(csrf()))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("DEJA_EXAMINEE"));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.modifier").value(false));
+    }
+
+    @Test
+    void la_drh_corrige_l_erreur_du_demandeur_meme_apres_les_avis() throws Exception {
+        long id = id(demander(employe, null, "2027-11-01", "2027-11-05"));
+        traiter(chef, id, "FAVORABLE", null);
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh))).andExpect(jsonPath("$.actions.corriger").value(true));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(jsonPath("$.actions.corriger").value(false));
+        Map<String, Object> c = new HashMap<>(Map.of("typeId", annuel, "dateDebut", "2027-11-08", "dateFin", "2027-11-12"));
+        remplacer(rh, "/api/rh/conges/" + id + "/correction", c).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
+        remplacer(chef, "/api/rh/conges/" + id + "/correction", Map.of("typeId", annuel, "dateDebut", "2027-11-08",
+                "dateFin", "2027-11-12", "raison", "x")).andExpect(status().isForbidden());
+        c.put("raison", "L'agent s'est trompé de semaine");
+        remplacer(rh, "/api/rh/conges/" + id + "/correction", c).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.dateDebut").value("2027-11-08"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur"))
+                .andExpect(jsonPath("$.historique[2].nature").value("MODIFICATION"))
+                .andExpect(jsonPath("$.historique[2].commentaire").value(org.hamcrest.Matchers.startsWith(
+                        "Correction par la DRH : L'agent s'est trompé de semaine.")));
+        assertThat(notifications(employe, "CONGE_CORRIGE")).isEqualTo(1);
+        assertThat(notifications(directeur, "CONGE_CORRIGE")).isEqualTo(1);
+    }
+
+    @Test
+    void pas_de_conge_dans_le_passe_et_avant_l_ouverture_seulement_le_report() throws Exception {
+        demander(employe, null, "2026-12-01", "2026-12-04").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DATE_PASSEE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("date passée")));
+        // Entré le 15 mars 2024 : les jours de l'exercice 2027-2028 s'ouvrent à la date anniversaire, le
+        // 15 mars 2028 ; avant, seul le report de 2026-2027 (15 jours, rien de pris) est utilisable.
+        jdbc.sql("UPDATE rh.agent SET date_entree = DATE '2024-03-15' WHERE id = ?").param(dossierEmploye).update();
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-11-01", "dateFin", "2027-11-05"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.solde.report").value(15))
+                .andExpect(jsonPath("$.solde.anneesService").value(3))
+                .andExpect(jsonPath("$.solde.ouverture").value("2028-03-15"));
+        demander(employe, null, "2027-11-01", "2027-11-26").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("AVANT_OUVERTURE"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(
+                        "ne sont utilisables qu'à partir du 15/03/2028")));
+        // Un congé qui chevauche l'ouverture ne compte sur le report que pour ses jours d'avant.
+        demander(employe, null, "2028-03-06", "2028-03-24").andExpect(status().isCreated());
     }
 
     @Test

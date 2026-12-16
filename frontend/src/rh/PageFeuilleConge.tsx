@@ -1,0 +1,197 @@
+import type { ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
+import ExtraitDecret from './ExtraitDecret.tsx'
+import { LIBELLES_STATUT_EMPLOI, type FeuilleConge } from './types.ts'
+
+type LigneHistorique = FeuilleConge['detail']['historique'][number]
+
+/** Case à cocher imprimée : cochée quand l'avis a été rendu dans SIGA. */
+function Case({ cochee, children }: { cochee: boolean; children: ReactNode }) {
+  return (
+    <span className="feuille-case">
+      <span className="feuille-carre" aria-hidden="true">
+        {cochee ? '✕' : ''}
+      </span>
+      {children}
+      {cochee && <span className="visuellement-cache"> (coché)</span>}
+    </span>
+  )
+}
+
+/** Trace du circuit pour une étape : son avis, ou la raison pour laquelle elle a été passée. */
+function Trace({ h }: { h: LigneHistorique | undefined }) {
+  if (!h) return null
+  if (h.nature === 'ETAPE_PASSEE') {
+    return <p className="feuille-trace">Sans objet : {h.commentaire}</p>
+  }
+  return (
+    <p className="feuille-trace">
+      Rendu dans SIGA par {h.auteur}, le {dateHeureFr(h.date)}
+      {h.commentaire && <> : « {h.commentaire} »</>}
+    </p>
+  )
+}
+
+/**
+ * Feuille de congé imprimable, sur le modèle du formulaire papier de la DRH (« Demande d'autorisation
+ * de congé annuel ») : identité, état de carrière, période, avis du chef de service et du directeur,
+ * contrôle de la DRH, décision de la DG, puis les articles du décret de 2005 sur les congés.
+ */
+export default function PageFeuilleConge() {
+  const { id } = useParams()
+  const { donnees: f, erreur } = useDonnees<FeuilleConge>(`/api/rh/conges/${id}/feuille`)
+  if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
+  if (!f) return <p className="chargement">Chargement…</p>
+
+  const d = f.detail
+  const r = d.demande
+  const solde = d.solde
+  const derniere = (code: string) => [...d.historique].reverse().find((h) => h.etapeCode === code)
+  const avis = f.etapes.filter((e) => e.nature === 'AVIS')
+  const controle = f.etapes.find((e) => e.nature === 'CONTROLE')
+  const decision = f.etapes.find((e) => e.nature === 'DECISION')
+  const hControle = controle && derniere(controle.code)
+  const hDecision = decision && derniere(decision.code)
+  const accorde = r.statut === 'ACCORDEE'
+  const refuse = r.statut === 'REFUSEE'
+  const typeMinuscule = r.type.charAt(0).toLowerCase() + r.type.slice(1)
+
+  return (
+    <section>
+      <div className="titre-page feuille-barre">
+        <h1>Feuille de congé</h1>
+        <div className="barre-actions">
+          <Link to={`/rh/conges/${r.id}`}>← Demande n° {r.id}</Link>
+          <button onClick={() => window.print()}>Imprimer</button>
+        </div>
+      </div>
+
+      <article className="feuille-conge" aria-label={`Feuille de congé n° ${r.id}`}>
+        <header className="feuille-entete">
+          <img src="/logo/arca-simplifie.svg" alt="" width="56" height="56" />
+          <div>
+            <strong>Autorité de Régulation et de Contrôle des Assurances</strong>
+            <span>Direction des ressources humaines</span>
+          </div>
+          <span className="feuille-numero">N° {r.id}</span>
+        </header>
+        <h2 className="feuille-titre">
+          Demande d'autorisation de {typeMinuscule} <span>(à remplir en double exemplaire)</span>
+        </h2>
+
+        <dl className="feuille-champs">
+          <dt>Date</dt>
+          <dd>{dateFr(r.soumiseLe)}</dd>
+          <dt>Nom / Prénom</dt>
+          <dd>
+            {r.agent} <span className="discret">(matricule {r.matricule})</span>
+          </dd>
+          <dt>Fonction</dt>
+          <dd>{r.poste ?? '—'}</dd>
+          <dt>Direction / Service / Cellule</dt>
+          <dd>{r.direction}</dd>
+        </dl>
+
+        <div className="feuille-bloc">
+          <p className="feuille-intitule">État de carrière au service de l'État :</p>
+          <ul className="feuille-carriere">
+            {f.carriere.length === 0 && f.dateEntree && (
+              <li>
+                {LIBELLES_STATUT_EMPLOI[f.statutEmploi]} depuis le {dateFr(f.dateEntree)}
+              </li>
+            )}
+            {f.carriere.map((p, i) => (
+              <li key={i}>
+                {LIBELLES_STATUT_EMPLOI[p.statutEmploi]} de {dateFr(p.debut)} à {p.fin ? dateFr(p.fin) : 'ce jour'}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Total : <strong>{f.anciennete.annees}</strong> année
+            {f.anciennete.annees > 1 ? 's' : ''} et <strong>{f.anciennete.mois}</strong> mois
+          </p>
+        </div>
+
+        <div className="feuille-bloc">
+          <p>
+            Conformément aux articles 107 à 110 du Décret portant révision du statut général de la Fonction publique
+            (2005), je, soussigné(e), sollicite un {typeMinuscule} :
+          </p>
+          <p>
+            Du <strong>{dateFr(r.dateDebut)}</strong> au <strong>{dateFr(r.dateFin)}</strong>, exercice{' '}
+            <strong>{r.exercice}</strong>, reprise le <strong>{dateFr(r.dateReprise)}</strong>.
+          </p>
+          <p className="feuille-deux">
+            <span>
+              Soit au total (<strong>{r.joursOuvrables}</strong>) jours ouvrables
+            </span>
+            {solde && (
+              <span>
+                Nombre de jours restants : <strong>{solde.restant}</strong>
+              </span>
+            )}
+          </p>
+          {d.motif && <p>Motif : {d.motif}</p>}
+          <p className="feuille-signature">Signature de l'agent : </p>
+        </div>
+
+        {avis.map((e) => {
+          const h = derniere(e.code)
+          return (
+            <div key={e.code} className="feuille-bloc">
+              <p className="feuille-intitule">{e.libelle}</p>
+              <p>
+                <Case cochee={h?.avis === 'FAVORABLE'}>Favorable</Case>
+                <Case cochee={h?.avis === 'DEFAVORABLE'}>Défavorable dans l'intérêt du service</Case>
+              </p>
+              <Trace h={h} />
+              <p className="feuille-signature">Signature : </p>
+            </div>
+          )
+        })}
+
+        <div className="feuille-bloc">
+          <p className="feuille-intitule">Contrôle et approbation :</p>
+          <p className="feuille-deux">
+            <span>
+              Nombre de jours autorisés : <strong>{hControle?.avis === 'FAVORABLE' ? r.joursOuvrables : '……'}</strong>
+            </span>
+            <span>
+              Nombre de jours restants :{' '}
+              <strong>{solde ? `${solde.restant} (exercice ${solde.libelleExercice})` : '……'}</strong>
+            </span>
+          </p>
+          {d.derogation && <p>Dérogation au solde : {d.derogation}</p>}
+          <p>
+            <Case cochee={accorde}>Congé accordé</Case>
+            <Case cochee={refuse}>Congé refusé</Case>
+            {refuse && <> Motif du refus : {(hDecision ?? hControle)?.commentaire}</>}
+          </p>
+          <div className="feuille-deux feuille-visas">
+            <div>
+              <p>{controle?.libelle ?? 'Direction des ressources humaines'}</p>
+              <Trace h={hControle} />
+              <p className="feuille-signature">Signature : </p>
+            </div>
+            <div>
+              <p>{decision?.libelle ?? 'Direction générale'}</p>
+              <Trace h={hDecision} />
+              <p className="feuille-signature">Signature : </p>
+            </div>
+          </div>
+        </div>
+
+        <footer className="feuille-pied">
+          SIGA, demande n° {r.id}. Les avis rendus dans SIGA sont tracés au journal ; la feuille signée est versée au
+          dossier de l'agent.
+        </footer>
+
+        <section className="feuille-decret">
+          <h2>Extraits du décret sur les congés</h2>
+          <ExtraitDecret codeType={f.codeType} />
+        </section>
+      </article>
+    </section>
+  )
+}

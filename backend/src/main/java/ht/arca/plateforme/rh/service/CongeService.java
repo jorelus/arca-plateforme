@@ -4,6 +4,7 @@ import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.depot.DemandeCongeDepot;
 import ht.arca.plateforme.rh.depot.EtapeCircuitCongeDepot;
+import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.depot.PieceJointeDepot;
 import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.depot.TypeCongeDepot;
@@ -14,12 +15,16 @@ import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
 import ht.arca.plateforme.rh.domaine.NatureHistorique;
+import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.PieceJointe;
 import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.rh.domaine.TypeConge;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import ht.arca.plateforme.rh.domaine.HistoriqueConge;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Module;
@@ -34,6 +39,8 @@ import ht.arca.plateforme.socle.service.OrganigrammeService;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
  * saisit « pour son compte », formulaire papier signé joint. La demande suit ensuite les étapes
  * paramétrées du circuit ({@code rh.etape_circuit_conge}), dans l'ordre :
  * <ul>
- *   <li>AVIS (supérieur immédiat, directeur, DGA) : favorable ou défavorable, avec motif ; le circuit
+ *   <li>AVIS (chef de service, puis directeur ; l'étape du DGA existe mais est inactive depuis V6_12) : favorable ou défavorable, avec motif ; le circuit
  *       continue et la DRH comme la DG voient chaque avis ;</li>
  *   <li>CONTROLE (DRH) : contrôle du solde et approbation, ou refus ; une demande qui dépasse le solde
  *       n'est approuvée qu'avec une dérogation motivée (RG-18) ;</li>
@@ -81,13 +88,22 @@ public class CongeService {
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
+    private final PeriodeServiceDepot periodes;
+    private final UtilisateurDepot utilisateurs;
+
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter JOUR_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH'h'mm")
+            .withZone(ZoneId.of("America/Port-au-Prince"));
 
     public CongeService(DemandeCongeDepot demandes, TypeCongeDepot types, EtapeCircuitCongeDepot circuit,
                         AgentDepot agents, PieceJointeDepot pieces, PieceService pieceService,
                         TitulairesRequetes titulaires,
                         DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
-                        NotificationService notifications, JournalAudit audit, Clock horloge) {
+                        NotificationService notifications, JournalAudit audit, Clock horloge,
+                        PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs) {
+        this.periodes = periodes;
+        this.utilisateurs = utilisateurs;
         this.demandes = demandes;
         this.types = types;
         this.circuit = circuit;
@@ -112,7 +128,7 @@ public class CongeService {
     }
 
     /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
-    public record Actions(NatureEtapeCircuit traiter, boolean annuler) {
+    public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger) {
     }
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
@@ -126,12 +142,28 @@ public class CongeService {
 
     @Transactional(readOnly = true)
     public Simulation simuler(Saisie s) {
+        return simuler(s, null);
+    }
+
+    /** Simulation ; {@code demandeId} = demande en cours de modification, dont les jours ne comptent pas deux fois. */
+    @Transactional(readOnly = true)
+    public Simulation simuler(Saisie s, Long demandeId) {
         Agent a = agentDemandeur(s.agentId(), connecte());
         TypeConge t = type(s.typeId());
         verifierPeriode(s);
         int ex = calendrier.exercice(s.dateDebut());
         int jours = calendrier.joursOuvrables(s.dateDebut(), s.dateFin());
-        verifierDroit(a, t, ex, jours);
+        int dejaCompte = 0;
+        if (demandeId != null) {
+            DemandeConge d = consulter(demandeId);
+            if (d.getAgentId().equals(a.getId()) && d.getType().getId().equals(t.getId()) && d.getExercice() == ex
+                    && d.getStatut() == StatutConge.EN_COURS) {
+                dejaCompte = d.getJoursOuvrables();
+            }
+        }
+        verifierDateDebut(s);
+        verifierDroit(a, t, ex, jours, dejaCompte);
+        verifierOuverture(a, t, s, ex, dejaCompte);
         return new Simulation(jours, calendrier.dateReprise(s.dateFin()),
                 ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null);
     }
@@ -154,7 +186,9 @@ public class CongeService {
             throw new ErreurMetier("CHEVAUCHEMENT", "Une autre demande en cours ou un congé accordé couvre déjà une partie de cette période.");
         }
         int exercice = calendrier.exercice(s.dateDebut());
-        verifierDroit(a, t, exercice, jours);
+        verifierDateDebut(s);
+        verifierDroit(a, t, exercice, jours, 0);
+        verifierOuverture(a, t, s, exercice, 0);
         if (pourLeCompte && s.pieceJointeId() == null) {
             throw new ErreurMetier("FORMULAIRE_OBLIGATOIRE",
                     "Joignez le formulaire de demande signé par l'agent.");
@@ -216,6 +250,7 @@ public class CongeService {
                 d.tracer(e.getCode(), NatureHistorique.AVIS, avis, moi.id(), horloge.instant(), c);
                 tracer(d, e.getLibelle() + " : " + avis.name().toLowerCase());
                 avancer(d, a, e.getOrdre());
+                prevenirDemandeur(d, a, e, avis, c, moi.id());
             }
             case CONTROLE -> {
                 if (avis == Avis.DEFAVORABLE) {
@@ -238,6 +273,7 @@ public class CongeService {
                             d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation()));
                     tracer(d, e.getLibelle() + " : approuvée" + (d.getDerogation() == null ? "" : " avec dérogation au solde"));
                     avancer(d, a, e.getOrdre());
+                    prevenirDemandeur(d, a, e, avis, c, moi.id());
                 }
             }
             case DECISION -> {
@@ -250,6 +286,215 @@ public class CongeService {
             }
         }
         return charge(d);
+    }
+
+    /**
+     * Modification par le demandeur (l'agent, ou qui a saisi pour lui) tant qu'aucun supérieur n'a
+     * réagi (Orelus, 16 déc. 2026). L'étape en attente ne change pas : elle dépend de l'agent, pas de
+     * la période. Ses titulaires sont prévenus de la modification.
+     */
+    @Transactional
+    public DemandeConge modifier(Long id, Saisie s) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        exigerModifiable(d, a, moi, "modifiée");
+        verifierDateDebut(s);
+        String[] avantApres = appliquer(d, a, s, true, true);
+        String apres = avantApres[1];
+        d.tracer(null, NatureHistorique.MODIFICATION, null, moi.id(), horloge.instant(),
+                "Avant : " + avantApres[0] + ". Après : " + apres + ".");
+        etapeEnAttente(d).ifPresent(e -> notifications.notifierTous(
+                titulairesDe(e, d).stream().filter(i -> !i.equals(a.getUtilisateurId())).toList(), Module.RH, "CONGE_MODIFIE",
+                "Demande de congé n° " + d.getId() + " modifiée",
+                a.getNomComplet() + " a modifié sa demande avant votre avis. " + apres + ".", lien(d)));
+        return charge(d);
+    }
+
+    /**
+     * Correction par la DRH d'une erreur du demandeur (Orelus, 16 déc. 2026) : type, période ou motif,
+     * sur une demande en cours ou un congé accordé, avec la raison obligatoire. Le circuit reste où il
+     * en est ; le demandeur (et qui a saisi pour lui) et l'étape en attente sont prévenus.
+     */
+    @Transactional
+    public DemandeConge corriger(Long id, Saisie s, String raison) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!peutCorriger(d, a, moi)) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit(DossierService.estLuiMeme(a, moi)
+                    ? "La DRH ne corrige pas sa propre demande : utilisez Modifier tant qu'aucun avis n'est rendu."
+                    : d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE
+                            ? "Seule la DRH corrige une demande de congé."
+                            : "Une demande refusée ou annulée ne se corrige plus.");
+        }
+        String r = Textes.nettoyer(raison);
+        if (r == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Indiquez l'erreur corrigée (raison de la correction).");
+        }
+        String[] avantApres = appliquer(d, a, s, s.motif() != null, false);
+        String texte = "Correction par la DRH : " + r + ". Avant : " + avantApres[0] + ". Après : " + avantApres[1] + ".";
+        d.tracer(null, NatureHistorique.MODIFICATION, null, moi.id(), horloge.instant(), texte);
+        List<Long> dest = new ArrayList<>();
+        if (a.getUtilisateurId() != null) {
+            dest.add(a.getUtilisateurId());
+        }
+        if (!d.getSaisiePar().equals(a.getUtilisateurId())) {
+            dest.add(d.getSaisiePar());
+        }
+        etapeEnAttente(d).ifPresent(e -> dest.addAll(titulairesDe(e, d)));
+        notifications.notifierTous(dest.stream().distinct().filter(i -> !i.equals(moi.id())).toList(), Module.RH,
+                "CONGE_CORRIGE", "Demande de congé n° " + d.getId() + " corrigée par la DRH", texte, lien(d));
+        return charge(d);
+    }
+
+    private boolean peutCorriger(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        return (d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE)
+                && !DossierService.estLuiMeme(a, moi)
+                && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+    }
+
+    /** Applique type, période, motif et pièce ; rend la période avant et après. Journalise. */
+    private String[] appliquer(DemandeConge d, Agent a, Saisie s, boolean changerMotif, boolean controleOuverture) {
+        TypeConge t = type(s.typeId());
+        verifierPeriode(s);
+        int jours = calendrier.joursOuvrables(s.dateDebut(), s.dateFin());
+        if (jours == 0) {
+            throw new ErreurMetier("AUCUN_JOUR_OUVRABLE", "La période ne compte aucun jour ouvrable.");
+        }
+        if (demandes.chevauchementHors(a.getId(), s.dateDebut(), s.dateFin(), d.getId())) {
+            throw new ErreurMetier("CHEVAUCHEMENT", "Une autre demande en cours ou un congé accordé couvre déjà une partie de cette période.");
+        }
+        int exercice = calendrier.exercice(s.dateDebut());
+        int dejaCompte = d.getType().getId().equals(t.getId()) && d.getExercice() == exercice ? d.getJoursOuvrables() : 0;
+        verifierDroit(a, t, exercice, jours, dejaCompte);
+        if (controleOuverture) {
+            verifierOuverture(a, t, s, exercice, dejaCompte);
+        }
+        String avant = resumePeriode(d);
+        d.modifier(t, exercice, s.dateDebut(), s.dateFin(), calendrier.dateReprise(s.dateFin()), jours);
+        if (changerMotif) {
+            d.setMotif(Textes.nettoyer(s.motif()));
+        }
+        if (s.pieceJointeId() != null) {
+            if (pieces.findById(s.pieceJointeId()).filter(p -> p.getAgentId().equals(a.getId()) && !p.isRetiree()).isEmpty()) {
+                throw new ErreurMetier("PIECE_INCONNUE", "La pièce jointe doit appartenir au dossier de l'agent.");
+            }
+            d.setPieceJointeId(s.pieceJointeId());
+        }
+        String apres = resumePeriode(d);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Modification de la demande de congé n° " + d.getId())
+                .entite("demande_conge", d.getId())
+                .apres(Map.of("type", t.getCode(), "debut", s.dateDebut().toString(), "fin", s.dateFin().toString(), "jours", jours))
+                .construire());
+        return new String[] {avant, apres};
+    }
+
+    /**
+     * Suppression par le demandeur tant qu'aucun supérieur n'a réagi : la demande quitte le circuit
+     * (statut ANNULEE, l'historique des congés étant en ajout seul) et les titulaires de l'étape en
+     * attente sont prévenus qu'ils n'ont plus rien à faire.
+     */
+    @Transactional
+    public DemandeConge supprimer(Long id) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        exigerModifiable(d, a, moi, "supprimée");
+        List<Long> aPrevenir = etapeEnAttente(d)
+                .map(e -> titulairesDe(e, d).stream().filter(i -> !i.equals(a.getUtilisateurId())).toList())
+                .orElse(List.of());
+        String resume = resumePeriode(d);
+        d.tracer(null, NatureHistorique.ANNULATION, null, moi.id(), horloge.instant(),
+                "Supprimée par le demandeur avant tout avis.");
+        d.clore(StatutConge.ANNULEE, horloge.instant());
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Suppression de la demande de congé n° " + d.getId()
+                        + " par le demandeur (aucun avis rendu) : " + resume)
+                .entite("demande_conge", d.getId()).construire());
+        notifications.notifierTous(aPrevenir, Module.RH, "CONGE_SUPPRIME", "Demande de congé n° " + d.getId() + " retirée",
+                a.getNomComplet() + " a retiré sa demande (" + resume + ") avant votre avis : rien à faire.", lien(d));
+        return charge(d);
+    }
+
+    /** Le demandeur seul, sur une demande en cours qu'aucun supérieur n'a encore examinée. */
+    private void exigerModifiable(DemandeConge d, Agent a, UtilisateurConnecte moi, String verbe) {
+        boolean demandeur = DossierService.estLuiMeme(a, moi) || d.getSaisiePar().equals(moi.id());
+        if (!demandeur) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit("Seul le demandeur peut modifier ou supprimer sa demande.");
+        }
+        if (d.getStatut() != StatutConge.EN_COURS) {
+            throw new ErreurMetier("ETAT_INCOMPATIBLE", "Cette demande est " + LIBELLES_STATUT.get(d.getStatut())
+                    + " : elle ne peut plus être " + verbe + ".");
+        }
+        Optional<HistoriqueConge> r = d.premiereReaction();
+        if (r.isPresent()) {
+            throw new ErreurMetier("DEJA_EXAMINEE", reactionEnClair(r.get())
+                    + " : votre demande ne peut plus être " + verbe + ". Pour la changer, adressez-vous à la DRH.");
+        }
+    }
+
+    private boolean peutModifier(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        return d.getStatut() == StatutConge.EN_COURS && d.premiereReaction().isEmpty()
+                && (DossierService.estLuiMeme(a, moi) || d.getSaisiePar().equals(moi.id()));
+    }
+
+    private static final Map<StatutConge, String> LIBELLES_STATUT = Map.of(StatutConge.EN_COURS, "en cours",
+            StatutConge.ACCORDEE, "accordée", StatutConge.REFUSEE, "refusée", StatutConge.ANNULEE, "annulée");
+
+    /** « Marc Pierre (avis du chef de service) a donné un avis favorable le 16/12/2026 à 10h05 ». */
+    private String reactionEnClair(HistoriqueConge h) {
+        String qui = utilisateurs.findById(h.getAuteurId()).map(Utilisateur::getNomComplet).orElse("Un supérieur");
+        String etape = h.getEtapeCode() == null ? "" : circuit.findAllByOrderByOrdreAsc().stream()
+                .filter(e -> e.getCode().equals(h.getEtapeCode())).findFirst()
+                .map(e -> " (" + e.getLibelle().toLowerCase() + ")").orElse("");
+        String quoi = switch (h.getNature()) {
+            case CONTROLE -> h.getAvis() == Avis.FAVORABLE ? "a approuvé la demande" : "a refusé la demande";
+            case DECISION -> h.getAvis() == Avis.FAVORABLE ? "a accordé le congé" : "a refusé le congé";
+            default -> "a donné un avis " + (h.getAvis() == Avis.FAVORABLE ? "favorable" : "défavorable");
+        };
+        return qui + etape + " " + quoi + " le " + JOUR_HEURE.format(h.getDate());
+    }
+
+    /**
+     * Message clair au demandeur (et à qui a saisi pour lui) dès qu'un supérieur réagit : qui, quoi,
+     * quand, le commentaire, la suite du circuit, et le fait que la demande n'est plus modifiable.
+     */
+    private void prevenirDemandeur(DemandeConge d, Agent a, EtapeCircuitConge e, Avis avis, String commentaire, Long auteur) {
+        if (d.getStatut() != StatutConge.EN_COURS) {
+            return; // la clôture a déjà prévenu le demandeur (accordée ou refusée)
+        }
+        List<Long> dest = new ArrayList<>();
+        if (a.getUtilisateurId() != null) {
+            dest.add(a.getUtilisateurId());
+        }
+        if (!d.getSaisiePar().equals(a.getUtilisateurId())) {
+            dest.add(d.getSaisiePar());
+        }
+        dest.remove(auteur);
+        HistoriqueConge h = d.getHistorique().get(d.getHistorique().size() - 1);
+        for (HistoriqueConge x : d.getHistorique()) {
+            if (e.getCode().equals(x.getEtapeCode()) && x.getNature() != NatureHistorique.ETAPE_PASSEE) {
+                h = x; // la ligne de cette réaction (les étapes passées ensuite viennent après)
+            }
+        }
+        String suite = etapeEnAttente(d).map(x -> "Votre demande passe maintenant à l'étape : " + x.getLibelle().toLowerCase() + ".")
+                .orElse("");
+        notifications.notifierTous(dest, Module.RH, "CONGE_AVIS_RENDU",
+                "Demande de congé n° " + d.getId() + " : " + (e.getNature() == NatureEtapeCircuit.CONTROLE
+                        ? "approuvée par la DRH"
+                        : (avis == Avis.FAVORABLE ? "avis favorable" : "avis défavorable") + " (" + e.getLibelle().toLowerCase() + ")"),
+                reactionEnClair(h) + " sur votre " + d.getType().getLibelle().toLowerCase() + " du " + JOUR.format(d.getDateDebut())
+                        + " au " + JOUR.format(d.getDateFin()) + "."
+                        + (commentaire == null ? "" : " Commentaire : « " + commentaire + " ».")
+                        + " " + suite + " Elle ne peut plus être modifiée ni supprimée.",
+                lien(d));
+    }
+
+    private String resumePeriode(DemandeConge d) {
+        return d.getType().getLibelle() + " du " + JOUR.format(d.getDateDebut()) + " au " + JOUR.format(d.getDateFin())
+                + " (" + d.getJoursOuvrables() + " jour(s) ouvrable(s))";
     }
 
     /**
@@ -291,6 +536,22 @@ public class CongeService {
         return charge(d);
     }
 
+    /**
+     * Ce que porte la feuille de congé imprimable, comme le formulaire papier de la DRH : la demande,
+     * l'agent et son état de carrière au service de l'État (périodes et ancienneté au départ en congé).
+     * Visible de ceux qui voient la demande (l'agent, le circuit d'avis, la RH).
+     */
+    public record Feuille(DemandeConge demande, Agent agent, List<PeriodeService> carriere, Anciennete anciennete) {
+    }
+
+    @Transactional(readOnly = true)
+    public Feuille feuille(Long id) {
+        DemandeConge d = consulter(id);
+        Agent a = agent(d);
+        List<PeriodeService> p = periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId());
+        return new Feuille(d, a, p, Anciennete.calculer(a.getDateEntree(), a.getDateDepart(), p, d.getDateDebut()));
+    }
+
     /** Le justificatif joint à une demande, pour ceux qui voient la demande (circuit d'avis compris). */
     @Transactional
     public PieceService.Fichier justificatif(Long id) {
@@ -309,7 +570,8 @@ public class CongeService {
             case MES_DEMANDES -> demandes.findAll().stream().filter(d -> d.getSaisiePar().equals(moi.id())
                     || moiAgent.map(a -> a.getId().equals(d.getAgentId())).orElse(false));
             case A_TRAITER -> {
-                List<EtapeCircuitConge> etapes = circuit.findByActifTrueOrderByOrdreAsc();
+                // Toutes les étapes : une demande reste en attente d'une étape désactivée depuis.
+                List<EtapeCircuitConge> etapes = circuit.findAllByOrderByOrdreAsc();
                 yield demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS).stream().filter(d -> {
                     EtapeCircuitConge e = etapes.stream().filter(x -> x.getOrdre() == d.getEtapeOrdre()).findFirst().orElse(null);
                     return e != null && peutAgir(d, agents.findById(d.getAgentId()).orElseThrow(), e, moi);
@@ -334,7 +596,7 @@ public class CongeService {
                 traiter = e.getNature();
             }
         }
-        return new Actions(traiter, peutAnnuler(d, a, moi));
+        return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi));
     }
 
     @Transactional(readOnly = true)
@@ -418,7 +680,8 @@ public class CongeService {
 
     private boolean peutAnnuler(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         if (d.getStatut() == StatutConge.EN_COURS) {
-            return DossierService.estLuiMeme(a, moi) || d.getSaisiePar().equals(moi.id());
+            // Avant tout avis, le demandeur supprime sa demande ; ensuite, seule la DRH l'arrête (contrôle).
+            return false;
         }
         return d.getStatut() == StatutConge.ACCORDEE && d.getDateDebut().isAfter(droits.aujourdhui())
                 && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
@@ -483,7 +746,7 @@ public class CongeService {
      * n'ouvre pas de demande ; un type plafonné ne dépasse pas son plafond, par demande ou par exercice
      * (paternité, présence parentale, maladie).
      */
-    private void verifierDroit(Agent a, TypeConge t, int exercice, int jours) {
+    private void verifierDroit(Agent a, TypeConge t, int exercice, int jours, int dejaCompte) {
         TypeConge ts = t.typeSolde();
         if (ts != null) {
             SoldeService.Solde solde = soldes.calculer(a, ts, exercice);
@@ -494,13 +757,51 @@ public class CongeService {
         }
         if (t.getPlafondJours() != null) {
             int deja = t.isPlafondParExercice()
-                    ? demandes.joursDuType(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS, StatutConge.ACCORDEE))
+                    ? demandes.joursDuType(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS, StatutConge.ACCORDEE)) - dejaCompte
                     : 0;
             if (deja + jours > t.getPlafondJours()) {
                 throw new ErreurMetier("PLAFOND_DEPASSE", t.getLibelle() + " : " + t.getPlafondJours()
                         + " jours ouvrables au plus" + (t.isPlafondParExercice()
                         ? " par exercice (" + deja + " déjà demandés ou accordés)." : " par demande."));
             }
+        }
+    }
+
+    /** Pas de congé qui commence avant aujourd'hui (Orelus, 16 déc. 2026). */
+    private void verifierDateDebut(Saisie s) {
+        LocalDate aujourdhui = droits.aujourdhui();
+        if (s.dateDebut() != null && s.dateDebut().isBefore(aujourdhui)) {
+            throw new ErreurMetier("DATE_PASSEE", "Un congé ne peut pas commencer à une date passée (vous avez choisi le "
+                    + JOUR.format(s.dateDebut()) + "). Choisissez une date à partir du " + JOUR.format(aujourdhui) + ".");
+        }
+    }
+
+    /**
+     * Congé annuel : avant l'ouverture des jours du nouvel exercice, l'agent ne prend que ce qui lui
+     * reste de l'exercice passé. Seuls comptent les jours ouvrables de la demande avant l'ouverture.
+     */
+    private void verifierOuverture(Agent a, TypeConge t, Saisie s, int exercice, int dejaCompte) {
+        TypeConge ts = t.typeSolde();
+        if (ts == null || !SoldeService.estAnnuel(ts)) {
+            return;
+        }
+        SoldeService.Solde solde = soldes.calculer(a, ts, exercice);
+        LocalDate ouverture = solde.ouverture();
+        if (!s.dateDebut().isBefore(ouverture)) {
+            return;
+        }
+        LocalDate finAvant = s.dateFin().isBefore(ouverture) ? s.dateFin() : ouverture.minusDays(1);
+        int joursAvant = calendrier.joursOuvrables(s.dateDebut(), finAvant);
+        int disponible = Math.max(0, solde.report() - solde.pris() - solde.enAttente() + dejaCompte);
+        if (joursAvant > disponible) {
+            String precedent = calendrier.libelleExercice(exercice - 1);
+            throw new ErreurMetier("AVANT_OUVERTURE", "Vos jours de congé annuel de l'exercice "
+                    + calendrier.libelleExercice(exercice) + " ne sont utilisables qu'à partir du " + JOUR.format(ouverture)
+                    + (a.getDateEntree() != null && ouverture.equals(a.getDateEntree().plusYears(1))
+                            ? " (un an après votre entrée en service)" : " (date anniversaire de votre entrée en service)")
+                    + ". Avant cette date, vous ne pouvez prendre que les jours qui vous restent de l'exercice " + precedent
+                    + " : " + disponible + " jour(s). Votre demande en compte " + joursAvant + " avant le "
+                    + JOUR.format(ouverture) + " : réduisez-la ou commencez votre congé à partir du " + JOUR.format(ouverture) + ".");
         }
     }
 

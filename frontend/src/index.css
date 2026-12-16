@@ -823,3 +823,53 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
   .profil-banniere { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .profil-agent, .carte-fiche { box-shadow: none; }
 }
+
+/* Congés : extraits du décret de 2005 (formulaire et feuille imprimable). */
+.details-decret { border: 1px solid var(--bordure); border-radius: 8px; padding: 8px 12px; background: #fff; }
+.details-decret summary { cursor: pointer; font-weight: 600; color: var(--lien); }
+.extrait-decret { font-size: 0.9rem; }
+.extrait-decret h3 { font-size: 0.95rem; margin: 12px 0 4px; }
+.extrait-decret-titre { font-style: italic; margin: 8px 0 0; }
+.extrait-decret-regle { border-left: 3px solid var(--arca-bleu); padding-left: 8px; margin: 8px 0 0; }
+.articles-decret { margin: 0; }
+.articles-decret > div { margin: 4px 0; }
+.articles-decret dt { font-weight: 600; }
+.articles-decret dd { margin: 0 0 2px; }
+
+/* Feuille de congé imprimable, sur le modèle du formulaire papier de la DRH (A4). */
+.feuille-conge { background: #fff; color: #111; max-width: 190mm; margin: 0 auto; padding: 12mm 14mm; border: 1px solid var(--bordure); border-radius: 6px; font-size: 0.95rem; line-height: 1.45; }
+.feuille-entete { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #111; padding-bottom: 8px; }
+.feuille-entete div { display: flex; flex-direction: column; flex: 1; text-align: center; }
+.feuille-entete strong { font-size: 1.05rem; text-transform: uppercase; letter-spacing: 0.02em; }
+.feuille-numero { font-size: 0.85rem; }
+.feuille-titre { border: 1.5px solid #111; text-align: center; font-size: 1rem; padding: 6px; margin: 12px 0; }
+.feuille-titre span { font-weight: 400; }
+.feuille-champs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 8px; }
+.feuille-champs dt { font-weight: 600; }
+.feuille-champs dd { margin: 0; border-bottom: 1px dotted #888; }
+.feuille-bloc { border-top: 1px solid #ccc; padding: 6px 0; break-inside: avoid; }
+.feuille-bloc p { margin: 4px 0; }
+.feuille-intitule { font-weight: 600; }
+.feuille-carriere { margin: 2px 0; padding-left: 20px; }
+.feuille-deux { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; }
+.feuille-visas > div { flex: 1 1 45%; }
+.feuille-case { display: inline-flex; align-items: center; gap: 6px; margin-right: 18px; }
+.feuille-carre { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1.5px solid #111; font-size: 11px; line-height: 1; font-weight: 700; }
+.feuille-trace { font-size: 0.82rem; color: #333; font-style: italic; }
+.feuille-signature { text-align: right; }
+.feuille-signature::after { content: ''; display: inline-block; width: 60mm; border-bottom: 1px dotted #111; margin-left: 6px; }
+.feuille-pied { font-size: 0.75rem; color: #555; border-top: 1px solid #ccc; margin-top: 8px; padding-top: 4px; }
+.feuille-decret { break-before: page; margin-top: 18px; }
+.feuille-decret h2 { font-size: 1rem; margin: 0 0 4px; text-transform: uppercase; }
+@media print {
+  .feuille-barre { display: none !important; }
+  .feuille-conge { border: 0; border-radius: 0; padding: 0; max-width: none; font-size: 10.5pt; }
+  @page { size: A4; margin: 12mm; }
+}
+
+/* En-tête ARCA du formulaire de demande de congé. */
+.entete-demande-conge { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid var(--arca-bleu); padding-bottom: 10px; margin-bottom: 12px; }
+.entete-demande-conge div { display: flex; flex-direction: column; line-height: 1.3; }
+.entete-demande-conge strong { text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.02em; }
+.entete-demande-conge span { font-size: 0.85rem; color: var(--texte-discret); }
+.entete-demande-conge .entete-demande-titre { font-size: 1rem; font-weight: 600; color: var(--arca-bleu); margin-top: 2px; }

@@ -20,10 +20,44 @@ public class CalendrierConges {
 
     private final JourFerieDepot feries;
     private final MonthDay debutExercice;
+    /** Date fixe d'ouverture des jours de l'exercice ; null = date anniversaire de l'entrée en service. */
+    private final MonthDay ouvertureConges;
 
-    public CalendrierConges(JourFerieDepot feries, @Value("${arca.rh.debut-exercice:10-01}") String debutExercice) {
+    public CalendrierConges(JourFerieDepot feries, @Value("${arca.rh.debut-exercice:10-01}") String debutExercice,
+                            @Value("${arca.rh.ouverture-conges:ANNIVERSAIRE}") String ouvertureConges) {
         this.feries = feries;
         this.debutExercice = MonthDay.parse("--" + debutExercice);
+        this.ouvertureConges = "ANNIVERSAIRE".equalsIgnoreCase(ouvertureConges.trim()) ? null
+                : MonthDay.parse("--" + ouvertureConges.trim());
+    }
+
+    /**
+     * Premier jour où les jours de congé annuel de l'exercice sont utilisables pour un agent entré en
+     * service le {@code dateEntree} ; avant, seul le report de l'exercice passé l'est. Par défaut, la
+     * date anniversaire de son entrée qui tombe dans l'exercice, et jamais moins d'un an après
+     * l'entrée (Code du travail, art. 123 : congé « après une année de service »).
+     */
+    public LocalDate ouverture(int exercice, LocalDate dateEntree) {
+        LocalDate debut = debutExercice(exercice);
+        LocalDate d;
+        if (ouvertureConges != null) {
+            d = ouvertureConges.atYear(exercice);
+            d = d.isBefore(debut) ? ouvertureConges.atYear(exercice + 1) : d;
+        } else if (dateEntree == null) {
+            d = debut;
+        } else {
+            d = MonthDay.from(dateEntree).atYear(exercice);
+            d = d.isBefore(debut) ? MonthDay.from(dateEntree).atYear(exercice + 1) : d;
+        }
+        if (dateEntree != null && d.isBefore(dateEntree.plusYears(1))) {
+            d = dateEntree.plusYears(1);
+        }
+        return d;
+    }
+
+    /** Dernier jour de l'exercice. */
+    public LocalDate finExercice(int exercice) {
+        return debutExercice(exercice + 1).minusDays(1);
     }
 
     public int joursOuvrables(LocalDate debut, LocalDate fin) {

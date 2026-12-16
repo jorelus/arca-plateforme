@@ -38,6 +38,14 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
             """)
     boolean chevauchement(Long agentId, LocalDate debut, LocalDate fin);
 
+    /** Comme {@link #chevauchement}, sans compter la demande {@code exclue} (modification). */
+    @Query("""
+            select count(d) > 0 from DemandeConge d
+            where d.agentId = ?1 and d.id <> ?4 and d.statut in (ht.arca.plateforme.rh.domaine.StatutConge.EN_COURS, ht.arca.plateforme.rh.domaine.StatutConge.ACCORDEE)
+              and d.dateDebut <= ?3 and d.dateFin >= ?2
+            """)
+    boolean chevauchementHors(Long agentId, LocalDate debut, LocalDate fin, Long exclue);
+
     List<DemandeConge> findByAgentIdOrderByDateDebutDescIdDesc(Long agentId);
 
     List<DemandeConge> findByStatutOrderBySoumiseLeAscIdAsc(StatutConge statut);

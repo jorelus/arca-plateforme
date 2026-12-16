@@ -98,6 +98,11 @@ arca:
   rh:
     # Début de l'exercice des congés (MM-JJ) : 10-01 pour l'exercice fiscal, 01-01 pour l'année civile.
     debut-exercice: ${ARCA_RH_DEBUT_EXERCICE:10-01}
+    # Quand les jours de congé annuel d'un exercice deviennent utilisables ; avant, l'agent ne prend
+    # que le report de l'exercice passé (Orelus, 16 déc. 2026). ANNIVERSAIRE : à la date anniversaire
+    # de son entrée en service, au plus tôt un an après l'entrée (Code du travail, art. 123) ;
+    # ou une date fixe MM-JJ (ex. 01-01).
+    ouverture-conges: ${ARCA_RH_OUVERTURE_CONGES:ANNIVERSAIRE}
     # Une arrivée pointée après cette heure compte comme un retard.
     heure-limite-arrivee: ${ARCA_RH_HEURE_LIMITE_ARRIVEE:08:15}
   patrimoine:

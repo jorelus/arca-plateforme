@@ -112,6 +112,23 @@ public class DemandeConge extends EntiteSuivie {
         historique.add(new HistoriqueConge(this, etapeCode, nature, avis, auteurId, date, commentaire));
     }
 
+    /** Nouvelle période ou nouveau type, tant qu'aucun supérieur n'a réagi. */
+    public void modifier(TypeConge type, int exercice, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
+                         int joursOuvrables) {
+        this.type = type;
+        this.exercice = exercice;
+        this.dateDebut = dateDebut;
+        this.dateFin = dateFin;
+        this.dateReprise = dateReprise;
+        this.joursOuvrables = joursOuvrables;
+    }
+
+    /** Premier avis, contrôle ou décision rendu sur la demande, s'il y en a un. */
+    public java.util.Optional<HistoriqueConge> premiereReaction() {
+        return historique.stream().filter(h -> h.getNature() == NatureHistorique.AVIS
+                || h.getNature() == NatureHistorique.CONTROLE || h.getNature() == NatureHistorique.DECISION).findFirst();
+    }
+
     public void clore(StatutConge statut, Instant le) {
         this.statut = statut;
         this.etapeOrdre = null;

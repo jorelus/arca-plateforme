@@ -111,11 +111,12 @@ export const LIBELLES_PRESENCE: Record<StatutPresence, string> = {
 }
 export const LIBELLES_HISTORIQUE: Record<string, string> = {
   SOUMISSION: 'Demande',
+  MODIFICATION: 'Modification par le demandeur',
   AVIS: 'Avis',
   CONTROLE: 'Contrôle DRH',
   DECISION: 'Décision',
   ETAPE_PASSEE: 'Étape passée',
-  ANNULATION: 'Annulation',
+  ANNULATION: 'Annulation ou suppression',
 }
 
 export interface EntiteVue {
@@ -267,6 +268,10 @@ export interface Solde {
   pris: number
   enAttente: number
   restant: number
+  /** Années de service au début de l'exercice (art. 110). */
+  anneesService: number
+  /** Jour où les jours de l'exercice deviennent utilisables ; avant, seul le report l'est. */
+  ouverture: string
 }
 
 export interface TypeConge {
@@ -297,6 +302,7 @@ export interface DemandeResume {
   matricule: string
   poste: string | null
   direction: string
+  typeId: number
   type: string
   dateDebut: string
   dateFin: string
@@ -316,6 +322,7 @@ export interface DemandeDetail {
   pieceJointeId: number | null
   saisiePar: string
   historique: {
+    etapeCode: string | null
     etape: string | null
     nature: string
     avis: Avis | null
@@ -324,7 +331,18 @@ export interface DemandeDetail {
     commentaire: string | null
   }[]
   solde: Solde | null
-  actions: { traiter: NatureEtape | null; annuler: boolean }
+  actions: { traiter: NatureEtape | null; annuler: boolean; modifier: boolean; corriger: boolean }
+}
+
+/** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */
+export interface FeuilleConge {
+  detail: DemandeDetail
+  codeType: string
+  statutEmploi: StatutEmploi
+  dateEntree: string | null
+  carriere: { statutEmploi: StatutEmploi; debut: string; fin: string | null }[]
+  anciennete: { annees: number; mois: number }
+  etapes: { id: number; ordre: number; code: string; libelle: string; nature: NatureEtape; actif: boolean }[]
 }
 
 export interface Simulation {
