@@ -183,6 +183,22 @@ class CongesTest extends TestRhBase {
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk());
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    ht.arca.plateforme.rh.service.CongeService conges;
+
+    @Test
+    void une_ancienne_demande_du_drh_restee_au_controle_passe_a_la_dg() throws Exception {
+        long dossierDrh = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDrh + "/compte", Map.of("utilisateurId", rh.getId()));
+        long id = id(demander(rh, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated()));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        // Comme avant la correction : la demande attend le contrôle de la DRH.
+        jdbc.sql("UPDATE rh.demande_conge SET etape_ordre = 40 WHERE id = ?").param(id).update();
+        conges.rattraperDemandesDuDrh();
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
+    }
+
     @Test
     void le_controle_reste_pour_les_autres_agents_de_la_rh() throws Exception {
         Utilisateur chefRh = avecRole("chefrh", "CHEF_SERVICE_RH", null);
@@ -210,6 +226,18 @@ class CongesTest extends TestRhBase {
         // Comme la demande : invisible d'un agent qui n'y a aucune part.
         Utilisateur autre = agent("autre", comptabilite);
         mvc.perform(get("/api/rh/conges/" + id + "/feuille").with(en(autre))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void la_rh_saisit_pour_un_agent_qui_a_un_compte_et_le_previent() throws Exception {
+        mvc.perform(get("/api/rh/conges/agents-sans-compte").with(en(rh))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + dossierEmploye + ")].avecCompte").value(true));
+        long id = id(demander(rh, dossierEmploye, "2027-06-14", "2027-06-18").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.pourLeCompte").value(true)));
+        org.assertj.core.api.Assertions.assertThat(jdbc.sql(
+                "SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'CONGE_SAISI_POUR_VOUS'")
+                .param(employe.getId()).query(Long.class).single()).isEqualTo(1L);
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe))).andExpect(status().isOk());
     }
 
     @Test

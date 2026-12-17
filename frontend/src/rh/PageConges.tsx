@@ -260,15 +260,15 @@ export function FormulaireDemande({
                 <option value="">Moi-même</option>
                 {sansCompte?.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.nomComplet} ({a.matricule}), sans compte
+                    {a.nomComplet} ({a.matricule}){a.avecCompte ? '' : ', sans compte'}
                   </option>
                 ))}
               </select>
             </label>
             {agentId && (
               <p className="alerte alerte-info">
-                Saisie pour le compte d'un agent sans compte : joignez son formulaire de demande signé. La saisie est
-                tracée à votre nom et la demande suit le circuit habituel.
+                Saisie pour le compte de l'agent : joignez son formulaire de demande signé. La saisie est tracée à votre
+                nom, la demande suit le circuit habituel et l'agent qui a un compte en est prévenu.
               </p>
             )}
           </Section>

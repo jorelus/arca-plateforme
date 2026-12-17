@@ -164,10 +164,10 @@ public class CongeControleur {
     @PreAuthorize("hasAuthority('RH_CONGE_SAISIR_POUR_AUTRUI')")
     public List<AgentCourt> agentsSansCompte() {
         return conges.agentsSansCompte().stream()
-                .map(a -> new AgentCourt(a.getId(), a.getMatricule(), a.getNomComplet())).toList();
+                .map(a -> new AgentCourt(a.getId(), a.getMatricule(), a.getNomComplet(), a.getUtilisateurId() != null)).toList();
     }
 
-    public record AgentCourt(Long id, String matricule, String nomComplet) {
+    public record AgentCourt(Long id, String matricule, String nomComplet, boolean avecCompte) {
     }
 
     // Soldes ------------------------------------------------------------------------------------
