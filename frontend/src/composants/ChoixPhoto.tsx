@@ -17,7 +17,7 @@ export default function ChoixPhoto({
   modifiable,
   onModifiee,
   image,
-  aide = "Visible de tous les agents sur l'organigramme de l'ARCA. JPEG, PNG ou WebP.",
+  aide = "Visible de tous les agents sur l'organigramme de l'ARCA.",
 }: {
   id: number
   prenom: string
@@ -72,7 +72,7 @@ export default function ChoixPhoto({
               Retirer la photo
             </button>
           )}
-          <p className="discret">{aide}</p>
+          {aide && <p className="discret">{aide}</p>}
           {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
         </div>
       )}

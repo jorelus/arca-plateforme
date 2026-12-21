@@ -153,18 +153,35 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void la_demande_du_directeur_passe_directement_a_la_drh() throws Exception {
+    void la_demande_du_directeur_va_d_abord_au_dg_puis_a_la_drh() throws Exception {
         Utilisateur autreDirecteur = avecRole("dir2", "DIRECTEUR", da);
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        // Le DG, supérieur hiérarchique direct du directeur, signe en premier (Orelus, 21 déc. 2026).
         long id = id(demander(directeur, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated())
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH")));
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale")));
         // Rattaché à la direction : pas d'étape du chef de service ; son propre avis de directeur est passé.
         mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
                 .andExpect(jsonPath("$.historique[1].etapeCode").value("AVIS_DIRECTEUR"))
                 .andExpect(jsonPath("$.historique[1].nature").value("ETAPE_PASSEE"));
         traiter(autreDirecteur, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(directeur, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        // Puis la DRH contrôle le solde, et la demande est accordée.
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("EN_COURS"))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
+    }
+
+    @Test
+    void le_refus_du_dg_arrete_la_demande_du_directeur() throws Exception {
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        long id = id(demander(directeur, null, "2027-05-17", "2027-05-18"));
+        traiter(dg, id, "DEFAVORABLE", "Période chargée").andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
     }
 
     @Test
