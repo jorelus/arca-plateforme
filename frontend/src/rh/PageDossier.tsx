@@ -9,6 +9,7 @@ import ChoixEntite from './ChoixEntite.tsx'
 import FicheDossier from './FicheDossier.tsx'
 import { DemandesDuDossier } from './DemandesModification.tsx'
 import FormulaireAgent from './FormulaireAgent.tsx'
+import { exerciceCourant } from './exercice.ts'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_MOTIF_DEPART,
@@ -529,9 +530,10 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
   const { donnees: types } = useDonnees<TypeConge[]>('/api/rh/conges/types')
   const decomptes = types?.filter((t) => t.decompteSolde && t.actif) ?? []
   const [typeId, setTypeId] = useState<number | null>(null)
-  const [exercice, setExercice] = useState(() => String(new Date().getFullYear()))
+  const [exercice, setExercice] = useState(() => String(exerciceCourant()))
   const [acquis, setAcquis] = useState('')
   const [report, setReport] = useState('0')
+  const [horsSiga, setHorsSiga] = useState('0')
   const [observations, setObservations] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const type = typeId ?? decomptes[0]?.id ?? null
@@ -544,6 +546,7 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
         exercice: Number(exercice),
         joursAcquis: Number(acquis),
         joursReport: Number(report),
+        joursPrisHorsSiga: Number(horsSiga),
         observations: observations || null,
       })
       onFait()
@@ -579,6 +582,10 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
         <label>
           Jours reportés
           <input type="number" min={0} required value={report} onChange={(e) => setReport(e.target.value)} />
+        </label>
+        <label>
+          Jours déjà pris hors SIGA (avant son démarrage)
+          <input type="number" min={0} required value={horsSiga} onChange={(e) => setHorsSiga(e.target.value)} />
         </label>
         <label>
           Observations

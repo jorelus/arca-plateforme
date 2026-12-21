@@ -120,6 +120,7 @@ describe('Module RH', () => {
     const d = demande({ traiter: null, annuler: false })
     // Contractuel : 15 jours, ce congé de 5 jours en cours n'est pas encore déduit du solde.
     d.solde = { ...d.solde!, restant: 15, enAttente: 5 }
+    d.demande.chevauchement = { exerciceDebut: '2026-2027', joursExerciceDebut: 3, exerciceSuivant: '2027-2028', joursExerciceSuivant: 2 }
     d.historique.push({
       etapeCode: 'AVIS_SUPERIEUR',
       etape: 'Avis du chef de service (supérieur hiérarchique immédiat)',
@@ -171,6 +172,11 @@ describe('Module RH', () => {
     expect(screen.getAllByText(/Nombre de jours restants :/)[0].querySelector('strong')).toHaveTextContent('10')
     expect(screen.getByText('10 (exercice 2026-2027)')).toBeInTheDocument()
     expect(screen.queryByText(/signature manuscrite/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Ce congé chevauche deux exercices : 3 jours déduits de l'exercice 2026-2027 et 2 jours de l'exercice 2027-2028.",
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
     expect(screen.getByText('Article 110')).toBeInTheDocument()
     expect(screen.getByText('Article 13')).toBeInTheDocument()
@@ -455,6 +461,38 @@ describe('Module RH', () => {
       expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/jours-feries/8')?.corps).toEqual({
         date: `${annee}-05-01`,
         libelle: 'Fête de l’Agriculture et du Travail',
+      }),
+    )
+  })
+
+  it('reprend en une fois les soldes des agents en poste avant SIGA', async () => {
+    const ex = new Date().getMonth() >= 9 ? new Date().getFullYear() : new Date().getFullYear() - 1
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_MODIFIER']) }),
+      [`GET /api/rh/soldes/reprise?exercice=${ex}`]: () => ({
+        corps: [
+          {
+            agentId: 5, matricule: 'PIEM-00012', nomComplet: 'Marie Pierre', statutEmploi: 'FONCTIONNAIRE', dateEntree: '2015-10-01', saisi: false,
+            solde: { ...simulation.solde!, acquis: 20, report: 20, pris: 0, restant: 40, prisHorsSiga: 0 },
+          },
+        ],
+      }),
+      'PUT /api/rh/soldes/reprise': () => ({ corps: [] }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/soldes/reprise')
+    const report = await screen.findByLabelText('Report de Marie Pierre')
+    await u.clear(report)
+    await u.type(report, '0')
+    const horsSiga = screen.getByLabelText('Pris hors SIGA de Marie Pierre')
+    await u.clear(horsSiga)
+    await u.type(horsSiga, '3')
+    expect(screen.getByText('17')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /Enregistrer \(1\)/ }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'PUT /api/rh/soldes/reprise')?.corps).toEqual({
+        exercice: ex,
+        lignes: [{ agentId: 5, joursAcquis: 20, joursReport: 0, joursPrisHorsSiga: 3 }],
       }),
     )
   })

@@ -2,12 +2,14 @@ package ht.arca.plateforme.rh;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +95,60 @@ class DroitsCongesTest extends TestRhBase {
                     .andExpect(status().isNoContent());
         }
         simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.solde.acquis").value(15));
+    }
+
+    @Test
+    void un_conge_a_cheval_sur_deux_exercices_est_signale() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2015-10-01");
+        // Du lundi 27 sept. au mardi 5 oct. 2027 : 4 jours sur 2026-2027, 3 sur 2027-2028.
+        simuler(agent, "ANNUEL", "2027-09-27", "2027-10-05").andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercice").value(2026))
+                .andExpect(jsonPath("$.joursOuvrables").value(7))
+                .andExpect(jsonPath("$.chevauchement.exerciceDebut").value("2026-2027"))
+                .andExpect(jsonPath("$.chevauchement.joursExerciceDebut").value(4))
+                .andExpect(jsonPath("$.chevauchement.exerciceSuivant").value("2027-2028"))
+                .andExpect(jsonPath("$.chevauchement.joursExerciceSuivant").value(3));
+        simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.chevauchement").doesNotExist());
+
+        // La demande déduit 4 jours de 2026-2027 et 3 de 2027-2028.
+        demander(agent, "ANNUEL", "2027-09-27", "2027-10-05").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.chevauchement.joursExerciceSuivant").value(3));
+        mvc.perform(get("/api/rh/agents/" + agent + "/soldes").param("exercice", "2026").with(en(rh)))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].enAttente").value(4));
+        mvc.perform(get("/api/rh/agents/" + agent + "/soldes").param("exercice", "2027").with(en(rh)))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].enAttente").value(3));
+    }
+
+    @Test
+    void sans_jours_sur_l_exercice_qui_finit_la_difference_est_prise_sur_le_suivant() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2015-10-01");
+        // La DRH ne lui laisse que 2 jours sur 2026-2027.
+        remplacer(rh, "/api/rh/agents/" + agent + "/soldes", Map.of("typeId", type("ANNUEL"), "exercice", 2026,
+                "joursAcquis", 2, "joursReport", 0)).andExpect(status().isOk());
+        // 4 jours tombent en 2026-2027 mais 2 seulement y restent : 2 + 3 = 5 jours sur 2027-2028.
+        simuler(agent, "ANNUEL", "2027-09-27", "2027-10-05").andExpect(status().isOk())
+                .andExpect(jsonPath("$.chevauchement.joursExerciceDebut").value(2))
+                .andExpect(jsonPath("$.chevauchement.joursExerciceSuivant").value(5));
+    }
+
+    @Test
+    void la_drh_reprend_les_soldes_avec_les_jours_pris_hors_siga() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2015-10-01");
+        // Avant SIGA, l'agent a pris tout 2025-2026 et 5 jours de 2026-2027.
+        remplacer(rh, "/api/rh/soldes/reprise", Map.of("exercice", 2026, "lignes", List.of(Map.of("agentId", agent,
+                "joursAcquis", 25, "joursReport", 0, "joursPrisHorsSiga", 5)))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.agentId == " + agent + ")].saisi").value(true));
+        mvc.perform(get("/api/rh/agents/" + agent + "/soldes").param("exercice", "2026").with(en(rh)))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].prisHorsSiga").value(5))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].pris").value(5))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].restant").value(20));
+        // Les 20 jours non pris se reportent sur 2027-2028.
+        mvc.perform(get("/api/rh/agents/" + agent + "/soldes").param("exercice", "2027").with(en(rh)))
+                .andExpect(jsonPath("$[?(@.type == 'Congé annuel')].report").value(20));
+        mvc.perform(get("/api/rh/soldes/reprise").param("exercice", "2026").with(en(rh))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.agentId == " + agent + ")].solde.restant").value(20));
+        Utilisateur chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
+        mvc.perform(get("/api/rh/soldes/reprise").with(en(chef))).andExpect(status().isForbidden());
     }
 
     @Test

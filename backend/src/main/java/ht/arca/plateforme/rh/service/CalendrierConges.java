@@ -95,6 +95,25 @@ public class CalendrierConges {
         return d;
     }
 
+    /**
+     * Congé à cheval sur deux exercices (Orelus, 21 déc. 2026 : SIGA doit le mentionner) : jours
+     * ouvrables de chaque exercice. Ici selon le calendrier ; dans une demande, selon l'imputation.
+     */
+    public record Chevauchement(String exerciceDebut, int joursExerciceDebut, String exerciceSuivant,
+                                int joursExerciceSuivant) {
+    }
+
+    /** {@code null} si le congé tient dans un seul exercice. */
+    public Chevauchement chevauchement(LocalDate debut, LocalDate fin) {
+        int ex = exercice(debut);
+        if (exercice(fin) == ex) {
+            return null;
+        }
+        LocalDate dernier = finExercice(ex);
+        return new Chevauchement(libelleExercice(ex), joursOuvrables(debut, dernier), libelleExercice(ex + 1),
+                joursOuvrables(dernier.plusDays(1), fin));
+    }
+
     public int exercice(LocalDate date) {
         return MonthDay.from(date).isBefore(debutExercice) ? date.getYear() - 1 : date.getYear();
     }

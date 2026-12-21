@@ -32,6 +32,10 @@ public class SoldeConge extends EntiteSuivie {
     @Column(name = "jours_report", nullable = false)
     private int joursReport;
 
+    /** Jours déjà pris dans l'exercice avant SIGA (reprise des soldes), déduits comme des congés accordés. */
+    @Column(name = "jours_pris_hors_siga", nullable = false)
+    private int joursPrisHorsSiga;
+
     @Column(length = 500)
     private String observations;
 
@@ -53,6 +57,8 @@ public class SoldeConge extends EntiteSuivie {
     public void setJoursAcquis(int joursAcquis) { this.joursAcquis = joursAcquis; }
     public int getJoursReport() { return joursReport; }
     public void setJoursReport(int joursReport) { this.joursReport = joursReport; }
+    public int getJoursPrisHorsSiga() { return joursPrisHorsSiga; }
+    public void setJoursPrisHorsSiga(int jours) { this.joursPrisHorsSiga = jours; }
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

@@ -136,7 +136,7 @@ public class CongeService {
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
     public record Simulation(int joursOuvrables, LocalDate dateReprise, int exercice, String libelleExercice,
-                             SoldeService.Solde solde) {
+                             SoldeService.Solde solde, CalendrierConges.Chevauchement chevauchement) {
     }
 
     public enum Vue { MES_DEMANDES, A_TRAITER, TOUTES }
@@ -157,18 +157,24 @@ public class CongeService {
         int ex = calendrier.exercice(s.dateDebut());
         int jours = calendrier.joursOuvrables(s.dateDebut(), s.dateFin());
         int dejaCompte = 0;
+        int partAncienne = 0;
         if (demandeId != null) {
             DemandeConge d = consulter(demandeId);
             if (d.getAgentId().equals(a.getId()) && d.getType().getId().equals(t.getId()) && d.getExercice() == ex
                     && d.getStatut() == StatutConge.EN_COURS) {
                 dejaCompte = d.getJoursOuvrables();
             }
+            if (d.getAgentId().equals(a.getId()) && d.getStatut() == StatutConge.EN_COURS) {
+                partAncienne = partAncienne(d, t, ex);
+            }
         }
         verifierDateDebut(s);
         verifierDroit(a, t, ex, jours, dejaCompte);
         verifierOuverture(a, t, s, ex, dejaCompte);
         return new Simulation(jours, calendrier.dateReprise(s.dateFin()),
-                ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null);
+                ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null,
+                repartition(ex, jours, calendrier.chevauchement(s.dateDebut(), s.dateFin()),
+                        joursExerciceSuivant(a, t, s.dateDebut(), s.dateFin(), partAncienne)));
     }
 
     @Transactional
@@ -202,6 +208,7 @@ public class CongeService {
         }
         DemandeConge d = new DemandeConge(a.getId(), a.getDirectionId(), t, exercice, s.dateDebut(), s.dateFin(),
                 calendrier.dateReprise(s.dateFin()), jours, moi.id(), pourLeCompte, horloge.instant());
+        d.setJoursExerciceSuivant(joursExerciceSuivant(a, t, s.dateDebut(), s.dateFin(), 0));
         d.setMotif(Textes.nettoyer(s.motif()));
         d.setPieceJointeId(s.pieceJointeId());
         signer(d.tracer(null, NatureHistorique.SOUMISSION, null, moi.id(), horloge.instant(),
@@ -270,11 +277,21 @@ public class CongeService {
                     String der = Textes.nettoyer(derogation);
                     if (d.getType().typeSolde() != null) {
                         SoldeService.Solde s = soldes.calculer(a, d.getType().typeSolde(), d.getExercice());
-                        if (d.getJoursOuvrables() > s.restant()) {
+                        int suivant = d.getJoursExerciceSuivant();
+                        SoldeService.Solde s2 = suivant > 0
+                                ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice() + 1) : null;
+                        String depasse = null;
+                        if (d.getJoursOuvrables() - suivant > s.restant()) {
+                            depasse = "La demande (" + (d.getJoursOuvrables() - suivant) + " jours sur l'exercice "
+                                    + s.libelleExercice() + ") dépasse le solde restant (" + s.restant() + " jours)";
+                        } else if (s2 != null && suivant > s2.restant()) {
+                            depasse = "La demande (" + suivant + " jours sur l'exercice " + s2.libelleExercice()
+                                    + ") dépasse le solde restant (" + s2.restant() + " jours)";
+                        }
+                        if (depasse != null) {
                             if (der == null) {
-                                throw new ErreurMetier("DEPASSE_SOLDE", "La demande (" + d.getJoursOuvrables()
-                                        + " jours) dépasse le solde restant (" + s.restant()
-                                        + " jours) : indiquez le motif de la dérogation pour l'approuver (RG-18).");
+                                throw new ErreurMetier("DEPASSE_SOLDE", depasse
+                                        + " : indiquez le motif de la dérogation pour l'approuver (RG-18).");
                             }
                             d.setDerogation(der);
                         }
@@ -388,7 +405,9 @@ public class CongeService {
             verifierOuverture(a, t, s, exercice, dejaCompte);
         }
         String avant = resumePeriode(d);
+        int suivant = joursExerciceSuivant(a, t, s.dateDebut(), s.dateFin(), partAncienne(d, t, exercice));
         d.modifier(t, exercice, s.dateDebut(), s.dateFin(), calendrier.dateReprise(s.dateFin()), jours);
+        d.setJoursExerciceSuivant(suivant);
         if (changerMotif) {
             d.setMotif(Textes.nettoyer(s.motif()));
         }
@@ -910,6 +929,47 @@ public class CongeService {
                     "Cet agent a un compte : il fait sa demande lui-même, ou la RH la saisit pour lui.");
         }
         return a;
+    }
+
+    /**
+     * Jours d'un congé à cheval sur deux exercices déduits de l'exercice suivant (Orelus, 21 déc. 2026) :
+     * ceux qui tombent dans le nouvel exercice, plus ceux de l'exercice qui finit que son solde ne couvre
+     * plus. {@code partAncienne} : jours de la demande modifiée déjà comptés sur l'exercice qui finit.
+     */
+    private int joursExerciceSuivant(Agent a, TypeConge t, LocalDate debut, LocalDate fin, int partAncienne) {
+        CalendrierConges.Chevauchement c = calendrier.chevauchement(debut, fin);
+        if (c == null) {
+            return 0;
+        }
+        TypeConge ts = t.typeSolde();
+        if (ts == null) {
+            return c.joursExerciceSuivant();
+        }
+        SoldeService.Solde s = soldes.calculer(a, ts, calendrier.exercice(debut));
+        int disponible = Math.max(0, s.restant() - s.enAttente() + partAncienne);
+        return c.joursExerciceSuivant() + Math.max(0, c.joursExerciceDebut() - disponible);
+    }
+
+    /** Jours de la demande {@code d} comptés sur l'exercice {@code exercice} du solde de {@code t}. */
+    private static int partAncienne(DemandeConge d, TypeConge t, int exercice) {
+        TypeConge avant = d.getType().typeSolde();
+        boolean memeSolde = avant != null && t.typeSolde() != null && avant.getId().equals(t.typeSolde().getId());
+        return memeSolde && d.getExercice() == exercice ? d.getJoursOuvrables() - d.getJoursExerciceSuivant() : 0;
+    }
+
+    /** Ce qu'une demande déduit de chaque exercice, si elle en chevauche deux (sinon {@code null}). */
+    public CalendrierConges.Chevauchement repartition(DemandeConge d) {
+        return repartition(d.getExercice(), d.getJoursOuvrables(),
+                calendrier.chevauchement(d.getDateDebut(), d.getDateFin()), d.getJoursExerciceSuivant());
+    }
+
+    private CalendrierConges.Chevauchement repartition(int exercice, int jours, CalendrierConges.Chevauchement c,
+                                                       int suivant) {
+        if (c == null && suivant == 0) {
+            return null;
+        }
+        return new CalendrierConges.Chevauchement(calendrier.libelleExercice(exercice), jours - suivant,
+                calendrier.libelleExercice(exercice + 1), suivant);
     }
 
     /**

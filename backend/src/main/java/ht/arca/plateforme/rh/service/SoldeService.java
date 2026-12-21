@@ -61,8 +61,9 @@ public class SoldeService {
      * {@code anneesService} : années de service au début de l'exercice (art. 110) ; {@code ouverture} :
      * jour où les jours de l'exercice deviennent utilisables (congé annuel), le report l'étant dès le début.
      */
+    /** {@code pris} comprend {@code prisHorsSiga}, les jours pris avant SIGA saisis à la reprise des soldes. */
     public record Solde(Long typeId, String type, int exercice, String libelleExercice, int acquis, int report,
-                        int pris, int enAttente, int restant, int anneesService, LocalDate ouverture) {
+                        int pris, int enAttente, int restant, int anneesService, LocalDate ouverture, int prisHorsSiga) {
     }
 
     /**
@@ -73,15 +74,17 @@ public class SoldeService {
         int acquis = droitParDefaut(a, t, exercice);
         int report = estAnnuel(t) ? reportAutomatique(a, t, exercice) : 0;
         var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice);
+        int horsSiga = 0;
         if (s.isPresent()) {
             acquis = s.get().getJoursAcquis();
             report = s.get().getJoursReport();
+            horsSiga = s.get().getJoursPrisHorsSiga();
         }
-        int pris = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.ACCORDEE));
+        int pris = horsSiga + demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.ACCORDEE));
         int attente = demandes.joursPris(a.getId(), t.getId(), exercice, List.of(StatutConge.EN_COURS));
         return new Solde(t.getId(), t.getLibelle(), exercice, calendrier.libelleExercice(exercice), acquis, report,
                 pris, attente, acquis + report - pris, anneesService(a, exercice),
-                estAnnuel(t) ? ouverture(a, exercice) : calendrier.debutExercice(exercice));
+                estAnnuel(t) ? ouverture(a, exercice) : calendrier.debutExercice(exercice), horsSiga);
     }
 
     private LocalDate ouverture(Agent a, int exercice) {
@@ -113,12 +116,14 @@ public class SoldeService {
         }
         int acquis = droitParDefaut(a, t, precedent);
         int report = 0;
+        int horsSiga = 0;
         var s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), precedent);
         if (s.isPresent()) {
             acquis = s.get().getJoursAcquis();
             report = s.get().getJoursReport();
+            horsSiga = s.get().getJoursPrisHorsSiga();
         }
-        int pris = demandes.joursPris(a.getId(), t.getId(), precedent, List.of(StatutConge.ACCORDEE, StatutConge.EN_COURS));
+        int pris = horsSiga + demandes.joursPris(a.getId(), t.getId(), precedent, List.of(StatutConge.ACCORDEE, StatutConge.EN_COURS));
         return Math.max(0, acquis + report - pris);
     }
 
@@ -150,20 +155,72 @@ public class SoldeService {
                 .map(t -> calculer(a, t, ex)).toList();
     }
 
+    /** Une ligne de la reprise des soldes : un agent et son solde de congé annuel ; {@code saisi} si la DRH l'a repris. */
+    public record LigneReprise(Long agentId, String matricule, String nomComplet, StatutEmploi statutEmploi,
+                               LocalDate dateEntree, boolean saisi, Solde solde) {
+    }
+
+    /** Saisie d'une ligne de reprise. */
+    public record SaisieReprise(Long agentId, int joursAcquis, int joursReport, int joursPrisHorsSiga) {
+    }
+
+    /**
+     * Reprise des soldes (Orelus, 21 déc. 2026) : la DRH reprend une fois le congé annuel des agents
+     * déjà en poste à l'arrivée de SIGA (report, droit, jours déjà pris hors SIGA).
+     */
+    @Transactional(readOnly = true)
+    public List<LigneReprise> reprise(Integer exercice) {
+        TypeConge t = annuel();
+        int ex = exercice != null ? exercice : calendrier.exercice(droits.aujourdhui());
+        return dossiers.gerables().stream()
+                .sorted(java.util.Comparator.comparing(Agent::getNomComplet, String.CASE_INSENSITIVE_ORDER))
+                .map(a -> new LigneReprise(a.getId(), a.getMatricule(), a.getNomComplet(), a.getStatutEmploi(),
+                        a.getDateEntree(), soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), ex).isPresent(),
+                        calculer(a, t, ex)))
+                .toList();
+    }
+
+    /** Enregistre les lignes de la reprise (chacune tracée comme un ajustement). */
+    @Transactional
+    public List<LigneReprise> enregistrerReprise(int exercice, List<SaisieReprise> lignes, String observations) {
+        TypeConge t = annuel();
+        for (SaisieReprise l : lignes) {
+            ajuster(l.agentId(), t.getId(), exercice, l.joursAcquis(), l.joursReport(), l.joursPrisHorsSiga(),
+                    observations != null ? observations : "Reprise des soldes");
+        }
+        return reprise(exercice);
+    }
+
+    private TypeConge annuel() {
+        return types.findAllByOrderByLibelleAsc().stream().filter(SoldeService::estAnnuel).findFirst()
+                .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type « congé annuel » introuvable."));
+    }
+
     /** La DRH ajuste le droit d'un agent pour un exercice (droit particulier, report). Tracé. */
     @Transactional
     public Solde ajuster(Long agentId, Long typeId, int exercice, int acquis, int report, String observations) {
+        return ajuster(agentId, typeId, exercice, acquis, report, null, observations);
+    }
+
+    /** Idem, avec les jours déjà pris hors SIGA ({@code null} : inchangés). */
+    @Transactional
+    public Solde ajuster(Long agentId, Long typeId, int exercice, int acquis, int report, Integer prisHorsSiga,
+                         String observations) {
         Agent a = dossiers.gerable(agentId);
         TypeConge t = types.findById(typeId).filter(TypeConge::isDecompteSolde)
                 .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type de congé inconnu ou sans solde."));
-        if (acquis < 0 || report < 0) {
+        if (acquis < 0 || report < 0 || (prisHorsSiga != null && prisHorsSiga < 0)) {
             throw new ErreurMetier("JOURS_INVALIDES", "Les jours ne peuvent pas être négatifs.");
         }
         SoldeConge s = soldes.findByAgentIdAndTypeCongeIdAndExercice(a.getId(), t.getId(), exercice)
                 .orElseGet(() -> new SoldeConge(a.getId(), t.getId(), exercice, acquis));
-        Map<String, Object> avant = Map.of("acquis", s.getJoursAcquis(), "report", s.getJoursReport());
+        Map<String, Object> avant = Map.of("acquis", s.getJoursAcquis(), "report", s.getJoursReport(),
+                "prisHorsSiga", s.getJoursPrisHorsSiga());
         s.setJoursAcquis(acquis);
         s.setJoursReport(report);
+        if (prisHorsSiga != null) {
+            s.setJoursPrisHorsSiga(prisHorsSiga);
+        }
         s.setObservations(Textes.nettoyer(observations));
         soldes.save(s);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
@@ -171,7 +228,7 @@ public class SoldeService {
                                 + calendrier.libelleExercice(exercice) + ")")
                 .entite("solde_conge", s.getId())
                 .avant(avant)
-                .apres(Map.of("acquis", acquis, "report", report))
+                .apres(Map.of("acquis", acquis, "report", report, "prisHorsSiga", s.getJoursPrisHorsSiga()))
                 .construire());
         return calculer(a, t, exercice);
     }

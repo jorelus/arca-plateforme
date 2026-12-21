@@ -846,6 +846,7 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .feuille-champs dt { font-weight: 600; }
 .feuille-champs dd { margin: 0; border-bottom: 1px dotted #888; }
 .feuille-bloc { border-top: 1px solid #ccc; padding: 6px 0; break-inside: avoid; }
+.feuille-mention { font-style: italic; border-left: 3px solid #b7791f; padding-left: 6px; }
 .feuille-bloc p { margin: 4px 0; }
 .feuille-intitule { font-weight: 600; }
 .feuille-carriere { margin: 2px 0; padding-left: 20px; }
@@ -881,3 +882,7 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .feuille-signature.feuille-signee::after { content: none; }
 .code-verification { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; }
 .champ-signature { border-top: 1px solid var(--bordure, #d9dee5); padding-top: 0.75rem; margin-top: 0.5rem; }
+
+/* Reprise des soldes de congé */
+.tableau-reprise .champ-court { width: 5.5em; }
+.texte-erreur { color: #8a1c1c; }

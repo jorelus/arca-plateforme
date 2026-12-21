@@ -201,7 +201,21 @@ public class CongeControleur {
     @PutMapping("/agents/{id}/soldes")
     @PreAuthorize("hasAuthority('RH_DOSSIER_MODIFIER')")
     public SoldeService.Solde ajusterSolde(@PathVariable Long id, @Valid @RequestBody SaisieSolde s) {
-        return soldes.ajuster(id, s.typeId(), s.exercice(), s.joursAcquis(), s.joursReport(), s.observations());
+        return soldes.ajuster(id, s.typeId(), s.exercice(), s.joursAcquis(), s.joursReport(), s.joursPrisHorsSiga(),
+                s.observations());
+    }
+
+    /** Reprise des soldes de congé annuel des agents en poste avant SIGA (une fois, par la DRH). */
+    @GetMapping("/soldes/reprise")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_MODIFIER')")
+    public List<SoldeService.LigneReprise> reprise(@RequestParam(required = false) Integer exercice) {
+        return soldes.reprise(exercice);
+    }
+
+    @PutMapping("/soldes/reprise")
+    @PreAuthorize("hasAuthority('RH_DOSSIER_MODIFIER')")
+    public List<SoldeService.LigneReprise> enregistrerReprise(@Valid @RequestBody SaisieRepriseSoldes s) {
+        return soldes.enregistrerReprise(s.exercice(), s.lignes(), s.observations());
     }
 
     // Paramètres --------------------------------------------------------------------------------
@@ -307,7 +321,11 @@ public class CongeControleur {
     }
 
     public record SaisieSolde(@NotNull Long typeId, @NotNull Integer exercice, int joursAcquis, int joursReport,
-                              @Size(max = 500) String observations) {
+                              @Size(max = 500) String observations, Integer joursPrisHorsSiga) {
+    }
+
+    public record SaisieRepriseSoldes(@NotNull Integer exercice, @NotNull List<SoldeService.SaisieReprise> lignes,
+                                      @Size(max = 500) String observations) {
     }
 
     public record SaisieType(@NotNull @Size(max = 100) String libelle, Integer joursParExercice,
@@ -357,7 +375,7 @@ public class CongeControleur {
     public record DemandeResume(Long id, Long agentId, String agent, String matricule, String poste, String direction,
                                 Long typeId, String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
                                 int joursOuvrables, String exercice, StatutConge statut, String etapeEnAttente,
-                                boolean pourLeCompte, Instant soumiseLe) {
+                                boolean pourLeCompte, Instant soumiseLe, CalendrierConges.Chevauchement chevauchement) {
     }
 
     public record HistoriqueVue(String etapeCode, String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
@@ -383,7 +401,7 @@ public class CongeControleur {
                 d.getType().getId(), d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
                 calendrier.libelleExercice(d.getExercice()), d.getStatut(),
                 conges.etapeEnAttente(d).map(EtapeCircuitConge::getLibelle).orElse(null), d.isPourLeCompte(),
-                d.getSoumiseLe());
+                d.getSoumiseLe(), conges.repartition(d));
     }
 
     private DemandeDetail detail(DemandeConge d) {
