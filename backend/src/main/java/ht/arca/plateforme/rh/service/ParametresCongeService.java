@@ -31,10 +31,13 @@ public class ParametresCongeService {
     private final CloisonnementService cloisonnement;
     private final JournalAudit audit;
     private final DroitCongeDepot echelle;
+    private final CongeService conges;
 
     public ParametresCongeService(TypeCongeDepot types, JourFerieDepot feries, EtapeCircuitCongeDepot circuit,
-                                  CloisonnementService cloisonnement, JournalAudit audit, DroitCongeDepot echelle) {
+                                  CloisonnementService cloisonnement, JournalAudit audit, DroitCongeDepot echelle,
+                                  CongeService conges) {
         this.echelle = echelle;
+        this.conges = conges;
         this.types = types;
         this.feries = feries;
         this.circuit = circuit;
@@ -240,9 +243,14 @@ public class ParametresCongeService {
             throw new ErreurMetier("ETAPE_OBLIGATOIRE", "Le contrôle de la DRH et la décision de la DG ne se retirent pas (D-41).");
         }
         e.setActif(actif);
+        circuit.saveAndFlush(e);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
                         "Circuit des congés : étape « " + e.getLibelle() + " » " + (actif ? "activée" : "désactivée"))
                 .entite("etape_circuit_conge", e.getId()).construire());
+        if (!actif) {
+            // Les demandes qui attendaient cet avis passent à l'étape suivante.
+            conges.passerEtapesDesactivees();
+        }
         return e;
     }
 

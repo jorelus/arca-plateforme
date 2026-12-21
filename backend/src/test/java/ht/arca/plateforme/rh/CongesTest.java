@@ -176,6 +176,28 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void desactiver_l_etape_du_dga_fait_passer_les_demandes_qui_l_attendaient() throws Exception {
+        long etape = jdbc.sql("SELECT id FROM rh.etape_circuit_conge WHERE code = 'AVIS_DGA'").query(Long.class).single();
+        remplacer(rh, "/api/rh/conges/circuit/" + etape, Map.of("actif", true)).andExpect(status().isOk());
+        try {
+            long dossierDirecteur = creerDossier(rh, da);
+            remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+            long id = id(demander(directeur, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.demande.etapeEnAttente").value("Avis du directeur général adjoint")));
+            traiter(dg, id, "FAVORABLE", null).andExpect(status().isForbidden());
+            remplacer(rh, "/api/rh/conges/circuit/" + etape, Map.of("actif", false)).andExpect(status().isOk());
+            // La demande n'attend plus le DGA : elle passe au DG, qui est prévenu.
+            mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
+                    .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
+            assertThat(notifications(dg, "CONGE_A_TRAITER")).isEqualTo(1);
+            traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        } finally {
+            jdbc.sql("UPDATE rh.etape_circuit_conge SET actif = false WHERE code = 'AVIS_DGA'").update();
+        }
+    }
+
+    @Test
     void le_refus_du_dg_arrete_la_demande_du_directeur() throws Exception {
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));

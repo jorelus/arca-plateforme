@@ -719,6 +719,33 @@ public class CongeService {
     }
 
     /**
+     * Une étape d'avis désactivée dans les paramètres ne doit bloquer aucune demande : celles qui
+     * l'attendaient passent à l'étape suivante. Appelé à la désactivation et au démarrage (rattrapage).
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void passerEtapesDesactivees() {
+        for (DemandeConge d : demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS)) {
+            if (d.getEtapeOrdre() == null) {
+                continue;
+            }
+            EtapeCircuitConge e = etapeCourante(d);
+            Agent a = agents.findById(d.getAgentId()).orElse(null);
+            if (e.isActif() || a == null) {
+                continue;
+            }
+            d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
+                    "Étape désactivée dans les paramètres des congés : avis passé.");
+            // Les étapes d'avis viennent toujours en tête du circuit : on reprend après le dernier avis
+            // actif qui précède l'étape retirée.
+            int apres = etapesPour(d, a).stream()
+                    .filter(x -> x.getNature() == NatureEtapeCircuit.AVIS && x.getOrdre() < e.getOrdre())
+                    .mapToInt(EtapeCircuitConge::getOrdre).max().orElse(Integer.MIN_VALUE);
+            avancer(d, a, apres);
+        }
+    }
+
+    /**
      * Rattrapage au démarrage : une demande du DRH déposée avant que son contrôle ne soit passé
      * (PR #65) reste au « contrôle de la DRH » ; elle passe désormais à la décision de la DG.
      */
