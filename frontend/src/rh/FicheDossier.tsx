@@ -91,7 +91,7 @@ export default function FicheDossier({
               image={`/api/rh/agents/${a.id}/photo`}
               modifiable={photoModifiable}
               onModifiee={onPhotoModifiee}
-              aide="JPEG, PNG ou WebP."
+              aide=""
             />
           </div>
           <div className="profil-identite">

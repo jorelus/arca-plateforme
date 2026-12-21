@@ -56,6 +56,8 @@ export default function PageFeuilleConge() {
   const accorde = r.statut === 'ACCORDEE'
   const refuse = r.statut === 'REFUSEE'
   const typeMinuscule = r.type.charAt(0).toLowerCase() + r.type.slice(1)
+  // « Autorisation d'absence » : pas de « demande d'autorisation de autorisation… ».
+  const titre = /^autorisation/i.test(r.type) ? `Demande d'${typeMinuscule}` : `Demande d'autorisation de ${typeMinuscule}`
 
   return (
     <section>
@@ -77,7 +79,7 @@ export default function PageFeuilleConge() {
           <span className="feuille-numero">N° {r.id}</span>
         </header>
         <h2 className="feuille-titre">
-          Demande d'autorisation de {typeMinuscule} <span>(à remplir en double exemplaire)</span>
+          {titre}
         </h2>
 
         <dl className="feuille-champs">
@@ -116,7 +118,7 @@ export default function PageFeuilleConge() {
         <div className="feuille-bloc">
           <p>
             Conformément aux articles 107 à 110 du Décret portant révision du statut général de la Fonction publique
-            (2005), je, soussigné(e), sollicite un {typeMinuscule} :
+            (2005), je, soussigné(e), sollicite {/^autorisation/i.test(r.type) ? 'une' : 'un'} {typeMinuscule} :
           </p>
           <p>
             Du <strong>{dateFr(r.dateDebut)}</strong> au <strong>{dateFr(r.dateFin)}</strong>, exercice{' '}
