@@ -107,9 +107,11 @@ public class DemandeConge extends EntiteSuivie {
         this.soumiseLe = soumiseLe;
     }
 
-    public void tracer(String etapeCode, NatureHistorique nature, Avis avis, Long auteurId, Instant date,
-                       String commentaire) {
-        historique.add(new HistoriqueConge(this, etapeCode, nature, avis, auteurId, date, commentaire));
+    public HistoriqueConge tracer(String etapeCode, NatureHistorique nature, Avis avis, Long auteurId, Instant date,
+                                  String commentaire) {
+        HistoriqueConge h = new HistoriqueConge(this, etapeCode, nature, avis, auteurId, date, commentaire);
+        historique.add(h);
+        return h;
     }
 
     /** Nouvelle période ou nouveau type, tant qu'aucun supérieur n'a réagi. */

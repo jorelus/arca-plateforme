@@ -6,6 +6,7 @@ import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composant
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import ChampSignature from './ChampSignature.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
 
@@ -164,7 +165,10 @@ export default function PageConge() {
               <span className="frise-dates">{dateHeureFr(h.date)}</span>
               <span className="frise-corps">
                 <strong>{h.etape ?? LIBELLES_HISTORIQUE[h.nature] ?? h.nature}</strong>
-                <span className="discret">{h.auteur}</span>
+                <span className="discret">{h.signataire ?? h.auteur}</span>
+                {h.codeVerification && (
+                  <span className="discret">Signé électroniquement, code {h.codeVerification}</span>
+                )}
                 {h.commentaire && <span className="frise-commentaire">« {h.commentaire} »</span>}
               </span>
               <span>
@@ -215,6 +219,7 @@ function Traitement({
   const [avis, setAvis] = useState<Avis>('FAVORABLE')
   const [commentaire, setCommentaire] = useState('')
   const [derogation, setDerogation] = useState('')
+  const [signature, setSignature] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const solde = demande.solde
   const depasse = nature === 'CONTROLE' && !!solde && demande.demande.joursOuvrables > solde.restant
@@ -231,6 +236,7 @@ function Traitement({
           avis,
           commentaire: commentaire || null,
           derogation: derogation || null,
+          signature,
         }),
       )
     } catch (ex) {
@@ -271,6 +277,7 @@ function Traitement({
             <input value={derogation} required={depasse} onChange={(e) => setDerogation(e.target.value)} maxLength={500} />
           </label>
         )}
+        <ChampSignature valeur={signature} onChange={setSignature} />
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}
@@ -280,7 +287,7 @@ function Traitement({
           <button type="button" className="secondaire" onClick={onFermer}>
             Annuler
           </button>
-          <button type="submit">Enregistrer</button>
+          <button type="submit">Signer et enregistrer</button>
         </div>
       </form>
     </Dialogue>

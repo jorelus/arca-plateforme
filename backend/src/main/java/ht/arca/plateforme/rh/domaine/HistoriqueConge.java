@@ -46,6 +46,13 @@ public class HistoriqueConge {
     @Column(length = 500)
     private String commentaire;
 
+    /** Nom et fonction du signataire au moment de la signature électronique. */
+    @Column(length = 300)
+    private String signataire;
+
+    @Column(name = "code_verification", length = 9)
+    private String codeVerification;
+
     protected HistoriqueConge() {
     }
 
@@ -67,4 +74,15 @@ public class HistoriqueConge {
     public Long getAuteurId() { return auteurId; }
     public Instant getDate() { return date; }
     public String getCommentaire() { return commentaire; }
+    public String getSignataire() { return signataire; }
+    public String getCodeVerification() { return codeVerification; }
+
+    /** Signature électronique : posée une seule fois, à l'écriture de la ligne (historique en ajout seul). */
+    public void signer(String signataire, String codeVerification) {
+        if (this.codeVerification != null) {
+            throw new IllegalStateException("Ligne déjà signée.");
+        }
+        this.signataire = signataire;
+        this.codeVerification = codeVerification;
+    }
 }

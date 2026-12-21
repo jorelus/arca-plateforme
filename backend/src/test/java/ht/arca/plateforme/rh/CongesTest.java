@@ -45,7 +45,7 @@ class CongesTest extends TestRhBase {
     }
 
     private ResultActions demander(Utilisateur u, Long agentId, String debut, String fin) throws Exception {
-        Map<String, Object> m = new HashMap<>(Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin));
+        Map<String, Object> m = new HashMap<>(Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin, "signature", "MotDePasse-2026"));
         if (agentId != null) {
             m.put("agentId", agentId);
             Long piece = justificatif(u, agentId);
@@ -61,7 +61,7 @@ class CongesTest extends TestRhBase {
     }
 
     private ResultActions traiter(Utilisateur u, long id, String avis, String commentaire) throws Exception {
-        Map<String, Object> m = new HashMap<>(Map.of("avis", avis));
+        Map<String, Object> m = new HashMap<>(Map.of("avis", avis, "signature", "MotDePasse-2026"));
         if (commentaire != null) {
             m.put("commentaire", commentaire);
         }
@@ -126,7 +126,7 @@ class CongesTest extends TestRhBase {
         traiter(directeur, id, "FAVORABLE", null);
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("DEPASSE_SOLDE"));
-        envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE",
+        envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
                 "derogation", "Report accordé par la DG (note du 2 février)"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.derogation").value("Report accordé par la DG (note du 2 février)"));
@@ -228,6 +228,26 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void chaque_avis_est_signe_electroniquement() throws Exception {
+        // Sans signature, ou avec un mauvais mot de passe : rien n'est enregistré.
+        envoyer(employe, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-06-07", "dateFin", "2027-06-08"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("SIGNATURE_OBLIGATOIRE"));
+        envoyer(employe, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-06-07", "dateFin", "2027-06-08",
+                "signature", "mauvais")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("SIGNATURE_INVALIDE"));
+        long id = id(demander(employe, null, "2027-06-07", "2027-06-08").andExpect(status().isCreated()));
+        envoyer(chef, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "faux"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("SIGNATURE_INVALIDE"));
+        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/conges/" + id).with(en(employe)))
+                .andExpect(jsonPath("$.historique[0].nature").value("SOUMISSION"))
+                .andExpect(jsonPath("$.historique[0].codeVerification").value(org.hamcrest.Matchers.matchesPattern("[2-9A-Z]{4}-[2-9A-Z]{4}")))
+                .andExpect(jsonPath("$.historique[1].nature").value("AVIS"))
+                .andExpect(jsonPath("$.historique[1].signataire").value(org.hamcrest.Matchers.containsString(chef.getNomComplet())))
+                .andExpect(jsonPath("$.historique[1].codeVerification").value(org.hamcrest.Matchers.matchesPattern("[2-9A-Z]{4}-[2-9A-Z]{4}")));
+    }
+
+    @Test
     void la_feuille_de_conge_porte_les_avis_et_l_etat_de_carriere() throws Exception {
         long id = id(demander(employe, null, "2027-06-07", "2027-06-11"));
         traiter(chef, id, "FAVORABLE", "Bon pour moi");
@@ -264,7 +284,7 @@ class CongesTest extends TestRhBase {
                 .andExpect(jsonPath("$.demande.pourLeCompte").value(true)));
         // Sans le formulaire signé, la saisie pour le compte d'un agent est refusée.
         envoyer(chef, "/api/rh/conges", Map.of("agentId", sansCompte, "typeId", annuel, "dateDebut", "2027-06-21",
-                "dateFin", "2027-06-22")).andExpect(status().isUnprocessableContent())
+                "dateFin", "2027-06-22", "signature", "MotDePasse-2026")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("FORMULAIRE_OBLIGATOIRE"));
         // Le directeur, qui ne voit pas les dossiers RH, ouvre le formulaire joint à la demande.
         mvc.perform(get("/api/rh/conges/" + id + "/justificatif").with(en(directeur))).andExpect(status().isOk());

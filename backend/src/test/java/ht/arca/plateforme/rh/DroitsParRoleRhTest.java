@@ -98,7 +98,7 @@ class DroitsParRoleRhTest extends TestRhBase {
         remplacer(gestionnaire, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", employe.getId()));
         LocalDate lundi = LocalDate.of(2027, 1, 4).plusWeeks(semaine++);
         String r = envoyer(employe, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", lundi.toString(),
-                "dateFin", lundi.plusDays(1).toString())).andReturn().getResponse().getContentAsString();
+                "dateFin", lundi.plusDays(1).toString(), "signature", "MotDePasse-2026")).andReturn().getResponse().getContentAsString();
         long id = ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.demande.id")).longValue();
         List<Utilisateur> avant = switch (etape) {
             case "AVIS_SUPERIEUR" -> List.of();
@@ -108,7 +108,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             default -> List.of(chefFixe, directeurFixe, gestionnaire);
         };
         for (Utilisateur u : avant) {
-            envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
+            envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"));
         }
         return id;
     }
@@ -118,7 +118,7 @@ class DroitsParRoleRhTest extends TestRhBase {
     }
 
     private ResultActions avis(Utilisateur u, long id) throws Exception {
-        return envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE"));
+        return envoyer(u, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"));
     }
 
     @ParameterizedTest(name = "{1} · {0} · autorisé : {2}")
@@ -172,12 +172,12 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "demander un congé pour soi" -> {
                 long sien = creerDossier(gestionnaire, comptabilite);
                 remplacer(gestionnaire, "/api/rh/agents/" + sien + "/compte", Map.of("utilisateurId", u.getId()));
-                yield envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+                yield envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", "2027-03-01", "dateFin", "2027-03-02", "signature", "MotDePasse-2026"));
             }
             case "saisir un congé pour un agent sans compte" -> {
                 long sansCompte = creerDossier(gestionnaire, comptabilite);
                 Map<String, Object> m = new HashMap<>(Map.of("agentId", sansCompte, "typeId", annuel,
-                        "dateDebut", "2027-03-01", "dateFin", "2027-03-02"));
+                        "dateDebut", "2027-03-01", "dateFin", "2027-03-02", "signature", "MotDePasse-2026"));
                 Long piece = justificatif(u, sansCompte);
                 if (piece != null) {
                     m.put("pieceJointeId", piece);

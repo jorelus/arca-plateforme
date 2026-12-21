@@ -246,6 +246,42 @@ public class ConnexionService {
                 .construire());
     }
 
+    /**
+     * Confirmation d'identité pour une signature électronique (avis de congé…) : le mot de passe, ou le
+     * code de double authentification si elle est active. Un échec compte comme un échec de connexion
+     * (verrouillage après plusieurs échecs) et est tracé au journal.
+     */
+    @Transactional(noRollbackFor = ErreurMetier.class)
+    public void confirmerIdentite(Long utilisateurId, String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new ErreurMetier("SIGNATURE_OBLIGATOIRE",
+                    "Signez avec votre mot de passe ou votre code de double authentification.");
+        }
+        Utilisateur u = charger(utilisateurId);
+        Instant maintenant = horloge.instant();
+        if (u.estVerrouille(maintenant)) {
+            throw new ErreurMetier("COMPTE_VERROUILLE", "Compte verrouillé temporairement après plusieurs échecs.");
+        }
+        String s = secret.trim();
+        boolean valide;
+        if (u.isTotpActif() && s.matches("\\d{6}")) {
+            OptionalLong pas = Totp.verifier(chiffreur.dechiffrer(u.getTotpSecretChiffre()), s, maintenant);
+            valide = pas.isPresent() && (u.getTotpDernierPas() == null || pas.getAsLong() > u.getTotpDernierPas());
+            if (valide) {
+                u.setTotpDernierPas(pas.getAsLong());
+            }
+        } else {
+            valide = encodeur.matches(secret, u.getMotDePasseHash());
+        }
+        if (!valide) {
+            compterEchec(u, maintenant);
+            tracerEchec(u, u.getIdentifiant(), "Signature électronique refusée");
+            throw new ErreurMetier("SIGNATURE_INVALIDE",
+                    "Mot de passe ou code incorrect : votre signature n'a pas été enregistrée.");
+        }
+        u.setTentativesEchouees(0);
+    }
+
     private void compterEchec(Utilisateur u, Instant maintenant) {
         int echecs = u.getTentativesEchouees() + 1;
         u.setTentativesEchouees(echecs);
