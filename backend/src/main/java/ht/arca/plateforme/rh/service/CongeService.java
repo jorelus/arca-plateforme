@@ -136,7 +136,7 @@ public class CongeService {
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
     public record Simulation(int joursOuvrables, LocalDate dateReprise, int exercice, String libelleExercice,
-                             SoldeService.Solde solde) {
+                             SoldeService.Solde solde, CalendrierConges.Chevauchement chevauchement) {
     }
 
     public enum Vue { MES_DEMANDES, A_TRAITER, TOUTES }
@@ -168,7 +168,8 @@ public class CongeService {
         verifierDroit(a, t, ex, jours, dejaCompte);
         verifierOuverture(a, t, s, ex, dejaCompte);
         return new Simulation(jours, calendrier.dateReprise(s.dateFin()),
-                ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null);
+                ex, calendrier.libelleExercice(ex), t.typeSolde() != null ? soldes.calculer(a, t.typeSolde(), ex) : null,
+                calendrier.chevauchement(s.dateDebut(), s.dateFin()));
     }
 
     @Transactional

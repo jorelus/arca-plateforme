@@ -96,6 +96,20 @@ class DroitsCongesTest extends TestRhBase {
     }
 
     @Test
+    void un_conge_a_cheval_sur_deux_exercices_est_signale() throws Exception {
+        long agent = agent("FONCTIONNAIRE", "2015-10-01");
+        // Du lundi 27 sept. au mardi 5 oct. 2027 : 4 jours sur 2026-2027, 3 sur 2027-2028.
+        simuler(agent, "ANNUEL", "2027-09-27", "2027-10-05").andExpect(status().isOk())
+                .andExpect(jsonPath("$.exercice").value(2026))
+                .andExpect(jsonPath("$.joursOuvrables").value(7))
+                .andExpect(jsonPath("$.chevauchement.exerciceDebut").value("2026-2027"))
+                .andExpect(jsonPath("$.chevauchement.joursExerciceDebut").value(4))
+                .andExpect(jsonPath("$.chevauchement.exerciceSuivant").value("2027-2028"))
+                .andExpect(jsonPath("$.chevauchement.joursExerciceSuivant").value(3));
+        simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.chevauchement").doesNotExist());
+    }
+
+    @Test
     void la_drh_modifie_un_jour_ferie() throws Exception {
         String r = envoyer(rh, "/api/rh/conges/jours-feries", Map.of("date", "2031-06-10", "libelle", "Fête à corriger"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

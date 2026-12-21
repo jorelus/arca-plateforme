@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import ExtraitDecret from './ExtraitDecret.tsx'
+import { texteChevauchement } from './chevauchement.ts'
 import { LIBELLES_STATUT_EMPLOI, type FeuilleConge } from './types.ts'
 
 type LigneHistorique = FeuilleConge['detail']['historique'][number]
@@ -145,6 +146,7 @@ export default function PageFeuilleConge() {
             Du <strong>{dateFr(r.dateDebut)}</strong> au <strong>{dateFr(r.dateFin)}</strong>, exercice{' '}
             <strong>{r.exercice}</strong>, reprise le <strong>{dateFr(r.dateReprise)}</strong>.
           </p>
+          {r.chevauchement && <p className="feuille-mention">{texteChevauchement(r.chevauchement)}</p>}
           <p className="feuille-deux">
             <span>
               Soit au total (<strong>{r.joursOuvrables}</strong>) jours ouvrables

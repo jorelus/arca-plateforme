@@ -8,6 +8,7 @@ import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/ou
 import { useAuth } from '../auth/useAuth.ts'
 import ChampSignature from './ChampSignature.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
+import { texteChevauchement } from './chevauchement.ts'
 import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
 
 /** Couleur de la demande selon son état. */
@@ -117,6 +118,13 @@ export default function PageConge() {
           <Ligne libelle="Période">
             du {dateFr(r.dateDebut)} au {dateFr(r.dateFin)}, reprise le {dateFr(r.dateReprise)}
           </Ligne>
+          {r.chevauchement && (
+            <Ligne libelle="Deux exercices">
+              <span className="alerte alerte-attention" role="note">
+                {texteChevauchement(r.chevauchement)}
+              </span>
+            </Ligne>
+          )}
           <Ligne libelle="Motif">{d.motif}</Ligne>
           <Ligne libelle="Saisie par">
             {d.saisiePar}

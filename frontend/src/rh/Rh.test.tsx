@@ -120,6 +120,7 @@ describe('Module RH', () => {
     const d = demande({ traiter: null, annuler: false })
     // Contractuel : 15 jours, ce congé de 5 jours en cours n'est pas encore déduit du solde.
     d.solde = { ...d.solde!, restant: 15, enAttente: 5 }
+    d.demande.chevauchement = { exerciceDebut: '2026-2027', joursExerciceDebut: 3, exerciceSuivant: '2027-2028', joursExerciceSuivant: 2 }
     d.historique.push({
       etapeCode: 'AVIS_SUPERIEUR',
       etape: 'Avis du chef de service (supérieur hiérarchique immédiat)',
@@ -171,6 +172,11 @@ describe('Module RH', () => {
     expect(screen.getAllByText(/Nombre de jours restants :/)[0].querySelector('strong')).toHaveTextContent('10')
     expect(screen.getByText('10 (exercice 2026-2027)')).toBeInTheDocument()
     expect(screen.queryByText(/signature manuscrite/)).not.toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Ce congé chevauche deux exercices : 3 jours sur l'exercice 2026-2027 et 2 jours sur l'exercice 2027-2028. Tous sont imputés sur l'exercice 2026-2027.",
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
     expect(screen.getByText('Article 110')).toBeInTheDocument()
     expect(screen.getByText('Article 13')).toBeInTheDocument()

@@ -6,6 +6,7 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { Tuile } from '../composants/Fiche.tsx'
 import { Intro, Section } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { texteChevauchement } from './chevauchement.ts'
 import { ACCES_RH } from './acces.ts'
 import {
   LIBELLES_STATUT_CONGE,
@@ -331,6 +332,11 @@ export function FormulaireDemande({
               <Tuile libelle="Exercice" icone="calendrier" teinte="bleu">
                 {simulation.libelleExercice}
               </Tuile>
+              {simulation.chevauchement && (
+                <p className="alerte alerte-attention pleine-largeur" role="note">
+                  {texteChevauchement(simulation.chevauchement)}
+                </p>
+              )}
             </dl>
           ) : (
             <p className="aide">Choisissez les dates : la durée en jours ouvrables et la date de reprise s'affichent ici.</p>

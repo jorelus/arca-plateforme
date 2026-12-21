@@ -846,6 +846,7 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .feuille-champs dt { font-weight: 600; }
 .feuille-champs dd { margin: 0; border-bottom: 1px dotted #888; }
 .feuille-bloc { border-top: 1px solid #ccc; padding: 6px 0; break-inside: avoid; }
+.feuille-mention { font-style: italic; border-left: 3px solid #b7791f; padding-left: 6px; }
 .feuille-bloc p { margin: 4px 0; }
 .feuille-intitule { font-weight: 600; }
 .feuille-carriere { margin: 2px 0; padding-left: 20px; }

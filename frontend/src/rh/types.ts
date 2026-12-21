@@ -1,3 +1,4 @@
+import type { Chevauchement } from './chevauchement.ts'
 export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
@@ -314,6 +315,8 @@ export interface DemandeResume {
   statut: StatutConge
   etapeEnAttente: string | null
   pourLeCompte: boolean
+  /** Présent si le congé chevauche deux exercices. */
+  chevauchement?: Chevauchement | null
   soumiseLe: string
 }
 
@@ -355,6 +358,7 @@ export interface Simulation {
   exercice: number
   libelleExercice: string
   solde: Solde | null
+  chevauchement?: Chevauchement | null
 }
 
 export interface PresenceVue {

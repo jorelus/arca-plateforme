@@ -357,7 +357,7 @@ public class CongeControleur {
     public record DemandeResume(Long id, Long agentId, String agent, String matricule, String poste, String direction,
                                 Long typeId, String type, LocalDate dateDebut, LocalDate dateFin, LocalDate dateReprise,
                                 int joursOuvrables, String exercice, StatutConge statut, String etapeEnAttente,
-                                boolean pourLeCompte, Instant soumiseLe) {
+                                boolean pourLeCompte, Instant soumiseLe, CalendrierConges.Chevauchement chevauchement) {
     }
 
     public record HistoriqueVue(String etapeCode, String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
@@ -383,7 +383,7 @@ public class CongeControleur {
                 d.getType().getId(), d.getType().getLibelle(), d.getDateDebut(), d.getDateFin(), d.getDateReprise(), d.getJoursOuvrables(),
                 calendrier.libelleExercice(d.getExercice()), d.getStatut(),
                 conges.etapeEnAttente(d).map(EtapeCircuitConge::getLibelle).orElse(null), d.isPourLeCompte(),
-                d.getSoumiseLe());
+                d.getSoumiseLe(), calendrier.chevauchement(d.getDateDebut(), d.getDateFin()));
     }
 
     private DemandeDetail detail(DemandeConge d) {
