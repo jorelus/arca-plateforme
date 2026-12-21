@@ -205,12 +205,6 @@ export default function PageFeuilleConge() {
           </div>
         </div>
 
-        <footer className="feuille-pied">
-          SIGA, demande n° {r.id}. Demande et avis signés électroniquement dans SIGA (mot de passe ou code du
-          signataire) : aucune signature manuscrite n'est requise. Chaque code de vérification se contrôle sur la
-          demande dans SIGA.
-        </footer>
-
         <section className="feuille-decret">
           <h2>Extraits du décret sur les congés</h2>
           <ExtraitDecret codeType={f.codeType} />

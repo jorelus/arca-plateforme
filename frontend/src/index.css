@@ -855,7 +855,6 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .feuille-trace { font-size: 0.82rem; color: #333; font-style: italic; }
 .feuille-signature { text-align: right; }
 .feuille-signature::after { content: ''; display: inline-block; width: 60mm; border-bottom: 1px dotted #111; margin-left: 6px; }
-.feuille-pied { font-size: 0.75rem; color: #555; border-top: 1px solid #ccc; margin-top: 8px; padding-top: 4px; }
 .feuille-decret { break-before: page; margin-top: 18px; }
 .feuille-decret h2 { font-size: 1rem; margin: 0 0 4px; text-transform: uppercase; }
 @media print {

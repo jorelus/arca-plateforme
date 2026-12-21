@@ -170,6 +170,7 @@ describe('Module RH', () => {
     expect(screen.getByText('7K4Q-92XD')).toBeInTheDocument()
     expect(screen.getAllByText(/Nombre de jours restants :/)[0].querySelector('strong')).toHaveTextContent('10')
     expect(screen.getByText('10 (exercice 2026-2027)')).toBeInTheDocument()
+    expect(screen.queryByText(/signature manuscrite/)).not.toBeInTheDocument()
     expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
     expect(screen.getByText('Article 110')).toBeInTheDocument()
     expect(screen.getByText('Article 13')).toBeInTheDocument()
