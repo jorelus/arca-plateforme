@@ -288,7 +288,12 @@ public class CongeService {
             }
             case DECISION -> {
                 d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(), c);
-                if (avis == Avis.FAVORABLE) {
+                if (avis == Avis.FAVORABLE && !derniereEtape(d, a, e)) {
+                    // Demande d'un directeur : le DG signe en premier, la DRH contrôle ensuite le solde.
+                    tracer(d, e.getLibelle() + " : favorable, transmise à la DRH");
+                    avancer(d, a, e.getOrdre());
+                    prevenirDemandeur(d, a, e, avis, c, moi.id());
+                } else if (avis == Avis.FAVORABLE) {
                     cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
                 } else {
                     cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée. Motif : " + c);
@@ -639,10 +644,14 @@ public class CongeService {
     /** Passe à la première étape applicable après {@code apres} ; accorde la demande s'il n'y en a plus. */
     private void avancer(DemandeConge d, Agent a, int apres) {
         Long demandeur = a.getUtilisateurId();
-        for (EtapeCircuitConge e : circuit.findByActifTrueOrderByOrdreAsc()) {
-            if (e.getOrdre() <= apres) {
-                continue;
+        List<EtapeCircuitConge> etapes = etapesPour(d, a);
+        int debut = 0;
+        for (int i = 0; i < etapes.size(); i++) {
+            if (etapes.get(i).getOrdre() == apres) {
+                debut = i + 1;
             }
+        }
+        for (EtapeCircuitConge e : etapes.subList(debut, etapes.size())) {
             if (e.getPortee() == PorteeEtape.SERVICE && !auNiveauService(d.getDirectionId())) {
                 continue;
             }
@@ -724,9 +733,58 @@ public class CongeService {
             Agent a = agents.findById(d.getAgentId()).orElse(null);
             if (e.getNature() == NatureEtapeCircuit.CONTROLE && a != null && a.getUtilisateurId() != null
                     && estDirecteurRh(a.getUtilisateurId(), d)) {
-                avancer(d, a, e.getOrdre() - 1);
+                List<EtapeCircuitConge> etapes = etapesPour(d, a);
+                int i = position(etapes, e);
+                avancer(d, a, i <= 0 ? Integer.MIN_VALUE : etapes.get(i - 1).getOrdre());
             }
         }
+    }
+
+    /**
+     * Étapes actives dans l'ordre où la demande les parcourt. La demande d'un directeur va d'abord au
+     * DG, son supérieur hiérarchique direct, puis à la DRH (Orelus, 21 déc. 2026) : la décision passe
+     * avant le contrôle.
+     */
+    private List<EtapeCircuitConge> etapesPour(DemandeConge d, Agent a) {
+        List<EtapeCircuitConge> etapes = new ArrayList<>(circuit.findByActifTrueOrderByOrdreAsc());
+        if (estDirecteur(a, d, etapes)) {
+            List<EtapeCircuitConge> decisions = etapes.stream()
+                    .filter(e -> e.getNature() == NatureEtapeCircuit.DECISION).toList();
+            int controle = -1;
+            for (int i = 0; i < etapes.size(); i++) {
+                if (etapes.get(i).getNature() == NatureEtapeCircuit.CONTROLE) {
+                    controle = i;
+                    break;
+                }
+            }
+            if (controle >= 0 && !decisions.isEmpty()) {
+                etapes.removeAll(decisions);
+                etapes.addAll(controle, decisions);
+            }
+        }
+        return etapes;
+    }
+
+    /** Le demandeur est le titulaire de l'avis du directeur de sa direction. */
+    private boolean estDirecteur(Agent a, DemandeConge d, List<EtapeCircuitConge> etapes) {
+        Long demandeur = a.getUtilisateurId();
+        return demandeur != null && etapes.stream()
+                .filter(e -> e.getNature() == NatureEtapeCircuit.AVIS && e.getPortee() == PorteeEtape.DIRECTION)
+                .anyMatch(e -> titulairesDe(e, d).contains(demandeur));
+    }
+
+    private boolean derniereEtape(DemandeConge d, Agent a, EtapeCircuitConge e) {
+        List<EtapeCircuitConge> etapes = etapesPour(d, a);
+        return position(etapes, e) == etapes.size() - 1;
+    }
+
+    private static int position(List<EtapeCircuitConge> etapes, EtapeCircuitConge e) {
+        for (int i = 0; i < etapes.size(); i++) {
+            if (etapes.get(i).getOrdre() == e.getOrdre()) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /** Le DRH : seul titulaire de la suppression des dossiers (Orelus, 11 déc. 2026). */
