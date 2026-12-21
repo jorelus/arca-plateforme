@@ -238,6 +238,12 @@ public class CongeControleur {
         return DroitVue.de(parametres.fixerDroit(s.typeId(), s.statutEmploi(), s.anneesMin(), s.jours()));
     }
 
+    @PutMapping("/conges/droits/{id}")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public DroitVue modifierDroit(@PathVariable Long id, @Valid @RequestBody SaisieDroit s) {
+        return DroitVue.de(parametres.modifierDroit(id, s.statutEmploi(), s.anneesMin(), s.jours()));
+    }
+
     @DeleteMapping("/conges/droits/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER') and hasAuthority('RH_DOSSIER_SUPPRIMER')")
@@ -256,6 +262,12 @@ public class CongeControleur {
     @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
     public FerieVue ajouterFerie(@Valid @RequestBody SaisieFerie s) {
         return FerieVue.de(parametres.ajouterFerie(s.date(), s.libelle()));
+    }
+
+    @PutMapping("/conges/jours-feries/{id}")
+    @PreAuthorize("hasAuthority('RH_CONGE_PARAMETRER')")
+    public FerieVue modifierFerie(@PathVariable Long id, @Valid @RequestBody SaisieFerie s) {
+        return FerieVue.de(parametres.modifierFerie(id, s.date(), s.libelle()));
     }
 
     @DeleteMapping("/conges/jours-feries/{id}")

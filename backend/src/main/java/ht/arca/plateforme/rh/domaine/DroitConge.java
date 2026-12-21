@@ -52,4 +52,10 @@ public class DroitConge extends EntiteSuivie {
     public int getAnneesMin() { return anneesMin; }
     public int getJours() { return jours; }
     public void setJours(int jours) { this.jours = jours; }
+
+    /** Change le statut et le seuil d'ancienneté de la marche (paramètres des congés). */
+    public void deplacer(StatutEmploi statutEmploi, int anneesMin) {
+        this.statutEmploi = statutEmploi;
+        this.anneesMin = anneesMin;
+    }
 }

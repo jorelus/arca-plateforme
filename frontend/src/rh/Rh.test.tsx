@@ -423,6 +423,42 @@ describe('Module RH', () => {
     expect(screen.getByText('– manque : photo, NINU')).toBeInTheDocument()
     expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
   })
+  it('modifie une ligne des droits et un jour férié depuis les paramètres', async () => {
+    const annee = new Date().getFullYear()
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_PARAMETRER']) }),
+      'GET /api/rh/conges/types': () => ({
+        corps: [{ id: 1, code: 'ANNUEL', libelle: 'Congé annuel', decompteSolde: true, joursParExercice: 15, justificatifRequis: false, actif: true, plafondJours: null, plafondParExercice: false, imputeSur: null }],
+      }),
+      [`GET /api/rh/conges/jours-feries?annee=${annee}`]: () => ({ corps: [{ id: 8, date: `${annee}-05-01`, libelle: 'Fête du Travail' }] }),
+      'GET /api/rh/conges/circuit': () => ({ corps: [] }),
+      'GET /api/rh/conges/droits': () => ({ corps: [{ id: 3, typeId: 1, statutEmploi: 'FONCTIONNAIRE', anneesMin: 5, jours: 20 }] }),
+      'PUT /api/rh/conges/droits/3': () => ({ corps: {} }),
+      'PUT /api/rh/conges/jours-feries/8': () => ({ corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/parametres')
+    await u.click(await screen.findByRole('button', { name: 'Modifier la ligne Fonctionnaire à partir de 5 ans' }))
+    const jours = screen.getByLabelText('Jours')
+    expect(jours).toHaveValue(20)
+    await u.clear(jours)
+    await u.type(jours, '22')
+    await u.click(screen.getAllByRole('button', { name: 'Enregistrer la modification' })[0])
+    await waitFor(() => expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/droits/3')?.corps).toMatchObject({ anneesMin: 5, jours: 22 }))
+
+    await u.click(screen.getByRole('button', { name: 'Modifier Fête du Travail' }))
+    const fete = screen.getByLabelText('Fête')
+    await u.clear(fete)
+    await u.type(fete, 'Fête de l’Agriculture et du Travail')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer la modification' }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/jours-feries/8')?.corps).toEqual({
+        date: `${annee}-05-01`,
+        libelle: 'Fête de l’Agriculture et du Travail',
+      }),
+    )
+  })
+
   it('crée un nouveau type de congé depuis les paramètres', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_PARAMETRER']) }),

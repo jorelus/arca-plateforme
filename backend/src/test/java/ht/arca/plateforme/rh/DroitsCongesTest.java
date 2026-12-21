@@ -81,11 +81,37 @@ class DroitsCongesTest extends TestRhBase {
             Utilisateur chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
             remplacer(chef, "/api/rh/conges/droits", Map.of("typeId", type("ANNUEL"), "statutEmploi", "AUTRE",
                     "anneesMin", 7, "jours", 30)).andExpect(status().isForbidden());
+            // La ligne se modifie en place : seuil et jours.
+            remplacer(rh, "/api/rh/conges/droits/" + ligne, Map.of("typeId", type("ANNUEL"), "statutEmploi", "AUTRE",
+                    "anneesMin", 6, "jours", 19)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(ligne)).andExpect(jsonPath("$.anneesMin").value(6));
+            simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.solde.acquis").value(19));
+            remplacer(chef, "/api/rh/conges/droits/" + ligne, Map.of("typeId", type("ANNUEL"), "statutEmploi", "AUTRE",
+                    "anneesMin", 6, "jours", 30)).andExpect(status().isForbidden());
         } finally {
             mvc.perform(delete("/api/rh/conges/droits/" + ligne).with(en(rh)).with(csrf()))
                     .andExpect(status().isNoContent());
         }
         simuler(agent, "ANNUEL", "2027-03-01", "2027-03-05").andExpect(jsonPath("$.solde.acquis").value(15));
+    }
+
+    @Test
+    void la_drh_modifie_un_jour_ferie() throws Exception {
+        String r = envoyer(rh, "/api/rh/conges/jours-feries", Map.of("date", "2031-06-10", "libelle", "Fête à corriger"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(r, "$.id")).longValue();
+        try {
+            remplacer(rh, "/api/rh/conges/jours-feries/" + id, Map.of("date", "2031-06-11", "libelle", "Fête corrigée"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.date").value("2031-06-11"))
+                    .andExpect(jsonPath("$.libelle").value("Fête corrigée"));
+            // Le 1er janvier est déjà férié.
+            remplacer(rh, "/api/rh/conges/jours-feries/" + id, Map.of("date", "2027-01-01", "libelle", "Doublon"))
+                    .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("DEJA_FERIE"));
+        } finally {
+            mvc.perform(delete("/api/rh/conges/jours-feries/" + id).with(en(rh)).with(csrf()))
+                    .andExpect(status().isNoContent());
+        }
     }
 
     @Test

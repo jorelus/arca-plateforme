@@ -42,4 +42,10 @@ public class JourFerie {
     public Long getId() { return id; }
     public LocalDate getDate() { return date; }
     public String getLibelle() { return libelle; }
+
+    /** Corrige la date ou le nom de la fête (paramètres des congés). */
+    public void modifier(LocalDate date, String libelle) {
+        this.date = date;
+        this.libelle = libelle;
+    }
 }
