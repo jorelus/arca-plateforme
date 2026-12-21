@@ -151,6 +151,32 @@ public class ParametresCongeService {
         return d;
     }
 
+    /** Modifie une marche de l'échelle : statut, seuil d'ancienneté et jours. */
+    @Transactional
+    public DroitConge modifierDroit(Long id, StatutEmploi statut, int anneesMin, int jours) {
+        exigerParametrage();
+        DroitConge d = echelle.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Droit introuvable."));
+        if (statut == null || anneesMin < 0 || jours < 0) {
+            throw new ErreurMetier("JOURS_INVALIDES", "Indiquez le statut, l'ancienneté et des jours positifs.");
+        }
+        boolean doublon = echelle.findAllByOrderByTypeCongeIdAscStatutEmploiAscAnneesMinAsc().stream()
+                .anyMatch(x -> !x.getId().equals(id) && x.getTypeCongeId().equals(d.getTypeCongeId())
+                        && x.getStatutEmploi() == statut && x.getAnneesMin() == anneesMin);
+        if (doublon) {
+            throw new ErreurMetier("DROIT_EXISTANT", "Une ligne existe déjà pour ce statut et cette ancienneté.");
+        }
+        Map<String, Object> avant = Map.of("statut", d.getStatutEmploi().name(), "anneesMin", d.getAnneesMin(),
+                "jours", d.getJours());
+        d.deplacer(statut, anneesMin);
+        d.setJours(jours);
+        echelle.save(d);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Droit à congé modifié : "
+                        + statut.name().toLowerCase() + ", à partir de " + anneesMin + " an(s) : " + jours + " jours")
+                .entite("droit_conge", d.getId()).avant(avant)
+                .apres(Map.of("statut", statut.name(), "anneesMin", anneesMin, "jours", jours)).construire());
+        return d;
+    }
+
     @Transactional
     public void retirerDroit(Long id) {
         exigerParametrage();
@@ -173,6 +199,26 @@ public class ParametresCongeService {
         JourFerie j = feries.save(new JourFerie(date, libelle.trim(), DossierService.connecte().id()));
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION, "Jour férié ajouté : " + date + " " + j.getLibelle())
                 .entite("jour_ferie", j.getId()).construire());
+        return j;
+    }
+
+    /** Corrige la date ou le nom d'un jour férié. */
+    @Transactional
+    public JourFerie modifierFerie(Long id, LocalDate date, String libelle) {
+        exigerParametrage();
+        JourFerie j = feries.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Jour férié introuvable."));
+        if (date == null || Textes.nettoyer(libelle) == null) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "La date et le libellé sont obligatoires.");
+        }
+        if (!date.equals(j.getDate()) && feries.existsByDate(date)) {
+            throw new ErreurMetier("DEJA_FERIE", "Ce jour est déjà férié.");
+        }
+        Map<String, Object> avant = Map.of("date", j.getDate().toString(), "libelle", j.getLibelle());
+        j.modifier(date, libelle.trim());
+        feries.save(j);
+        audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, "Jour férié modifié : " + date + " " + j.getLibelle())
+                .entite("jour_ferie", j.getId()).avant(avant)
+                .apres(Map.of("date", date.toString(), "libelle", j.getLibelle())).construire());
         return j;
     }
 

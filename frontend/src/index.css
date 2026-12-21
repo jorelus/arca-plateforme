@@ -145,6 +145,7 @@ input, select, textarea {
 .titre-page h1, .titre-page h2 { margin: 0; }
 .discret { color: var(--texte-discret); font-size: 0.9rem; }
 .retiree { opacity: 0.55; }
+.tableau tr.selectionnee td { background: #fff7e0; }
 button.lien { background: none; color: var(--arca-bleu); padding: 2px 6px; text-decoration: underline; }
 button.danger { background: #a12626; }
 .case { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; margin-bottom: 8px; }

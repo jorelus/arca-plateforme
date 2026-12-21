@@ -21,6 +21,7 @@ export default function PageParametresConges() {
   const [creation, setCreation] = useState(false)
   const [libelle, setLibelle] = useState('')
   const [date, setDate] = useState('')
+  const [ferieModifie, setFerieModifie] = useState<FerieVue | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
   const agir = async (appel: () => Promise<unknown>, apres: () => void) => {
@@ -33,13 +34,21 @@ export default function PageParametresConges() {
     }
   }
 
-  const ajouterFerie = (e: FormEvent) => {
+  const viderFerie = () => {
+    setFerieModifie(null)
+    setDate('')
+    setLibelle('')
+  }
+
+  const enregistrerFerie = (e: FormEvent) => {
     e.preventDefault()
     agir(
-      () => api.post('/api/rh/conges/jours-feries', { date, libelle }),
+      () =>
+        ferieModifie
+          ? api.put(`/api/rh/conges/jours-feries/${ferieModifie.id}`, { date, libelle })
+          : api.post('/api/rh/conges/jours-feries', { date, libelle }),
       () => {
-        setDate('')
-        setLibelle('')
+        viderFerie()
         feries.recharger()
       },
     )
@@ -164,10 +173,21 @@ export default function PageParametresConges() {
         </thead>
         <tbody>
           {feries.donnees?.map((f) => (
-            <tr key={f.id}>
+            <tr key={f.id} className={ferieModifie?.id === f.id ? 'selectionnee' : ''}>
               <td>{dateFr(f.date)}</td>
               <td>{f.libelle}</td>
               <td>
+                <button
+                  className="lien"
+                  aria-label={`Modifier ${f.libelle}`}
+                  onClick={() => {
+                    setFerieModifie(f)
+                    setDate(f.date)
+                    setLibelle(f.libelle)
+                  }}
+                >
+                  Modifier
+                </button>{' '}
                 {supprimer && (
                   <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/jours-feries/${f.id}`), feries.recharger)}>
                     Retirer
@@ -178,7 +198,7 @@ export default function PageParametresConges() {
           ))}
         </tbody>
       </table>
-      <form className="filtres" onSubmit={ajouterFerie}>
+      <form className="filtres" onSubmit={enregistrerFerie} aria-label={ferieModifie ? 'Modifier le jour férié' : 'Ajouter un jour férié'}>
         <label>
           Date
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
@@ -187,7 +207,12 @@ export default function PageParametresConges() {
           Fête
           <input required value={libelle} onChange={(e) => setLibelle(e.target.value)} maxLength={100} />
         </label>
-        <button type="submit">Ajouter le jour férié</button>
+        <button type="submit">{ferieModifie ? 'Enregistrer la modification' : 'Ajouter le jour férié'}</button>
+        {ferieModifie && (
+          <button type="button" className="secondaire" onClick={viderFerie}>
+            Annuler
+          </button>
+        )}
       </form>
 
       {edition && (
@@ -311,12 +336,20 @@ function EchelleDroits({
   const [statut, setStatut] = useState<StatutEmploi>('FONCTIONNAIRE')
   const [anneesMin, setAnneesMin] = useState('0')
   const [jours, setJours] = useState('')
+  const [modifie, setModifie] = useState<DroitVue | null>(null)
   const libelleType = (id: number) => types.find((t) => t.id === id)?.libelle ?? ''
+
+  const vider = () => {
+    setModifie(null)
+    setAnneesMin('0')
+    setJours('')
+  }
 
   const agir = async (appel: () => Promise<unknown>) => {
     onErreur(null)
     try {
       await appel()
+      vider()
       onModifie()
     } catch (ex) {
       onErreur(messageErreur(ex))
@@ -337,12 +370,25 @@ function EchelleDroits({
         </thead>
         <tbody>
           {droits.map((d) => (
-            <tr key={d.id}>
+            <tr key={d.id} className={modifie?.id === d.id ? 'selectionnee' : ''}>
               <td>{libelleType(d.typeId)}</td>
               <td>{LIBELLES_STATUT_EMPLOI[d.statutEmploi]}</td>
               <td>{d.anneesMin === 0 ? "l'entrée" : `${d.anneesMin} ans de service`}</td>
               <td>{d.jours}</td>
               <td>
+                <button
+                  className="lien"
+                  aria-label={`Modifier la ligne ${LIBELLES_STATUT_EMPLOI[d.statutEmploi]} à partir de ${d.anneesMin} ans`}
+                  onClick={() => {
+                    setModifie(d)
+                    setTypeId(d.typeId)
+                    setStatut(d.statutEmploi)
+                    setAnneesMin(String(d.anneesMin))
+                    setJours(String(d.jours))
+                  }}
+                >
+                  Modifier
+                </button>{' '}
                 {supprimer && (
                   <button className="lien" onClick={() => agir(() => api.supprimer(`/api/rh/conges/droits/${d.id}`))}>
                     Retirer
@@ -357,15 +403,14 @@ function EchelleDroits({
         className="filtres"
         onSubmit={(e) => {
           e.preventDefault()
-          agir(() =>
-            api.put('/api/rh/conges/droits', { typeId, statutEmploi: statut, anneesMin: Number(anneesMin), jours: Number(jours) }),
-          )
+          const corps = { typeId, statutEmploi: statut, anneesMin: Number(anneesMin), jours: Number(jours) }
+          agir(() => api.put(modifie ? `/api/rh/conges/droits/${modifie.id}` : '/api/rh/conges/droits', corps))
         }}
       >
         {types.length > 1 && (
           <label>
             Type
-            <select value={typeId} onChange={(e) => setTypeId(Number(e.target.value))}>
+            <select value={typeId} disabled={modifie !== null} onChange={(e) => setTypeId(Number(e.target.value))}>
               {types.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.libelle}
@@ -392,7 +437,12 @@ function EchelleDroits({
           Jours
           <input type="number" min={0} required value={jours} onChange={(e) => setJours(e.target.value)} />
         </label>
-        <button type="submit">Enregistrer la ligne</button>
+        <button type="submit">{modifie ? 'Enregistrer la modification' : 'Enregistrer la ligne'}</button>
+        {modifie && (
+          <button type="button" className="secondaire" onClick={vider}>
+            Annuler
+          </button>
+        )}
       </form>
     </>
   )
