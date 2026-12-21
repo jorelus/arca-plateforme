@@ -174,7 +174,7 @@ describe('Module RH', () => {
     expect(screen.queryByText(/signature manuscrite/)).not.toBeInTheDocument()
     expect(
       screen.getByText(
-        "Ce congé chevauche deux exercices : 3 jours sur l'exercice 2026-2027 et 2 jours sur l'exercice 2027-2028. Tous sont imputés sur l'exercice 2026-2027.",
+        "Ce congé chevauche deux exercices : 3 jours déduits de l'exercice 2026-2027 et 2 jours de l'exercice 2027-2028.",
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
@@ -461,6 +461,38 @@ describe('Module RH', () => {
       expect(appels.find((a) => a.cle === 'PUT /api/rh/conges/jours-feries/8')?.corps).toEqual({
         date: `${annee}-05-01`,
         libelle: 'Fête de l’Agriculture et du Travail',
+      }),
+    )
+  })
+
+  it('reprend en une fois les soldes des agents en poste avant SIGA', async () => {
+    const ex = new Date().getMonth() >= 9 ? new Date().getFullYear() : new Date().getFullYear() - 1
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_MODIFIER']) }),
+      [`GET /api/rh/soldes/reprise?exercice=${ex}`]: () => ({
+        corps: [
+          {
+            agentId: 5, matricule: 'PIEM-00012', nomComplet: 'Marie Pierre', statutEmploi: 'FONCTIONNAIRE', dateEntree: '2015-10-01', saisi: false,
+            solde: { ...simulation.solde!, acquis: 20, report: 20, pris: 0, restant: 40, prisHorsSiga: 0 },
+          },
+        ],
+      }),
+      'PUT /api/rh/soldes/reprise': () => ({ corps: [] }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/soldes/reprise')
+    const report = await screen.findByLabelText('Report de Marie Pierre')
+    await u.clear(report)
+    await u.type(report, '0')
+    const horsSiga = screen.getByLabelText('Pris hors SIGA de Marie Pierre')
+    await u.clear(horsSiga)
+    await u.type(horsSiga, '3')
+    expect(screen.getByText('17')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /Enregistrer \(1\)/ }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'PUT /api/rh/soldes/reprise')?.corps).toEqual({
+        exercice: ex,
+        lignes: [{ agentId: 5, joursAcquis: 20, joursReport: 0, joursPrisHorsSiga: 3 }],
       }),
     )
   })

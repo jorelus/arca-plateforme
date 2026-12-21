@@ -23,10 +23,16 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
             """)
     int joursDuType(Long agentId, Long typeId, int exercice, Collection<StatutConge> statuts);
 
-    /** Jours débités du solde d'un type : ses demandes et celles des types imputés sur lui (art. 109). */
+    /**
+     * Jours débités du solde d'un type pour un exercice : ses demandes et celles des types imputés sur
+     * lui (art. 109). Une demande à cheval sur deux exercices compte sa part sur chacun.
+     */
     @Query("""
-            select coalesce(sum(d.joursOuvrables), 0) from DemandeConge d join d.type t left join t.imputeSur i
-            where d.agentId = ?1 and (t.id = ?2 or i.id = ?2) and d.exercice = ?3 and d.statut in ?4
+            select coalesce(sum(case when d.exercice = ?3 then d.joursOuvrables - d.joursExerciceSuivant
+                                     else d.joursExerciceSuivant end), 0)
+            from DemandeConge d join d.type t left join t.imputeSur i
+            where d.agentId = ?1 and (t.id = ?2 or i.id = ?2) and (d.exercice = ?3 or d.exercice = ?3 - 1)
+              and d.statut in ?4
             """)
     int joursPris(Long agentId, Long typeId, int exercice, Collection<StatutConge> statuts);
 

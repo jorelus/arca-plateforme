@@ -97,7 +97,7 @@ public class CalendrierConges {
 
     /**
      * Congé à cheval sur deux exercices (Orelus, 21 déc. 2026 : SIGA doit le mentionner) : jours
-     * ouvrables avant et après le changement d'exercice. Tous restent imputés sur l'exercice du début.
+     * ouvrables de chaque exercice. Ici selon le calendrier ; dans une demande, selon l'imputation.
      */
     public record Chevauchement(String exerciceDebut, int joursExerciceDebut, String exerciceSuivant,
                                 int joursExerciceSuivant) {

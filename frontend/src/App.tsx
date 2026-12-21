@@ -40,6 +40,7 @@ import PageFeuilleConge from './rh/PageFeuilleConge.tsx'
 import PageDossier from './rh/PageDossier.tsx'
 import PageMonDossier from './rh/PageMonDossier.tsx'
 import PageParametresConges from './rh/PageParametresConges.tsx'
+import PageRepriseSoldes from './rh/PageRepriseSoldes.tsx'
 import PagePersonnel from './rh/PagePersonnel.tsx'
 import PagePresences from './rh/PagePresences.tsx'
 import PageTableauDeBordRh from './rh/PageTableauDeBordRh.tsx'
@@ -117,6 +118,10 @@ export default function App() {
           <Route path="rh/modifications" element={<Reserve permission={ACCES_RH.validation}><PageModifications /></Reserve>} />
           <Route path="rh/mon-dossier" element={<PageMonDossier />} />
           <Route path="rh/conges" element={<PageConges />} />
+          <Route
+            path="rh/soldes/reprise"
+            element={<Reserve permission={ACCES_RH.reprise}><PageRepriseSoldes /></Reserve>}
+          />
           <Route
             path="rh/conges/parametres"
             element={<Reserve permission={ACCES_RH.parametres}><PageParametresConges /></Reserve>}

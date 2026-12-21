@@ -275,6 +275,8 @@ export interface Solde {
   anneesService: number
   /** Jour où les jours de l'exercice deviennent utilisables ; avant, seul le report l'est. */
   ouverture: string
+  /** Jours pris avant SIGA (reprise des soldes), compris dans `pris`. */
+  prisHorsSiga?: number
 }
 
 export interface TypeConge {

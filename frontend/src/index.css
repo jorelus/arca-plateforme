@@ -882,3 +882,7 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .feuille-signature.feuille-signee::after { content: none; }
 .code-verification { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; }
 .champ-signature { border-top: 1px solid var(--bordure, #d9dee5); padding-top: 0.75rem; margin-top: 0.5rem; }
+
+/* Reprise des soldes de congé */
+.tableau-reprise .champ-court { width: 5.5em; }
+.texte-erreur { color: #8a1c1c; }

@@ -55,6 +55,10 @@ public class DemandeConge extends EntiteSuivie {
     @Column(name = "jours_ouvrables", nullable = false)
     private int joursOuvrables;
 
+    /** Jours déduits de l'exercice suivant (congé à cheval sur deux exercices) ; les autres, de {@code exercice}. */
+    @Column(name = "jours_exercice_suivant", nullable = false)
+    private int joursExerciceSuivant;
+
     @Column(length = 500)
     private String motif;
 
@@ -146,6 +150,8 @@ public class DemandeConge extends EntiteSuivie {
     public LocalDate getDateFin() { return dateFin; }
     public LocalDate getDateReprise() { return dateReprise; }
     public int getJoursOuvrables() { return joursOuvrables; }
+    public int getJoursExerciceSuivant() { return joursExerciceSuivant; }
+    public void setJoursExerciceSuivant(int jours) { this.joursExerciceSuivant = jours; }
     public String getMotif() { return motif; }
     public void setMotif(String motif) { this.motif = motif; }
     public StatutConge getStatut() { return statut; }

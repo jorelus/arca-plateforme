@@ -386,6 +386,16 @@ public class DossierService {
         return a.getUtilisateurId() != null && a.getUtilisateurId().equals(moi.id());
     }
 
+    /** Agents en activité que l'agent connecté gère (reprise des soldes). */
+    @Transactional(readOnly = true)
+    public List<Agent> gerables() {
+        Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER);
+        if (p.estVide()) {
+            throw ErreurMetier.interdit("Accès réservé aux gestionnaires RH.");
+        }
+        return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions());
+    }
+
     void exigerGestion(Long directionId) {
         Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER);
         if (p.estVide()) {
