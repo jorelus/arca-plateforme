@@ -127,6 +127,17 @@ describe('Module RH', () => {
       date: '2026-12-11T14:00:00Z',
       commentaire: null,
     })
+    d.historique.push({
+      etapeCode: 'AVIS_DIRECTEUR',
+      etape: 'Avis du directeur',
+      nature: 'AVIS',
+      avis: 'FAVORABLE',
+      auteur: 'Jean Directeur',
+      date: '2026-12-12T14:00:00Z',
+      commentaire: null,
+      signataire: 'Jean Directeur, Directeur administratif',
+      codeVerification: '7K4Q-92XD',
+    })
     const feuille: FeuilleConge = {
       detail: d,
       codeType: 'ANNUEL',
@@ -153,6 +164,8 @@ describe('Module RH', () => {
     expect(screen.getByText(/Contractuel de 02\/01\/2013 à 30\/09\/2015/)).toBeInTheDocument()
     expect(screen.getByText(/Rendu dans SIGA par Chef Comptable/)).toBeInTheDocument()
     expect(screen.getByText('Avis du directeur')).toBeInTheDocument()
+    expect(screen.getByText('Jean Directeur, Directeur administratif')).toBeInTheDocument()
+    expect(screen.getByText('7K4Q-92XD')).toBeInTheDocument()
     expect(screen.queryByText(/directeur général adjoint/)).not.toBeInTheDocument()
     expect(screen.getByText('Article 110')).toBeInTheDocument()
     expect(screen.getByText('Article 13')).toBeInTheDocument()
@@ -209,7 +222,8 @@ describe('Module RH', () => {
     await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-15')
     expect(await screen.findByText('18/01/2027')).toBeInTheDocument()
     expect(screen.getByText('15 jours')).toBeInTheDocument()
-    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    await u.type(screen.getByLabelText(/Signature électronique/), 'MotDePasse-2026')
+    await u.click(screen.getByRole('button', { name: 'Signer et soumettre' }))
     expect(await screen.findByRole('heading', { name: /Congé annuel de Marie Pierre/ })).toBeInTheDocument()
     expect(appels.find((a) => a.cle === 'POST /api/rh/conges')?.corps).toEqual({
       agentId: null,
@@ -218,6 +232,7 @@ describe('Module RH', () => {
       dateFin: '2027-01-15',
       motif: null,
       pieceJointeId: null,
+      signature: 'MotDePasse-2026',
     })
   })
 
@@ -240,10 +255,11 @@ describe('Module RH', () => {
     expect(screen.getByText(/joignez son formulaire de demande signé/)).toBeInTheDocument()
     await u.type(screen.getByLabelText('Du'), '2027-01-11')
     await u.type(screen.getByLabelText('Au (inclus)'), '2027-01-15')
-    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    await u.type(screen.getByLabelText(/Signature électronique/), 'MotDePasse-2026')
+    await u.click(screen.getByRole('button', { name: 'Signer et soumettre' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Joignez le formulaire de demande signé')
     await u.upload(screen.getByLabelText('Formulaire signé'), new File(['%PDF'], 'formulaire.pdf', { type: 'application/pdf' }))
-    await u.click(screen.getByRole('button', { name: 'Soumettre la demande' }))
+    await u.click(screen.getByRole('button', { name: 'Signer et soumettre' }))
     await screen.findByRole('heading', { name: /Congé annuel de Marie Pierre/ })
     const envoi = appels.find((a) => a.cle === 'POST /api/rh/conges')?.corps as Record<string, unknown>
     expect(envoi.agentId).toBe(5)
@@ -262,11 +278,13 @@ describe('Module RH', () => {
     const derogation = screen.getByLabelText(/Dérogation au solde \(obligatoire/)
     expect(derogation).toBeRequired()
     await u.type(derogation, 'Reliquat de 2025 validé par la DG')
-    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await u.type(screen.getByLabelText(/Signature électronique/), '123456')
+    await u.click(screen.getByRole('button', { name: 'Signer et enregistrer' }))
     expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/traitement')?.corps).toEqual({
       avis: 'FAVORABLE',
       commentaire: null,
       derogation: 'Reliquat de 2025 validé par la DG',
+      signature: '123456',
     })
   })
 

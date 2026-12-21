@@ -204,8 +204,8 @@ public class CongeService {
                 calendrier.dateReprise(s.dateFin()), jours, moi.id(), pourLeCompte, horloge.instant());
         d.setMotif(Textes.nettoyer(s.motif()));
         d.setPieceJointeId(s.pieceJointeId());
-        d.tracer(null, NatureHistorique.SOUMISSION, null, moi.id(), horloge.instant(),
-                pourLeCompte ? "Saisie pour le compte de l'agent (formulaire papier signé)" : null);
+        signer(d.tracer(null, NatureHistorique.SOUMISSION, null, moi.id(), horloge.instant(),
+                pourLeCompte ? "Saisie pour le compte de l'agent (formulaire papier signé)" : null), d, moi);
         demandes.save(d);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
                         "Demande de congé n° " + d.getId() + " (" + t.getLibelle() + ", " + jours + " jour(s))"
@@ -257,14 +257,14 @@ public class CongeService {
         }
         switch (e.getNature()) {
             case AVIS -> {
-                d.tracer(e.getCode(), NatureHistorique.AVIS, avis, moi.id(), horloge.instant(), c);
+                signer(d.tracer(e.getCode(), NatureHistorique.AVIS, avis, moi.id(), horloge.instant(), c), d, moi);
                 tracer(d, e.getLibelle() + " : " + avis.name().toLowerCase());
                 avancer(d, a, e.getOrdre());
                 prevenirDemandeur(d, a, e, avis, c, moi.id());
             }
             case CONTROLE -> {
                 if (avis == Avis.DEFAVORABLE) {
-                    d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(), c);
+                    signer(d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(), c), d, moi);
                     cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée par la DRH. Motif : " + c);
                 } else {
                     String der = Textes.nettoyer(derogation);
@@ -279,15 +279,15 @@ public class CongeService {
                             d.setDerogation(der);
                         }
                     }
-                    d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(),
-                            d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation()));
+                    signer(d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(),
+                            d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation())), d, moi);
                     tracer(d, e.getLibelle() + " : approuvée" + (d.getDerogation() == null ? "" : " avec dérogation au solde"));
                     avancer(d, a, e.getOrdre());
                     prevenirDemandeur(d, a, e, avis, c, moi.id());
                 }
             }
             case DECISION -> {
-                d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(), c);
+                signer(d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(), c), d, moi);
                 if (avis == Avis.FAVORABLE && !derniereEtape(d, a, e)) {
                     // Demande d'un directeur : le DG signe en premier, la DRH contrôle ensuite le solde.
                     tracer(d, e.getLibelle() + " : favorable, transmise à la DRH");
@@ -785,6 +785,41 @@ public class CongeService {
             }
         }
         return -1;
+    }
+
+    /**
+     * Signature électronique d'une ligne d'historique (Orelus, 21 déc. 2026) : l'identité a été confirmée
+     * (mot de passe ou code) avant l'action ; on fige le nom et la fonction du signataire et un code de
+     * vérification calculé sur la demande et l'avis, imprimé sur la feuille de congé.
+     */
+    private void signer(HistoriqueConge h, DemandeConge d, UtilisateurConnecte moi) {
+        String signataire = utilisateurs.findById(moi.id())
+                .map(u -> u.getNomComplet() + (u.getFonction() == null || u.getFonction().isBlank() ? "" : ", " + u.getFonction()))
+                .orElse(moi.identifiant());
+        h.signer(signataire, codeVerification(d, h));
+    }
+
+    private static final String ALPHABET_CODE = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+    static String codeVerification(DemandeConge d, HistoriqueConge h) {
+        String contenu = String.join("|", String.valueOf(d.getAgentId()), d.getType().getCode(),
+                String.valueOf(d.getDateDebut()), String.valueOf(d.getDateFin()), String.valueOf(d.getJoursOuvrables()),
+                String.valueOf(h.getEtapeCode()), h.getNature().name(), String.valueOf(h.getAvis()),
+                String.valueOf(h.getAuteurId()), String.valueOf(h.getDate()));
+        try {
+            byte[] empreinte = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(contenu.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder code = new StringBuilder();
+            for (int i = 0; i < 8; i++) {
+                if (i == 4) {
+                    code.append('-');
+                }
+                code.append(ALPHABET_CODE.charAt(empreinte[i] & 31));
+            }
+            return code.toString();
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     /** Le DRH : seul titulaire de la suppression des dossiers (Orelus, 11 déc. 2026). */

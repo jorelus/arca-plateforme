@@ -875,3 +875,9 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .entete-demande-conge strong { text-transform: uppercase; font-size: 0.9rem; letter-spacing: 0.02em; }
 .entete-demande-conge span { font-size: 0.85rem; color: var(--texte-discret); }
 .entete-demande-conge .entete-demande-titre { font-size: 1rem; font-weight: 600; color: var(--arca-bleu); margin-top: 2px; }
+
+/* Signature électronique des avis de congé (feuille et formulaires). */
+.feuille-signature.feuille-signee { text-align: left; font-size: 0.92em; }
+.feuille-signature.feuille-signee::after { content: none; }
+.code-verification { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.05em; }
+.champ-signature { border-top: 1px solid var(--bordure, #d9dee5); padding-top: 0.75rem; margin-top: 0.5rem; }

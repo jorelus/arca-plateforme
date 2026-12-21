@@ -21,6 +21,10 @@ import ht.arca.plateforme.rh.service.SoldeService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.ConnexionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -60,9 +64,12 @@ public class CongeControleur {
     private final CalendrierConges calendrier;
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
+    private final ConnexionService connexion;
 
     public CongeControleur(CongeService conges, SoldeService soldes, ParametresCongeService parametres,
-                           CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions) {
+                           CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions,
+                           ConnexionService connexion) {
+        this.connexion = connexion;
         this.conges = conges;
         this.soldes = soldes;
         this.parametres = parametres;
@@ -72,6 +79,18 @@ public class CongeControleur {
     }
 
     // Demandes ----------------------------------------------------------------------------------
+
+    /**
+     * Signature électronique (Orelus, 21 déc. 2026) : confirmer son identité par son mot de passe ou son
+     * code de double authentification, dans une transaction à part pour que les échecs soient comptés.
+     */
+    private void signer(String signature) {
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        if (moi == null) {
+            throw ErreurMetier.interdit("Connexion requise.");
+        }
+        connexion.confirmerIdentite(moi.id(), signature);
+    }
 
     @GetMapping("/conges")
     public List<DemandeResume> lister(@RequestParam(defaultValue = "MES_DEMANDES") CongeService.Vue vue) {
@@ -87,6 +106,7 @@ public class CongeControleur {
     @PostMapping("/conges")
     @ResponseStatus(HttpStatus.CREATED)
     public DemandeDetail soumettre(@Valid @RequestBody SaisieDemande s) {
+        signer(s.signature());
         return detail(conges.soumettre(s.versService()));
     }
 
@@ -111,6 +131,7 @@ public class CongeControleur {
     /** Avis, contrôle ou décision de l'étape en attente. */
     @PostMapping("/conges/{id}/traitement")
     public DemandeDetail traiter(@PathVariable Long id, @Valid @RequestBody SaisieAvis s) {
+        signer(s.signature());
         return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
     }
 
@@ -260,14 +281,14 @@ public class CongeControleur {
     public record SaisieDemande(Long agentId, @NotNull(message = "Le type de congé est obligatoire.") Long typeId,
                                 @NotNull(message = "La date de début est obligatoire.") LocalDate dateDebut,
                                 @NotNull(message = "La date de fin est obligatoire.") LocalDate dateFin,
-                                @Size(max = 500) String motif, Long pieceJointeId) {
+                                @Size(max = 500) String motif, Long pieceJointeId, String signature) {
         CongeService.Saisie versService() {
             return new CongeService.Saisie(agentId, typeId, dateDebut, dateFin, motif, pieceJointeId);
         }
     }
 
     public record SaisieAvis(@NotNull(message = "Indiquez votre avis.") Avis avis, @Size(max = 500) String commentaire,
-                             @Size(max = 500) String derogation) {
+                             @Size(max = 500) String derogation, String signature) {
     }
 
     public record Commentaire(@Size(max = 500) String texte) {
@@ -328,7 +349,7 @@ public class CongeControleur {
     }
 
     public record HistoriqueVue(String etapeCode, String etape, NatureHistorique nature, Avis avis, String auteur, Instant date,
-                                String commentaire) {
+                                String commentaire, String signataire, String codeVerification) {
     }
 
     public record PeriodeCarriere(StatutEmploi statutEmploi, LocalDate debut, LocalDate fin) {
@@ -367,7 +388,7 @@ public class CongeControleur {
                 d.getHistorique().stream().map(h -> new HistoriqueVue(h.getEtapeCode(),
                         h.getEtapeCode() == null ? null : libelles.getOrDefault(h.getEtapeCode(), h.getEtapeCode()),
                         h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
-                        h.getCommentaire())).toList(),
+                        h.getCommentaire(), h.getSignataire(), h.getCodeVerification())).toList(),
                 solde, conges.actions(d));
     }
 }

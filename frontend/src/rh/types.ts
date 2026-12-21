@@ -331,6 +331,8 @@ export interface DemandeDetail {
     auteur: string
     date: string
     commentaire: string | null
+    signataire?: string | null
+    codeVerification?: string | null
   }[]
   solde: Solde | null
   actions: { traiter: NatureEtape | null; annuler: boolean; modifier: boolean; corriger: boolean }

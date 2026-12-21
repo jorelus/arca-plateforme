@@ -46,6 +46,7 @@ class DroitsCongesTest extends TestRhBase {
         Map<String, Object> m = new HashMap<>(Map.of("agentId", agent, "typeId", type(code), "dateDebut", debut,
                 "dateFin", fin));
         m.put("pieceJointeId", justificatif(rh, agent));
+        m.put("signature", "MotDePasse-2026");
         return envoyer(rh, "/api/rh/conges", m);
     }
 

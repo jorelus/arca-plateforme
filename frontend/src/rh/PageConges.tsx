@@ -16,6 +16,7 @@ import {
   type Simulation,
   type TypeConge,
 } from './types.ts'
+import ChampSignature from './ChampSignature.tsx'
 import ExtraitDecret from './ExtraitDecret.tsx'
 
 type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES'
@@ -132,6 +133,7 @@ export function FormulaireDemande({
   const [dateFin, setDateFin] = useState(e0?.dateFin ?? '')
   const [motif, setMotif] = useState(existante?.motif ?? '')
   const [raison, setRaison] = useState('')
+  const [signature, setSignature] = useState('')
   const [fichier, setFichier] = useState<File | null>(null)
   const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -195,7 +197,7 @@ export function FormulaireDemande({
             })
           : existante
           ? await api.put<DemandeDetail>(`/api/rh/conges/${existante.demande.id}`, { ...corps, pieceJointeId })
-          : await api.post<DemandeDetail>('/api/rh/conges', { ...corps, pieceJointeId }),
+          : await api.post<DemandeDetail>('/api/rh/conges', { ...corps, pieceJointeId, signature }),
       )
     } catch (ex) {
       setErreur(messageErreur(ex))
@@ -383,6 +385,7 @@ export function FormulaireDemande({
           <summary>Ce que dit le décret de 2005 (fonctionnaires et contractuels)</summary>
           <ExtraitDecret codeType={type?.code} />
         </details>
+        {!existante && <ChampSignature valeur={signature} onChange={setSignature} />}
         {erreur && (
           <p className="alerte alerte-erreur" role="alert">
             {erreur}
@@ -393,7 +396,7 @@ export function FormulaireDemande({
             Annuler
           </button>
           <button type="submit" disabled={envoi}>
-            {envoi ? 'Envoi…' : correction ? 'Enregistrer la correction' : existante ? 'Enregistrer les changements' : 'Soumettre la demande'}
+            {envoi ? 'Envoi…' : correction ? 'Enregistrer la correction' : existante ? 'Enregistrer les changements' : 'Signer et soumettre'}
           </button>
         </div>
       </form>

@@ -25,12 +25,30 @@ function Trace({ h }: { h: LigneHistorique | undefined }) {
   if (h.nature === 'ETAPE_PASSEE') {
     return <p className="feuille-trace">Sans objet : {h.commentaire}</p>
   }
+  // Signé : le nom et la date figurent dans la ligne de signature ; reste le commentaire.
+  if (h.codeVerification) {
+    return h.commentaire ? <p className="feuille-trace">« {h.commentaire} »</p> : null
+  }
   return (
     <p className="feuille-trace">
       Rendu dans SIGA par {h.auteur}, le {dateHeureFr(h.date)}
       {h.commentaire && <> : « {h.commentaire} »</>}
     </p>
   )
+}
+
+/** Signature électronique (Orelus, 21 déc. 2026), ou ligne vide tant que l'étape n'est pas signée. */
+function Signature({ h, libelle = 'Signature' }: { h: LigneHistorique | undefined; libelle?: string }) {
+  if (h?.nature === 'ETAPE_PASSEE') return null
+  if (h?.codeVerification) {
+    return (
+      <p className="feuille-signature feuille-signee">
+        Signé électroniquement par <strong>{h.signataire ?? h.auteur}</strong>, le {dateHeureFr(h.date)}. Code de
+        vérification : <strong className="code-verification">{h.codeVerification}</strong>
+      </p>
+    )
+  }
+  return <p className="feuille-signature">{libelle} : </p>
 }
 
 /**
@@ -135,7 +153,7 @@ export default function PageFeuilleConge() {
             )}
           </p>
           {d.motif && <p>Motif : {d.motif}</p>}
-          <p className="feuille-signature">Signature de l'agent : </p>
+          <Signature h={d.historique.find((h) => h.nature === 'SOUMISSION')} libelle="Signature de l'agent" />
         </div>
 
         {avis.map((e) => {
@@ -148,7 +166,7 @@ export default function PageFeuilleConge() {
                 <Case cochee={h?.avis === 'DEFAVORABLE'}>Défavorable dans l'intérêt du service</Case>
               </p>
               <Trace h={h} />
-              <p className="feuille-signature">Signature : </p>
+              <Signature h={h} />
             </div>
           )
         })}
@@ -174,19 +192,20 @@ export default function PageFeuilleConge() {
             <div>
               <p>{controle?.libelle ?? 'Direction des ressources humaines'}</p>
               <Trace h={hControle} />
-              <p className="feuille-signature">Signature : </p>
+              <Signature h={hControle} />
             </div>
             <div>
               <p>{decision?.libelle ?? 'Direction générale'}</p>
               <Trace h={hDecision} />
-              <p className="feuille-signature">Signature : </p>
+              <Signature h={hDecision} />
             </div>
           </div>
         </div>
 
         <footer className="feuille-pied">
-          SIGA, demande n° {r.id}. Les avis rendus dans SIGA sont tracés au journal ; la feuille signée est versée au
-          dossier de l'agent.
+          SIGA, demande n° {r.id}. Demande et avis signés électroniquement dans SIGA (mot de passe ou code du
+          signataire) : aucune signature manuscrite n'est requise. Chaque code de vérification se contrôle sur la
+          demande dans SIGA.
         </footer>
 
         <section className="feuille-decret">
