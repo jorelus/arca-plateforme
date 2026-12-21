@@ -73,6 +73,9 @@ export default function PageFeuilleConge() {
   const hDecision = decision && derniere(decision.code)
   const accorde = r.statut === 'ACCORDEE'
   const refuse = r.statut === 'REFUSEE'
+  // Jours restants après ce congé : tant qu'elle est en cours, la demande n'est pas encore déduite
+  // du solde (seuls les congés accordés le sont), on la retire donc ici.
+  const restant = solde && (r.statut === 'EN_COURS' ? solde.restant - r.joursOuvrables : solde.restant)
   const typeMinuscule = r.type.charAt(0).toLowerCase() + r.type.slice(1)
   // « Autorisation d'absence » : pas de « demande d'autorisation de autorisation… ».
   const titre = /^autorisation/i.test(r.type) ? `Demande d'${typeMinuscule}` : `Demande d'autorisation de ${typeMinuscule}`
@@ -148,7 +151,7 @@ export default function PageFeuilleConge() {
             </span>
             {solde && (
               <span>
-                Nombre de jours restants : <strong>{solde.restant}</strong>
+                Nombre de jours restants : <strong>{restant}</strong>
               </span>
             )}
           </p>
@@ -179,7 +182,7 @@ export default function PageFeuilleConge() {
             </span>
             <span>
               Nombre de jours restants :{' '}
-              <strong>{solde ? `${solde.restant} (exercice ${solde.libelleExercice})` : '……'}</strong>
+              <strong>{solde ? `${restant} (exercice ${solde.libelleExercice})` : '……'}</strong>
             </span>
           </p>
           {d.derogation && <p>Dérogation au solde : {d.derogation}</p>}
