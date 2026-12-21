@@ -153,12 +153,12 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
-    void la_demande_du_directeur_va_d_abord_au_dg_puis_a_la_drh() throws Exception {
+    void la_demande_du_directeur_va_directement_au_dg_sans_controle_de_la_drh() throws Exception {
         Utilisateur autreDirecteur = avecRole("dir2", "DIRECTEUR", da);
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
-        // Le DG, supérieur hiérarchique direct du directeur, signe en premier (Orelus, 21 déc. 2026).
-        long id = id(demander(directeur, null, "2027-05-17", "2027-05-18").andExpect(status().isCreated())
+        // Le DG, supérieur hiérarchique direct du directeur, décide seul (Orelus, 21 déc. 2026).
+        long id = id(demander(directeur, null, "2027-05-19", "2027-05-20").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale")));
         // Rattaché à la direction : pas d'étape du chef de service ; son propre avis de directeur est passé.
         mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
@@ -167,11 +167,38 @@ class CongesTest extends TestRhBase {
         traiter(autreDirecteur, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(directeur, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(rh, id, "FAVORABLE", null).andExpect(status().isForbidden());
-        // Puis la DRH contrôle le solde, et la demande est accordée.
+        // Pas de contrôle de la DRH : l'accord du DG accorde le congé et le déduit du solde.
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.demande.statut").value("EN_COURS"))
-                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
-        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.solde.pris").value(2));
+    }
+
+    @Test
+    void le_dg_motive_une_derogation_si_le_directeur_depasse_son_solde() throws Exception {
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/soldes", Map.of("typeId", annuel, "exercice", 2026,
+                "joursAcquis", 1, "joursReport", 0)).andExpect(status().isOk());
+        long id = id(demander(directeur, null, "2027-05-19", "2027-05-20").andExpect(status().isCreated()));
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DEPASSE_SOLDE"));
+        envoyer(dg, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
+                "derogation", "Mission urgente")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.derogation").value("Mission urgente"));
+    }
+
+    @Test
+    void une_demande_de_directeur_en_attente_de_la_drh_est_accordee_au_demarrage() throws Exception {
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        long id = id(demander(directeur, null, "2027-05-17", "2027-05-18"));
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk());
+        // Ancien circuit (DG puis DRH) : la demande attendait le contrôle de la DRH.
+        jdbc.sql("UPDATE rh.demande_conge SET statut = 'EN_COURS', etape_ordre = 40, decidee_le = NULL WHERE id = ?")
+                .param(id).update();
+        conges.passerEtapesDesactivees();
+        mvc.perform(get("/api/rh/conges/" + id).with(en(directeur)))
                 .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
     }
 
@@ -191,7 +218,7 @@ class CongesTest extends TestRhBase {
                     .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
             assertThat(notifications(dg, "CONGE_A_TRAITER")).isEqualTo(1);
             traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+                    .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
         } finally {
             jdbc.sql("UPDATE rh.etape_circuit_conge SET actif = false WHERE code = 'AVIS_DGA'").update();
         }

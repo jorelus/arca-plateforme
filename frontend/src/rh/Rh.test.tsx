@@ -299,6 +299,25 @@ describe('Module RH', () => {
     })
   })
 
+  it('demande la dérogation au DG pour un directeur, sans contrôle de la DRH', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_DECIDER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: 'DECISION', annuler: false }) }),
+      'POST /api/rh/conges/31/traitement': () => ({ corps: demande({ traiter: null, annuler: false }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Décision de la Direction générale' }))
+    const derogation = screen.getByLabelText(/Dérogation au solde \(obligatoire/)
+    await u.type(derogation, 'Mission urgente')
+    await u.type(screen.getByLabelText(/Signature électronique/), '123456')
+    await u.click(screen.getByRole('button', { name: 'Signer et enregistrer' }))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/traitement')?.corps).toMatchObject({
+      avis: 'FAVORABLE',
+      derogation: 'Mission urgente',
+    })
+  })
+
   it('enregistre la feuille de présence du jour', async () => {
     const lignes: LignePresence[] = [
       { agentId: 5, matricule: 'M-001', nom: 'Pierre', prenom: 'Marie', directionId: 4, presence: null, conge: null },
