@@ -16,6 +16,8 @@ arca:
       planification: "-"
     site:
       planification: "-"
+  rh:
+    rattrapage-conges: "-"
   fichiers:
     repertoire: ${java.io.tmpdir}/arca-test-fichiers
 server:

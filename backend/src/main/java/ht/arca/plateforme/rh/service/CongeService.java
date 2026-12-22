@@ -22,6 +22,7 @@ import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
@@ -94,6 +95,8 @@ public class CongeService {
     private final PeriodeServiceDepot periodes;
     private final UtilisateurDepot utilisateurs;
     private final DecisionDirectionGenerale fileDg;
+    private final AttributionRoleDepot attributions;
+    private static final String ROLE_DIRECTEUR = "DIRECTEUR";
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter JOUR_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH'h'mm")
@@ -105,8 +108,10 @@ public class CongeService {
                         DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
-                        PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg) {
+                        PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg,
+                        AttributionRoleDepot attributions) {
         this.fileDg = fileDg;
+        this.attributions = attributions;
         this.periodes = periodes;
         this.utilisateurs = utilisateurs;
         this.demandes = demandes;
@@ -842,6 +847,8 @@ public class CongeService {
      * l'attendaient passent à l'étape suivante. Appelé à la désactivation et au démarrage (rattrapage).
      */
     @EventListener(ApplicationReadyEvent.class)
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${arca.rh.rattrapage-conges:0 */15 * * * *}",
+            zone = "America/Port-au-Prince")
     @Transactional
     public void passerEtapesDesactivees() {
         for (DemandeConge d : demandes.findByStatutOrderBySoumiseLeAscIdAsc(StatutConge.EN_COURS)) {
@@ -920,7 +927,10 @@ public class CongeService {
         }
         boolean responsable = directions.findByResponsableIdAndActifTrue(demandeur).stream()
                 .anyMatch(x -> x.getType().estDeRangDirection());
-        return responsable || etapes.stream()
+        // Le rôle « Directeur » du jour, quelle que soit l'entité sur laquelle il est attribué
+        // (le dossier RH peut être rattaché ailleurs que la direction du rôle).
+        boolean roleDirecteur = attributions.titulairesActifs(ROLE_DIRECTEUR, droits.aujourdhui()).contains(demandeur);
+        return responsable || roleDirecteur || etapes.stream()
                 .filter(e -> e.getNature() == NatureEtapeCircuit.AVIS && e.getPortee() == PorteeEtape.DIRECTION)
                 .anyMatch(e -> titulairesDe(e, d).contains(demandeur));
     }

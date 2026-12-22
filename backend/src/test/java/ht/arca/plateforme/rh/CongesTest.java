@@ -189,6 +189,22 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void le_role_directeur_attribue_sur_une_autre_entite_ou_apres_le_depot_suffit() throws Exception {
+        // Dossier RH dans la DA, rôle « Directeur » attribué sur une autre direction, après le dépôt.
+        Utilisateur nouveau = agent("nouveaudir", da);
+        long dossier = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", nouveau.getId()));
+        long id = id(demander(nouveau, null, "2027-05-24", "2027-05-25"));
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
+        attribuer(nouveau, "DIRECTEUR", autreDirection, java.time.LocalDate.now().minusDays(1), null);
+        conges.passerEtapesDesactivees();
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dg)))
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"))
+                .andExpect(jsonPath("$.actions.traiter").value("DECISION"));
+    }
+
+    @Test
     void le_dg_motive_une_derogation_si_le_directeur_depasse_son_solde() throws Exception {
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
