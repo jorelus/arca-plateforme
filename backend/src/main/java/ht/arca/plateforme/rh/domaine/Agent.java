@@ -74,6 +74,11 @@ public class Agent extends EntiteSuivie {
     @Column(name = "numero_compte", length = 34)
     private String numeroCompte;
 
+    /** Chèque ou virement ; null si la RH ne l'a pas précisé. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode_paiement", length = 20)
+    private ModePaiement modePaiement;
+
     /** Salaire mensuel brut, en gourdes. */
     @Column(name = "salaire_mensuel", precision = 14, scale = 2)
     private BigDecimal salaireMensuel;
@@ -203,6 +208,8 @@ public class Agent extends EntiteSuivie {
     public void setCommuneNaissanceId(Long communeNaissanceId) { this.communeNaissanceId = communeNaissanceId; }
     public String getBanqueCode() { return banqueCode; }
     public void setBanqueCode(String banqueCode) { this.banqueCode = banqueCode; }
+    public ModePaiement getModePaiement() { return modePaiement; }
+    public void setModePaiement(ModePaiement modePaiement) { this.modePaiement = modePaiement; }
     public String getNumeroCompte() { return numeroCompte; }
     public void setNumeroCompte(String numeroCompte) { this.numeroCompte = numeroCompte; }
     public BigDecimal getSalaireMensuel() { return salaireMensuel; }

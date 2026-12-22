@@ -16,6 +16,7 @@ import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_MOTIF_DEPART,
   LIBELLES_ETAT_CIVIL,
+  LIBELLES_MODE_PAIEMENT,
   LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_AGENT,
   LIBELLES_STATUT_EMPLOI,
@@ -310,7 +311,8 @@ export default function FicheDossier({
           {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
           <div className="grille-cartes">
             <CarteRemuneration agent={a} masquee={dossier.remunerationMasquee ?? false} />
-            <Carte titre="Compte bancaire" icone="banque" teinte="ambre" sousTitre="Versement du salaire">
+            <Carte titre="Paiement du salaire" icone="banque" teinte="ambre" sousTitre="Chèque ou virement bancaire">
+              <Ligne libelle="Mode">{a.modePaiement && LIBELLES_MODE_PAIEMENT[a.modePaiement]}</Ligne>
               <Ligne libelle="Banque">{a.banque}</Ligne>
               <Ligne libelle="N° de compte">{a.numeroCompte && <code className="code-entite">{a.numeroCompte}</code>}</Ligne>
             </Carte>

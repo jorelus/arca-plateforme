@@ -45,6 +45,10 @@ public class Proche extends EntiteSuivie {
     @Column(name = "a_charge", nullable = false)
     private boolean aCharge;
 
+    /** Reçoit la pension au décès de l'agent ; le partage relève d'une autre direction. */
+    @Column(name = "beneficiaire_pension", nullable = false)
+    private boolean beneficiairePension;
+
     @Column(length = 300)
     private String observations;
 
@@ -71,6 +75,8 @@ public class Proche extends EntiteSuivie {
     public void setTelephone(String telephone) { this.telephone = telephone; }
     public boolean isACharge() { return aCharge; }
     public void setACharge(boolean aCharge) { this.aCharge = aCharge; }
+    public boolean isBeneficiairePension() { return beneficiairePension; }
+    public void setBeneficiairePension(boolean beneficiairePension) { this.beneficiairePension = beneficiairePension; }
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

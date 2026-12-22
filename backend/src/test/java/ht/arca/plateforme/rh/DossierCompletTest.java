@@ -171,6 +171,23 @@ class DossierCompletTest extends TestRhBase {
     }
 
     @Test
+    void le_salaire_est_paye_par_cheque_ou_par_virement_sur_un_compte() throws Exception {
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("modePaiement", "VIREMENT");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COMPTE_OBLIGATOIRE"));
+        s.put("banqueCode", "UNIBANK");
+        s.put("numeroCompte", "1234-5678-90");
+        envoyer(gestionnaire, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.modePaiement").value("VIREMENT"));
+
+        Map<String, Object> cheque = saisieAgent(comptabilite);
+        cheque.put("modePaiement", "CHEQUE");
+        envoyer(gestionnaire, "/api/rh/agents", cheque).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.agent.modePaiement").value("CHEQUE"));
+    }
+
+    @Test
     void un_courriel_sans_arobase_et_un_compte_sans_banque_sont_refuses() throws Exception {
         Map<String, Object> s = saisieAgent(comptabilite);
         s.put("courriel", "jpierre.arca.ht");

@@ -6,7 +6,7 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { montantGourdes } from './formats.ts'
-import { LIBELLES_PERIODICITE, type Prime } from './types.ts'
+import { LIBELLES_MODE_PAIEMENT, LIBELLES_PERIODICITE, type ModePaiement, type Prime } from './types.ts'
 
 export interface Changement {
   champ: string
@@ -56,6 +56,7 @@ const CHAMPS: Record<string, string> = {
   dateContrat: 'Date du contrat',
   banqueCode: 'Banque',
   numeroCompte: 'Numéro de compte',
+  modePaiement: 'Paiement du salaire',
   salaireMensuel: 'Salaire mensuel',
   carteNumero: 'Numéro de la carte de débit',
   carteBanqueCode: 'Banque de la carte',
@@ -67,6 +68,7 @@ const CHAMPS: Record<string, string> = {
   observations: 'Observations',
   lien: "Lien avec l'agent",
   aCharge: 'À charge',
+  beneficiairePension: 'Bénéficiaire de la pension',
   type: 'Type',
   dateEffet: "Date d'effet",
   motifDisponibilite: 'Motif de la disponibilité',
@@ -117,6 +119,7 @@ function valeur(champ: string, v: unknown): string {
       .map((p) => `${p.libelle} : ${montantGourdes(Number(p.montant))} (${LIBELLES_PERIODICITE[p.periodicite].toLowerCase()})`)
       .join(' ; ')
   }
+  if (champ === 'modePaiement') return LIBELLES_MODE_PAIEMENT[v as ModePaiement] ?? String(v)
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
   return String(v)
 }
@@ -200,7 +203,7 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
 /** Champs qui ne vont pas l'un sans l'autre : cocher l'un coche l'autre. */
 const LIES: string[][] = [
   ['communeNaissanceId', 'lieuNaissance'],
-  ['banqueCode', 'numeroCompte'],
+  ['modePaiement', 'banqueCode', 'numeroCompte'],
 ]
 const avecLies = (champ: string) => LIES.find((g) => g.includes(champ)) ?? [champ]
 

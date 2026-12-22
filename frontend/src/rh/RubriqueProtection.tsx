@@ -5,7 +5,7 @@ import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
 import type { FicheProtection, ProtectionVue } from './disciplineProtection.ts'
-import type { DroitsDossier } from './familleCarriere.ts'
+import { LIBELLES_LIEN, type DroitsDossier, type ProcheVue } from './familleCarriere.ts'
 
 /** Assurance santé et pension de retraite ; les échéances de retraite viennent de la date de naissance. */
 export default function RubriqueProtection({
@@ -19,6 +19,8 @@ export default function RubriqueProtection({
 }) {
   const url = `/api/rh/agents/${agentId}/protection`
   const { donnees: p, erreur, recharger } = useDonnees<ProtectionVue>(url)
+  const { donnees: proches } = useDonnees<ProcheVue[]>(`/api/rh/agents/${agentId}/proches`)
+  const beneficiaires = proches?.filter((x) => x.beneficiairePension) ?? []
   const [ouvert, setOuvert] = useState(false)
   const f = p?.fiche
   const prevue = f?.dateRetraitePrevue ?? p?.retraiteNormaleLe
@@ -77,6 +79,21 @@ export default function RubriqueProtection({
             <Ligne libelle="5 ans de service">
               {dateFr(p.cinqAnsLe)}, en comptant seulement l'ARCA
             </Ligne>
+          </CarteFiche>
+          <CarteFiche
+            titre="Bénéficiaires de la pension"
+            icone="utilisateurs"
+            teinte="violet"
+            sousTitre="En cas de décès de l'agent"
+          >
+            {beneficiaires.map((x) => (
+              <Ligne key={x.id} libelle={LIBELLES_LIEN[x.lien]}>
+                {x.prenom} {x.nom}
+              </Ligne>
+            ))}
+            {proches && beneficiaires.length === 0 && (
+              <Ligne libelle="Aucun">À cocher sur un proche, dans « Identité et famille »</Ligne>
+            )}
           </CarteFiche>
           {f?.observations && (
             <CarteFiche titre="Observations" icone="commentaire" teinte="ambre" className="pleine" libre>
