@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { dateHeureFr, useDonnees } from '../composants/outils.ts'
+import PiecesVehiculesAServir from '../vehicules/PiecesAServir.tsx'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
 import type { Piece } from './types.ts'
 
@@ -16,11 +17,12 @@ export default function PagePiecesAServir() {
         <h1>Pièces de maintenance</h1>
       </div>
       <p className="aide">
-        Pièces demandées par le service informatique ou la logistique pour réparer un bien. Les servir crée la sortie
+        Pièces demandées par le service informatique ou la logistique pour réparer un bien ou un véhicule. Les servir crée la sortie
         de stock.
       </p>
       {message && <p className="alerte alerte-info">{message}</p>}
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      <h2>Pour les biens du Patrimoine</h2>
       {donnees && donnees.length === 0 && <p className="discret">Aucune pièce à servir.</p>}
       {donnees && donnees.length > 0 && (
         <table className="tableau">
@@ -71,6 +73,7 @@ export default function PagePiecesAServir() {
           }}
         />
       )}
+      <PiecesVehiculesAServir />
     </section>
   )
 }

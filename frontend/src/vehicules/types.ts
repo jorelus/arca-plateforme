@@ -1,0 +1,373 @@
+export type StatutVehicule = 'EN_SERVICE' | 'EN_ENTRETIEN' | 'HORS_SERVICE' | 'REFORME'
+export type TypeVehicule = 'VOITURE' | 'TOUT_TERRAIN' | 'PICK_UP' | 'MINIBUS' | 'CAMION' | 'MOTO' | 'AUTRE'
+export type Carburant = 'GAZOLINE' | 'DIESEL' | 'HYBRIDE' | 'ELECTRIQUE'
+export type TypeEntretien = 'VIDANGE' | 'REVISION' | 'REPARATION' | 'AUTRE'
+export type StatutEntretien = 'PLANIFIE' | 'EN_COURS' | 'TERMINE'
+export type TypeDocument = 'ASSURANCE' | 'IMMATRICULATION' | 'INSPECTION' | 'AUTRE'
+export type TypeRemplacement = 'BATTERIE' | 'PNEU'
+export type PositionPneu = 'AVANT_GAUCHE' | 'AVANT_DROIT' | 'ARRIERE_GAUCHE' | 'ARRIERE_DROIT' | 'SECOURS'
+export type StatutDemande =
+  | 'SOUMISE'
+  | 'VALIDEE_DIRECTION'
+  | 'VALIDEE'
+  | 'ATTRIBUEE'
+  | 'CLOTUREE'
+  | 'REFUSEE'
+  | 'ANNULEE'
+export type EtatEcheance = 'DEPASSEE' | 'PROCHE' | 'A_VENIR'
+
+export const LIBELLES_STATUT: Record<StatutVehicule, string> = {
+  EN_SERVICE: 'En service',
+  EN_ENTRETIEN: 'En entretien',
+  HORS_SERVICE: 'Hors service',
+  REFORME: 'Réformé',
+}
+export const LIBELLES_TYPE: Record<TypeVehicule, string> = {
+  VOITURE: 'Voiture',
+  TOUT_TERRAIN: 'Tout-terrain',
+  PICK_UP: 'Pick-up',
+  MINIBUS: 'Minibus',
+  CAMION: 'Camion',
+  MOTO: 'Moto',
+  AUTRE: 'Autre',
+}
+export const LIBELLES_CARBURANT: Record<Carburant, string> = {
+  GAZOLINE: 'Gazoline',
+  DIESEL: 'Diesel',
+  HYBRIDE: 'Hybride',
+  ELECTRIQUE: 'Électrique',
+}
+export const LIBELLES_ENTRETIEN: Record<TypeEntretien, string> = {
+  VIDANGE: 'Vidange',
+  REVISION: 'Révision',
+  REPARATION: 'Réparation',
+  AUTRE: 'Autre',
+}
+export const LIBELLES_STATUT_ENTRETIEN: Record<StatutEntretien, string> = {
+  PLANIFIE: 'Prévu',
+  EN_COURS: 'Au garage',
+  TERMINE: 'Terminé',
+}
+export const LIBELLES_DOCUMENT: Record<TypeDocument, string> = {
+  ASSURANCE: 'Assurance',
+  IMMATRICULATION: 'Immatriculation',
+  INSPECTION: 'Inspection',
+  AUTRE: 'Autre document',
+}
+export const LIBELLES_REMPLACEMENT: Record<TypeRemplacement, string> = { BATTERIE: 'Batterie', PNEU: 'Pneu' }
+export const LIBELLES_POSITION: Record<PositionPneu, string> = {
+  AVANT_GAUCHE: 'Avant gauche',
+  AVANT_DROIT: 'Avant droit',
+  ARRIERE_GAUCHE: 'Arrière gauche',
+  ARRIERE_DROIT: 'Arrière droit',
+  SECOURS: 'Secours',
+}
+export const LIBELLES_DEMANDE: Record<StatutDemande, string> = {
+  SOUMISE: 'À valider par le directeur',
+  VALIDEE_DIRECTION: 'En attente de la validation finale',
+  VALIDEE: 'Véhicule à attribuer',
+  ATTRIBUEE: 'Véhicule attribué',
+  CLOTUREE: 'Terminée',
+  REFUSEE: 'Refusée',
+  ANNULEE: 'Annulée',
+}
+export const LIBELLES_ETAPE: Record<string, string> = {
+  SOUMISSION: 'Demande envoyée',
+  MODIFICATION: 'Demande modifiée',
+  VALIDATION_DIRECTEUR: 'Validée par la direction',
+  VALIDATION_FINALE: 'Validation finale',
+  REFUS: 'Refusée',
+  ATTRIBUTION: 'Véhicule attribué',
+  RETOUR: 'Retour de mission',
+  ANNULATION: 'Annulée',
+}
+export const LIBELLES_ORIGINE: Record<string, string> = {
+  INITIAL: 'Entrée au parc',
+  RELEVE: 'Relevé',
+  MISSION: 'Retour de mission',
+  ENTRETIEN: 'Sortie du garage',
+  CORRECTION: 'Correction',
+}
+export const LIBELLES_ETAT: Record<EtatEcheance, string> = {
+  DEPASSEE: 'Dépassée',
+  PROCHE: 'Proche',
+  A_VENIR: 'À venir',
+}
+
+export interface LigneVehicule {
+  id: number
+  immatriculation: string
+  libelle: string
+  type: TypeVehicule
+  annee: number | null
+  places: number | null
+  kilometrage: number
+  statut: StatutVehicule
+  affecteA: string | null
+  enMissionA: string | null
+  echeance: EtatEcheance | null
+}
+
+export interface Affectation {
+  id: number
+  type: 'AGENT' | 'DIRECTION'
+  beneficiaire: string
+  dateDebut: string
+  dateFin: string | null
+  observations: string | null
+  observationsFin: string | null
+}
+
+export interface MissionVehicule {
+  id: number
+  destination: string
+  direction: string
+  depart: string
+  retour: string
+  conducteur: string | null
+  statut: StatutDemande
+  kilometrageDepart: number | null
+  kilometrageRetour: number | null
+  retourEffectif: string | null
+  probleme: string | null
+}
+
+export interface Entretien {
+  id: number
+  vehiculeId: number
+  type: TypeEntretien
+  statut: StatutEntretien
+  dateDebut: string
+  dateFinPrevue: string | null
+  dateFin: string | null
+  garage: string | null
+  travaux: string
+  kilometrage: number | null
+  cout: number | null
+  prochainKilometrage: number | null
+  prochaineDate: string | null
+  version: number
+}
+
+export interface Remplacement {
+  id: number
+  type: TypeRemplacement
+  position: PositionPneu | null
+  date: string
+  kilometrage: number | null
+  reference: string | null
+  fournisseur: string | null
+  cout: number | null
+  prochainKilometrage: number | null
+  prochaineDate: string | null
+  version: number
+}
+
+export interface DocumentVehicule {
+  id: number
+  type: TypeDocument
+  numero: string | null
+  organisme: string | null
+  dateDebut: string | null
+  dateEcheance: string
+  montant: number | null
+  observations: string | null
+  version: number
+}
+
+export interface Releve {
+  id: number
+  date: string
+  kilometrage: number
+  origine: string
+  motif: string | null
+  auteur: string | null
+}
+
+export interface Echeance {
+  nature: 'ENTRETIEN_PREVU' | 'ENTRETIEN' | 'REMPLACEMENT' | 'DOCUMENT' | 'RELEVE'
+  objetId: number
+  vehiculeId: number
+  vehicule: string
+  libelle: string
+  date: string | null
+  kilometrage: number | null
+  kilometrageActuel: number
+  etat: EtatEcheance
+}
+
+export interface FicheVehicule {
+  id: number
+  immatriculation: string
+  type: TypeVehicule
+  marque: string
+  modele: string
+  annee: number | null
+  couleur: string | null
+  numeroChassis: string | null
+  numeroMoteur: string | null
+  carburant: Carburant
+  places: number | null
+  kilometrage: number
+  dateAcquisition: string | null
+  fournisseur: string | null
+  valeurAcquisition: number | null
+  statut: StatutVehicule
+  observations: string | null
+  dateReforme: string | null
+  decisionReforme: string | null
+  motifReforme: string | null
+  version: number
+  modifiable: boolean
+  affectation: Affectation | null
+  affectations: Affectation[]
+  missions: MissionVehicule[]
+  entretiens: Entretien[]
+  remplacements: Remplacement[]
+  documents: DocumentVehicule[]
+  releves: Releve[]
+  echeances: Echeance[]
+}
+
+export interface LigneDemande {
+  id: number
+  destination: string
+  direction: string
+  demandeur: string
+  depart: string
+  retour: string
+  passagers: number
+  statut: StatutDemande
+  vehicule: string | null
+  conducteur: string | null
+}
+
+export interface FicheDemande {
+  demande: LigneDemande
+  directionId: number
+  motif: string
+  avecChauffeur: boolean
+  soumiseLe: string
+  vehiculeId: number | null
+  conducteurId: number | null
+  kilometrageDepart: number | null
+  kilometrageRetour: number | null
+  retourEffectif: string | null
+  probleme: string | null
+  kilometrageVehicule: number | null
+  etapes: { nature: string; auteur: string; date: string; commentaire: string | null }[]
+  actions: {
+    modifier: boolean
+    annuler: boolean
+    valider: boolean
+    refuser: boolean
+    attribuer: boolean
+    retour: boolean
+  }
+  version: number
+}
+
+export interface VehiculeChoix {
+  id: number
+  libelle: string
+  places: number | null
+  empechement: string | null
+  avertissement: string | null
+}
+
+export interface AgentChoix {
+  id: number
+  matricule: string
+  nomComplet: string
+  direction: string | null
+}
+
+export interface MissionAccueil {
+  demande: LigneDemande
+  enCours: boolean
+  enRetard: boolean
+  aReattribuer: boolean
+}
+
+export interface TableauVehicules {
+  vehicules: number
+  disponibles: number
+  affectes: number
+  enMission: number
+  enEntretien: number
+  horsService: number
+  aValider: number
+  aAttribuer: number
+  aReattribuer: number
+  echeancesDepassees: number
+  echeancesProches: number
+  compteursARelever: number
+  echeances: Echeance[]
+  missions: MissionAccueil[]
+  fichesDuMois: number
+  generatrices: { mois: string; gallons: number; montant: number }[]
+}
+
+export interface MesVehicules {
+  missions: { demande: LigneDemande; retour: boolean; kilometrage: number }[]
+  vehicules: { id: number; libelle: string; kilometrage: number; depuis: string; dernierReleve: string | null }[]
+}
+
+export interface Dotation {
+  id: number
+  directionId: number
+  direction: string
+  nombreFiches: number
+  dateRemise: string | null
+  recuPar: string | null
+  observations: string | null
+  version: number
+}
+
+export interface Generatrice {
+  id: number
+  numeroInventaire: string
+  libelle: string
+  reformee: boolean
+}
+
+export interface Bon {
+  id: number
+  numero: string
+  bienId: number
+  generatrice: string
+  date: string
+  carburant: Carburant
+  gallons: number
+  montant: number
+  station: string | null
+  retirePar: string | null
+  observations: string | null
+  annule: boolean
+  motifAnnulation: string | null
+  version: number
+}
+
+export interface PieceEntretien {
+  id: number
+  entretienId: number
+  vehiculeId: number
+  vehicule: string
+  articleId: number
+  article: string
+  unite: string | null
+  quantite: number
+  quantiteServie: number
+  statut: string
+  motifRefus: string | null
+  traiteeLe: string | null
+}
+
+export interface ParametresParc {
+  serviceGestionnaireId: number | null
+  serviceGestionnaire: string | null
+  rappelKm: number
+  rappelJours: number
+  echeanceJours: number
+  version: number
+}

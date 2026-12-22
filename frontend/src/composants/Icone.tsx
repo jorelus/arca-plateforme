@@ -30,6 +30,8 @@ const TRACES = {
   utilisateurs: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9a6 6 0 0 1 12 0M16 4a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3 6',
   valide: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-4-9 3 3 5-6',
   plage: 'M3 20h18M5 20c0-4 3-7 7-7s7 3 7 7M12 3v2M4.5 6.5 6 8M19.5 6.5 18 8',
+  vehicule: 'M3 13l2-6h12l3 6v5H3zM3 13h17M7 18v2M17 18v2M7 15.5h.01M16 15.5h.01',
+  carburant: 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4v4H7zM14 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3',
   commentaire: 'M4 5h16v11H9l-5 4V5Z',
 } as const
 

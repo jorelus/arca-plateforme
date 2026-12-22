@@ -2,6 +2,8 @@ import PageTableauDeBordAdministration from '../administration/PageTableauDeBord
 import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import PageTableauDeBordRh from '../rh/PageTableauDeBordRh.tsx'
+import { useAccesVehicules } from '../vehicules/acces.ts'
+import PageTableauDeBordVehicules from '../vehicules/PageTableauDeBordVehicules.tsx'
 import MonEspace from './MonEspace.tsx'
 
 /**
@@ -14,6 +16,7 @@ export default function Accueil() {
   // Administrateur système (gestion des comptes) ; il n'a pas accès aux dossiers RH (RG-20).
   const administration = aPermission('SOCLE_UTILISATEUR_GERER')
   const rh = ACCES_RH.dossiers.some((p) => aPermission(p))
+  const vehicules = useAccesVehicules().consulter
   return (
     <section>
       <h1>Bienvenue, {etat.utilisateur?.nomComplet}</h1>
@@ -23,6 +26,7 @@ export default function Accueil() {
       <MonEspace />
       {administration && <PageTableauDeBordAdministration />}
       {rh && <PageTableauDeBordRh />}
+      {vehicules && <PageTableauDeBordVehicules />}
     </section>
   )
 }

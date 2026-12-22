@@ -1,0 +1,193 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App.tsx'
+import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { serveurFactice } from '../test/serveurFactice.ts'
+import type { Bon, FicheDemande, LigneDemande } from './types.ts'
+
+const session = (permissions: string[]) => ({
+  connecte: true,
+  etape: null,
+  utilisateur: { id: 7, identifiant: 'agent', nomComplet: 'Agent ARCA', directionId: 4, roles: [], permissions },
+  dureeInactiviteMax: 1800,
+})
+
+function afficher(chemin: string) {
+  render(
+    <MemoryRouter initialEntries={[chemin]}>
+      <FournisseurAuth>
+        <App />
+      </FournisseurAuth>
+    </MemoryRouter>,
+  )
+}
+
+const acces = (gerer: boolean, consulter: boolean) => ({
+  'GET /api/vehicules/acces': () => ({ corps: { gerer, consulter, demander: false, valider: false } }),
+})
+
+const ligne: LigneDemande = {
+  id: 5,
+  destination: 'Les Cayes',
+  direction: 'Direction des agréments',
+  demandeur: 'Marie Pierre',
+  depart: '2027-01-11T12:00:00Z',
+  retour: '2027-01-12T21:00:00Z',
+  passagers: 3,
+  statut: 'VALIDEE',
+  vehicule: null,
+  conducteur: null,
+}
+const demande: FicheDemande = {
+  demande: ligne,
+  directionId: 4,
+  motif: 'Visite de contrôle',
+  avecChauffeur: true,
+  soumiseLe: '2026-12-22T12:00:00Z',
+  vehiculeId: null,
+  conducteurId: null,
+  kilometrageDepart: null,
+  kilometrageRetour: null,
+  retourEffectif: null,
+  probleme: null,
+  kilometrageVehicule: null,
+  etapes: [{ nature: 'SOUMISSION', auteur: 'Marie Pierre', date: '2026-12-22T12:00:00Z', commentaire: null }],
+  actions: { modifier: false, annuler: false, valider: false, refuser: false, attribuer: true, retour: false },
+  version: 2,
+}
+
+test('un chef de service demande un véhicule et arrive sur sa demande', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_DEMANDE_CREER']) }),
+    'GET /api/vehicules/demandes?vue=MIENNES&page=0&taille=25': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+    'POST /api/vehicules/demandes': () => ({ statut: 201, corps: demande }),
+    'GET /api/vehicules/demandes/5': () => ({ corps: { ...demande, actions: { ...demande.actions, attribuer: false } } }),
+  })
+  afficher('/vehicules/demandes?nouvelle=1')
+  const dialogue = await screen.findByRole('dialog')
+  await userEvent.type(within(dialogue).getByLabelText(/Destination/), 'Les Cayes')
+  await userEvent.type(within(dialogue).getByLabelText(/Motif/), 'Visite de contrôle')
+  await userEvent.type(within(dialogue).getByLabelText(/Départ/), '2027-01-11T07:00')
+  await userEvent.type(within(dialogue).getByLabelText(/Retour prévu/), '2027-01-12T16:00')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Envoyer la demande' }))
+
+  expect(await screen.findByRole('heading', { name: 'Les Cayes' })).toBeInTheDocument()
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes')?.corps).toMatchObject({
+    destination: 'Les Cayes',
+    motif: 'Visite de contrôle',
+    depart: '2027-01-11T07:00',
+    retour: '2027-01-12T16:00',
+    passagers: 1,
+    avecChauffeur: true,
+  })
+  expect(screen.queryByRole('link', { name: 'Parc de véhicules' })).not.toBeInTheDocument()
+})
+
+test("seul le directeur dont relève la logistique voit le parc dans le menu", async () => {
+  const routes = {
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_DEMANDE_CREER', 'VEHICULES_DEMANDE_VALIDER']) }),
+    'GET /api/vehicules/mes-vehicules': () => ({ corps: { missions: [], vehicules: [] } }),
+  }
+  serveurFactice({ ...routes, ...acces(false, true) })
+  afficher('/vehicules/mes-missions')
+  expect(await screen.findByRole('link', { name: 'Parc de véhicules' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Carburant' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Paramètres des véhicules' })).not.toBeInTheDocument()
+})
+
+test('le gestionnaire attribue un véhicule libre et un chauffeur', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/demandes/5': () => ({ corps: demande }),
+    'GET /api/vehicules/demandes/5/vehicules': () => ({
+      corps: [
+        { id: 1, libelle: 'AA-1 Toyota Hilux', places: 5, empechement: null, avertissement: 'Assurance proche' },
+        { id: 2, libelle: 'AA-2 Nissan Patrol', places: 5, empechement: 'Au garage', avertissement: null },
+      ],
+    }),
+    'GET /api/vehicules/agents?q=jean': () => ({
+      corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Jean Louis', direction: 'Logistique' }],
+    }),
+    'POST /api/vehicules/demandes/5/attribution': () => ({ corps: demande }),
+  })
+  afficher('/vehicules/demandes/5')
+  await userEvent.click(await screen.findByRole('button', { name: 'Attribuer un véhicule' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.click(await within(dialogue).findByRole('radio', { name: /Toyota Hilux/ }))
+  expect(within(dialogue).queryByRole('radio', { name: /Nissan/ })).not.toBeInTheDocument()
+  expect(within(dialogue).getByText(/Au garage/)).toBeInTheDocument()
+  await userEvent.type(within(dialogue).getByRole('searchbox'), 'jean')
+  await userEvent.selectOptions(await within(dialogue).findByRole('combobox'), '30')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Attribuer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/attribution')?.corps).toEqual({
+    vehiculeId: 1,
+    conducteurId: 30,
+  })
+})
+
+test('les totaux des bons de génératrice laissent de côté les bons annulés', async () => {
+  const bon: Bon = {
+    id: 1,
+    numero: 'BC-2026-0001',
+    bienId: 9,
+    generatrice: 'ARCA-GEN-2026-0001 · Caterpillar',
+    date: '2026-12-10',
+    carburant: 'DIESEL',
+    gallons: 40,
+    montant: 30000,
+    station: null,
+    retirePar: null,
+    observations: null,
+    annule: false,
+    motifAnnulation: null,
+    version: 0,
+  }
+  const bons = [bon, { ...bon, id: 2, numero: 'BC-2026-0002', gallons: 15, montant: 9000, annule: true, motifAnnulation: 'Doublon' }]
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/generatrices': () => ({
+      corps: [{ id: 9, numeroInventaire: 'ARCA-GEN-2026-0001', libelle: 'Caterpillar', reformee: false }],
+    }),
+    'POST /api/vehicules/bons': () => ({ statut: 201, corps: bon }),
+  })
+  // La période par défaut dépend de la date du jour.
+  const vrai = globalThis.fetch
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    url.startsWith('/api/vehicules/bons?') ? Promise.resolve(Response.json(bons)) : vrai(url, init),
+  )
+  afficher('/vehicules/carburant?onglet=bons')
+  const total = (await screen.findByText(/Total, hors bons annulés/)).closest('tr')!
+  expect(total).toHaveTextContent('40')
+  expect(total).not.toHaveTextContent('55')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Nouveau bon' }))
+  const dialogue = screen.getByRole('dialog')
+  expect(within(dialogue).getByLabelText(/Gallons/)).toBeRequired()
+  expect(within(dialogue).getByLabelText(/Montant/)).toBeRequired()
+  await userEvent.type(within(dialogue).getByLabelText(/Gallons/), '12.5')
+  await userEvent.type(within(dialogue).getByLabelText(/Montant/), '9375')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({ bienId: 9, gallons: 12.5, montant: 9375 })
+})
+
+test('le chauffeur enregistre le kilométrage au retour de sa mission', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/mes-vehicules': () => ({
+      corps: {
+        missions: [{ demande: { ...ligne, statut: 'ATTRIBUEE', vehicule: 'AA-1 Toyota Hilux' }, retour: true, kilometrage: 42000 }],
+        vehicules: [],
+      },
+    }),
+    'POST /api/vehicules/demandes/5/retour': () => ({ corps: demande }),
+  })
+  afficher('/vehicules/mes-missions')
+  await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer le retour' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.type(within(dialogue).getByLabelText(/Kilométrage au retour/), '42310')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le retour' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/retour')?.corps).toMatchObject({ kilometrage: 42310, probleme: null })
+})
