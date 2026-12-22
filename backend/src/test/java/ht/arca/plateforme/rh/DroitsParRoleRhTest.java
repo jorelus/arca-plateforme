@@ -55,6 +55,17 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("ajouter un événement de carrière", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("modifier un événement de carrière", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer un événement de carrière", "DIRECTEUR_RH"),
+            ligne("voir la discipline d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter une sanction", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier une sanction", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer une sanction", "DIRECTEUR_RH"),
+            ligne("voir les formations d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter une formation", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier une formation", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer une formation", "DIRECTEUR_RH"),
+            ligne("voir l'assurance et la retraite d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("remplir l'assurance et la retraite", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier l'assurance et la retraite", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -98,11 +109,17 @@ class DroitsParRoleRhTest extends TestRhBase {
     private static final Map<String, Object> PROMOTION = Map.of("type", "PROMOTION", "dateEffet", "2025-10-01",
             "poste", "Chef comptable");
 
+    private static final Map<String, Object> SANCTION = Map.of("type", "BLAME", "dateDecision", "2026-10-01",
+            "motif", "Absences répétées");
+    private static final Map<String, Object> FORMATION = Map.of("intitule", "Comptabilité publique",
+            "dateDebut", "2025-03-03");
+    private static final Map<String, Object> PROTECTION = Map.of("assureur", "OFATMA");
+
     private String sousDossier(String rubrique) {
         return "/api/rh/agents/" + dossier + "/" + rubrique;
     }
 
-    /** Un proche ou un événement du dossier, ajouté par le DRH. */
+    /** Une ligne d'une rubrique du dossier (proche, événement, sanction…), ajoutée par la RH. */
     private long ajoute(String rubrique, Map<String, Object> corps) throws Exception {
         String r = envoyer(gestionnaire, sousDossier(rubrique), corps).andReturn().getResponse().getContentAsString();
         return ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.id")).longValue();
@@ -197,6 +214,23 @@ class DroitsParRoleRhTest extends TestRhBase {
                     sousDossier("carriere") + "/" + ajoute("carriere", PROMOTION), PROMOTION);
             case "retirer un événement de carrière" -> mvc.perform(delete(sousDossier("carriere") + "/"
                     + ajoute("carriere", PROMOTION)).with(en(u)).with(csrf()));
+            case "voir la discipline d'un autre agent" -> mvc.perform(get(sousDossier("sanctions")).with(en(u)));
+            case "ajouter une sanction" -> envoyer(u, sousDossier("sanctions"), SANCTION);
+            case "modifier une sanction" -> remplacer(u, sousDossier("sanctions") + "/" + ajoute("sanctions", SANCTION), SANCTION);
+            case "retirer une sanction" -> mvc.perform(delete(sousDossier("sanctions") + "/" + ajoute("sanctions", SANCTION))
+                    .with(en(u)).with(csrf()));
+            case "voir les formations d'un autre agent" -> mvc.perform(get(sousDossier("formations")).with(en(u)));
+            case "ajouter une formation" -> envoyer(u, sousDossier("formations"), FORMATION);
+            case "modifier une formation" -> remplacer(u, sousDossier("formations") + "/" + ajoute("formations", FORMATION), FORMATION);
+            case "retirer une formation" -> mvc.perform(delete(sousDossier("formations") + "/" + ajoute("formations", FORMATION))
+                    .with(en(u)).with(csrf()));
+            case "voir l'assurance et la retraite d'un autre agent" -> mvc.perform(get(sousDossier("protection")).with(en(u)));
+            case "remplir l'assurance et la retraite" -> envoyer(u,
+                    "/api/rh/agents/" + creerDossier(gestionnaire, comptabilite) + "/protection", PROTECTION);
+            case "modifier l'assurance et la retraite" -> {
+                envoyer(gestionnaire, sousDossier("protection"), PROTECTION);
+                yield remplacer(u, sousDossier("protection"), PROTECTION);
+            }
             case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier
                     + "/demandes-modification", Map.of("saisie", sansMatricule(saisieAgent(comptabilite)), "motif", "Erreur de saisie"));
             case "voir les modifications à valider" -> mvc.perform(get("/api/rh/demandes-modification").with(en(u)));

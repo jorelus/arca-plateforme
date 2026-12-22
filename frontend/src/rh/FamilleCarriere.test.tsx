@@ -41,11 +41,11 @@ describe('Famille et carrière du dossier', () => {
       'GET /api/rh/agents/5/proches': () => ({ corps: [anna] }),
     })
     render(<FicheDossier dossier={dossier('FONCTIONNAIRE')} />)
-    await userEvent.click(screen.getByRole('tab', { name: 'Famille' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Identité et famille' }))
     expect(await screen.findByRole('heading', { name: 'Anna Pierre' })).toBeInTheDocument()
     expect(screen.getByText('1 personne à charge')).toBeInTheDocument()
-    // Le contact d'urgence n'est affiché qu'à un endroit : la fiche d'identité.
-    expect(screen.queryByText('Jean (frère), +509 3700-0000')).toBeNull()
+    // Le contact d'urgence n'est affiché qu'à un endroit : les coordonnées.
+    expect(screen.getAllByText('Jean (frère), +509 3700-0000')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /Ajouter|Modifier|Retirer/ })).toBeNull()
   })
 
@@ -58,7 +58,7 @@ describe('Famille et carrière du dossier', () => {
     const onDemande = vi.fn()
     const u = userEvent.setup()
     render(<FicheDossier dossier={dossier('FONCTIONNAIRE')} droits={gestionnaire} onDemande={onDemande} />)
-    await u.click(screen.getByRole('tab', { name: 'Famille' }))
+    await u.click(screen.getByRole('tab', { name: 'Identité et famille' }))
     await u.click(await screen.findByRole('button', { name: 'Demander une modification' }))
     await u.type(screen.getByLabelText('Prénom'), 'belle')
     await u.click(screen.getByRole('button', { name: 'Envoyer la demande' }))

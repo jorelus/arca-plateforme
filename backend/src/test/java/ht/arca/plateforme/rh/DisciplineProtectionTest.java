@@ -1,0 +1,209 @@
+package ht.arca.plateforme.rh;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.ResultActions;
+
+/** Discipline, formations suivies, assurance et retraite du dossier (Orelus, 22 déc.). */
+class DisciplineProtectionTest extends TestRhBase {
+
+    Utilisateur drhTitulaire, gestionnaire;
+    long dossier;
+    String base;
+
+    @BeforeEach
+    void preparer() throws Exception {
+        organigramme();
+        drhTitulaire = avecRole("drhdp", "DIRECTEUR_RH", null);
+        gestionnaire = avecRole("gestdp", "GESTIONNAIRE_RH", null);
+        dossier = creerDossier(drhTitulaire, comptabilite);
+        base = "/api/rh/agents/" + dossier;
+    }
+
+    private static Map<String, Object> sanction(String type, LocalDate date) {
+        return new HashMap<>(Map.of("type", type, "dateDecision", date.toString(), "motif", "Absences répétées"));
+    }
+
+    private static Map<String, Object> suspension(String type, String debut, String fin) {
+        Map<String, Object> m = sanction(type, LocalDate.of(2025, 1, 10));
+        m.put("dateDebut", debut);
+        m.put("dateFin", fin);
+        return m;
+    }
+
+    private long id(ResultActions r) throws Exception {
+        return ((Number) JsonPath.read(r.andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString(), "$.id")).longValue();
+    }
+
+    private void refuse(ResultActions r, String code) throws Exception {
+        r.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value(code));
+    }
+
+    private void nombreDeSanctions(int n) throws Exception {
+        mvc.perform(get(base + "/sanctions").with(en(drhTitulaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sanctions.length()").value(n));
+    }
+
+    @Test
+    void une_sanction_est_motivee_et_sa_duree_suit_le_decret() throws Exception {
+        String url = base + "/sanctions";
+        Map<String, Object> s = sanction("BLAME", LocalDate.now());
+        s.put("motif", " ");
+        refuse(envoyer(gestionnaire, url, s), "MOTIF_OBLIGATOIRE");
+        refuse(envoyer(gestionnaire, url, sanction("BLAME", LocalDate.now().plusDays(2))), "DATES_INCOHERENTES");
+        refuse(envoyer(gestionnaire, url, sanction("PREVUE_AU_CONTRAT", LocalDate.now())), "RESERVE_AUX_CONTRACTUELS");
+        s = sanction("RETENUE_TRAITEMENT", LocalDate.now());
+        refuse(envoyer(gestionnaire, url, s), "DUREE_DEPASSEE");
+        s.put("joursRetenus", 6);
+        refuse(envoyer(gestionnaire, url, s), "DUREE_DEPASSEE");
+        s.put("joursRetenus", 5);
+        id(envoyer(gestionnaire, url, s));
+        refuse(envoyer(gestionnaire, url, suspension("SUSPENSION_SEMAINE", "2025-02-03", null)), "DATES_OBLIGATOIRES");
+        refuse(envoyer(gestionnaire, url, suspension("SUSPENSION_SEMAINE", "2025-02-03", "2025-02-10")), "DUREE_DEPASSEE");
+        id(envoyer(gestionnaire, url, suspension("SUSPENSION_SEMAINE", "2025-02-03", "2025-02-09")));
+        refuse(envoyer(gestionnaire, url, suspension("SUSPENSION_LONGUE", "2025-02-03", "2025-03-01")), "DUREE_DEPASSEE");
+        refuse(envoyer(gestionnaire, url, suspension("SUSPENSION_LONGUE", "2025-02-03", "2025-05-03")), "DUREE_DEPASSEE");
+        id(envoyer(gestionnaire, url, suspension("SUSPENSION_LONGUE", "2025-02-03", "2025-05-02")));
+        nombreDeSanctions(3);
+    }
+
+    @Test
+    void un_blame_s_efface_apres_trois_ans_sans_autre_sanction() throws Exception {
+        LocalDate jour = LocalDate.now();
+        String url = base + "/sanctions";
+        id(envoyer(gestionnaire, url, sanction("BLAME", jour.minusYears(3).plusDays(5))));
+        nombreDeSanctions(1);
+        mvc.perform(get(url).with(en(drhTitulaire))).andExpect(jsonPath("$.sanctions[0].effacementPrevu")
+                .value(jour.minusYears(3).plusDays(5).plusYears(3).toString()));
+        mvc.perform(delete(url + "/" + JsonPath.<Integer>read(mvc.perform(get(url).with(en(drhTitulaire))).andReturn()
+                .getResponse().getContentAsString(), "$.sanctions[0].id")).with(en(drhTitulaire)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        id(envoyer(gestionnaire, url, sanction("BLAME", jour.minusYears(4))));
+        nombreDeSanctions(0);
+        // Une autre sanction pendant les trois ans : le blâme reste au dossier.
+        long autre = id(envoyer(gestionnaire, url, sanction("RETROGRADATION", jour.minusYears(2))));
+        nombreDeSanctions(2);
+        mvc.perform(get(url).with(en(drhTitulaire))).andExpect(jsonPath("$.sanctions[1].type").value("BLAME"))
+                .andExpect(jsonPath("$.sanctions[1].effacementPrevu").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(delete(url + "/" + autre).with(en(drhTitulaire)).with(csrf())).andExpect(status().isNoContent());
+        nombreDeSanctions(0);
+        // La mise en disponibilité d'office, tenue dans la carrière, compte aussi.
+        id(envoyer(gestionnaire, base + "/carriere", Map.of("type", "DISPONIBILITE", "motifDisponibilite", "DISCIPLINE",
+                "dateEffet", jour.minusYears(2).toString(), "dateFin", jour.minusYears(2).plusMonths(1).toString())));
+        nombreDeSanctions(1);
+    }
+
+    @Test
+    void le_journal_ne_dit_ni_la_sanction_ni_les_numeros() throws Exception {
+        long s = id(envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())));
+        envoyer(gestionnaire, base + "/protection", Map.of("assureur", "OFATMA", "numeroAssurance", "AS-7788",
+                "numeroPension", "PC-4411")).andExpect(status().isCreated());
+        String trace = jdbc.sql("SELECT string_agg(j::text, ' ') FROM socle.journal_audit j "
+                + "WHERE entite_type = 'sanction' AND entite_id = ? OR entite_type = 'protection_sociale'")
+                .params(String.valueOf(s)).query(String.class).single();
+        assertThat(trace).contains("agent_id").doesNotContain("BLAME", "Absences", "AS-7788", "PC-4411");
+    }
+
+    @Test
+    void un_certificat_suppose_une_formation_terminee() throws Exception {
+        String url = base + "/formations";
+        Map<String, Object> f = new HashMap<>(Map.of("intitule", "Comptabilité publique", "organisme", "ENAF",
+                "dateDebut", "2025-03-03", "certificatObtenu", true, "certificat", "Attestation 12"));
+        refuse(envoyer(gestionnaire, url, f), "FORMATION_EN_COURS");
+        f.put("dateFin", "2025-03-01");
+        refuse(envoyer(gestionnaire, url, f), "DATES_INCOHERENTES");
+        f.put("dateFin", "2025-03-14");
+        long id = id(envoyer(gestionnaire, url, f));
+        f.put("certificatObtenu", false);
+        remplacer(drhTitulaire, url + "/" + id + "?version=0", f).andExpect(status().isOk())
+                .andExpect(jsonPath("$.certificat").value(org.hamcrest.Matchers.nullValue()));
+        remplacer(drhTitulaire, url + "/" + id + "?version=0", f).andExpect(status().isConflict());
+        f.remove("intitule");
+        refuse(envoyer(gestionnaire, url, f), "CHAMP_OBLIGATOIRE");
+    }
+
+    @Test
+    void la_retraite_se_calcule_et_la_fiche_se_remplit_une_fois() throws Exception {
+        String url = base + "/protection";
+        // Née le 12 avril 1985, entrée le 1er octobre 2024.
+        mvc.perform(get(url).with(en(gestionnaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.retraiteNormaleLe").value("2043-04-12"))
+                .andExpect(jsonPath("$.retraiteAnticipeeLe").value("2040-04-12"))
+                .andExpect(jsonPath("$.cinqAnsLe").value("2029-10-01"))
+                .andExpect(jsonPath("$.fiche").value(org.hamcrest.Matchers.nullValue()));
+        remplacer(drhTitulaire, url, Map.of("assureur", "OFATMA")).andExpect(status().isNotFound());
+        refuse(envoyer(gestionnaire, url, Map.of("numeroAssurance", "A1")), "ASSUREUR_OBLIGATOIRE");
+        refuse(envoyer(gestionnaire, url, Map.of("dateRetraitePrevue", "2020-01-01")), "DATES_INCOHERENTES");
+        envoyer(gestionnaire, url, Map.of("assureur", "OFATMA", "numeroPension", "PC-1")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fiche.numeroPension").value("PC-1"));
+        refuse(envoyer(gestionnaire, url, Map.of("assureur", "OFATMA")), "DEJA_REMPLIE");
+        remplacer(drhTitulaire, url + "?version=0", Map.of("dateRetraitePrevue", "2044-01-31")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fiche.dateRetraitePrevue").value("2044-01-31"))
+                .andExpect(jsonPath("$.fiche.assureur").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void les_modifications_du_gestionnaire_sont_des_demandes() throws Exception {
+        long s = id(envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())));
+        long f = id(envoyer(gestionnaire, base + "/formations", Map.of("intitule", "Excel", "dateDebut", "2025-03-03")));
+        envoyer(gestionnaire, base + "/protection", Map.of("assureur", "OFATMA")).andExpect(status().isCreated());
+
+        Map<String, Object> corrigee = sanction("BLAME", LocalDate.now());
+        corrigee.put("acte", "DEC-14");
+        accepter(base + "/sanctions/" + s, corrigee, "SANCTION", "acte");
+        accepter(base + "/formations/" + f, Map.of("intitule", "Excel avancé", "dateDebut", "2025-03-03"), "FORMATION", "intitule");
+        accepter(base + "/protection", Map.of("assureur", "OFATMA", "numeroPension", "PC-9"), "PROTECTION", "numeroPension");
+
+        mvc.perform(get(base + "/sanctions").with(en(drhTitulaire))).andExpect(jsonPath("$.sanctions[0].acte").value("DEC-14"));
+        mvc.perform(get(base + "/formations").with(en(drhTitulaire))).andExpect(jsonPath("$[0].intitule").value("Excel avancé"));
+        mvc.perform(get(base + "/protection").with(en(drhTitulaire))).andExpect(jsonPath("$.fiche.numeroPension").value("PC-9"));
+    }
+
+    private void accepter(String url, Map<String, Object> saisie, String nature, String champ) throws Exception {
+        long d = id(envoyer(gestionnaire, url + "/demandes-modification", Map.of("saisie", saisie))
+                .andExpect(jsonPath("$.nature").value(nature)).andExpect(jsonPath("$.changements.length()").value(1))
+                .andExpect(jsonPath("$.changements[0].champ").value(champ)));
+        envoyer(drhTitulaire, "/api/rh/demandes-modification/" + d + "/decision", Map.of("accepter", true))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void l_agent_voit_ses_rubriques_l_apercu_de_l_administrateur_les_masque() throws Exception {
+        envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())).andExpect(status().isCreated());
+        envoyer(gestionnaire, base + "/protection", Map.of("assureur", "OFATMA")).andExpect(status().isCreated());
+        Utilisateur lui = agent("lui", comptabilite);
+        for (String rubrique : List.of("/sanctions", "/formations", "/protection")) {
+            mvc.perform(get(base + rubrique).with(en(lui))).andExpect(status().isNotFound());
+        }
+        remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());
+        mvc.perform(get(base + "/sanctions").with(en(lui))).andExpect(jsonPath("$.masquee").value(false))
+                .andExpect(jsonPath("$.sanctions.length()").value(1));
+        mvc.perform(get(base + "/formations").with(en(lui))).andExpect(status().isOk());
+        envoyer(lui, base + "/sanctions", sanction("BLAME", LocalDate.now())).andExpect(status().isForbidden());
+
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(post("/api/utilisateurs/" + lui.getId() + "/apercu").session(session)
+                .with(en(administrateur())).with(csrf())).andExpect(status().is2xxSuccessful());
+        mvc.perform(get(base + "/sanctions").session(session)).andExpect(jsonPath("$.masquee").value(true))
+                .andExpect(jsonPath("$.sanctions.length()").value(0));
+        mvc.perform(get(base + "/protection").session(session)).andExpect(jsonPath("$.masquee").value(true))
+                .andExpect(jsonPath("$.fiche").value(org.hamcrest.Matchers.nullValue()));
+    }
+}

@@ -1,0 +1,139 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { serveurFactice } from '../test/serveurFactice.ts'
+import { dureeSanction, finProposee, sanctionsPossibles, type SanctionVue } from './disciplineProtection.ts'
+import type { DroitsDossier } from './familleCarriere.ts'
+import FicheDossier from './FicheDossier.tsx'
+import type { DossierVue } from './types.ts'
+
+const dossier = {
+  agent: {
+    id: 5, matricule: 'PIEM-00012', nom: 'Pierre', prenom: 'Marie', statut: 'ACTIF', statutEmploi: 'FONCTIONNAIRE',
+    dateEntree: '2024-10-01', poste: 'Comptable', salaireMensuel: 45000, diplome: 'Licence en gestion', banque: 'BNC',
+  },
+  periodes: [],
+  anciennete: { annees: 2, mois: 2 },
+  modifiable: true,
+} as unknown as DossierVue
+
+const drh: DroitsDossier = { gerer: true, modifier: true, supprimer: true, proposer: false }
+const gestionnaire: DroitsDossier = { gerer: true, modifier: false, supprimer: false, proposer: true }
+const blame = {
+  id: 3, type: 'BLAME', dateDecision: '2099-01-10', dateNotification: null, motif: 'Absences répétées', dateDebut: null,
+  dateFin: null, joursRetenus: null, autorite: 'Chef de service', acte: 'DEC-14', recours: null,
+  effacementPrevu: '2102-01-10', version: 0,
+}
+const echeances = { retraiteAnticipeeLe: '2040-04-12', retraiteNormaleLe: '2043-04-12', cinqAnsLe: '2029-10-01' }
+const carriere = {
+  evenements: [
+    { id: 8, type: 'DISPONIBILITE', dateEffet: '2025-01-01', dateFin: '2025-02-28', motifDisponibilite: 'DISCIPLINE',
+      poste: null, grade: null, organisme: null, acte: 'DEC-2', observations: null, version: 0 },
+  ],
+  position: null,
+}
+const lecture = {
+  'GET /api/rh/agents/5/carriere': () => ({ corps: carriere }),
+  'GET /api/rh/agents/5/proches': () => ({ corps: [] }),
+  'GET /api/rh/agents/5/sanctions': () => ({ corps: { masquee: false, sanctions: [blame] } }),
+  'GET /api/rh/agents/5/formations': () => ({ corps: [] }),
+  'GET /api/rh/agents/5/protection': () => ({ corps: { masquee: false, fiche: null, ...echeances } }),
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Discipline, formations, assurance et retraite du dossier', () => {
+  it('propose les durées du décret', () => {
+    expect(finProposee('SUSPENSION_SEMAINE', '2025-02-03')).toBe('2025-02-09')
+    expect(finProposee('SUSPENSION_LONGUE', '2025-02-03')).toBe('2025-03-02')
+    expect(sanctionsPossibles('FONCTIONNAIRE')).not.toContain('PREVUE_AU_CONTRAT')
+    expect(sanctionsPossibles('CONTRACTUEL')).toContain('PREVUE_AU_CONTRAT')
+    expect(dureeSanction({ ...blame, joursRetenus: 2 } as SanctionVue)).toBe('2 jours de traitement')
+  })
+
+  it('range chaque information dans un seul onglet', async () => {
+    serveurFactice(lecture)
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Identité et famille', 'Carrière', 'Paie et retraite', 'Formation', 'Congés', 'Discipline', 'Pièces',
+    ])
+    expect(screen.queryByText('Licence en gestion')).toBeNull()
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    expect(screen.getByRole('heading', { name: 'Compte bancaire' })).toBeInTheDocument()
+    expect(await screen.findByText('12/04/2043')).toBeInTheDocument()
+    await u.click(screen.getByRole('tab', { name: 'Formation' }))
+    expect(screen.getByText('Licence en gestion')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune formation saisie')).toBeInTheDocument()
+  })
+
+  it("montre les sanctions et la mise en disponibilité d'office saisie dans la carrière", async () => {
+    serveurFactice(lecture)
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    await u.click(screen.getByRole('tab', { name: 'Discipline' }))
+    expect(await screen.findByText('Motif : Absences répétées')).toBeInTheDocument()
+    expect(screen.getByText(/S'efface le 10\/01\/2102/)).toBeInTheDocument()
+    expect(await screen.findByText("Mise en disponibilité d'office")).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajouter|Modifier|Retirer/ })).toBeNull()
+  })
+
+  it('enregistre une suspension avec sa fin calculée', async () => {
+    const appels = serveurFactice({ ...lecture, 'POST /api/rh/agents/5/sanctions': () => ({ statut: 201, corps: {} }) })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} droits={drh} />)
+    await u.click(screen.getByRole('tab', { name: 'Discipline' }))
+    await u.click(await screen.findByRole('button', { name: 'Ajouter une sanction' }))
+    const f = within(screen.getByRole('dialog'))
+    await u.selectOptions(f.getByLabelText('Sanction'), 'SUSPENSION_SEMAINE')
+    await u.type(f.getByLabelText('Date de la décision'), '2025-02-01')
+    await u.type(f.getByLabelText('Du'), '2025-02-03')
+    await u.type(f.getByLabelText('Motif de la sanction'), 'Retards')
+    await u.click(f.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(appels.some((a) => a.cle.startsWith('POST'))).toBe(true))
+    expect(appels.find((a) => a.cle.startsWith('POST'))!.corps).toMatchObject({
+      type: 'SUSPENSION_SEMAINE', dateDebut: '2025-02-03', dateFin: '2025-02-09', motif: 'Retards', joursRetenus: null,
+    })
+  })
+
+  it('le gestionnaire remplit la fiche une fois, puis demande une modification', async () => {
+    let fiche: object | null = null
+    const appels = serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/protection': () => ({ corps: { masquee: false, fiche, ...echeances } }),
+      'POST /api/rh/agents/5/protection': () => {
+        fiche = { assureur: 'OFATMA', numeroAssurance: null, assuranceDebut: null, assuranceFin: null,
+          numeroPension: 'PC-1', dateRetraitePrevue: null, observations: null, version: 0 }
+        return { statut: 201, corps: {} }
+      },
+      'POST /api/rh/agents/5/protection/demandes-modification': () => ({ statut: 201, corps: {} }),
+    })
+    const onDemande = vi.fn()
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} droits={gestionnaire} onDemande={onDemande} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    await u.click(await screen.findByRole('button', { name: "Remplir l'assurance et la retraite" }))
+    await u.type(screen.getByLabelText('Assureur'), 'OFATMA')
+    await u.type(screen.getByLabelText('Numéro de pension'), 'PC-1')
+    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByText('PC-1')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Demander une modification' }))
+    await u.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
+    await waitFor(() => expect(onDemande).toHaveBeenCalled())
+    expect(appels.at(-1)!.corps).toMatchObject({ saisie: { assureur: 'OFATMA', numeroPension: 'PC-1' }, motif: null })
+  })
+
+  it("masque la discipline et l'assurance pendant l'aperçu d'un compte", async () => {
+    serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/sanctions': () => ({ corps: { masquee: true, sanctions: [] } }),
+      'GET /api/rh/agents/5/protection': () => ({ corps: { masquee: true, fiche: null, ...echeances } }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    await u.click(screen.getByRole('tab', { name: 'Discipline' }))
+    expect(await screen.findByText(/n'est visible que par l'agent et la RH/)).toBeInTheDocument()
+    expect(screen.queryByText("Mise en disponibilité d'office")).toBeNull()
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    expect(await screen.findByText(/ne sont visibles que par l'agent et la RH/)).toBeInTheDocument()
+  })
+})

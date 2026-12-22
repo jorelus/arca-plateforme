@@ -691,6 +691,7 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color:
 .tuile dt { font-size: 0.72rem; color: var(--texte-discret); text-transform: uppercase; letter-spacing: 0.05em; }
 .tuile dd { margin: 0; font-weight: 700; color: var(--teinte); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .onglets { display: flex; gap: 8px; margin-bottom: 8px; overflow-x: auto; padding: 4px 2px 12px; }
+@media (min-width: 641px) { .onglets { flex-wrap: wrap; overflow-x: visible; } }
 button.onglet {
   display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; min-height: 42px; padding: 0 18px;
   border-radius: 999px; font-weight: 600; background: #fff; color: var(--teinte); border: 1px solid var(--bordure);
@@ -706,9 +707,11 @@ button.onglet.onglet-actif {
 .panneau-onglet { border-top: 3px solid var(--teinte); padding-top: 16px; animation: apparition 0.2s ease-out; }
 @keyframes apparition { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .panneau-onglet { animation: none; } button.onglet { transition: none; } }
+.barre-onglet h3 { margin: 0; }
 .barre-onglet { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .barre-onglet > :last-child:not(:first-child) { margin-left: auto; }
 .barre-onglet > :only-child { margin-left: auto; }
+.barre-onglet > h3:only-child { margin-left: 0; }
 .grille-cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-bottom: 20px; }
 .carte-fiche {
   background: #fff; border: 1px solid var(--bordure); border-top: 4px solid var(--teinte, var(--arca-bleu)); border-radius: 12px;

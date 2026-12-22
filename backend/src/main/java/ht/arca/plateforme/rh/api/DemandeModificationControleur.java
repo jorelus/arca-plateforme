@@ -58,6 +58,18 @@ public class DemandeModificationControleur {
                                    @Size(max = 500) String motif) {
     }
 
+    public record DemandeSanction(@NotNull @Valid DisciplineProtectionControleur.SaisieSanction saisie,
+                                  @Size(max = 500) String motif) {
+    }
+
+    public record DemandeFormation(@NotNull @Valid DisciplineProtectionControleur.SaisieFormation saisie,
+                                   @Size(max = 500) String motif) {
+    }
+
+    public record DemandeProtection(@NotNull @Valid DisciplineProtectionControleur.SaisieProtection saisie,
+                                    @Size(max = 500) String motif) {
+    }
+
     /** {@code champs} : changements retenus (acceptation partielle) ; absent = tous. */
     public record Decision(boolean accepter, @Size(max = 500) String motifRefus, List<String> champs) {
     }
@@ -102,6 +114,29 @@ public class DemandeModificationControleur {
         return vue(service.proposerEvenement(id, evenementId, d.saisie().versService(), d.motif()));
     }
 
+    @PostMapping("/agents/{id}/sanctions/{sanctionId}/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerSanction(@PathVariable Long id, @PathVariable Long sanctionId,
+                                       @Valid @RequestBody DemandeSanction d) {
+        return vue(service.proposerSanction(id, sanctionId, d.saisie().versService(), d.motif()));
+    }
+
+    @PostMapping("/agents/{id}/formations/{formationId}/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerFormation(@PathVariable Long id, @PathVariable Long formationId,
+                                        @Valid @RequestBody DemandeFormation d) {
+        return vue(service.proposerFormation(id, formationId, d.saisie().versService(), d.motif()));
+    }
+
+    @PostMapping("/agents/{id}/protection/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerProtection(@PathVariable Long id, @Valid @RequestBody DemandeProtection d) {
+        return vue(service.proposerProtection(id, d.saisie().versService(), d.motif()));
+    }
+
     @GetMapping("/demandes-modification")
     @PreAuthorize("hasAuthority('RH_MODIFICATION_VALIDER')")
     public List<DemandeVue> aTrancher() {
@@ -127,7 +162,7 @@ public class DemandeModificationControleur {
             Map<String, Object> avant = service.etatActuel(d);
             boolean masquee = DossierService.remunerationMasquee();
             service.contenu(d).forEach((champ, valeur) -> {
-                if (masquee && DossierService.REMUNERATION.contains(champ)) {
+                if (masquee && (rubriqueMasquee(d.getNature()) || DossierService.REMUNERATION.contains(champ))) {
                     return;
                 }
                 Object ancien = avant.get(champ);
@@ -140,6 +175,11 @@ public class DemandeModificationControleur {
         return new DemandeVue(d.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), d.getNature(), d.getMotif(),
                 d.getStatut(), nom(d.getDemandeePar()), d.getDemandeeLe(), nom(d.getDecideePar()), d.getDecideeLe(),
                 d.getMotifRefus(), changements);
+    }
+
+    /** Rubriques cachées à l'administrateur en « Voir comme cet agent ». */
+    private static boolean rubriqueMasquee(DemandeModification.Nature nature) {
+        return nature == DemandeModification.Nature.SANCTION || nature == DemandeModification.Nature.PROTECTION;
     }
 
     /** Le numéro de carte se compare sans ses espaces. */

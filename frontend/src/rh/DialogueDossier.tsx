@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { messageErreur } from '../composants/outils.ts'
+import type { DroitsDossier } from './familleCarriere.ts'
 
 /** Formulaire en fenêtre d'une rubrique du dossier : erreur du serveur, motif d'une demande, boutons. */
 export function FormulaireRubrique({
@@ -96,5 +97,32 @@ export function ConfirmationRetrait({
         </button>
       </div>
     </Dialogue>
+  )
+}
+
+/** Modifier (ou demander une modification) et retirer une ligne, selon les droits ; rien en lecture seule. */
+export function ActionsLigne({
+  droits,
+  onModifier,
+  onRetirer,
+}: {
+  droits?: DroitsDossier
+  onModifier: () => void
+  onRetirer: () => void
+}) {
+  if (!droits?.modifier && !droits?.proposer && !droits?.supprimer) return null
+  return (
+    <div className="frise-actions">
+      {(droits.modifier || droits.proposer) && (
+        <button className="lien" onClick={onModifier}>
+          {droits.modifier ? 'Modifier' : 'Demander une modification'}
+        </button>
+      )}{' '}
+      {droits.supprimer && (
+        <button className="lien" onClick={onRetirer}>
+          Retirer
+        </button>
+      )}
+    </div>
   )
 }

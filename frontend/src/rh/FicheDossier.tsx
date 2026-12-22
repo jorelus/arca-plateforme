@@ -4,7 +4,10 @@ import { CarteFiche as Carte, Ligne, type Teinte } from '../composants/Fiche.tsx
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import EvenementsCarriere from './EvenementsCarriere.tsx'
-import OngletFamille from './OngletFamille.tsx'
+import OngletDiscipline from './OngletDiscipline.tsx'
+import RubriqueFamille from './RubriqueFamille.tsx'
+import RubriqueFormations from './RubriqueFormations.tsx'
+import RubriqueProtection from './RubriqueProtection.tsx'
 import type { CarriereVue, DroitsDossier } from './familleCarriere.ts'
 import { CarteRemuneration } from './Remuneration.tsx'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
@@ -22,11 +25,12 @@ import {
   type Solde,
 } from './types.ts'
 
-type Onglet = 'identite' | 'famille' | 'carriere' | 'conges' | 'pieces'
+type Onglet = 'identite' | 'carriere' | 'paie' | 'formation' | 'conges' | 'discipline' | 'pieces'
 
 /**
- * Dossier d'un agent en lecture : en-tête (photo, nom, poste, matricule, situation), puis onglets
- * Identité, Famille, Carrière, Congés et Pièces. Les actions de gestion sont passées par la page.
+ * Dossier d'un agent en lecture : en-tête (photo, nom, poste, matricule, situation), puis un onglet par
+ * sujet (Orelus, 22 déc.). Chaque information n'est affichée qu'à un endroit. « Modifier le dossier » est
+ * proposé dans chaque onglet qui montre des champs de la fiche. Les actions sont passées par la page.
  */
 export default function FicheDossier({
   dossier,
@@ -72,8 +76,7 @@ export default function FicheDossier({
   const { donnees: carriere, recharger: rechargerCarriere } = useDonnees<CarriereVue>(`/api/rh/agents/${a.id}/carriere`)
 
   const onglets: { cle: Onglet; libelle: string; icone: NomIcone; teinte: Teinte; compte?: number }[] = [
-    { cle: 'identite', libelle: 'Identité', icone: 'personne', teinte: 'bleu' },
-    { cle: 'famille', libelle: 'Famille', icone: 'utilisateurs', teinte: 'violet' },
+    { cle: 'identite', libelle: 'Identité et famille', icone: 'personne', teinte: 'bleu' },
     {
       cle: 'carriere',
       libelle: 'Carrière',
@@ -81,8 +84,11 @@ export default function FicheDossier({
       teinte: 'sarcelle',
       compte: dossier.periodes.length + (carriere?.evenements.length ?? 0),
     },
+    { cle: 'paie', libelle: 'Paie et retraite', icone: 'argent', teinte: 'violet' },
+    { cle: 'formation', libelle: 'Formation', icone: 'diplome', teinte: 'ambre' },
     { cle: 'conges', libelle: 'Congés', icone: 'calendrier', teinte: 'vert' },
-    { cle: 'pieces', libelle: 'Pièces', icone: 'dossier', teinte: 'brique', compte: pieces?.length },
+    { cle: 'discipline', libelle: 'Discipline', icone: 'alerte', teinte: 'brique' },
+    { cle: 'pieces', libelle: 'Pièces', icone: 'dossier', teinte: 'bleu', compte: pieces?.length },
   ]
   const restantAnnuel = soldes?.find((x) => x.exercice === Math.max(...soldes.map((y) => y.exercice)))?.restant
   const naissance = [
@@ -225,7 +231,7 @@ export default function FicheDossier({
               <Ligne libelle="NIF">{a.nif && <code className="code-entite">{a.nif}</code>}</Ligne>
               <Ligne libelle="NINU">{a.ninu && <code className="code-entite">{a.ninu}</code>}</Ligne>
             </Carte>
-            <Carte titre="Coordonnées" icone="telephone" teinte="vert" sousTitre="Pour joindre l'agent ou ses proches">
+            <Carte titre="Coordonnées" icone="telephone" teinte="vert" sousTitre="Joindre l'agent, ou qui prévenir">
               <Ligne libelle="Téléphone">{a.telephone}</Ligne>
               <Ligne libelle="Courriel">{a.courriel}</Ligne>
               <Ligne libelle="Adresse">{a.adresse}</Ligne>
@@ -233,7 +239,16 @@ export default function FicheDossier({
                 {[a.personneAPrevenir, a.telephoneUrgence].filter(Boolean).join(', ')}
               </Ligne>
             </Carte>
-            <Carte titre="Emploi" icone="mallette" teinte="violet" sousTitre="Poste et affectation actuels">
+          </div>
+          <RubriqueFamille agentId={a.id} droits={droits} onDemande={onDemande} />
+        </div>
+      )}
+
+      {onglet === 'carriere' && (
+        <div role="tabpanel" aria-label="Carrière" className="panneau-onglet teinte-sarcelle">
+          {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
+          <div className="grille-cartes">
+            <Carte titre="Emploi actuel" icone="mallette" teinte="violet" sousTitre="Poste et affectation" className="pleine">
               <Ligne libelle="Poste">{a.poste}</Ligne>
               <Ligne libelle="Affectation">{a.direction}</Ligne>
               <Ligne libelle="Statut">
@@ -247,21 +262,7 @@ export default function FicheDossier({
               <Ligne libelle="Entrée à l'ARCA">{dateFr(a.dateEntree)}</Ligne>
               <Ligne libelle="Ancienneté">{ancienneteTexte(dossier.anciennete)}</Ligne>
             </Carte>
-            <CarteRemuneration agent={a} masquee={dossier.remunerationMasquee ?? false} />
-            <Carte titre="Formation et banque" icone="diplome" teinte="ambre" sousTitre="Études et versement du salaire">
-              <Ligne libelle="Niveau d'étude">{a.niveauEtude && LIBELLES_NIVEAU_ETUDE[a.niveauEtude]}</Ligne>
-              <Ligne libelle="Diplôme">{a.diplome}</Ligne>
-              <Ligne libelle="Banque">{a.banque}</Ligne>
-              <Ligne libelle="N° de compte">{a.numeroCompte && <code className="code-entite">{a.numeroCompte}</code>}</Ligne>
-            </Carte>
           </div>
-        </div>
-      )}
-
-      {onglet === 'famille' && <OngletFamille agent={a} droits={droits} onDemande={onDemande} />}
-
-      {onglet === 'carriere' && (
-        <div role="tabpanel" aria-label="Carrière" className="panneau-onglet teinte-sarcelle">
           {carriere && (
             <EvenementsCarriere
               agent={a}
@@ -301,6 +302,37 @@ export default function FicheDossier({
             </ol>
           )}
         </div>
+      )}
+
+      {onglet === 'paie' && (
+        <div role="tabpanel" aria-label="Paie et retraite" className="panneau-onglet teinte-violet">
+          {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
+          <div className="grille-cartes">
+            <CarteRemuneration agent={a} masquee={dossier.remunerationMasquee ?? false} />
+            <Carte titre="Compte bancaire" icone="banque" teinte="ambre" sousTitre="Versement du salaire">
+              <Ligne libelle="Banque">{a.banque}</Ligne>
+              <Ligne libelle="N° de compte">{a.numeroCompte && <code className="code-entite">{a.numeroCompte}</code>}</Ligne>
+            </Carte>
+          </div>
+          <RubriqueProtection agentId={a.id} droits={droits} onDemande={onDemande} />
+        </div>
+      )}
+
+      {onglet === 'formation' && (
+        <div role="tabpanel" aria-label="Formation" className="panneau-onglet teinte-ambre">
+          {actionsIdentite && <div className="barre-onglet">{actionsIdentite}</div>}
+          <div className="grille-cartes">
+            <Carte titre="Études" icone="diplome" teinte="ambre" sousTitre="Niveau et diplôme" className="pleine">
+              <Ligne libelle="Niveau d'étude">{a.niveauEtude && LIBELLES_NIVEAU_ETUDE[a.niveauEtude]}</Ligne>
+              <Ligne libelle="Diplôme">{a.diplome}</Ligne>
+            </Carte>
+          </div>
+          <RubriqueFormations agentId={a.id} droits={droits} onDemande={onDemande} />
+        </div>
+      )}
+
+      {onglet === 'discipline' && (
+        <OngletDiscipline agent={a} carriere={carriere} droits={droits} onDemande={onDemande} />
       )}
 
       {onglet === 'conges' && (

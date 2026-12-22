@@ -46,6 +46,9 @@ public class DemandeModificationService {
     private final DossierService dossiers;
     private final FamilleService famille;
     private final CarriereService carriere;
+    private final DisciplineService discipline;
+    private final FormationService formations;
+    private final ProtectionService protection;
     private final CloisonnementService cloisonnement;
     private final TitulairesRequetes titulaires;
     private final NotificationService notifications;
@@ -57,6 +60,8 @@ public class DemandeModificationService {
     public DemandeModificationService(DemandeModificationDepot demandes, AgentDepot agents,
                                       PeriodeServiceDepot periodes, DossierService dossiers,
                                       FamilleService famille, CarriereService carriere,
+                                      DisciplineService discipline, FormationService formations,
+                                      ProtectionService protection,
                                       CloisonnementService cloisonnement, TitulairesRequetes titulaires,
                                       NotificationService notifications, JournalAudit audit, JsonMapper json,
                                       Clock horloge, Chiffreur chiffreur) {
@@ -67,6 +72,9 @@ public class DemandeModificationService {
         this.dossiers = dossiers;
         this.famille = famille;
         this.carriere = carriere;
+        this.discipline = discipline;
+        this.formations = formations;
+        this.protection = protection;
         this.cloisonnement = cloisonnement;
         this.titulaires = titulaires;
         this.notifications = notifications;
@@ -108,6 +116,32 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.EVENEMENT, evenementId, json.convertValue(s, CARTE), motif);
     }
 
+    @Transactional
+    public DemandeModification proposerSanction(Long agentId, Long sanctionId, DisciplineService.Saisie s,
+                                                String motif) {
+        Agent a = proposable(agentId);
+        discipline.duDossier(a.getId(), sanctionId);
+        discipline.valider(a, s);
+        return enregistrer(a, Nature.SANCTION, sanctionId, json.convertValue(s, CARTE), motif);
+    }
+
+    @Transactional
+    public DemandeModification proposerFormation(Long agentId, Long formationId, FormationService.Saisie s,
+                                                 String motif) {
+        Agent a = proposable(agentId);
+        formations.duDossier(a.getId(), formationId);
+        formations.valider(s);
+        return enregistrer(a, Nature.FORMATION, formationId, json.convertValue(s, CARTE), motif);
+    }
+
+    @Transactional
+    public DemandeModification proposerProtection(Long agentId, ProtectionService.Saisie s, String motif) {
+        Agent a = proposable(agentId);
+        protection.duDossier(a.getId());
+        protection.valider(a, s);
+        return enregistrer(a, Nature.PROTECTION, null, json.convertValue(s, CARTE), motif);
+    }
+
     /** L'état actuel de ce que la demande modifie, sous la forme de sa saisie. */
     @Transactional(readOnly = true)
     public Map<String, Object> etatActuel(DemandeModification d) {
@@ -117,6 +151,9 @@ public class DemandeModificationService {
                     .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable.")));
             case PROCHE -> FamilleService.saisieDe(famille.duDossier(d.getAgentId(), d.getProcheId()));
             case EVENEMENT -> CarriereService.saisieDe(carriere.duDossier(d.getAgentId(), d.getEvenementId()));
+            case SANCTION -> DisciplineService.saisieDe(discipline.duDossier(d.getAgentId(), d.getSanctionId()));
+            case FORMATION -> FormationService.saisieDe(formations.duDossier(d.getAgentId(), d.getFormationId()));
+            case PROTECTION -> ProtectionService.saisieDe(protection.duDossier(d.getAgentId()));
         };
         return json.convertValue(saisie, CARTE);
     }
@@ -186,6 +223,12 @@ public class DemandeModificationService {
                         json.convertValue(contenu, FamilleService.Saisie.class), null);
                 case EVENEMENT -> carriere.modifier(a.getId(), d.getEvenementId(),
                         json.convertValue(contenu, CarriereService.Saisie.class), null);
+                case SANCTION -> discipline.modifier(a.getId(), d.getSanctionId(),
+                        json.convertValue(contenu, DisciplineService.Saisie.class), null);
+                case FORMATION -> formations.modifier(a.getId(), d.getFormationId(),
+                        json.convertValue(contenu, FormationService.Saisie.class), null);
+                case PROTECTION -> protection.modifier(a.getId(),
+                        json.convertValue(contenu, ProtectionService.Saisie.class), null);
             }
         }
         d.decider(accepter, moi.id(), horloge.instant(), refus);
@@ -270,6 +313,9 @@ public class DemandeModificationService {
                     case PERIODE -> "Période de service";
                     case PROCHE -> "Famille";
                     case EVENEMENT -> "Événement de carrière";
+                    case SANCTION -> "Discipline";
+                    case FORMATION -> "Formation suivie";
+                    case PROTECTION -> "Assurance et retraite";
                 }
                         + (m == null ? "" : ". Motif : " + m),
                 "/rh/modifications");
