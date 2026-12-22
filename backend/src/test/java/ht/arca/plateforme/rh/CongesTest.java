@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -470,6 +471,93 @@ class CongesTest extends TestRhBase {
         // Exercice suivant : ses jours sont utilisables dès le 1er octobre.
         envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-10-11", "dateFin", "2027-10-12"))
                 .andExpect(jsonPath("$.solde.ouverture").value("2027-10-01"));
+    }
+
+    /** Demande de l'employé amenée jusqu'à la décision de la Direction générale. */
+    private long demandeADecider(String debut, String fin) throws Exception {
+        long id = id(demander(employe, null, debut, fin));
+        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"));
+        return id;
+    }
+
+    @Test
+    void file_commune_le_premier_du_dg_ou_du_dga_decide_et_l_autre_est_prevenu() throws Exception {
+        long id = demandeADecider("2027-06-07", "2027-06-08");
+        // Même liste et même notification pour le DG et le DGA (Orelus, 22 déc. 2026).
+        assertThat(notifications(dg, "CONGE_A_TRAITER")).isEqualTo(1);
+        assertThat(notifications(dga, "CONGE_A_TRAITER")).isEqualTo(1);
+        for (Utilisateur u : List.of(dg, dga)) {
+            mvc.perform(get("/api/rh/conges").param("vue", "A_TRAITER").with(en(u)))
+                    .andExpect(jsonPath("$[*].id", hasItem((int) id)));
+        }
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.decisionTitre").value("DGA"));
+        assertThat(notifications(dg, "CONGE_DECIDE")).isEqualTo(1);
+        assertThat(notifications(dga, "CONGE_DECIDE")).isZero();
+        traiter(dg, id, "DEFAVORABLE", "Trop tard").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("ETAT_INCOMPATIBLE"));
+    }
+
+    @Test
+    void le_dg_se_reserve_une_demande_et_le_dga_ne_decide_plus() throws Exception {
+        long id = demandeADecider("2027-06-14", "2027-06-15");
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dga)))
+                .andExpect(jsonPath("$.actions.traiter").value("DECISION"))
+                .andExpect(jsonPath("$.actions.reserver").value(false));
+        envoyer(dga, "/api/rh/conges/" + id + "/reservation", Map.of("reserver", true)).andExpect(status().isForbidden());
+        envoyer(dg, "/api/rh/conges/" + id + "/reservation", Map.of("reserver", true)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reserveePar").isNotEmpty())
+                .andExpect(jsonPath("$.actions.leverReserve").value(true));
+        // Le DGA voit encore la demande, mais ne décide plus.
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dga))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions.traiter").isEmpty());
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        envoyer(dg, "/api/rh/conges/" + id + "/reservation", Map.of("reserver", false)).andExpect(status().isOk());
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
+    }
+
+    @Test
+    void la_demande_du_dga_va_au_dg() throws Exception {
+        long dossierDga = creerDossier(rh, comptabilite);
+        remplacer(rh, "/api/rh/agents/" + dossierDga + "/compte", Map.of("utilisateurId", dga.getId()));
+        long id = id(demander(dga, null, "2027-06-21", "2027-06-22"));
+        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
+        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk());
+        assertThat(notifications(dga, "CONGE_A_TRAITER")).isZero();
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.decisionTitre").value("DG"));
+    }
+
+    @Test
+    void seul_le_dg_revient_sur_la_decision_du_dga_avec_un_motif() throws Exception {
+        long id = demandeADecider("2027-06-28", "2027-06-29");
+        traiter(dga, id, "DEFAVORABLE", "Période chargée").andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dg))).andExpect(jsonPath("$.actions.reviser").value(true));
+        envoyer(dga, "/api/rh/conges/" + id + "/revision", Map.of("motif", "Je change d'avis", "signature", "MotDePasse-2026"))
+                .andExpect(status().isForbidden());
+        envoyer(dg, "/api/rh/conges/" + id + "/revision", Map.of("signature", "MotDePasse-2026"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("MOTIF_OBLIGATOIRE"));
+        envoyer(dg, "/api/rh/conges/" + id + "/revision", Map.of("motif", "Congé déjà promis", "signature", "MotDePasse-2026"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.decisionTitre").value("DG"))
+                .andExpect(jsonPath("$.historique[-1].nature").value("REVISION"))
+                .andExpect(jsonPath("$.historique[-1].commentaire").value("Congé déjà promis"))
+                .andExpect(jsonPath("$.solde.pris").value(2))
+                .andExpect(jsonPath("$.actions.reviser").value(false));
+        assertThat(notifications(employe, "CONGE_REVISE")).isEqualTo(1);
+        assertThat(notifications(dga, "CONGE_REVISE")).isEqualTo(1);
+        // La décision est désormais celle du DG : on n'y revient plus par cette voie.
+        envoyer(dg, "/api/rh/conges/" + id + "/revision", Map.of("motif", "Encore", "signature", "MotDePasse-2026"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

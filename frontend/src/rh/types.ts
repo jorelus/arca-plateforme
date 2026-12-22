@@ -130,6 +130,8 @@ export const LIBELLES_HISTORIQUE: Record<string, string> = {
   DECISION: 'Décision',
   ETAPE_PASSEE: 'Étape passée',
   ANNULATION: 'Annulation ou suppression',
+  RESERVATION: 'Réserve du DG',
+  REVISION: 'Le DG revient sur la décision du DGA',
 }
 
 export interface EntiteVue {
@@ -361,7 +363,19 @@ export interface DemandeDetail {
     codeVerification?: string | null
   }[]
   solde: Solde | null
-  actions: { traiter: NatureEtape | null; annuler: boolean; modifier: boolean; corriger: boolean }
+  actions: {
+    traiter: NatureEtape | null
+    annuler: boolean
+    modifier: boolean
+    corriger: boolean
+    reserver?: boolean
+    leverReserve?: boolean
+    reviser?: boolean
+  }
+  /** Nom du DG qui s'est réservé la décision (file commune DG/DGA). */
+  reserveePar?: string | null
+  /** Titre de la décision finale : DG ou DGA. */
+  decisionTitre?: 'DG' | 'DGA' | null
 }
 
 /** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */

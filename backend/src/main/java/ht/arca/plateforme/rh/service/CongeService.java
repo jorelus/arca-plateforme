@@ -93,6 +93,7 @@ public class CongeService {
     private final Clock horloge;
     private final PeriodeServiceDepot periodes;
     private final UtilisateurDepot utilisateurs;
+    private final DecisionDirectionGenerale fileDg;
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter JOUR_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH'h'mm")
@@ -104,7 +105,8 @@ public class CongeService {
                         DirectionDepot directions, OrganigrammeService organigramme, CalendrierConges calendrier,
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
-                        PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs) {
+                        PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg) {
+        this.fileDg = fileDg;
         this.periodes = periodes;
         this.utilisateurs = utilisateurs;
         this.demandes = demandes;
@@ -131,7 +133,8 @@ public class CongeService {
     }
 
     /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
-    public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger) {
+    public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger,
+                          boolean reserver, boolean leverReserve, boolean reviser) {
     }
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
@@ -284,6 +287,7 @@ public class CongeService {
                 }
             }
             case DECISION -> {
+                fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
                 if (avis == Avis.FAVORABLE && etapesPour(d, a).stream()
                         .noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
                     // Sans contrôle de la DRH (demande d'un directeur), le DG vérifie le solde en accordant.
@@ -298,8 +302,10 @@ public class CongeService {
                     prevenirDemandeur(d, a, e, avis, c, moi.id());
                 } else if (avis == Avis.FAVORABLE) {
                     cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
+                    prevenirAutresDecideurs(d, a, moi);
                 } else {
                     cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée. Motif : " + c);
+                    prevenirAutresDecideurs(d, a, moi);
                 }
             }
         }
@@ -616,7 +622,11 @@ public class CongeService {
                 traiter = e.getNature();
             }
         }
-        return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi));
+        boolean aDecider = enAttenteDeDecision(d);
+        return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi),
+                aDecider && fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar()),
+                aDecider && fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()),
+                peutReviser(d, a, moi));
     }
 
     @Transactional(readOnly = true)
@@ -642,6 +652,104 @@ public class CongeService {
         return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions()).stream()
                 .filter(a -> a.getStatut() == StatutAgent.ACTIF && !DossierService.estLuiMeme(a, moi))
                 .filter(a -> a.getUtilisateurId() == null || rh.couvre(a.getDirectionId())).toList();
+    }
+
+    // File commune DG/DGA ----------------------------------------------------------------------
+
+    /**
+     * Le DG se réserve la décision (le DGA voit encore la demande mais ne décide plus), ou la rend à
+     * la file commune (Orelus, 22 déc. 2026).
+     */
+    @Transactional
+    public DemandeConge reserver(Long id, boolean reserver) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        boolean permis = enAttenteDeDecision(d) && (reserver
+                ? fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar())
+                : fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()));
+        if (!permis) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit(reserver
+                    ? "Seul le DG se réserve une demande qui attend la décision de la Direction générale."
+                    : "Seul le DG rend une demande réservée à la file commune.");
+        }
+        d.setReserveePar(reserver ? moi.id() : null);
+        d.tracer(etapeCourante(d).getCode(), NatureHistorique.RESERVATION, null, moi.id(), horloge.instant(),
+                reserver ? "Le DG se réserve la décision." : "Demande rendue à la file commune DG/DGA.");
+        tracer(d, "Demande de congé n° " + d.getId() + (reserver ? " réservée par le DG" : " rendue à la file commune"));
+        return charge(d);
+    }
+
+    /**
+     * Le DG revient sur la décision du DGA, avant le début du congé, avec un motif écrit : un congé
+     * accordé devient refusé, un congé refusé devient accordé (solde vérifié, dérogation motivée au besoin).
+     */
+    @Transactional
+    public DemandeConge reviser(Long id, String motif, String derogation) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!peutReviser(d, a, moi)) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit("Seul le DG revient sur une décision du DGA, avant le début du congé.");
+        }
+        String m = Textes.nettoyer(motif);
+        if (m == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif est obligatoire pour revenir sur une décision.");
+        }
+        StatutConge nouveau = d.getStatut() == StatutConge.ACCORDEE ? StatutConge.REFUSEE : StatutConge.ACCORDEE;
+        if (nouveau == StatutConge.ACCORDEE) {
+            verifierSolde(d, a, Textes.nettoyer(derogation));
+        }
+        Optional<HistoriqueConge> decision = d.getHistorique().stream()
+                .filter(h -> h.getNature() == NatureHistorique.DECISION).reduce((x, y) -> y);
+        Long auteurDga = decision.map(HistoriqueConge::getAuteurId).orElse(null);
+        d.reviser(nouveau, horloge.instant());
+        signer(d.tracer(decision.map(HistoriqueConge::getEtapeCode).orElse(null), NatureHistorique.REVISION,
+                nouveau == StatutConge.ACCORDEE ? Avis.FAVORABLE : Avis.DEFAVORABLE, moi.id(), horloge.instant(),
+                nouveau == StatutConge.ACCORDEE && d.getDerogation() != null
+                        ? join(m, "Dérogation au solde : " + d.getDerogation()) : m), d, moi);
+        String fin = nouveau == StatutConge.ACCORDEE ? "accordée" : "refusée";
+        tracer(d, "Demande de congé n° " + d.getId() + " : le DG revient sur la décision du DGA, désormais " + fin);
+        List<Long> dest = new ArrayList<>();
+        if (a.getUtilisateurId() != null) {
+            dest.add(a.getUtilisateurId());
+        }
+        if (!d.getSaisiePar().equals(a.getUtilisateurId())) {
+            dest.add(d.getSaisiePar());
+        }
+        if (auteurDga != null && !dest.contains(auteurDga)) {
+            dest.add(auteurDga);
+        }
+        notifications.notifierTous(dest.stream().filter(i -> !i.equals(moi.id())).toList(), Module.RH, "CONGE_REVISE",
+                "Demande de congé n° " + d.getId() + " " + fin + " par le DG",
+                "Le DG revient sur la décision du DGA : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au "
+                        + d.getDateFin() + " désormais " + fin + ". Motif : " + m, lien(d));
+        return charge(d);
+    }
+
+    private boolean enAttenteDeDecision(DemandeConge d) {
+        return d.getStatut() == StatutConge.EN_COURS && d.getEtapeOrdre() != null
+                && etapeCourante(d).getNature() == NatureEtapeCircuit.DECISION;
+    }
+
+    private boolean peutReviser(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        if ((d.getStatut() != StatutConge.ACCORDEE && d.getStatut() != StatutConge.REFUSEE)
+                || !d.getDateDebut().isAfter(droits.aujourdhui()) || d.getDecisionTitre() == null) {
+            return false;
+        }
+        return fileDg.peutReviser(moi, a.getUtilisateurId(), DecisionDirectionGenerale.Titre.valueOf(d.getDecisionTitre()));
+    }
+
+    /** L'autre décideur de la file commune apprend que la demande est fermée, et par qui. */
+    private void prevenirAutresDecideurs(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        String titre = d.getDecisionTitre() == null ? "" : " (" + d.getDecisionTitre() + ")";
+        notifications.notifierTous(fileDg.autresDecideurs(a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
+                "Demande de congé n° " + d.getId() + " décidée par " + moi.nomComplet() + titre,
+                a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
+                        + (d.getStatut() == StatutConge.ACCORDEE ? " accordé." : " refusé.") + " Plus rien à décider.",
+                lien(d));
     }
 
     // Circuit -----------------------------------------------------------------------------------
@@ -709,6 +817,11 @@ public class CongeService {
 
     private boolean peutAgir(DemandeConge d, Agent a, EtapeCircuitConge e, UtilisateurConnecte moi) {
         if (DossierService.estLuiMeme(a, moi)) {
+            return false;
+        }
+        if (e.getNature() == NatureEtapeCircuit.DECISION
+                && !fileDg.peutDecider(moi, a.getUtilisateurId(), d.getReserveePar())) {
+            // File commune DG/DGA : le DGA ne décide pas une demande que le DG s'est réservée.
             return false;
         }
         return cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d));

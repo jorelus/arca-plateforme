@@ -318,6 +318,36 @@ describe('Module RH', () => {
     })
   })
 
+  it('laisse le DG se réserver la demande puis revenir sur la décision du DGA', async () => {
+    const refusee: DemandeDetail = {
+      ...demande({ traiter: null, annuler: false, reviser: true }),
+      decisionTitre: 'DGA',
+    }
+    refusee.demande = { ...refusee.demande, statut: 'REFUSEE', etapeEnAttente: null }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_DECIDER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: demande({ traiter: 'DECISION', annuler: false, reserver: true }) }),
+      'POST /api/rh/conges/31/reservation': () => ({ corps: refusee }),
+      'POST /api/rh/conges/31/revision': () => ({ corps: demande({ traiter: null, annuler: false }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Me la réserver' }))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/reservation')?.corps).toEqual({ reserver: true })
+    expect(await screen.findByText('Décidée par le DGA')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Revenir sur la décision du DGA' }))
+    await u.type(screen.getByLabelText(/Motif/), 'Congé déjà promis')
+    // Le congé refusé redevient accordé : au-delà du solde, la dérogation est motivée.
+    await u.type(screen.getByLabelText(/Dérogation au solde \(obligatoire/), 'Mission urgente')
+    await u.type(screen.getByLabelText(/Signature électronique/), '123456')
+    await u.click(screen.getByRole('button', { name: 'Signer et enregistrer' }))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/revision')?.corps).toMatchObject({
+      motif: 'Congé déjà promis',
+      derogation: 'Mission urgente',
+      signature: '123456',
+    })
+  })
+
   it('enregistre la feuille de présence du jour', async () => {
     const lignes: LignePresence[] = [
       { agentId: 5, matricule: 'M-001', nom: 'Pierre', prenom: 'Marie', directionId: 4, presence: null, conge: null },

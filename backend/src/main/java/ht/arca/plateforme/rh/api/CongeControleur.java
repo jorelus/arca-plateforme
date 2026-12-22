@@ -135,6 +135,25 @@ public class CongeControleur {
         return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
     }
 
+    /** File commune DG/DGA : le DG se réserve la décision, ou la rend à la file commune. */
+    @PostMapping("/conges/{id}/reservation")
+    public DemandeDetail reserver(@PathVariable Long id, @RequestBody Reservation r) {
+        return detail(conges.reserver(id, r.reserver()));
+    }
+
+    /** Le DG revient sur la décision du DGA, avec un motif écrit et sa signature. */
+    @PostMapping("/conges/{id}/revision")
+    public DemandeDetail reviser(@PathVariable Long id, @Valid @RequestBody SaisieRevision s) {
+        signer(s.signature());
+        return detail(conges.reviser(id, s.motif(), s.derogation()));
+    }
+
+    public record Reservation(boolean reserver) {
+    }
+
+    public record SaisieRevision(@Size(max = 500) String motif, @Size(max = 500) String derogation, String signature) {
+    }
+
     /** Modification par le demandeur, tant qu'aucun supérieur n'a réagi. */
     @PutMapping("/conges/{id}")
     public DemandeDetail modifier(@PathVariable Long id, @Valid @RequestBody SaisieDemande s) {
@@ -391,7 +410,7 @@ public class CongeControleur {
 
     public record DemandeDetail(DemandeResume demande, String motif, String derogation, Long pieceJointeId,
                                 String saisiePar, List<HistoriqueVue> historique, SoldeService.Solde solde,
-                                CongeService.Actions actions) {
+                                CongeService.Actions actions, String reserveePar, String decisionTitre) {
     }
 
     private DemandeResume resume(DemandeConge d) {
@@ -410,6 +429,9 @@ public class CongeControleur {
         Map<Long, String> noms = new HashMap<>();
         List<Long> ids = new java.util.ArrayList<>(d.getHistorique().stream().map(HistoriqueConge::getAuteurId).toList());
         ids.add(d.getSaisiePar());
+        if (d.getReserveePar() != null) {
+            ids.add(d.getReserveePar());
+        }
         utilisateurs.findAllById(ids).forEach((Utilisateur u) -> noms.put(u.getId(), u.getNomComplet()));
         Agent a = conges.agent(d);
         SoldeService.Solde solde = d.getType().typeSolde() != null ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice()) : null;
@@ -419,6 +441,7 @@ public class CongeControleur {
                         h.getEtapeCode() == null ? null : libelles.getOrDefault(h.getEtapeCode(), h.getEtapeCode()),
                         h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
                         h.getCommentaire(), h.getSignataire(), h.getCodeVerification())).toList(),
-                solde, conges.actions(d));
+                solde, conges.actions(d), d.getReserveePar() == null ? null : noms.getOrDefault(d.getReserveePar(), "—"),
+                d.getDecisionTitre());
     }
 }
