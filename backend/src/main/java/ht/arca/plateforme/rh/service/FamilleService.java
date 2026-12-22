@@ -17,7 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Famille de l'agent et personnes à prévenir (Orelus, 22 déc.). Mêmes règles d'accès que le dossier ;
+ * Famille de l'agent (Orelus, 22 déc.) ; le contact d'urgence reste dans la fiche d'identité. Mêmes règles
+ * d'accès que le dossier ;
  * le journal note l'opération et le lien, jamais le nom du proche.
  */
 @Service
@@ -36,7 +37,7 @@ public class FamilleService {
     }
 
     public record Saisie(LienProche lien, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                         String telephone, boolean aCharge, boolean aPrevenir, String observations) {
+                         String telephone, boolean aCharge, String observations) {
     }
 
     @Transactional(readOnly = true)
@@ -92,10 +93,6 @@ public class FamilleService {
             throw new ErreurMetier("DATES_INCOHERENTES", "La date de naissance est dans le futur.");
         }
         DossierService.controlerTelephone(s.telephone(), "Téléphone");
-        if (s.aPrevenir() && Textes.nettoyer(s.telephone()) == null) {
-            throw new ErreurMetier("TELEPHONE_OBLIGATOIRE",
-                    "Indiquez le téléphone de la personne à prévenir en cas d'urgence.");
-        }
     }
 
     private static void appliquer(Proche p, Saisie s) {
@@ -106,13 +103,12 @@ public class FamilleService {
         p.setDateNaissance(s.dateNaissance());
         p.setTelephone(Textes.nettoyer(s.telephone()));
         p.setACharge(s.aCharge());
-        p.setAPrevenir(s.aPrevenir());
         p.setObservations(Textes.nettoyer(s.observations()));
     }
 
     public static Saisie saisieDe(Proche p) {
         return new Saisie(p.getLien(), p.getNom(), p.getPrenom(), p.getSexe(), p.getDateNaissance(),
-                p.getTelephone(), p.isACharge(), p.isAPrevenir(), p.getObservations());
+                p.getTelephone(), p.isACharge(), p.getObservations());
     }
 
     private void tracer(ActionAudit action, String resume, Agent a, Proche p) {

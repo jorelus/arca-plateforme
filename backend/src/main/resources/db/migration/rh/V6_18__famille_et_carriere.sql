@@ -1,6 +1,7 @@
 -- Famille et carrière au dossier du personnel (Orelus, 22 déc. 2026).
 
--- Proches de l'agent : conjoint, enfants, parents ; à charge ou à prévenir en cas d'urgence.
+-- Proches de l'agent : conjoint, enfants, parents ; à charge ou non. La personne à prévenir en cas d'urgence
+-- reste celle de rh.agent (personne_a_prevenir, telephone_urgence) : un seul endroit (Orelus, 22 déc.).
 CREATE TABLE rh.proche (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     agent_id        bigint       NOT NULL REFERENCES rh.agent (id),
@@ -11,17 +12,15 @@ CREATE TABLE rh.proche (
     date_naissance  date,
     telephone       varchar(30),
     a_charge        boolean      NOT NULL DEFAULT false,
-    a_prevenir      boolean      NOT NULL DEFAULT false,
     observations    varchar(300),
     cree_le         timestamptz  NOT NULL DEFAULT now(),
     cree_par        bigint,
     modifie_le      timestamptz,
     modifie_par     bigint,
-    version         integer      NOT NULL DEFAULT 0,
-    CHECK (NOT a_prevenir OR telephone IS NOT NULL)
+    version         integer      NOT NULL DEFAULT 0
 );
 CREATE INDEX proche_agent_idx ON rh.proche (agent_id);
-COMMENT ON TABLE rh.proche IS 'Famille et personnes à prévenir : visible comme le reste du dossier (RG-20).';
+COMMENT ON TABLE rh.proche IS 'Famille de l''agent : visible comme le reste du dossier (RG-20).';
 
 -- Événements de carrière du décret du 17 mai 2005 : stage (art. 59 à 64), avancement (art. 74),
 -- détachement (art. 127 à 134), mise en disponibilité (art. 135 à 143) et réintégration.

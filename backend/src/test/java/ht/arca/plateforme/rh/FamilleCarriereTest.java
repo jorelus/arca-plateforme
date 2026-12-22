@@ -59,12 +59,9 @@ class FamilleCarriereTest extends TestRhBase {
     @Test
     void un_proche_s_ajoute_se_modifie_et_se_retire() throws Exception {
         long p = id(envoyer(gestionnaire, proches, enfant()));
-        mvc.perform(get(proches).with(en(gestionnaire))).andExpect(jsonPath("$[0].aCharge").value(true))
-                .andExpect(jsonPath("$[0].aPrevenir").value(false));
+        mvc.perform(get(proches).with(en(gestionnaire))).andExpect(jsonPath("$[0].aCharge").value(true));
 
         Map<String, Object> m = enfant();
-        m.put("aPrevenir", true);
-        refuse(remplacer(drhTitulaire, proches + "/" + p, m), "TELEPHONE_OBLIGATOIRE");
         m.put("telephone", "+509 3712-3456");
         remplacer(drhTitulaire, proches + "/" + p + "?version=0", m).andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(1));

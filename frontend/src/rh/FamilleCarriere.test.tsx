@@ -20,7 +20,7 @@ const drh: DroitsDossier = { gerer: true, modifier: true, supprimer: true, propo
 const gestionnaire: DroitsDossier = { gerer: true, modifier: false, supprimer: false, proposer: true }
 const anna = {
   id: 9, lien: 'ENFANT', nom: 'Pierre', prenom: 'Anna', sexe: 'F', dateNaissance: '2018-05-02', telephone: '+509 3712-3456',
-  aCharge: true, aPrevenir: true, observations: null, version: 0,
+  aCharge: true, observations: null, version: 0,
 }
 const vide = { evenements: [], position: null }
 
@@ -44,7 +44,8 @@ describe('Famille et carrière du dossier', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Famille' }))
     expect(await screen.findByRole('heading', { name: 'Anna Pierre' })).toBeInTheDocument()
     expect(screen.getByText('1 personne à charge')).toBeInTheDocument()
-    expect(screen.getByText('Jean (frère), +509 3700-0000')).toBeInTheDocument()
+    // Le contact d'urgence n'est affiché qu'à un endroit : la fiche d'identité.
+    expect(screen.queryByText('Jean (frère), +509 3700-0000')).toBeNull()
     expect(screen.queryByRole('button', { name: /Ajouter|Modifier|Retirer/ })).toBeNull()
   })
 

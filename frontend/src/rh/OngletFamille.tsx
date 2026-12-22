@@ -8,7 +8,7 @@ import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import { LIBELLES_LIEN, age, type DroitsDossier, type LienProche, type ProcheVue } from './familleCarriere.ts'
 import type { AgentDetail } from './types.ts'
 
-/** Famille de l'agent : personnes à prévenir en cas d'urgence, puis conjoint, enfants et autres proches. */
+/** Famille de l'agent : conjoint, enfants et autres proches. Le contact d'urgence est dans l'identité. */
 export default function OngletFamille({
   agent,
   droits,
@@ -24,9 +24,7 @@ export default function OngletFamille({
   const [ouvert, setOuvert] = useState<ProcheVue | 'nouveau' | null>(null)
   const [aRetirer, setARetirer] = useState<ProcheVue | null>(null)
   const changer = droits?.modifier || droits?.proposer
-  const aPrevenir = proches?.filter((p) => p.aPrevenir) ?? []
   const aCharge = proches?.filter((p) => p.aCharge).length ?? 0
-  const contactFiche = [agent.personneAPrevenir, agent.telephoneUrgence].filter(Boolean).join(', ')
 
   return (
     <div role="tabpanel" aria-label="Famille" className="panneau-onglet teinte-violet">
@@ -43,61 +41,47 @@ export default function OngletFamille({
         )}
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {proches && (
-        <>
-          <div className="grille-cartes">
-            <CarteFiche titre="En cas d'urgence" icone="telephone" teinte="brique" sousTitre="Personnes à prévenir" className="pleine">
-              {contactFiche && <Ligne libelle="Contact du dossier">{contactFiche}</Ligne>}
-              {aPrevenir.map((p) => (
-                <Ligne key={p.id} libelle={LIBELLES_LIEN[p.lien]}>
-                  {p.prenom} {p.nom}, <a href={`tel:${p.telephone?.replace(/\s/g, '')}`}>{p.telephone}</a>
-                </Ligne>
-              ))}
-              {!contactFiche && aPrevenir.length === 0 && <Ligne libelle="Contact">{null}</Ligne>}
-            </CarteFiche>
+      {proches &&
+        (proches.length === 0 ? (
+          <div className="etat-vide">
+            <strong>Aucun proche enregistré</strong>
+            <span className="discret">Conjoint, enfants, parents, personnes à charge…</span>
           </div>
-          {proches.length === 0 ? (
-            <div className="etat-vide">
-              <strong>Aucun proche enregistré</strong>
-              <span className="discret">Conjoint, enfants, parents, personnes à charge…</span>
-            </div>
-          ) : (
-            <div className="grille-cartes">
-              {proches.map((p) => (
-                <CarteFiche
-                  key={p.id}
-                  titre={`${p.prenom} ${p.nom}`}
-                  icone="personne"
-                  teinte="violet"
-                  sousTitre={LIBELLES_LIEN[p.lien]}
-                >
-                  <Ligne libelle="Naissance">
-                    {p.dateNaissance && `${dateFr(p.dateNaissance)} (${age(p.dateNaissance, aujourdhuiIso())} ans)`}
+        ) : (
+          <div className="grille-cartes">
+            {proches.map((p) => (
+              <CarteFiche
+                key={p.id}
+                titre={`${p.prenom} ${p.nom}`}
+                icone="personne"
+                teinte="violet"
+                sousTitre={LIBELLES_LIEN[p.lien]}
+              >
+                <Ligne libelle="Naissance">
+                  {p.dateNaissance && `${dateFr(p.dateNaissance)} (${age(p.dateNaissance, aujourdhuiIso())} ans)`}
+                </Ligne>
+                <Ligne libelle="Sexe">{p.sexe === 'F' ? 'Féminin' : p.sexe === 'M' ? 'Masculin' : null}</Ligne>
+                <Ligne libelle="Téléphone">{p.telephone}</Ligne>
+                <Ligne libelle="À charge">{p.aCharge ? 'Oui' : 'Non'}</Ligne>
+                {p.observations && <Ligne libelle="Observations">{p.observations}</Ligne>}
+                {(changer || droits?.supprimer) && (
+                  <Ligne libelle="Actions">
+                    {changer && (
+                      <button className="lien" onClick={() => setOuvert(p)}>
+                        {droits?.modifier ? 'Modifier' : 'Demander une modification'}
+                      </button>
+                    )}{' '}
+                    {droits?.supprimer && (
+                      <button className="lien" onClick={() => setARetirer(p)}>
+                        Retirer
+                      </button>
+                    )}
                   </Ligne>
-                  <Ligne libelle="Sexe">{p.sexe === 'F' ? 'Féminin' : p.sexe === 'M' ? 'Masculin' : null}</Ligne>
-                  <Ligne libelle="Téléphone">{p.telephone}</Ligne>
-                  <Ligne libelle="À charge">{p.aCharge ? 'Oui' : 'Non'}</Ligne>
-                  {p.observations && <Ligne libelle="Observations">{p.observations}</Ligne>}
-                  {(changer || droits?.supprimer) && (
-                    <Ligne libelle="Actions">
-                      {changer && (
-                        <button className="lien" onClick={() => setOuvert(p)}>
-                          {droits?.modifier ? 'Modifier' : 'Demander une modification'}
-                        </button>
-                      )}{' '}
-                      {droits?.supprimer && (
-                        <button className="lien" onClick={() => setARetirer(p)}>
-                          Retirer
-                        </button>
-                      )}
-                    </Ligne>
-                  )}
-                </CarteFiche>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+                )}
+              </CarteFiche>
+            ))}
+          </div>
+        ))}
       {ouvert && (
         <FormulaireProche
           url={url}
@@ -149,7 +133,6 @@ function FormulaireProche({
   const [dateNaissance, setDateNaissance] = useState(proche?.dateNaissance ?? '')
   const [telephone, setTelephone] = useState(proche?.telephone ?? '')
   const [aCharge, setACharge] = useState(proche?.aCharge ?? false)
-  const [aPrevenir, setAPrevenir] = useState(proche?.aPrevenir ?? false)
   const [observations, setObservations] = useState(proche?.observations ?? '')
 
   const envoyer = async (motif: string | null) => {
@@ -161,7 +144,6 @@ function FormulaireProche({
       dateNaissance: dateNaissance || null,
       telephone: telephone || null,
       aCharge,
-      aPrevenir,
       observations: observations || null,
     }
     if (proche && demande) await api.post(`${url}/${proche.id}/demandes-modification`, { saisie, motif })
@@ -179,7 +161,8 @@ function FormulaireProche({
       envoyer={envoyer}
     >
       <Intro icone="utilisateurs" teinte="violet">
-        Conjoint, enfants, parents : ces informations ne sont vues que par l'agent et la RH.
+        Conjoint, enfants, parents : ces informations ne sont vues que par l'agent et la RH. La personne à prévenir en cas
+        d'urgence se note dans la fiche d'identité.
       </Intro>
       <label>
         Lien avec l'agent
@@ -218,10 +201,6 @@ function FormulaireProche({
       <ChampTelephone libelle="Téléphone" valeur={telephone} onChange={setTelephone} />
       <label className="case">
         <input type="checkbox" checked={aCharge} onChange={(e) => setACharge(e.target.checked)} />À la charge de l'agent
-      </label>
-      <label className="case">
-        <input type="checkbox" checked={aPrevenir} onChange={(e) => setAPrevenir(e.target.checked)} />À prévenir en cas
-        d'urgence (téléphone obligatoire)
       </label>
       <label>
         Observations

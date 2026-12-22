@@ -46,18 +46,18 @@ public class FamilleCarriereControleur {
 
     public record SaisieProche(LienProche lien, @Size(max = 100) String nom, @Size(max = 100) String prenom,
                                String sexe, LocalDate dateNaissance, @Size(max = 30) String telephone,
-                               Boolean aCharge, Boolean aPrevenir, @Size(max = 300) String observations) {
+                               Boolean aCharge, @Size(max = 300) String observations) {
         FamilleService.Saisie versService() {
             return new FamilleService.Saisie(lien, nom, prenom, sexe, dateNaissance, telephone,
-                    Boolean.TRUE.equals(aCharge), Boolean.TRUE.equals(aPrevenir), observations);
+                    Boolean.TRUE.equals(aCharge), observations);
         }
     }
 
     public record ProcheVue(Long id, LienProche lien, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                            String telephone, boolean aCharge, boolean aPrevenir, String observations, int version) {
+                            String telephone, boolean aCharge, String observations, int version) {
         static ProcheVue de(Proche p) {
             return new ProcheVue(p.getId(), p.getLien(), p.getNom(), p.getPrenom(), p.getSexe(), p.getDateNaissance(),
-                    p.getTelephone(), p.isACharge(), p.isAPrevenir(), p.getObservations(), p.getVersion());
+                    p.getTelephone(), p.isACharge(), p.getObservations(), p.getVersion());
         }
     }
 

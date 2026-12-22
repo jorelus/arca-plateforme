@@ -385,9 +385,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   saisie est appliquée telle quelle et tracée ; personne ne tranche sa propre demande ; refus motivé.
 - **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
   comptés une fois ; sans période, depuis la date d'entrée).
-- **Famille** (Orelus, 22 déc., V6_18, table `rh.proche`, `/proches`) : conjoint, enfants, parents ; à charge ou à
-  prévenir (téléphone alors obligatoire, `TELEPHONE_OBLIGATOIRE`). Le contact d'urgence de la fiche d'identité
-  reste et s'affiche avec les proches à prévenir. Le journal ne garde jamais le nom d'un proche.
+- **Famille** (Orelus, 22 déc., V6_18, table `rh.proche`, `/proches`) : conjoint, enfants, parents , à
+  charge ou non. La personne à prévenir en cas d'urgence n'est que dans la fiche d'identité
+  (`personne_a_prevenir`, `telephone_urgence`) : un seul endroit (Orelus, 22 déc.). Le journal ne garde jamais le nom d'un proche.
 - **Événements de carrière** (Orelus, 22 déc., V6_18, table `rh.evenement_carriere`, `/carriere`) : prolongation de
   stage, titularisation, promotion, détachement, disponibilité, réintégration. `ReglesCarriere` applique le
   décret de 2005 : détachement deux ans au plus (art. 130) ; disponibilité pour convenances personnelles un an,

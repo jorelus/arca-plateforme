@@ -20,7 +20,6 @@ export interface ProcheVue {
   dateNaissance: string | null
   telephone: string | null
   aCharge: boolean
-  aPrevenir: boolean
   observations: string | null
   version: number
 }

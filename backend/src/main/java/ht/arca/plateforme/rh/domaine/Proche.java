@@ -11,7 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/** Proche d'un agent : famille, personne à charge ou à prévenir en cas d'urgence. */
+/** Proche d'un agent : conjoint, enfant, parent, à charge ou non. */
 @Entity
 @Table(name = "proche", schema = "rh")
 public class Proche extends EntiteSuivie {
@@ -45,9 +45,6 @@ public class Proche extends EntiteSuivie {
     @Column(name = "a_charge", nullable = false)
     private boolean aCharge;
 
-    @Column(name = "a_prevenir", nullable = false)
-    private boolean aPrevenir;
-
     @Column(length = 300)
     private String observations;
 
@@ -74,8 +71,6 @@ public class Proche extends EntiteSuivie {
     public void setTelephone(String telephone) { this.telephone = telephone; }
     public boolean isACharge() { return aCharge; }
     public void setACharge(boolean aCharge) { this.aCharge = aCharge; }
-    public boolean isAPrevenir() { return aPrevenir; }
-    public void setAPrevenir(boolean aPrevenir) { this.aPrevenir = aPrevenir; }
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

@@ -67,7 +67,6 @@ const CHAMPS: Record<string, string> = {
   observations: 'Observations',
   lien: "Lien avec l'agent",
   aCharge: 'À charge',
-  aPrevenir: "À prévenir en cas d'urgence",
   type: 'Événement',
   dateEffet: "Date d'effet",
   motifDisponibilite: 'Motif de la disponibilité',
