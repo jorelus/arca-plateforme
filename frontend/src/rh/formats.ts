@@ -44,3 +44,13 @@ export function formaterNif(saisi: string): string {
   const c = saisi.replace(/\D/g, '').slice(0, 10)
   return [c.slice(0, 3), c.slice(3, 6), c.slice(6, 9), c.slice(9)].filter((p) => p !== '').join('-')
 }
+
+/** Montant en gourdes : 45 000,00 HTG. */
+export function montantGourdes(n: number): string {
+  return `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} HTG`
+}
+
+/** Numéro de carte par groupes de 4 chiffres, au fil de la saisie. */
+export function formaterCarte(saisi: string): string {
+  return saisi.replace(/\D/g, '').slice(0, 19).replace(/(\d{4})(?=\d)/g, '$1 ')
+}

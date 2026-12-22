@@ -1,6 +1,7 @@
 package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.commun.securite.Chiffreur;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.depot.DemandeModificationDepot;
 import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
@@ -20,9 +21,11 @@ import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.socle.service.Perimetre;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -48,12 +51,14 @@ public class DemandeModificationService {
     private final JournalAudit audit;
     private final JsonMapper json;
     private final Clock horloge;
+    private final Chiffreur chiffreur;
 
     public DemandeModificationService(DemandeModificationDepot demandes, AgentDepot agents,
                                       PeriodeServiceDepot periodes, DossierService dossiers,
                                       CloisonnementService cloisonnement, TitulairesRequetes titulaires,
                                       NotificationService notifications, JournalAudit audit, JsonMapper json,
-                                      Clock horloge) {
+                                      Clock horloge, Chiffreur chiffreur) {
+        this.chiffreur = chiffreur;
         this.demandes = demandes;
         this.agents = agents;
         this.periodes = periodes;
@@ -70,7 +75,7 @@ public class DemandeModificationService {
     public DemandeModification proposerDossier(Long agentId, DossierService.Saisie s, String motif) {
         Agent a = proposable(agentId);
         dossiers.valider(s, a.getId());
-        return enregistrer(a, Nature.DOSSIER, null, json.convertValue(s, CARTE), motif);
+        return enregistrer(a, Nature.DOSSIER, null, carteTransformee(json.convertValue(s, CARTE), chiffreur::chiffrer), motif);
     }
 
     @Transactional
@@ -139,7 +144,7 @@ public class DemandeModificationService {
         if (accepter) {
             // La saisie s'applique avec les droits de celui qui accepte (modification tracée à son nom).
             if (d.getNature() == Nature.DOSSIER) {
-                Map<String, Object> contenu = retenus(d.getContenu(), json.convertValue(DossierService.saisieDe(a), CARTE),
+                Map<String, Object> contenu = retenus(contenu(d), json.convertValue(DossierService.saisieDe(a), CARTE),
                         champs);
                 dossiers.modifier(a.getId(), json.convertValue(contenu, DossierService.Saisie.class), null);
             } else {
@@ -164,22 +169,40 @@ public class DemandeModificationService {
         return d;
     }
 
-    /** Demande complète, ou état actuel complété des seuls champs retenus. */
+    /**
+     * État actuel complété de la demande, ou des seuls champs retenus. Un champ absent de la demande (elle
+     * date d'avant l'ajout du salaire, par exemple) garde sa valeur au lieu d'être effacé.
+     */
     private static Map<String, Object> retenus(Map<String, Object> demande, Map<String, Object> actuel,
                                                List<String> champs) {
+        Map<String, Object> resultat = new java.util.HashMap<>(actuel);
         if (champs == null) {
-            return demande;
+            resultat.putAll(demande);
+            return resultat;
         }
         if (champs.isEmpty()) {
             throw new ErreurMetier("AUCUN_CHAMP", "Cochez au moins un changement à appliquer, ou refusez la demande.");
         }
-        Map<String, Object> resultat = new java.util.HashMap<>(actuel);
         for (String champ : champs) {
             if (demande.containsKey(champ)) {
                 resultat.put(champ, demande.get(champ));
             }
         }
         return resultat;
+    }
+
+    /** Le contenu lisible d'une demande : le numéro de carte y est gardé chiffré, comme dans le dossier. */
+    public Map<String, Object> contenu(DemandeModification d) {
+        return carteTransformee(d.getContenu(), chiffreur::dechiffrer);
+    }
+
+    private static Map<String, Object> carteTransformee(Map<String, Object> contenu, UnaryOperator<String> operation) {
+        if (!(contenu.get("carteNumero") instanceof String numero) || numero.isBlank()) {
+            return contenu;
+        }
+        Map<String, Object> copie = new LinkedHashMap<>(contenu);
+        copie.put("carteNumero", operation.apply(numero));
+        return copie;
     }
 
     private Agent proposable(Long agentId) {
