@@ -6,8 +6,9 @@ import Icone from '../composants/Icone.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
 import ChampTelephone from './ChampTelephone.tsx'
 import ChoixEntite from './ChoixEntite.tsx'
-import { formaterNif } from './formats.ts'
+import { formaterCarte, formaterNif } from './formats.ts'
 import LieuNaissance, { type Naissance } from './LieuNaissance.tsx'
+import { ChampPrimes, type PrimeSaisie } from './Remuneration.tsx'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_ETAT_CIVIL,
@@ -42,7 +43,11 @@ type Saisie = Record<
   | 'congeAnnuelContrat'
   | 'dateContrat'
   | 'banqueCode'
-  | 'numeroCompte',
+  | 'numeroCompte'
+  | 'salaireMensuel'
+  | 'carteNumero'
+  | 'carteBanqueCode'
+  | 'carteMontant',
   string
 >
 
@@ -67,6 +72,10 @@ function initiale(a?: AgentDetail): Saisie {
     dateContrat: a?.dateContrat ?? '',
     banqueCode: a?.banqueCode ?? '',
     numeroCompte: a?.numeroCompte ?? '',
+    salaireMensuel: a?.salaireMensuel == null ? '' : String(a.salaireMensuel),
+    carteNumero: formaterCarte(a?.carteNumero ?? ''),
+    carteBanqueCode: a?.carteBanqueCode ?? '',
+    carteMontant: a?.carteMontant == null ? '' : String(a.carteMontant),
   }
 }
 
@@ -101,6 +110,9 @@ export default function FormulaireAgent({
     communeId: agent?.communeNaissance?.id ?? null,
     texte: agent?.lieuNaissance ?? '',
   })
+  const [primes, setPrimes] = useState<PrimeSaisie[]>(
+    (agent?.primes ?? []).map((p, i) => ({ cle: i, libelle: p.libelle, montant: String(p.montant), periodicite: p.periodicite })),
+  )
   const [erreur, setErreur] = useState<string | null>(null)
   const [motif, setMotif] = useState('')
   const [pieces, setPieces] = useState<PieceACreer[]>([])
@@ -143,6 +155,13 @@ export default function FormulaireAgent({
     </label>
   )
 
+  const champMontant = (cle: 'salaireMensuel' | 'carteMontant', libelle: string) => (
+    <label className={modifie(cle) ? 'champ-modifie' : undefined}>
+      {etiquette(libelle, false, modifie(cle))}
+      <input type="number" min="0" step="0.01" value={s[cle]} onChange={(e) => setS({ ...s, [cle]: e.target.value })} />
+    </label>
+  )
+
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)
@@ -157,6 +176,10 @@ export default function FormulaireAgent({
       communeNaissanceId: naissance.communeId,
       lieuNaissance: naissance.communeId === null && naissance.texte.trim() !== '' ? naissance.texte.trim() : null,
       congeAnnuelContrat: corps.congeAnnuelContrat === null ? null : Number(corps.congeAnnuelContrat),
+      salaireMensuel: corps.salaireMensuel === null ? null : Number(corps.salaireMensuel),
+      carteNumero: corps.carteNumero?.replace(/\s/g, '') ?? null,
+      carteMontant: corps.carteMontant === null ? null : Number(corps.carteMontant),
+      primes: primes.map((p) => ({ libelle: p.libelle.trim(), montant: Number(p.montant), periodicite: p.periodicite })),
     }
     if (pieces.some((p) => !p.fichier)) {
       setErreur('Choisissez un fichier pour chaque pièce, ou retirez la ligne.')
@@ -338,6 +361,48 @@ export default function FormulaireAgent({
             </select>
           </label>
           {champ('diplome', "Diplôme le plus élevé ou domaine d'études")}
+        </Section>
+
+        <Section
+          titre="Rémunération"
+          icone="argent"
+          teinte="vert"
+          description="Montants en gourdes. Visible seulement par l'agent et la direction des ressources humaines."
+        >
+          {champMontant('salaireMensuel', 'Salaire mensuel brut (HTG)')}
+          <ChampPrimes primes={primes} onChange={setPrimes} />
+        </Section>
+
+        <Section
+          titre="Carte de débit"
+          icone="badge"
+          teinte="sarcelle"
+          description="La somme versée sur la carte s'ajoute au salaire. Ne notez jamais le code secret de la carte."
+        >
+          <label className={modifie('carteBanqueCode') ? 'champ-modifie' : undefined}>
+            {etiquette('Banque de la carte', false, modifie('carteBanqueCode'))}
+            <select value={s.carteBanqueCode} onChange={(e) => setS({ ...s, carteBanqueCode: e.target.value })}>
+              <option value="">Non renseignée</option>
+              {referentiels?.banques.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={modifie('carteNumero') ? 'champ-modifie' : undefined}>
+            {etiquette('Numéro de la carte', false, modifie('carteNumero'))}
+            <input
+              value={s.carteNumero}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="0000 0000 0000 0000"
+              pattern="[0-9 ]{14,23}"
+              title="De 12 à 19 chiffres"
+              onChange={(e) => setS({ ...s, carteNumero: formaterCarte(e.target.value) })}
+            />
+          </label>
+          {champMontant('carteMontant', 'Versement mensuel (HTG)')}
         </Section>
 
         <Section titre="Compte bancaire" icone="banque" teinte="ambre" description="Pour le versement du salaire.">

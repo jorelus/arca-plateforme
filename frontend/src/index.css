@@ -886,3 +886,13 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 /* Reprise des soldes de congé */
 .tableau-reprise .champ-court { width: 5.5em; }
 .texte-erreur { color: #8a1c1c; }
+
+/* Primes du dossier du personnel : une ligne par prime, empilée sur téléphone. */
+.ligne-prime { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0 12px; align-items: end; }
+.ligne-prime > .lien { margin-bottom: 22px; }
+.champs-colonnes > .pleine-largeur > .secondaire { margin-bottom: 14px; }
+.liste-primes { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 760px) {
+  .ligne-prime { grid-template-columns: minmax(0, 1fr); }
+  .ligne-prime > .lien { justify-self: start; margin-bottom: 14px; }
+}

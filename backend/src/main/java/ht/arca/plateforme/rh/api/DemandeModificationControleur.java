@@ -11,11 +11,14 @@ import ht.arca.plateforme.socle.domaine.Utilisateur;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -109,10 +112,15 @@ public class DemandeModificationControleur {
             Object actuelle = d.getNature() == DemandeModification.Nature.DOSSIER ? DossierService.saisieDe(a)
                     : periodes.findById(d.getPeriodeId()).map(DossierService::saisieDe).orElse(null);
             Map<String, Object> avant = actuelle == null ? Map.of() : json.convertValue(actuelle, CARTE);
-            d.getContenu().forEach((champ, valeur) -> {
+            boolean masquee = DossierService.remunerationMasquee();
+            service.contenu(d).forEach((champ, valeur) -> {
+                if (masquee && DossierService.REMUNERATION.contains(champ)) {
+                    return;
+                }
                 Object ancien = avant.get(champ);
-                if (!Objects.equals(texte(ancien), texte(valeur))) {
-                    changements.add(new Changement(champ, ancien, valeur));
+                if (!Objects.equals(comparable(champ, ancien), comparable(champ, valeur))) {
+                    boolean carte = champ.equals("carteNumero");
+                    changements.add(new Changement(champ, carte ? masque(ancien) : ancien, carte ? masque(valeur) : valeur));
                 }
             });
         }
@@ -121,10 +129,33 @@ public class DemandeModificationControleur {
                 d.getMotifRefus(), changements);
     }
 
-    /** « 12 » et 12, ou « » et null, ne sont pas un changement. */
+    /** Le numéro de carte se compare sans ses espaces. */
+    private static String comparable(String champ, Object v) {
+        String t = texte(v);
+        return t != null && champ.equals("carteNumero") ? t.replaceAll("[\\s-]", "") : t;
+    }
+
+    /** Le validateur n'a besoin que des 4 derniers chiffres pour reconnaître la carte. */
+    private static String masque(Object numero) {
+        String n = comparable("carteNumero", numero);
+        return n == null ? null : "•••• " + n.substring(Math.max(0, n.length() - 4));
+    }
+
+    /** « 12 » et 12, 45000 et 45000.00, ou « », une liste vide et null, ne sont pas un changement. */
     private static String texte(Object v) {
         if (v == null) {
             return null;
+        }
+        if (v instanceof Number) {
+            return new BigDecimal(v.toString()).stripTrailingZeros().toPlainString();
+        }
+        if (v instanceof Collection<?> liste) {
+            return liste.isEmpty() ? null : liste.stream().map(DemandeModificationControleur::texte).toList().toString();
+        }
+        if (v instanceof Map<?, ?> objet) {
+            Map<String, String> champs = new TreeMap<>();
+            objet.forEach((cle, valeur) -> champs.put(String.valueOf(cle), texte(valeur)));
+            return champs.toString();
         }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? null : s;
