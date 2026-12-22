@@ -307,6 +307,46 @@ class DisciplineProtectionTest extends TestRhBase {
     }
 
     @Test
+    void le_dg_se_reserve_une_demande_et_revient_sur_une_decision_du_dga() throws Exception {
+        Utilisateur dga = avecRole("dgafc", "DGA", null);
+        Utilisateur lui = agent("filec", comptabilite);
+        remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());
+        jdbc.sql("UPDATE rh.agent SET salaire_mensuel = 40000 WHERE id = ?").params(dossier).update();
+        long id = id(envoyer(lui, base + "/prets/demandes",
+                Map.of("type", "INTERNE", "montant", 60000, "mensualite", 5000)));
+        String url = "/api/rh/demandes-pret/" + id;
+        String ligne = "$[?(@.id == " + id + ")]";
+        Map<String, Object> oui = Map.of("accorder", true);
+        envoyer(dg, url + "/reserve", Map.of("reserver", true)).andExpect(status().isForbidden());
+        envoyer(drhTitulaire, url + "/decision", oui).andExpect(status().isNoContent());
+
+        // Réservée au DG : le DGA la voit, mais ne décide plus ; rendue, il décide.
+        envoyer(dga, url + "/reserve", Map.of("reserver", true)).andExpect(status().isForbidden());
+        envoyer(dg, url + "/reserve", Map.of("reserver", true)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/rh/demandes-pret").with(en(dga))).andExpect(jsonPath(ligne + ".actions.decider").value(false))
+                .andExpect(jsonPath(ligne + ".reserveePar").value(dg.getNomComplet()));
+        envoyer(dga, url + "/decision", oui).andExpect(status().isForbidden());
+        envoyer(dg, url + "/reserve", Map.of("reserver", false)).andExpect(status().isNoContent());
+        envoyer(dga, url + "/decision", oui).andExpect(status().isNoContent());
+        mvc.perform(get(base + "/prets").with(en(lui))).andExpect(jsonPath("$.prets[0].decideA").value("DGA"))
+                .andExpect(jsonPath("$.prets[0].decidePar").value(dga.getNomComplet()))
+                .andExpect(jsonPath("$.retenue.net").value(35000.0));
+        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'PRET_DECIDE'")
+                .params(dg.getId()).query(Integer.class).single()).isEqualTo(1);
+
+        // Seul le DG revient sur la décision, avec un motif ; une fois.
+        mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(dga))).andExpect(jsonPath(ligne).isEmpty());
+        mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(dg))).andExpect(jsonPath(ligne).isNotEmpty());
+        envoyer(dga, url + "/revision", Map.of("motif", "Non")).andExpect(status().isForbidden());
+        refuse(envoyer(dg, url + "/revision", Map.of("motif", " ")), "MOTIF_OBLIGATOIRE");
+        envoyer(dg, url + "/revision", Map.of("motif", "Budget épuisé")).andExpect(status().isNoContent());
+        mvc.perform(get(base + "/prets").with(en(lui))).andExpect(jsonPath("$.prets[0].etat").value("REFUSE"))
+                .andExpect(jsonPath("$.prets[0].motifRevision").value("Budget épuisé"))
+                .andExpect(jsonPath("$.retenue.net").value(40000.0));
+        envoyer(dg, url + "/revision", Map.of("motif", "Encore")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void les_modifications_du_gestionnaire_sont_des_demandes() throws Exception {
         long s = id(envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())));
         long f = id(envoyer(gestionnaire, base + "/formations", Map.of("intitule", "Excel", "dateDebut", "2025-03-03")));

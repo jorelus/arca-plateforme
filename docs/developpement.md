@@ -416,7 +416,8 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   saisit lui-même son prêt et sa mensualité (`POST /prets/demandes`, dossier de l'appelant seulement) : à la banque, il
   est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG ou du DGA (`RH_PRET_DECIDER`,
   le premier qui répond), sur `/rh/demandes-pret` ; la demande de la DRH leur va directement, et ils ne voient pas le
-  salaire (RG-20). `ReglesPret` : un prêt
+  salaire (RG-20). File commune DG/DGA (`DecisionDirectionGenerale`, V6_21) : le DG se réserve une demande
+  (`/reserve`) et revient sur une décision du DGA avec un motif (`/revision`) ; l'autre décideur est notifié. `ReglesPret` : un prêt
   interne est sans intérêt, sa mensualité est retenue sur le salaire (sans le dépasser) et le solde baisse chaque
   mois ; pour une banque, la mensualité comprend capital et intérêts fixés par elle, donc rien n'est calculé ni
   retenu. Rien de calculé n'est enregistré. Même confidentialité que la

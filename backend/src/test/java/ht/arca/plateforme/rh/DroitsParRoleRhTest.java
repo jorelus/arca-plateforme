@@ -71,6 +71,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("modifier un prêt", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer un prêt", "DIRECTEUR_RH"),
             ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE DGA"),
+            ligne("voir les décisions du DGA sur les prêts", "DIRECTION_GENERALE DGA"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -241,6 +242,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "ajouter un prêt" -> envoyer(u, sousDossier("prets"), PRET);
             case "modifier un prêt" -> remplacer(u, sousDossier("prets") + "/" + ajoute("prets", PRET), PRET);
             case "voir les prêts internes à décider" -> mvc.perform(get("/api/rh/demandes-pret").with(en(u)));
+            case "voir les décisions du DGA sur les prêts" -> mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(u)));
             case "retirer un prêt" -> mvc.perform(delete(sousDossier("prets") + "/" + ajoute("prets", PRET))
                     .with(en(u)).with(csrf()));
             case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier

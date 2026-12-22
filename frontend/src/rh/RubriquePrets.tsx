@@ -15,6 +15,10 @@ interface PretVue {
   /** Prêt interne demandé par l'agent : DEMANDE attend la DRH, VISE attend le DG ou le DGA. */
   etat: 'DEMANDE' | 'VISE' | 'ACCORDE' | 'REFUSE'
   motifRefus: string | null
+  /** Décision finale d'un prêt interne : à quel titre, par qui, et motif si le DG est revenu dessus. */
+  decideA?: 'DG' | 'DGA' | null
+  decidePar?: string | null
+  motifRevision?: string | null
   banqueCode: string | null
   banque: string | null
   montant: number
@@ -136,6 +140,12 @@ export default function RubriquePrets({
                       </span>
                     )}
                   </>
+                )}
+                {p.decideA && (
+                  <span className="discret petit">
+                    {p.etat === 'ACCORDE' ? 'Accordé' : 'Refusé'} par {p.decidePar} ({p.decideA})
+                    {p.motifRevision && p.etat === 'ACCORDE' && `, après révision : ${p.motifRevision}`}
+                  </span>
                 )}
               </div>
               {p.etat === 'DEMANDE' && donnees.peutDemander && (
