@@ -20,6 +20,8 @@ export interface ProcheVue {
   dateNaissance: string | null
   telephone: string | null
   aCharge: boolean
+  /** Reçoit la pension au décès de l'agent. */
+  beneficiairePension?: boolean
   observations: string | null
   version: number
 }

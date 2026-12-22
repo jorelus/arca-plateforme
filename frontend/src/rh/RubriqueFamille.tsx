@@ -66,6 +66,7 @@ export default function RubriqueFamille({
                 <Ligne libelle="Sexe">{p.sexe === 'F' ? 'Féminin' : p.sexe === 'M' ? 'Masculin' : null}</Ligne>
                 <Ligne libelle="Téléphone">{p.telephone}</Ligne>
                 <Ligne libelle="À charge">{p.aCharge ? 'Oui' : 'Non'}</Ligne>
+                {p.beneficiairePension && <Ligne libelle="Pension">Bénéficiaire en cas de décès</Ligne>}
                 {p.observations && <Ligne libelle="Observations">{p.observations}</Ligne>}
                 {(changer || droits?.supprimer) && (
                   <Ligne libelle="Actions">
@@ -136,6 +137,7 @@ function FormulaireProche({
   const [dateNaissance, setDateNaissance] = useState(proche?.dateNaissance ?? '')
   const [telephone, setTelephone] = useState(proche?.telephone ?? '')
   const [aCharge, setACharge] = useState(proche?.aCharge ?? false)
+  const [beneficiairePension, setBeneficiaire] = useState(proche?.beneficiairePension ?? false)
   const [observations, setObservations] = useState(proche?.observations ?? '')
 
   const envoyer = async (motif: string | null) => {
@@ -147,6 +149,7 @@ function FormulaireProche({
       dateNaissance: dateNaissance || null,
       telephone: telephone || null,
       aCharge,
+      beneficiairePension,
       observations: observations || null,
     }
     if (proche && demande) await api.post(`${url}/${proche.id}/demandes-modification`, { saisie, motif })
@@ -204,6 +207,10 @@ function FormulaireProche({
       <ChampTelephone libelle="Téléphone" valeur={telephone} onChange={setTelephone} />
       <label className="case">
         <input type="checkbox" checked={aCharge} onChange={(e) => setACharge(e.target.checked)} />À la charge de l'agent
+      </label>
+      <label className="case">
+        <input type="checkbox" checked={beneficiairePension} onChange={(e) => setBeneficiaire(e.target.checked)} />
+        Reçoit la pension en cas de décès de l'agent
       </label>
       <label>
         Observations

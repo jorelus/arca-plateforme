@@ -12,6 +12,7 @@ import { ChampPrimes, type PrimeSaisie } from './Remuneration.tsx'
 import {
   LIBELLES_CATEGORIE_PIECE,
   LIBELLES_ETAT_CIVIL,
+  LIBELLES_MODE_PAIEMENT,
   LIBELLES_NIVEAU_ETUDE,
   LIBELLES_STATUT_EMPLOI,
   type AgentDetail,
@@ -44,6 +45,7 @@ type Saisie = Record<
   | 'dateContrat'
   | 'banqueCode'
   | 'numeroCompte'
+  | 'modePaiement'
   | 'salaireMensuel'
   | 'carteNumero'
   | 'carteBanqueCode'
@@ -72,6 +74,7 @@ function initiale(a?: AgentDetail): Saisie {
     dateContrat: a?.dateContrat ?? '',
     banqueCode: a?.banqueCode ?? '',
     numeroCompte: a?.numeroCompte ?? '',
+    modePaiement: a?.modePaiement ?? '',
     salaireMensuel: a?.salaireMensuel == null ? '' : String(a.salaireMensuel),
     carteNumero: formaterCarte(a?.carteNumero ?? ''),
     carteBanqueCode: a?.carteBanqueCode ?? '',
@@ -123,6 +126,7 @@ export default function FormulaireAgent({
   const { donnees: referentiels } = useDonnees<Referentiels>('/api/rh/referentiels')
 
   const depart = initiale(agent)
+  const virement = s.modePaiement === 'VIREMENT'
   // Demande de modification : les champs changés sont signalés, pour relire avant d'envoyer.
   const modifie = (cle: keyof Saisie) => demande && s[cle].trim() !== depart[cle].trim()
   const etiquette = (libelle: string, requis: boolean, change: boolean) => (
@@ -405,10 +409,26 @@ export default function FormulaireAgent({
           {champMontant('carteMontant', 'Versement mensuel (HTG)')}
         </Section>
 
-        <Section titre="Compte bancaire" icone="banque" teinte="ambre" description="Pour le versement du salaire.">
+        <Section
+          titre="Paiement du salaire"
+          icone="banque"
+          teinte="ambre"
+          description="Par chèque, ou par virement sur le compte bancaire de l'agent."
+        >
+          <label className={modifie('modePaiement') ? 'champ-modifie' : undefined}>
+            {etiquette('Mode de paiement', false, modifie('modePaiement'))}
+            <select value={s.modePaiement} onChange={(e) => setS({ ...s, modePaiement: e.target.value })}>
+              <option value="">Non précisé</option>
+              {Object.entries(LIBELLES_MODE_PAIEMENT).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className={modifie('banqueCode') ? 'champ-modifie' : undefined}>
-            {etiquette('Banque', false, modifie('banqueCode'))}
-            <select value={s.banqueCode} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
+            {etiquette('Banque', virement, modifie('banqueCode'))}
+            <select value={s.banqueCode} required={virement} onChange={(e) => setS({ ...s, banqueCode: e.target.value })}>
               <option value="">Aucun compte renseigné</option>
               {referentiels?.banques.map((b) => (
                 <option key={b.code} value={b.code}>

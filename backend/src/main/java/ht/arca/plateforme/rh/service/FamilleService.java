@@ -37,7 +37,7 @@ public class FamilleService {
     }
 
     public record Saisie(LienProche lien, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                         String telephone, boolean aCharge, String observations) {
+                         String telephone, boolean aCharge, boolean beneficiairePension, String observations) {
     }
 
     @Transactional(readOnly = true)
@@ -103,18 +103,20 @@ public class FamilleService {
         p.setDateNaissance(s.dateNaissance());
         p.setTelephone(Textes.nettoyer(s.telephone()));
         p.setACharge(s.aCharge());
+        p.setBeneficiairePension(s.beneficiairePension());
         p.setObservations(Textes.nettoyer(s.observations()));
     }
 
     public static Saisie saisieDe(Proche p) {
         return new Saisie(p.getLien(), p.getNom(), p.getPrenom(), p.getSexe(), p.getDateNaissance(),
-                p.getTelephone(), p.isACharge(), p.getObservations());
+                p.getTelephone(), p.isACharge(), p.isBeneficiairePension(), p.getObservations());
     }
 
     private void tracer(ActionAudit action, String resume, Agent a, Proche p) {
         audit.enregistrer(EvenementAudit.de(Module.RH, action, resume + a.getMatricule())
                 .entite("proche", p.getId())
-                .apres(Map.of("agent_id", a.getId(), "lien", p.getLien().name()))
+                .apres(Map.of("agent_id", a.getId(), "lien", p.getLien().name(),
+                        "beneficiaire_pension", p.isBeneficiairePension()))
                 .construire());
     }
 }

@@ -8,6 +8,7 @@ import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Banque;
 import ht.arca.plateforme.rh.domaine.EtatCivil;
+import ht.arca.plateforme.rh.domaine.ModePaiement;
 import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.Prime;
@@ -110,7 +111,7 @@ public class DossierService {
                          String diplome, Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
                          String banqueCode, String numeroCompte, LocalDate dateContrat,
                          BigDecimal salaireMensuel, List<Prime> primes, String carteNumero, String carteBanqueCode,
-                         BigDecimal carteMontant) {
+                         BigDecimal carteMontant, ModePaiement modePaiement) {
     }
 
     public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -500,6 +501,10 @@ public class DossierService {
         if (compte != null && !NUMERO_COMPTE.matcher(compte).matches()) {
             throw new ErreurMetier("COMPTE_INVALIDE", "Numéro de compte : de 3 à 34 chiffres ou lettres.");
         }
+        if (s.modePaiement() == ModePaiement.VIREMENT && compte == null) {
+            throw new ErreurMetier("COMPTE_OBLIGATOIRE",
+                    "Un salaire versé par virement demande la banque et le numéro de compte.");
+        }
         controlerMontant(s.salaireMensuel(), "SALAIRE_INVALIDE", "Salaire mensuel");
         controlerMontant(s.carteMontant(), "CARTE_MONTANT_INVALIDE", "Montant versé sur la carte");
         String carte = carteNormalisee(s.carteNumero());
@@ -600,6 +605,7 @@ public class DossierService {
         a.setCourriel(courriel == null ? null : courriel.toLowerCase(java.util.Locale.ROOT));
         a.setBanqueCode(Textes.nettoyer(s.banqueCode()));
         a.setNumeroCompte(Textes.nettoyer(s.numeroCompte()));
+        a.setModePaiement(s.modePaiement());
         a.setSalaireMensuel(montant(s.salaireMensuel()));
         a.setCarteNumero(carteNormalisee(s.carteNumero()));
         a.setCarteBanqueCode(Textes.nettoyer(s.carteBanqueCode()));
@@ -640,6 +646,7 @@ public class DossierService {
         v.put("etat_civil", a.getEtatCivil());
         v.put("banque", a.getBanqueCode());
         v.put("numero_compte", a.getNumeroCompte());
+        v.put("mode_paiement", a.getModePaiement());
         v.put("salaire_mensuel", a.getSalaireMensuel());
         v.put("carte_numero", a.getCarteNumero());
         v.put("carte_banque", a.getCarteBanqueCode());
@@ -668,7 +675,8 @@ public class DossierService {
                 a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 a.getStatutEmploi(), a.getDateEntree(), a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(),
                 a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte(), a.getDateContrat(),
-                a.getSalaireMensuel(), a.getPrimes(), a.getCarteNumero(), a.getCarteBanqueCode(), a.getCarteMontant());
+                a.getSalaireMensuel(), a.getPrimes(), a.getCarteNumero(), a.getCarteBanqueCode(), a.getCarteMontant(),
+                a.getModePaiement());
     }
 
     public static SaisiePeriode saisieDe(PeriodeService p) {

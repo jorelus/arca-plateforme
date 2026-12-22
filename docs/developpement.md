@@ -388,6 +388,8 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Famille** (Orelus, 22 déc., V6_18, table `rh.proche`, `/proches`) : conjoint, enfants, parents , à
   charge ou non. La personne à prévenir en cas d'urgence n'est que dans la fiche d'identité
   (`personne_a_prevenir`, `telephone_urgence`) : un seul endroit (Orelus, 22 déc.). Le journal ne garde jamais le nom d'un proche.
+  Les bénéficiaires de la pension en cas de décès sont des proches cochés (`beneficiaire_pension`, V6_22), rappelés dans
+  « Paie et retraite » ; seulement les noms, une autre direction décide du partage (Orelus, 22 déc.).
 - **Événements de carrière** (Orelus, 22 déc., V6_18, table `rh.evenement_carriere`, `/carriere`) : prolongation de
   stage, titularisation, promotion, détachement, disponibilité, réintégration. `ReglesCarriere` applique le
   décret de 2005 : détachement deux ans au plus (art. 130) ; disponibilité pour convenances personnelles un an,
@@ -444,6 +446,8 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   la table `rh.commune` (10 départements, 42 arrondissements, 148 communes, choix en cascade à l'écran) ;
   le texte libre `lieu_naissance` ne sert qu'à une naissance à l'étranger. **Compte bancaire** : banque de
   `rh.banque` (banques agréées par la BRH) et numéro de compte (`BANQUE_OBLIGATOIRE` si numéro sans banque).
+  **Paiement du salaire** (Orelus, 22 déc., V6_22, `mode_paiement`) : `CHEQUE` ou `VIREMENT` ; un virement exige la
+  banque et le compte (`COMPTE_OBLIGATOIRE`).
   Les deux listes viennent de `GET /api/rh/referentiels` ; une commune ou une banque nouvelle s'ajoute
   par une migration.
 - **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;

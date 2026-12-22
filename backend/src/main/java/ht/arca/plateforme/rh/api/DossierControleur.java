@@ -8,6 +8,7 @@ import ht.arca.plateforme.rh.domaine.Banque;
 import ht.arca.plateforme.rh.domaine.CategoriePiece;
 import ht.arca.plateforme.rh.domaine.Commune;
 import ht.arca.plateforme.rh.domaine.EtatCivil;
+import ht.arca.plateforme.rh.domaine.ModePaiement;
 import ht.arca.plateforme.rh.domaine.MotifDepart;
 import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
@@ -351,13 +352,13 @@ public class DossierControleur {
                               @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte,
                               LocalDate dateContrat, BigDecimal salaireMensuel, List<Prime> primes,
                               @Size(max = 30) String carteNumero, @Size(max = 20) String carteBanqueCode,
-                              BigDecimal carteMontant) {
+                              BigDecimal carteMontant, ModePaiement modePaiement) {
         DossierService.Saisie versService() {
             return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, ninu,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
                     statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat, etatCivil, communeNaissanceId,
                     banqueCode, numeroCompte, dateContrat, salaireMensuel, primes, carteNumero,
-                    carteBanqueCode, carteMontant);
+                    carteBanqueCode, carteMontant, modePaiement);
         }
     }
 
@@ -403,7 +404,7 @@ public class DossierControleur {
                               String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat, LocalDate dateContrat,
                               String banqueCode, String banque, String numeroCompte, BigDecimal salaireMensuel,
                               List<Prime> primes, String carteNumero, String carteBanqueCode, String carteBanque,
-                              BigDecimal carteMontant, Long photoVersion, int version) {
+                              BigDecimal carteMontant, ModePaiement modePaiement, Long photoVersion, int version) {
     }
 
     public record PeriodeVue(Long id, StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -447,7 +448,7 @@ public class DossierControleur {
                 a.getNumeroCompte(), masquee ? null : a.getSalaireMensuel(),
                 masquee ? List.of() : a.getPrimes(), masquee ? null : a.getCarteNumero(),
                 masquee ? null : a.getCarteBanqueCode(), masquee ? null : nomBanque(a.getCarteBanqueCode()),
-                masquee ? null : a.getCarteMontant(), photos.version(a.getId()),
+                masquee ? null : a.getCarteMontant(), a.getModePaiement(), photos.version(a.getId()),
                 a.getVersion());
         return new DossierVue(detail, d.periodes().stream().map(p -> PeriodeVue.de(p, noms)).toList(),
                 d.anciennete(), d.modifiable(), masquee);
