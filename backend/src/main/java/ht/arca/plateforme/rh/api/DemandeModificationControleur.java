@@ -66,6 +66,9 @@ public class DemandeModificationControleur {
                                    @Size(max = 500) String motif) {
     }
 
+    public record DemandePret(@NotNull @Valid PretControleur.SaisiePret saisie, @Size(max = 500) String motif) {
+    }
+
     public record DemandeProtection(@NotNull @Valid DisciplineProtectionControleur.SaisieProtection saisie,
                                     @Size(max = 500) String motif) {
     }
@@ -137,6 +140,14 @@ public class DemandeModificationControleur {
         return vue(service.proposerProtection(id, d.saisie().versService(), d.motif()));
     }
 
+    @PostMapping("/agents/{id}/prets/{pretId}/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerPret(@PathVariable Long id, @PathVariable Long pretId,
+                                   @Valid @RequestBody DemandePret d) {
+        return vue(service.proposerPret(id, pretId, d.saisie().versService(), d.motif()));
+    }
+
     @GetMapping("/demandes-modification")
     @PreAuthorize("hasAuthority('RH_MODIFICATION_VALIDER')")
     public List<DemandeVue> aTrancher() {
@@ -179,7 +190,10 @@ public class DemandeModificationControleur {
 
     /** Rubriques cachées à l'administrateur en « Voir comme cet agent ». */
     private static boolean rubriqueMasquee(DemandeModification.Nature nature) {
-        return nature == DemandeModification.Nature.SANCTION || nature == DemandeModification.Nature.PROTECTION;
+        return switch (nature) {
+            case SANCTION, PROTECTION, PRET -> true;
+            default -> false;
+        };
     }
 
     /** Le numéro de carte se compare sans ses espaces. */

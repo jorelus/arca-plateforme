@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Discipline, formations suivies, assurance et retraite du dossier (Orelus, 22 déc.). */
+/** Discipline, formations suivies, assurance, retraite et prêts du dossier (Orelus, 22 déc.). */
 class DisciplineProtectionTest extends TestRhBase {
 
     Utilisateur drhTitulaire, gestionnaire;
@@ -160,6 +160,29 @@ class DisciplineProtectionTest extends TestRhBase {
     }
 
     @Test
+    void un_pret_precise_sa_banque_ou_est_interne() throws Exception {
+        String url = base + "/prets";
+        refuse(envoyer(gestionnaire, url, Map.of("type", "BANQUE", "montant", 250000)), "BANQUE_OBLIGATOIRE");
+        refuse(envoyer(gestionnaire, url, Map.of("type", "BANQUE", "banqueCode", "XX", "montant", 1)), "BANQUE_INCONNUE");
+        refuse(envoyer(gestionnaire, url, Map.of("type", "INTERNE", "montant", 0)), "MONTANT_INVALIDE");
+        refuse(envoyer(gestionnaire, url, Map.of("type", "INTERNE")), "MONTANT_INVALIDE");
+        refuse(envoyer(gestionnaire, url, Map.of("type", "INTERNE", "montant", 5000, "datePret", "2025-05-02",
+                "rembourseLe", "2025-05-01")), "DATES_INCOHERENTES");
+        long p = id(envoyer(gestionnaire, url, Map.of("type", "BANQUE", "banqueCode", "SOGEBANK", "montant", 254321)));
+        id(envoyer(gestionnaire, url, Map.of("type", "INTERNE", "banqueCode", "BNC", "montant", 40000)));
+        mvc.perform(get(url).with(en(gestionnaire))).andExpect(jsonPath("$.prets[0].type").value("INTERNE"))
+                .andExpect(jsonPath("$.prets[0].banque").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.prets[1].banque").value("Sogebank"))
+                .andExpect(jsonPath("$.prets[1].montant").value(254321.0));
+
+        accepter(url + "/" + p, Map.of("type", "BANQUE", "banqueCode", "SOGEBANK", "montant", 254321,
+                "rembourseLe", "2026-03-31"), "PRET", "rembourseLe");
+        String trace = jdbc.sql("SELECT string_agg(j::text, ' ') FROM socle.journal_audit j "
+                + "WHERE entite_type = 'pret' AND entite_id = ?").params(String.valueOf(p)).query(String.class).single();
+        assertThat(trace).contains("agent_id").doesNotContain("SOGEBANK", "254321");
+    }
+
+    @Test
     void les_modifications_du_gestionnaire_sont_des_demandes() throws Exception {
         long s = id(envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())));
         long f = id(envoyer(gestionnaire, base + "/formations", Map.of("intitule", "Excel", "dateDebut", "2025-03-03")));
@@ -188,8 +211,9 @@ class DisciplineProtectionTest extends TestRhBase {
     void l_agent_voit_ses_rubriques_l_apercu_de_l_administrateur_les_masque() throws Exception {
         envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())).andExpect(status().isCreated());
         envoyer(gestionnaire, base + "/protection", Map.of("assureur", "OFATMA")).andExpect(status().isCreated());
+        envoyer(gestionnaire, base + "/prets", Map.of("type", "INTERNE", "montant", 100)).andExpect(status().isCreated());
         Utilisateur lui = agent("lui", comptabilite);
-        for (String rubrique : List.of("/sanctions", "/formations", "/protection")) {
+        for (String rubrique : List.of("/sanctions", "/formations", "/protection", "/prets")) {
             mvc.perform(get(base + rubrique).with(en(lui))).andExpect(status().isNotFound());
         }
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());
@@ -203,6 +227,8 @@ class DisciplineProtectionTest extends TestRhBase {
                 .with(en(administrateur())).with(csrf())).andExpect(status().is2xxSuccessful());
         mvc.perform(get(base + "/sanctions").session(session)).andExpect(jsonPath("$.masquee").value(true))
                 .andExpect(jsonPath("$.sanctions.length()").value(0));
+        mvc.perform(get(base + "/prets").session(session)).andExpect(jsonPath("$.masquee").value(true))
+                .andExpect(jsonPath("$.prets.length()").value(0));
         mvc.perform(get(base + "/protection").session(session)).andExpect(jsonPath("$.masquee").value(true))
                 .andExpect(jsonPath("$.fiche").value(org.hamcrest.Matchers.nullValue()));
     }

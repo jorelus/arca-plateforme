@@ -66,6 +66,10 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("voir l'assurance et la retraite d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("remplir l'assurance et la retraite", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("modifier l'assurance et la retraite", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("voir les prêts d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter un prêt", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier un prêt", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer un prêt", "DIRECTEUR_RH"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -113,6 +117,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             "motif", "Absences répétées");
     private static final Map<String, Object> FORMATION = Map.of("intitule", "Comptabilité publique",
             "dateDebut", "2025-03-03");
+    private static final Map<String, Object> PRET = Map.of("type", "INTERNE", "montant", 40000);
     private static final Map<String, Object> PROTECTION = Map.of("assureur", "OFATMA");
 
     private String sousDossier(String rubrique) {
@@ -231,6 +236,11 @@ class DroitsParRoleRhTest extends TestRhBase {
                 envoyer(gestionnaire, sousDossier("protection"), PROTECTION);
                 yield remplacer(u, sousDossier("protection"), PROTECTION);
             }
+            case "voir les prêts d'un autre agent" -> mvc.perform(get(sousDossier("prets")).with(en(u)));
+            case "ajouter un prêt" -> envoyer(u, sousDossier("prets"), PRET);
+            case "modifier un prêt" -> remplacer(u, sousDossier("prets") + "/" + ajoute("prets", PRET), PRET);
+            case "retirer un prêt" -> mvc.perform(delete(sousDossier("prets") + "/" + ajoute("prets", PRET))
+                    .with(en(u)).with(csrf()));
             case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier
                     + "/demandes-modification", Map.of("saisie", sansMatricule(saisieAgent(comptabilite)), "motif", "Erreur de saisie"));
             case "voir les modifications à valider" -> mvc.perform(get("/api/rh/demandes-modification").with(en(u)));

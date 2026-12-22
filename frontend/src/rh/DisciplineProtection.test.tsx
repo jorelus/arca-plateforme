@@ -35,6 +35,7 @@ const lecture = {
   'GET /api/rh/agents/5/carriere': () => ({ corps: carriere }),
   'GET /api/rh/agents/5/proches': () => ({ corps: [] }),
   'GET /api/rh/agents/5/sanctions': () => ({ corps: { masquee: false, sanctions: [blame] } }),
+  'GET /api/rh/agents/5/prets': () => ({ corps: { masquee: false, prets: [] } }),
   'GET /api/rh/agents/5/formations': () => ({ corps: [] }),
   'GET /api/rh/agents/5/protection': () => ({ corps: { masquee: false, fiche: null, ...echeances } }),
 }
@@ -120,6 +121,32 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
     await u.click(screen.getByRole('button', { name: 'Envoyer la demande' }))
     await waitFor(() => expect(onDemande).toHaveBeenCalled())
     expect(appels.at(-1)!.corps).toMatchObject({ saisie: { assureur: 'OFATMA', numeroPension: 'PC-1' }, motif: null })
+  })
+
+  it('ajoute un prêt à une banque, sans banque pour un prêt interne', async () => {
+    const appels = serveurFactice({
+      ...lecture,
+      'GET /api/rh/referentiels': () => ({ corps: { communes: [], banques: [{ code: 'BNC', libelle: 'BNC' }] } }),
+      'POST /api/rh/agents/5/prets': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} droits={drh} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    for (const interne of [false, true]) {
+      await u.click(await screen.findByRole('button', { name: 'Ajouter un prêt' }))
+      const f = within(screen.getByRole('dialog'))
+      if (interne) await u.selectOptions(f.getByLabelText('Type de prêt'), 'INTERNE')
+      else {
+        await f.findByRole('option', { name: 'BNC' })
+        await u.selectOptions(f.getByLabelText('Banque'), 'BNC')
+      }
+      await u.type(f.getByLabelText('Montant (HTG)'), '40000')
+      await u.click(f.getByRole('button', { name: 'Ajouter' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(appels.filter((a) => a.cle.startsWith('POST')).at(-1)!.corps).toMatchObject(
+        interne ? { type: 'INTERNE', banqueCode: null, montant: 40000 } : { type: 'BANQUE', banqueCode: 'BNC', montant: 40000 },
+      )
+    }
   })
 
   it("masque la discipline et l'assurance pendant l'aperçu d'un compte", async () => {

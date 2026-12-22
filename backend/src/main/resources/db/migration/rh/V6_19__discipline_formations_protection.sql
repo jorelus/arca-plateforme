@@ -1,4 +1,4 @@
--- Discipline, formations suivies, assurance et retraite au dossier du personnel (Orelus, 22 déc. 2026).
+-- Discipline, formations suivies, assurance et retraite, prêts au dossier du personnel (Orelus, 22 déc. 2026).
 
 -- Sanctions du décret du 17 mai 2005 (art. 188). L'avertissement n'est pas inscrit au dossier (art. 189) ;
 -- la mise en disponibilité d'office est un événement de carrière (motif DISCIPLINE).
@@ -72,14 +72,36 @@ CREATE TABLE rh.protection_sociale (
 COMMENT ON COLUMN rh.protection_sociale.date_retraite_prevue IS
     'Date retenue par la RH ; vide : 58 ans, calculés d''après la date de naissance (décret du 9 octobre 2015, art. 4).';
 
+-- Prêts de l'agent : à une banque (laquelle) ou internes, accordés par l'ARCA.
+CREATE TABLE rh.pret (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    agent_id      bigint         NOT NULL REFERENCES rh.agent (id),
+    type          varchar(10)    NOT NULL CHECK (type IN ('BANQUE', 'INTERNE')),
+    banque_code   varchar(20) REFERENCES rh.banque (code),
+    montant       numeric(12, 2) NOT NULL CHECK (montant > 0),
+    date_pret     date,
+    rembourse_le  date,
+    cree_le       timestamptz    NOT NULL DEFAULT now(),
+    cree_par      bigint,
+    modifie_le    timestamptz,
+    modifie_par   bigint,
+    version       integer        NOT NULL DEFAULT 0,
+    CHECK ((type = 'BANQUE') = (banque_code IS NOT NULL)),
+    CHECK (rembourse_le IS NULL OR date_pret IS NULL OR rembourse_le >= date_pret)
+);
+CREATE INDEX pret_agent_idx ON rh.pret (agent_id);
+COMMENT ON COLUMN rh.pret.montant IS 'Montant emprunté, en gourdes.';
+
 ALTER TABLE rh.demande_modification
     ADD COLUMN sanction_id  bigint REFERENCES rh.sanction (id) ON DELETE CASCADE,
+    ADD COLUMN pret_id      bigint REFERENCES rh.pret (id) ON DELETE CASCADE,
     ADD COLUMN formation_id bigint REFERENCES rh.formation_suivie (id) ON DELETE CASCADE,
     DROP CONSTRAINT demande_modification_nature_check,
     DROP CONSTRAINT demande_modification_objet_check,
     ADD CONSTRAINT demande_modification_nature_check CHECK (nature IN ('DOSSIER', 'PERIODE', 'PROCHE', 'EVENEMENT',
-                                                                       'SANCTION', 'FORMATION', 'PROTECTION')),
+                                                                       'SANCTION', 'FORMATION', 'PROTECTION', 'PRET')),
     ADD CONSTRAINT demande_modification_objet_check CHECK ((nature <> 'PROCHE' OR proche_id IS NOT NULL)
                                                        AND (nature <> 'EVENEMENT' OR evenement_id IS NOT NULL)
                                                        AND (nature <> 'SANCTION' OR sanction_id IS NOT NULL)
-                                                       AND (nature <> 'FORMATION' OR formation_id IS NOT NULL));
+                                                       AND (nature <> 'FORMATION' OR formation_id IS NOT NULL)
+                                                       AND (nature <> 'PRET' OR pret_id IS NOT NULL));

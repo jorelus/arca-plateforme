@@ -18,7 +18,7 @@ export interface DemandeModificationVue {
   agentId: number
   agent: string
   matricule: string
-  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT' | 'SANCTION' | 'FORMATION' | 'PROTECTION'
+  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT' | 'SANCTION' | 'FORMATION' | 'PROTECTION' | 'PRET'
   motif: string | null
   statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE'
   demandeePar: string | null
@@ -83,6 +83,9 @@ const CHAMPS: Record<string, string> = {
   certificatObtenu: 'Certificat obtenu',
   certificat: 'Certificat',
   assureur: 'Assureur',
+  montant: 'Montant',
+  datePret: 'Date du prêt',
+  rembourseLe: 'Remboursé le',
   numeroAssurance: "Numéro d'assuré",
   assuranceDebut: 'Assuré depuis le',
   assuranceFin: "Assuré jusqu'au",
@@ -97,10 +100,11 @@ const NATURES = {
   SANCTION: 'Discipline',
   FORMATION: 'Formation suivie',
   PROTECTION: 'Assurance et retraite',
+  PRET: 'Prêt',
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
-const MONTANTS = ['salaireMensuel', 'carteMontant']
+const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant']
 
 function valeur(champ: string, v: unknown): string {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'

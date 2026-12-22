@@ -7,6 +7,7 @@ import EvenementsCarriere from './EvenementsCarriere.tsx'
 import OngletDiscipline from './OngletDiscipline.tsx'
 import RubriqueFamille from './RubriqueFamille.tsx'
 import RubriqueFormations from './RubriqueFormations.tsx'
+import RubriquePrets from './RubriquePrets.tsx'
 import RubriqueProtection from './RubriqueProtection.tsx'
 import type { CarriereVue, DroitsDossier } from './familleCarriere.ts'
 import { CarteRemuneration } from './Remuneration.tsx'
@@ -314,6 +315,7 @@ export default function FicheDossier({
               <Ligne libelle="N° de compte">{a.numeroCompte && <code className="code-entite">{a.numeroCompte}</code>}</Ligne>
             </Carte>
           </div>
+          <RubriquePrets agentId={a.id} droits={droits} onDemande={onDemande} />
           <RubriqueProtection agentId={a.id} droits={droits} onDemande={onDemande} />
         </div>
       )}

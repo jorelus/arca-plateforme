@@ -21,7 +21,7 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "demande_modification", schema = "rh")
 public class DemandeModification {
 
-    public enum Nature { DOSSIER, PERIODE, PROCHE, EVENEMENT, SANCTION, FORMATION, PROTECTION }
+    public enum Nature { DOSSIER, PERIODE, PROCHE, EVENEMENT, SANCTION, FORMATION, PROTECTION, PRET }
 
     public enum Statut { EN_ATTENTE, ACCEPTEE, REFUSEE }
 
@@ -50,6 +50,9 @@ public class DemandeModification {
 
     @Column(name = "formation_id", updatable = false)
     private Long formationId;
+
+    @Column(name = "pret_id", updatable = false)
+    private Long pretId;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb", updatable = false)
@@ -90,6 +93,7 @@ public class DemandeModification {
         this.evenementId = nature == Nature.EVENEMENT ? objetId : null;
         this.sanctionId = nature == Nature.SANCTION ? objetId : null;
         this.formationId = nature == Nature.FORMATION ? objetId : null;
+        this.pretId = nature == Nature.PRET ? objetId : null;
         this.contenu = contenu;
         this.motif = motif;
         this.demandeePar = demandeePar;
@@ -111,6 +115,7 @@ public class DemandeModification {
     public Long getEvenementId() { return evenementId; }
     public Long getSanctionId() { return sanctionId; }
     public Long getFormationId() { return formationId; }
+    public Long getPretId() { return pretId; }
     public Map<String, Object> getContenu() { return contenu; }
     public String getMotif() { return motif; }
     public Statut getStatut() { return statut; }
