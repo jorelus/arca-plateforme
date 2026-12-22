@@ -112,6 +112,14 @@ export default function PageDossier() {
           setModifie(null)
           recharger()
         }}
+        droits={{ gerer, modifier, supprimer, proposer }}
+        onDossierModifie={async () =>
+          mettreAJour(await api.get<DossierVue>(`/api/rh/agents/${a.id}`), 'Le dossier a été mis à jour avec cet événement.')
+        }
+        onDemande={() => {
+          setMessage("Demande de modification envoyée : elle attend l'accord du DRH ou d'un chef de service RH.")
+          setVersionDemandes((v) => v + 1)
+        }}
         actionsIdentite={
           modifier ? (
             bouton('Modifier le dossier', 'identite')

@@ -275,27 +275,7 @@ public class CongeService {
                     cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée par la DRH. Motif : " + c);
                 } else {
                     String der = Textes.nettoyer(derogation);
-                    if (d.getType().typeSolde() != null) {
-                        SoldeService.Solde s = soldes.calculer(a, d.getType().typeSolde(), d.getExercice());
-                        int suivant = d.getJoursExerciceSuivant();
-                        SoldeService.Solde s2 = suivant > 0
-                                ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice() + 1) : null;
-                        String depasse = null;
-                        if (d.getJoursOuvrables() - suivant > s.restant()) {
-                            depasse = "La demande (" + (d.getJoursOuvrables() - suivant) + " jours sur l'exercice "
-                                    + s.libelleExercice() + ") dépasse le solde restant (" + s.restant() + " jours)";
-                        } else if (s2 != null && suivant > s2.restant()) {
-                            depasse = "La demande (" + suivant + " jours sur l'exercice " + s2.libelleExercice()
-                                    + ") dépasse le solde restant (" + s2.restant() + " jours)";
-                        }
-                        if (depasse != null) {
-                            if (der == null) {
-                                throw new ErreurMetier("DEPASSE_SOLDE", depasse
-                                        + " : indiquez le motif de la dérogation pour l'approuver (RG-18).");
-                            }
-                            d.setDerogation(der);
-                        }
-                    }
+                    verifierSolde(d, a, der);
                     signer(d.tracer(e.getCode(), NatureHistorique.CONTROLE, avis, moi.id(), horloge.instant(),
                             d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation())), d, moi);
                     tracer(d, e.getLibelle() + " : approuvée" + (d.getDerogation() == null ? "" : " avec dérogation au solde"));
@@ -304,9 +284,15 @@ public class CongeService {
                 }
             }
             case DECISION -> {
-                signer(d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(), c), d, moi);
+                if (avis == Avis.FAVORABLE && etapesPour(d, a).stream()
+                        .noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
+                    // Sans contrôle de la DRH (demande d'un directeur), le DG vérifie le solde en accordant.
+                    verifierSolde(d, a, Textes.nettoyer(derogation));
+                }
+                signer(d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(),
+                        d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation())), d, moi);
                 if (avis == Avis.FAVORABLE && !derniereEtape(d, a, e)) {
-                    // Demande d'un directeur : le DG signe en premier, la DRH contrôle ensuite le solde.
+                    // Circuit où la décision précède encore une étape (paramétrage) : la demande continue.
                     tracer(d, e.getLibelle() + " : favorable, transmise à la DRH");
                     avancer(d, a, e.getOrdre());
                     prevenirDemandeur(d, a, e, avis, c, moi.id());
@@ -750,16 +736,25 @@ public class CongeService {
             }
             EtapeCircuitConge e = etapeCourante(d);
             Agent a = agents.findById(d.getAgentId()).orElse(null);
-            if (e.isActif() || a == null) {
+            if (a == null) {
+                continue;
+            }
+            List<EtapeCircuitConge> etapes = etapesPour(d, a);
+            if (position(etapes, e) >= 0) {
                 continue;
             }
             d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
-                    "Étape désactivée dans les paramètres des congés : avis passé.");
-            // Les étapes d'avis viennent toujours en tête du circuit : on reprend après le dernier avis
-            // actif qui précède l'étape retirée.
-            int apres = etapesPour(d, a).stream()
-                    .filter(x -> x.getNature() == NatureEtapeCircuit.AVIS && x.getOrdre() < e.getOrdre())
-                    .mapToInt(EtapeCircuitConge::getOrdre).max().orElse(Integer.MIN_VALUE);
+                    e.isActif() ? "Demande d'un directeur : la décision de la Direction générale suffit, sans contrôle de la DRH."
+                            : "Étape désactivée dans les paramètres des congés : avis passé.");
+            // On reprend après la dernière étape du circuit déjà franchie par la demande.
+            java.util.Set<String> franchies = new java.util.HashSet<>();
+            d.getHistorique().forEach(h -> franchies.add(h.getEtapeCode()));
+            int apres = Integer.MIN_VALUE;
+            for (EtapeCircuitConge x : etapes) {
+                if (franchies.contains(x.getCode())) {
+                    apres = x.getOrdre();
+                }
+            }
             avancer(d, a, apres);
         }
     }
@@ -787,26 +782,14 @@ public class CongeService {
     }
 
     /**
-     * Étapes actives dans l'ordre où la demande les parcourt. La demande d'un directeur va d'abord au
-     * DG, son supérieur hiérarchique direct, puis à la DRH (Orelus, 21 déc. 2026) : la décision passe
-     * avant le contrôle.
+     * Étapes actives dans l'ordre où la demande les parcourt. La demande d'un directeur va directement
+     * au DG, sans contrôle de la DRH (Orelus, 21 déc. 2026, remplace « DG puis DRH ») : le DG vérifie
+     * alors le solde en décidant.
      */
     private List<EtapeCircuitConge> etapesPour(DemandeConge d, Agent a) {
         List<EtapeCircuitConge> etapes = new ArrayList<>(circuit.findByActifTrueOrderByOrdreAsc());
         if (estDirecteur(a, d, etapes)) {
-            List<EtapeCircuitConge> decisions = etapes.stream()
-                    .filter(e -> e.getNature() == NatureEtapeCircuit.DECISION).toList();
-            int controle = -1;
-            for (int i = 0; i < etapes.size(); i++) {
-                if (etapes.get(i).getNature() == NatureEtapeCircuit.CONTROLE) {
-                    controle = i;
-                    break;
-                }
-            }
-            if (controle >= 0 && !decisions.isEmpty()) {
-                etapes.removeAll(decisions);
-                etapes.addAll(controle, decisions);
-            }
+            etapes.removeIf(e -> e.getNature() == NatureEtapeCircuit.CONTROLE);
         }
         return etapes;
     }
@@ -929,6 +912,34 @@ public class CongeService {
                     "Cet agent a un compte : il fait sa demande lui-même, ou la RH la saisit pour lui.");
         }
         return a;
+    }
+
+    /**
+     * Contrôle du solde (RG-18) : une demande qui dépasse le solde d'un de ses exercices n'est approuvée
+     * qu'avec le motif d'une dérogation.
+     */
+    private void verifierSolde(DemandeConge d, Agent a, String der) {
+        if (d.getType().typeSolde() != null) {
+            SoldeService.Solde s = soldes.calculer(a, d.getType().typeSolde(), d.getExercice());
+            int suivant = d.getJoursExerciceSuivant();
+            SoldeService.Solde s2 = suivant > 0
+                    ? soldes.calculer(a, d.getType().typeSolde(), d.getExercice() + 1) : null;
+            String depasse = null;
+            if (d.getJoursOuvrables() - suivant > s.restant()) {
+                depasse = "La demande (" + (d.getJoursOuvrables() - suivant) + " jours sur l'exercice "
+                        + s.libelleExercice() + ") dépasse le solde restant (" + s.restant() + " jours)";
+            } else if (s2 != null && suivant > s2.restant()) {
+                depasse = "La demande (" + suivant + " jours sur l'exercice " + s2.libelleExercice()
+                        + ") dépasse le solde restant (" + s2.restant() + " jours)";
+            }
+            if (depasse != null) {
+                if (der == null) {
+                    throw new ErreurMetier("DEPASSE_SOLDE", depasse
+                            + " : indiquez le motif de la dérogation pour l'approuver (RG-18).");
+                }
+                d.setDerogation(der);
+            }
+        }
     }
 
     /**

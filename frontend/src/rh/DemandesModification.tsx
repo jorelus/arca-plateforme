@@ -5,6 +5,8 @@ import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { montantGourdes } from './formats.ts'
+import { LIBELLES_PERIODICITE, type Prime } from './types.ts'
 
 export interface Changement {
   champ: string
@@ -16,7 +18,7 @@ export interface DemandeModificationVue {
   agentId: number
   agent: string
   matricule: string
-  nature: 'DOSSIER' | 'PERIODE'
+  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT' | 'SANCTION' | 'FORMATION' | 'PROTECTION' | 'PRET'
   motif: string | null
   statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE'
   demandeePar: string | null
@@ -54,14 +56,70 @@ const CHAMPS: Record<string, string> = {
   dateContrat: 'Date du contrat',
   banqueCode: 'Banque',
   numeroCompte: 'Numéro de compte',
+  salaireMensuel: 'Salaire mensuel',
+  carteNumero: 'Numéro de la carte de débit',
+  carteBanqueCode: 'Banque de la carte',
+  carteMontant: 'Montant versé sur la carte',
+  primes: 'Primes',
   dateDebut: 'Début',
   dateFin: 'Fin',
   acte: 'Acte',
   observations: 'Observations',
+  lien: "Lien avec l'agent",
+  aCharge: 'À charge',
+  type: 'Type',
+  dateEffet: "Date d'effet",
+  motifDisponibilite: 'Motif de la disponibilité',
+  grade: 'Grade ou échelon',
+  organisme: 'Organisme',
+  dateDecision: 'Date de la décision',
+  dateNotification: 'Notifiée le',
+  motif: 'Motif de la sanction',
+  joursRetenus: 'Jours de traitement retenus',
+  autorite: 'Décidée par',
+  recours: 'Recours et suite donnée',
+  intitule: 'Intitulé',
+  lieu: 'Lieu',
+  certificatObtenu: 'Certificat obtenu',
+  certificat: 'Certificat',
+  assureur: 'Assureur',
+  montant: 'Montant',
+  datePret: 'Date du prêt',
+  mensualite: 'Mensualité',
+  soldeReleve: 'Solde relevé',
+  soldeAu: 'Date du relevé',
+  rembourseLe: 'Remboursé le',
+  numeroAssurance: "Numéro d'assuré",
+  assuranceDebut: 'Assuré depuis le',
+  assuranceFin: "Assuré jusqu'au",
+  numeroPension: 'Numéro de pension',
+  dateRetraitePrevue: 'Date de retraite fixée par la RH',
+}
+const NATURES = {
+  DOSSIER: "Fiche d'identité",
+  PERIODE: 'Période de service',
+  PROCHE: 'Famille',
+  EVENEMENT: 'Événement de carrière',
+  SANCTION: 'Discipline',
+  FORMATION: 'Formation suivie',
+  PROTECTION: 'Assurance et retraite',
+  PRET: 'Prêt',
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
-const valeur = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : String(v))
+const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant', 'mensualite', 'soldeReleve']
+
+function valeur(champ: string, v: unknown): string {
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'
+  if (MONTANTS.includes(champ)) return montantGourdes(Number(v))
+  if (champ === 'primes') {
+    return (v as Prime[])
+      .map((p) => `${p.libelle} : ${montantGourdes(Number(p.montant))} (${LIBELLES_PERIODICITE[p.periodicite].toLowerCase()})`)
+      .join(' ; ')
+  }
+  if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
+  return String(v)
+}
 
 /** Demandes de modification d'un dossier, sur sa fiche. Le validateur y trouve le bouton pour trancher. */
 export function DemandesDuDossier({ agentId, version }: { agentId: number; version: number }) {
@@ -103,13 +161,13 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
             <tr key={d.id}>
               <td>{dateHeureFr(d.demandeeLe)}</td>
               <td>{d.demandeePar}</td>
-              <td>{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</td>
+              <td>{NATURES[d.nature]}</td>
               <td>
                 {d.changements.length > 0 ? (
                   d.changements.map((c) => (
                     <div key={c.champ}>
-                      {CHAMPS[c.champ] ?? c.champ} : <span className="discret">{valeur(c.actuel)}</span> →{' '}
-                      <strong>{valeur(c.demande)}</strong>
+                      {CHAMPS[c.champ] ?? c.champ} : <span className="discret">{valeur(c.champ, c.actuel)}</span> →{' '}
+                      <strong>{valeur(c.champ, c.demande)}</strong>
                     </div>
                   ))
                 ) : (
@@ -250,7 +308,7 @@ export default function PageModifications() {
                   Demandée par <strong>{d.demandeePar}</strong> le {dateHeureFr(d.demandeeLe)}
                 </span>
               </div>
-              <span className="pastille">{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</span>
+              <span className="pastille">{NATURES[d.nature]}</span>
             </header>
             {d.motif && (
               <blockquote className="motif-demande">
@@ -285,9 +343,9 @@ export default function PageModifications() {
                           />
                         </td>
                         <td>{nom}</td>
-                        <td className="valeur-avant">{valeur(c.actuel)}</td>
+                        <td className="valeur-avant">{valeur(c.champ, c.actuel)}</td>
                         <td className="valeur-apres">
-                          <strong>{valeur(c.demande)}</strong>
+                          <strong>{valeur(c.champ, c.demande)}</strong>
                         </td>
                       </tr>
                     )

@@ -12,6 +12,7 @@ import ht.arca.plateforme.rh.domaine.MotifDepart;
 import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.rh.domaine.PieceJointe;
+import ht.arca.plateforme.rh.domaine.Prime;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.service.Anciennete;
@@ -31,6 +32,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -347,12 +349,15 @@ public class DossierControleur {
                               LocalDate dateEntree, NiveauEtude niveauEtude, @Size(max = 200) String diplome,
                               Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
                               @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte,
-                              LocalDate dateContrat) {
+                              LocalDate dateContrat, BigDecimal salaireMensuel, List<Prime> primes,
+                              @Size(max = 30) String carteNumero, @Size(max = 20) String carteBanqueCode,
+                              BigDecimal carteMontant) {
         DossierService.Saisie versService() {
             return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, ninu,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
                     statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat, etatCivil, communeNaissanceId,
-                    banqueCode, numeroCompte, dateContrat);
+                    banqueCode, numeroCompte, dateContrat, salaireMensuel, primes, carteNumero,
+                    carteBanqueCode, carteMontant);
         }
     }
 
@@ -396,7 +401,9 @@ public class DossierControleur {
                               StatutAgent statut, LocalDate dateDepart, MotifDepart motifDepart,
                               String observationsDepart, Instant departClotureLe, Long utilisateurId,
                               String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat, LocalDate dateContrat,
-                              String banqueCode, String banque, String numeroCompte, Long photoVersion, int version) {
+                              String banqueCode, String banque, String numeroCompte, BigDecimal salaireMensuel,
+                              List<Prime> primes, String carteNumero, String carteBanqueCode, String carteBanque,
+                              BigDecimal carteMontant, Long photoVersion, int version) {
     }
 
     public record PeriodeVue(Long id, StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -416,7 +423,8 @@ public class DossierControleur {
         }
     }
 
-    public record DossierVue(AgentDetail agent, List<PeriodeVue> periodes, Anciennete anciennete, boolean modifiable) {
+    public record DossierVue(AgentDetail agent, List<PeriodeVue> periodes, Anciennete anciennete, boolean modifiable,
+                             boolean remunerationMasquee) {
     }
 
     private DossierVue vue(DossierService.Dossier d) {
@@ -424,6 +432,8 @@ public class DossierControleur {
         Agent a = d.agent();
         String compte = Optional.ofNullable(a.getUtilisateurId()).flatMap(utilisateurs::findById)
                 .map(Utilisateur::getIdentifiant).orElse(null);
+        // « Voir comme cet agent » : l'administrateur n'a pas à connaître la rémunération (RG-20).
+        boolean masquee = DossierService.remunerationMasquee();
         CommuneVue commune = Optional.ofNullable(a.getCommuneNaissanceId()).flatMap(communes::findById)
                 .map(CommuneVue::de).orElse(null);
         AgentDetail detail = new AgentDetail(a.getId(), a.getMatricule(), a.getNom(), a.getPrenom(), a.getSexe(),
@@ -433,11 +443,18 @@ public class DossierControleur {
                 noms.get(a.getDirectionId()), a.getStatutEmploi(), a.getDateEntree(), a.getStatut(), a.getDateDepart(),
                 a.getMotifDepart(), a.getObservationsDepart(), a.getDepartClotureLe(), a.getUtilisateurId(), compte,
                 a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getDateContrat(), a.getBanqueCode(),
-                Optional.ofNullable(a.getBanqueCode()).flatMap(banques::findById).map(Banque::getLibelle).orElse(null),
-                a.getNumeroCompte(), photos.version(a.getId()),
+                nomBanque(a.getBanqueCode()),
+                a.getNumeroCompte(), masquee ? null : a.getSalaireMensuel(),
+                masquee ? List.of() : a.getPrimes(), masquee ? null : a.getCarteNumero(),
+                masquee ? null : a.getCarteBanqueCode(), masquee ? null : nomBanque(a.getCarteBanqueCode()),
+                masquee ? null : a.getCarteMontant(), photos.version(a.getId()),
                 a.getVersion());
         return new DossierVue(detail, d.periodes().stream().map(p -> PeriodeVue.de(p, noms)).toList(),
-                d.anciennete(), d.modifiable());
+                d.anciennete(), d.modifiable(), masquee);
+    }
+
+    private String nomBanque(String code) {
+        return code == null ? null : banques.findById(code).map(Banque::getLibelle).orElse(null);
     }
 
     private Map<Long, String> nomsDirections() {

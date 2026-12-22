@@ -230,7 +230,10 @@ function Traitement({
   const [signature, setSignature] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const solde = demande.solde
-  const depasse = nature === 'CONTROLE' && !!solde && demande.demande.joursOuvrables > solde.restant
+  // Le solde se vérifie au contrôle de la DRH ou, pour un directeur (pas de contrôle), à la décision du DG.
+  const verifieSolde =
+    nature === 'CONTROLE' || (nature === 'DECISION' && !demande.historique.some((h) => h.nature === 'CONTROLE'))
+  const depasse = verifieSolde && !!solde && demande.demande.joursOuvrables > solde.restant
   const libelles =
     nature === 'AVIS'
       ? { FAVORABLE: 'Favorable', DEFAVORABLE: 'Défavorable' }
@@ -279,7 +282,7 @@ function Traitement({
             maxLength={500}
           />
         </label>
-        {nature === 'CONTROLE' && avis === 'FAVORABLE' && (
+        {verifieSolde && avis === 'FAVORABLE' && (
           <label>
             Dérogation au solde{depasse ? ' (obligatoire : la demande dépasse le solde)' : ' (si la demande dépasse le solde)'}
             <input value={derogation} required={depasse} onChange={(e) => setDerogation(e.target.value)} maxLength={500} />

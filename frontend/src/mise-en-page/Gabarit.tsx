@@ -116,6 +116,7 @@ export default function Gabarit() {
     { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
     { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
     { lien: '/rh/modifications', libelle: 'Modifications à valider', permissions: ACCES_RH.validation },
+    { lien: '/rh/demandes-pret', libelle: 'Prêts à décider', permissions: ACCES_RH.prets },
     { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
     { lien: '/rh/soldes/reprise', libelle: 'Reprise des soldes', permissions: ACCES_RH.reprise },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))

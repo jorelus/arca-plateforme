@@ -10,6 +10,7 @@ import ht.arca.plateforme.rh.domaine.Banque;
 import ht.arca.plateforme.rh.domaine.EtatCivil;
 import ht.arca.plateforme.rh.domaine.NiveauEtude;
 import ht.arca.plateforme.rh.domaine.PeriodeService;
+import ht.arca.plateforme.rh.domaine.Prime;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
@@ -26,6 +27,8 @@ import ht.arca.plateforme.socle.service.Permissions;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.Perimetre;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -36,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -64,6 +68,12 @@ public class DossierService {
     private static final Pattern NIF_SAISI = Pattern.compile("[\\d -]+");
     /** Numéro de compte : chiffres et lettres, tirets et espaces tolérés. */
     private static final Pattern NUMERO_COMPTE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 -]{2,33}");
+
+    /** Numéro d'une carte de débit, sans ses espaces. */
+    private static final Pattern NUMERO_CARTE = Pattern.compile("\\d{12,19}");
+    /** Au-delà, c'est une faute de frappe : un milliard de gourdes. */
+    static final BigDecimal MONTANT_MAX = new BigDecimal("1000000000");
+    private static final int PRIMES_MAX = 20;
 
     private final AgentDepot agents;
     private final PeriodeServiceDepot periodes;
@@ -98,7 +108,9 @@ public class DossierService {
                          String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
                          Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree, NiveauEtude niveauEtude,
                          String diplome, Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
-                         String banqueCode, String numeroCompte, LocalDate dateContrat) {
+                         String banqueCode, String numeroCompte, LocalDate dateContrat,
+                         BigDecimal salaireMensuel, List<Prime> primes, String carteNumero, String carteBanqueCode,
+                         BigDecimal carteMontant) {
     }
 
     public record SaisiePeriode(StatutEmploi statutEmploi, LocalDate dateDebut, LocalDate dateFin, String poste,
@@ -488,6 +500,17 @@ public class DossierService {
         if (compte != null && !NUMERO_COMPTE.matcher(compte).matches()) {
             throw new ErreurMetier("COMPTE_INVALIDE", "Numéro de compte : de 3 à 34 chiffres ou lettres.");
         }
+        controlerMontant(s.salaireMensuel(), "SALAIRE_INVALIDE", "Salaire mensuel");
+        controlerMontant(s.carteMontant(), "CARTE_MONTANT_INVALIDE", "Montant versé sur la carte");
+        String carte = carteNormalisee(s.carteNumero());
+        if (carte != null && !NUMERO_CARTE.matcher(carte).matches()) {
+            throw new ErreurMetier("CARTE_INVALIDE", "Numéro de la carte de débit : de 12 à 19 chiffres.");
+        }
+        String banqueCarte = Textes.nettoyer(s.carteBanqueCode());
+        if (banqueCarte != null && !banques.findById(banqueCarte).map(Banque::isActif).orElse(false)) {
+            throw new ErreurMetier("BANQUE_INCONNUE", "Banque de la carte inconnue.");
+        }
+        controlerPrimes(s.primes());
         if (s.sexe() != null && !s.sexe().isBlank() && !s.sexe().equals("F") && !s.sexe().equals("M")) {
             throw new ErreurMetier("SEXE_INVALIDE", "Sexe : F ou M.");
         }
@@ -519,7 +542,42 @@ public class DossierService {
                 : c.substring(0, 3) + "-" + c.substring(3, 6) + "-" + c.substring(6, 9) + "-" + c.substring(9);
     }
 
-    private static void controlerTelephone(String valeur, String libelle) {
+    private static void controlerMontant(BigDecimal m, String code, String libelle) {
+        if (m != null && (m.signum() < 0 || m.compareTo(MONTANT_MAX) > 0)) {
+            throw new ErreurMetier(code, libelle + " : un montant positif, en gourdes.");
+        }
+    }
+
+    /** Le numéro de carte sans espaces ni tirets. */
+    private static String carteNormalisee(String numero) {
+        return numero == null ? null : Textes.nettoyer(numero.replaceAll("[\\s-]", ""));
+    }
+
+    private static void controlerPrimes(List<Prime> primes) {
+        if (primes == null) {
+            return;
+        }
+        if (primes.size() > PRIMES_MAX) {
+            throw new ErreurMetier("TROP_DE_PRIMES", "Un dossier garde " + PRIMES_MAX + " primes au plus.");
+        }
+        for (Prime p : primes) {
+            String libelle = p == null ? null : Textes.nettoyer(p.libelle());
+            if (libelle == null || libelle.length() > 100 || p.periodicite() == null) {
+                throw new ErreurMetier("PRIME_INCOMPLETE",
+                        "Prime : indiquez son intitulé (100 caractères au plus) et sa périodicité.");
+            }
+            if (p.montant() == null || montant(p.montant()).signum() <= 0 || p.montant().compareTo(MONTANT_MAX) > 0) {
+                throw new ErreurMetier("PRIME_INVALIDE", "Prime « " + libelle + " » : un montant positif, en gourdes.");
+            }
+        }
+    }
+
+    /** Montant en gourdes et centimes, comme en base : 45000 et 45000,00 sont le même salaire. */
+    static BigDecimal montant(BigDecimal m) {
+        return m == null ? null : m.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    static void controlerTelephone(String valeur, String libelle) {
         String t = Textes.nettoyer(valeur);
         if (t != null && !TELEPHONE.matcher(t).matches()) {
             throw new ErreurMetier("TELEPHONE_INVALIDE",
@@ -542,6 +600,12 @@ public class DossierService {
         a.setCourriel(courriel == null ? null : courriel.toLowerCase(java.util.Locale.ROOT));
         a.setBanqueCode(Textes.nettoyer(s.banqueCode()));
         a.setNumeroCompte(Textes.nettoyer(s.numeroCompte()));
+        a.setSalaireMensuel(montant(s.salaireMensuel()));
+        a.setCarteNumero(carteNormalisee(s.carteNumero()));
+        a.setCarteBanqueCode(Textes.nettoyer(s.carteBanqueCode()));
+        a.setCarteMontant(montant(s.carteMontant()));
+        a.setPrimes(s.primes() == null ? List.of() : s.primes().stream()
+                .map(p -> new Prime(p.libelle().trim(), montant(p.montant()), p.periodicite())).toList());
         a.setAdresse(Textes.nettoyer(s.adresse()));
         a.setPersonneAPrevenir(Textes.nettoyer(s.personneAPrevenir()));
         a.setTelephoneUrgence(Textes.nettoyer(s.telephoneUrgence()));
@@ -576,6 +640,11 @@ public class DossierService {
         v.put("etat_civil", a.getEtatCivil());
         v.put("banque", a.getBanqueCode());
         v.put("numero_compte", a.getNumeroCompte());
+        v.put("salaire_mensuel", a.getSalaireMensuel());
+        v.put("carte_numero", a.getCarteNumero());
+        v.put("carte_banque", a.getCarteBanqueCode());
+        v.put("carte_montant", a.getCarteMontant());
+        v.put("primes", a.getPrimes());
         v.put("telephone", a.getTelephone());
         v.put("courriel", a.getCourriel());
         v.put("adresse", a.getAdresse());
@@ -598,12 +667,22 @@ public class DossierService {
                 a.getLieuNaissance(), a.getNif(), a.getNinu(), a.getTelephone(), a.getCourriel(), a.getAdresse(),
                 a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 a.getStatutEmploi(), a.getDateEntree(), a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(),
-                a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte(), a.getDateContrat());
+                a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte(), a.getDateContrat(),
+                a.getSalaireMensuel(), a.getPrimes(), a.getCarteNumero(), a.getCarteBanqueCode(), a.getCarteMontant());
     }
 
     public static SaisiePeriode saisieDe(PeriodeService p) {
         return new SaisiePeriode(p.getStatutEmploi(), p.getDateDebut(), p.getDateFin(), p.getPoste(),
                 p.getDirectionId(), p.getActe(), p.getObservations());
+    }
+
+    /** Champs de la rémunération, tels que nommés dans une saisie. */
+    public static final Set<String> REMUNERATION =
+            Set.of("salaireMensuel", "primes", "carteNumero", "carteBanqueCode", "carteMontant");
+
+    /** Pendant un aperçu (« Voir comme cet agent »), la rémunération n'est montrée à personne. */
+    public static boolean remunerationMasquee() {
+        return connecte().enApercu();
     }
 
     static UtilisateurConnecte connecte() {
