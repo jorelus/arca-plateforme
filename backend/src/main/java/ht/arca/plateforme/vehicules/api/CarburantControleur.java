@@ -7,6 +7,7 @@ import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
 import ht.arca.plateforme.vehicules.domaine.PieceEntretien;
+import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import ht.arca.plateforme.vehicules.service.CarburantService;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import ht.arca.plateforme.vehicules.service.ParcService;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Fiches de carburant (VEH-03), bons des génératrices et pièces du Stock pour les entretiens. */
+/** Fiches de carburant (VEH-03), bons des véhicules et des génératrices, pièces du Stock pour les entretiens. */
 @RestController
 @RequestMapping("/api/vehicules")
 public class CarburantControleur {
@@ -82,7 +84,7 @@ public class CarburantControleur {
         return new Reconduites(service.reconduire(s.mois()));
     }
 
-    // Bons des génératrices ----------------------------------------------------------------------
+    // Bons ----------------------------------------------------------------------
 
     @GetMapping("/generatrices")
     public List<Generatrice> generatrices() {
@@ -92,10 +94,9 @@ public class CarburantControleur {
     }
 
     @GetMapping("/bons")
-    public List<BonVue> bons(@RequestParam LocalDate du, @RequestParam LocalDate au, @RequestParam(required = false) Long bienId) {
-        List<BonCarburant> liste = service.bons(du, au, bienId);
-        Map<Long, Bien> biens = service.biensDes(liste);
-        return liste.stream().map(b -> vue(b, biens.get(b.getBienId()))).toList();
+    public List<BonVue> bons(@RequestParam LocalDate du, @RequestParam LocalDate au, @RequestParam(required = false) Long bienId,
+                             @RequestParam(required = false) Long vehiculeId) {
+        return vues(service.bons(du, au, bienId, vehiculeId));
     }
 
     @PostMapping("/bons")
@@ -165,12 +166,19 @@ public class CarburantControleur {
     }
 
     private BonVue vue(BonCarburant b) {
-        return vue(b, service.biensDes(List.of(b)).get(b.getBienId()));
+        return vues(List.of(b)).getFirst();
     }
 
-    private static BonVue vue(BonCarburant b, Bien g) {
-        return new BonVue(b.getId(), b.getNumero(), b.getBienId(), g == null ? "Génératrice" : g.getNumeroInventaire() + " · " + g.getLibelle(),
-                b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(), b.getStation(), b.getRetirePar(), b.getObservations(),
+    private List<BonVue> vues(List<BonCarburant> liste) {
+        Map<Long, Bien> biens = service.biensDes(liste);
+        Map<Long, Vehicule> vehicules = service.vehiculesDes(liste);
+        return liste.stream().map(b -> vue(b, b.getVehiculeId() != null ? vehicules.get(b.getVehiculeId()).getLibelle()
+                : Optional.ofNullable(biens.get(b.getBienId())).map(g -> g.getNumeroInventaire() + " · " + g.getLibelle())
+                        .orElse("Génératrice"))).toList();
+    }
+
+    private static BonVue vue(BonCarburant b, String beneficiaire) {
+        return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(), b.getCoupures(), b.getStation(), b.getRetirePar(), b.getObservations(),
                 b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
     }
 
@@ -203,8 +211,9 @@ public class CarburantControleur {
     public record Generatrice(Long id, String numeroInventaire, String libelle, boolean reformee) {
     }
 
-    public record BonVue(Long id, String numero, Long bienId, String generatrice, LocalDate date, Carburant carburant,
-                         BigDecimal gallons, BigDecimal montant, String station, String retirePar, String observations,
+    public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Integer kilometrage,
+                         LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
+                         Map<Integer, Integer> coupures, String station, String retirePar, String observations,
                          boolean annule, String motifAnnulation, int version) {
     }
 

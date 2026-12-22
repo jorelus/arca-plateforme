@@ -4,6 +4,7 @@ import { api } from '../api/client.ts'
 import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { BonsDuVehicule } from './Bons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import {
   DialogueAffectation,
@@ -35,7 +36,7 @@ import {
   type Remplacement,
 } from './types.ts'
 
-type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'pieces' | 'documents' | 'compteur'
+type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'pieces' | 'documents' | 'carburant' | 'compteur'
 type Fenetre =
   | { nom: 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' }
   | { nom: 'entretien'; objet?: Entretien }
@@ -107,6 +108,7 @@ export default function PageVehicule() {
     { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length },
     { cle: 'pieces', libelle: 'Batterie et pneus', icone: 'reglages', teinte: 'violet' },
     { cle: 'documents', libelle: 'Assurance et documents', icone: 'document', teinte: 'bleu' },
+    { cle: 'carburant', libelle: 'Carburant', icone: 'carburant', teinte: 'ambre' },
     { cle: 'compteur', libelle: 'Compteur', icone: 'horloge', teinte: 'sarcelle' },
   ]
   const ajouter = (libelle: string, f: Fenetre) => gerer && <button onClick={() => setFenetre(f)}>{libelle}</button>
@@ -399,6 +401,8 @@ export default function PageVehicule() {
             </Tableau>
           </>
         )}
+
+        {onglet === 'carburant' && <BonsDuVehicule vehiculeId={v.id} />}
 
         {onglet === 'compteur' && (
           <>
