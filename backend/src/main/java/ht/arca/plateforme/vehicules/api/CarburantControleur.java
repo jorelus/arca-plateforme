@@ -1,0 +1,217 @@
+package ht.arca.plateforme.vehicules.api;
+
+import ht.arca.plateforme.patrimoine.domaine.Bien;
+import ht.arca.plateforme.patrimoine.domaine.StatutBien;
+import ht.arca.plateforme.stock.depot.ArticleDepot;
+import ht.arca.plateforme.vehicules.domaine.BonCarburant;
+import ht.arca.plateforme.vehicules.domaine.Carburant;
+import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
+import ht.arca.plateforme.vehicules.domaine.PieceEntretien;
+import ht.arca.plateforme.vehicules.service.CarburantService;
+import ht.arca.plateforme.vehicules.service.NomsVehicules;
+import ht.arca.plateforme.vehicules.service.ParcService;
+import ht.arca.plateforme.vehicules.service.PieceEntretienService;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Fiches de carburant (VEH-03), bons des génératrices et pièces du Stock pour les entretiens. */
+@RestController
+@RequestMapping("/api/vehicules")
+public class CarburantControleur {
+
+    private static final String MAGASINIER = "hasAuthority('STOCK_GERER')";
+
+    private final CarburantService service;
+    private final PieceEntretienService pieces;
+    private final ParcService parc;
+    private final ArticleDepot articles;
+    private final NomsVehicules noms;
+
+    public CarburantControleur(CarburantService service, PieceEntretienService pieces, ParcService parc, ArticleDepot articles,
+                               NomsVehicules noms) {
+        this.service = service;
+        this.pieces = pieces;
+        this.parc = parc;
+        this.articles = articles;
+        this.noms = noms;
+    }
+
+    // Fiches -------------------------------------------------------------------------------------
+
+    @GetMapping("/dotations")
+    public List<DotationVue> dotations(@RequestParam String mois) {
+        return service.dotations(mois).stream().map(this::vue)
+                .sorted(java.util.Comparator.comparing(DotationVue::direction, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    @PostMapping("/dotations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DotationVue doter(@RequestBody CarburantService.SaisieDotation s) {
+        return vue(service.doter(s));
+    }
+
+    @PutMapping("/dotations/{id}")
+    public DotationVue modifierDotation(@PathVariable Long id, @RequestBody CarburantService.SaisieDotation s) {
+        return vue(service.modifierDotation(id, s));
+    }
+
+    @DeleteMapping("/dotations/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerDotation(@PathVariable Long id) {
+        service.supprimerDotation(id);
+    }
+
+    @PostMapping("/dotations/reconduction")
+    public Reconduites reconduire(@RequestBody SaisieMois s) {
+        return new Reconduites(service.reconduire(s.mois()));
+    }
+
+    // Bons des génératrices ----------------------------------------------------------------------
+
+    @GetMapping("/generatrices")
+    public List<Generatrice> generatrices() {
+        return service.generatrices().stream()
+                .map(b -> new Generatrice(b.getId(), b.getNumeroInventaire(), b.getLibelle(), b.getStatut() == StatutBien.REFORME))
+                .toList();
+    }
+
+    @GetMapping("/bons")
+    public List<BonVue> bons(@RequestParam LocalDate du, @RequestParam LocalDate au, @RequestParam(required = false) Long bienId) {
+        List<BonCarburant> liste = service.bons(du, au, bienId);
+        Map<Long, Bien> biens = service.biensDes(liste);
+        return liste.stream().map(b -> vue(b, biens.get(b.getBienId()))).toList();
+    }
+
+    @PostMapping("/bons")
+    @ResponseStatus(HttpStatus.CREATED)
+    public BonVue emettre(@RequestBody CarburantService.SaisieBon s) {
+        return vue(service.emettre(s));
+    }
+
+    @PutMapping("/bons/{id}")
+    public BonVue modifierBon(@PathVariable Long id, @RequestBody CarburantService.SaisieBon s) {
+        return vue(service.modifierBon(id, s));
+    }
+
+    @PostMapping("/bons/{id}/annulation")
+    public BonVue annuler(@PathVariable Long id, @RequestBody Texte s) {
+        return vue(service.annuler(id, s.texte()));
+    }
+
+    // Pièces du Stock ----------------------------------------------------------------------------
+
+    /** Articles actifs du catalogue du Stock, pour choisir une pièce. */
+    @GetMapping("/articles")
+    public List<ArticleChoix> articles(@RequestParam(required = false) String q) {
+        parc.exigerGestion();
+        String motif = q == null || q.isBlank() ? null : "%" + q.trim().toUpperCase() + "%";
+        return articles.rechercher(motif, null, true, PageRequest.of(0, 30)).stream()
+                .map(a -> new ArticleChoix(a.getId(), a.getCode(), a.getLibelle(), a.getUnite())).toList();
+    }
+
+    @GetMapping("/entretiens/{id}/pieces")
+    public List<PieceVue> piecesDe(@PathVariable Long id) {
+        return pieces.deLEntretien(id).stream().map(CarburantControleur::vue).toList();
+    }
+
+    @PostMapping("/entretiens/{id}/pieces")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<PieceVue> demander(@PathVariable Long id, @RequestBody SaisiePiece s) {
+        pieces.demander(id, s.articleId(), s.quantite());
+        return piecesDe(id);
+    }
+
+    @GetMapping("/pieces-a-servir")
+    @PreAuthorize(MAGASINIER)
+    public List<PieceVue> aServir() {
+        return pieces.aServir().stream().map(CarburantControleur::vue).toList();
+    }
+
+    @PostMapping("/pieces/{id}/service")
+    @PreAuthorize(MAGASINIER)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void servir(@PathVariable Long id, @RequestBody Quantite s) {
+        pieces.servir(id, s.quantite());
+    }
+
+    @PostMapping("/pieces/{id}/refus")
+    @PreAuthorize(MAGASINIER)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void refuser(@PathVariable Long id, @RequestBody Texte s) {
+        pieces.refuser(id, s.texte());
+    }
+
+    // Vues ---------------------------------------------------------------------------------------
+
+    private DotationVue vue(DotationCarburant c) {
+        return new DotationVue(c.getId(), c.getDirectionId(), noms.direction(c.getDirectionId()), c.getNombreFiches(),
+                c.getDateRemise(), c.getRecuPar(), c.getObservations(), c.getVersion());
+    }
+
+    private BonVue vue(BonCarburant b) {
+        return vue(b, service.biensDes(List.of(b)).get(b.getBienId()));
+    }
+
+    private static BonVue vue(BonCarburant b, Bien g) {
+        return new BonVue(b.getId(), b.getNumero(), b.getBienId(), g == null ? "Génératrice" : g.getNumeroInventaire() + " · " + g.getLibelle(),
+                b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(), b.getStation(), b.getRetirePar(), b.getObservations(),
+                b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
+    }
+
+    private static PieceVue vue(PieceEntretienService.Ligne l) {
+        PieceEntretien p = l.piece();
+        return new PieceVue(p.getId(), p.getEntretienId(), l.vehicule().getId(), l.vehicule().getLibelle(), l.article().getId(),
+                l.article().getLibelle(), l.article().getUnite(), p.getQuantite(), p.getQuantiteServie(), p.getStatut(),
+                p.getMotifRefus(), p.getTraiteeLe());
+    }
+
+    public record Texte(String texte) {
+    }
+
+    public record SaisieMois(String mois) {
+    }
+
+    public record Reconduites(int nombre) {
+    }
+
+    public record SaisiePiece(Long articleId, Integer quantite) {
+    }
+
+    public record Quantite(Integer quantite) {
+    }
+
+    public record DotationVue(Long id, Long directionId, String direction, int nombreFiches, LocalDate dateRemise, String recuPar,
+                              String observations, int version) {
+    }
+
+    public record Generatrice(Long id, String numeroInventaire, String libelle, boolean reformee) {
+    }
+
+    public record BonVue(Long id, String numero, Long bienId, String generatrice, LocalDate date, Carburant carburant,
+                         BigDecimal gallons, BigDecimal montant, String station, String retirePar, String observations,
+                         boolean annule, String motifAnnulation, int version) {
+    }
+
+    public record ArticleChoix(Long id, String code, String libelle, String unite) {
+    }
+
+    public record PieceVue(Long id, Long entretienId, Long vehiculeId, String vehicule, Long articleId, String article,
+                           String unite, int quantite, int quantiteServie, String statut, String motifRefus, Instant traiteeLe) {
+    }
+}

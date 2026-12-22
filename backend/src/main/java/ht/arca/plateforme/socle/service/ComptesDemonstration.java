@@ -77,8 +77,8 @@ public class ComptesDemonstration {
             new CompteDemo("demo.auditeur", "Contrôle", "Auditeur interne", "DG", "AUDITEUR_INTERNE", null),
             // Stock : le circuit complet d'une demande de fournitures.
             new CompteDemo("demo.demandeur", "Stock", "Demandeur de fournitures", "DEMO-DA-CPT", "DEMANDEUR_FOURNITURES", "DEMO-DA-CPT"),
-            new CompteDemo("demo.chef", "Stock et Congés", "Chef de service", "DEMO-DA-CPT", "CHEF_SERVICE", "DEMO-DA-CPT"),
-            new CompteDemo("demo.directeur", "Stock et Congés", "Directeur", "DEMO-DA", "DIRECTEUR", "DEMO-DA"),
+            new CompteDemo("demo.chef", "Stock, Congés et Véhicules", "Chef de service", "DEMO-DA-CPT", "CHEF_SERVICE", "DEMO-DA-CPT"),
+            new CompteDemo("demo.directeur", "Stock, Congés et Véhicules", "Directeur", "DEMO-DA", "DIRECTEUR", "DEMO-DA"),
             new CompteDemo("demo.magasinier", "Stock", "Gestionnaire de stock", "DEMO-DA-LOG", "GESTIONNAIRE_STOCK", "DEMO-DA-LOG"),
             // Certificats d'agrément (créés dès que le module est en base).
             new CompteDemo("demo.guichet", "Certificats", "Agent au guichet", "DEMO-AGR", "AGENT_GUICHET_AGREMENT", "DEMO-AGR"),
@@ -94,7 +94,11 @@ public class ComptesDemonstration {
             new CompteDemo("demo.informatique", "Patrimoine", "Gestionnaire du parc informatique", "DEMO-DA-INF",
                     "GESTIONNAIRE_PARC_INFORMATIQUE", "DEMO-DA-INF"),
             new CompteDemo("demo.patrimoine", "Patrimoine", "Gestionnaire du patrimoine", "DEMO-DA-LOG",
-                    "GESTIONNAIRE_PATRIMOINE", "DEMO-DA-LOG"));
+                    "GESTIONNAIRE_PATRIMOINE", "DEMO-DA-LOG"),
+            // Véhicules : la logistique gère le parc ; demo.chef et demo.adjoint demandent, demo.directeur voit tout.
+            new CompteDemo("demo.parc", "Véhicules", "Gestionnaire du parc de véhicules", "DEMO-DA-LOG",
+                    "GESTIONNAIRE_PARC", "DEMO-DA-LOG"),
+            new CompteDemo("demo.adjoint", "Véhicules", "Directeur adjoint", "DEMO-AGR", "DIRECTEUR_ADJOINT", "DEMO-AGR"));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;

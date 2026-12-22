@@ -1,0 +1,42 @@
+package ht.arca.plateforme.vehicules.domaine;
+
+import ht.arca.plateforme.socle.domaine.EntiteSuivie;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+/** Réglages du parc, une seule ligne : service gestionnaire et délais de rappel (D-49). */
+@Entity
+@Table(name = "parametres", schema = "vehicules")
+public class ParametresVehicules extends EntiteSuivie {
+
+    public static final Short UNIQUE = 1;
+
+    @Id
+    private Short id;
+
+    @Column(name = "service_gestionnaire_id")
+    private Long serviceGestionnaireId;
+
+    @Column(name = "rappel_km", nullable = false)
+    private int rappelKm;
+
+    @Column(name = "rappel_jours", nullable = false)
+    private int rappelJours;
+
+    @Column(name = "echeance_jours", nullable = false)
+    private int echeanceJours;
+
+    protected ParametresVehicules() {
+    }
+
+    public Long getServiceGestionnaireId() { return serviceGestionnaireId; }
+    public void setServiceGestionnaireId(Long serviceGestionnaireId) { this.serviceGestionnaireId = serviceGestionnaireId; }
+    public int getRappelKm() { return rappelKm; }
+    public void setRappelKm(int rappelKm) { this.rappelKm = rappelKm; }
+    public int getRappelJours() { return rappelJours; }
+    public void setRappelJours(int rappelJours) { this.rappelJours = rappelJours; }
+    public int getEcheanceJours() { return echeanceJours; }
+    public void setEcheanceJours(int echeanceJours) { this.echeanceJours = echeanceJours; }
+}
