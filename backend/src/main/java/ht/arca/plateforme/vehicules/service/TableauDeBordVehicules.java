@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -86,12 +87,13 @@ public class TableauDeBordVehicules {
         List<DemandeVehicule> attribuees = demandes.findByStatutOrderByDepartAscIdAsc(StatutDemandeVehicule.ATTRIBUEE);
         Set<Long> partis = attribuees.stream().filter(d -> d.enMission(maintenant)).map(DemandeVehicule::getVehiculeId)
                 .collect(Collectors.toSet());
+        // Les missions à réattribuer d'abord, pour qu'elles ne soient jamais coupées de la liste.
         List<Mission> missions = attribuees.stream().map(d -> {
             boolean enCours = d.enMission(maintenant);
             Vehicule v = parId.get(d.getVehiculeId());
             return new Mission(d, enCours, enCours && d.getRetour().isBefore(maintenant),
                     !enCours && (v == null || v.getStatut() != StatutVehicule.EN_SERVICE));
-        }).toList();
+        }).sorted(Comparator.comparing(Mission::aReattribuer).reversed()).toList();
         List<EcheanceVehicules.Echeance> urgentes = echeances.toutes().stream()
                 .filter(e -> e.etat() != EcheanceVehicules.Etat.A_VENIR).toList();
         LocalDate mois = droits.aujourdhui().withDayOfMonth(1);

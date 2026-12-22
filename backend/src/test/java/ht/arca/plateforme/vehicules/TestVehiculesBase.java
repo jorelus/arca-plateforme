@@ -61,6 +61,9 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
 
     /** Le parc est unique : chaque test le rattache à son propre service logistique. */
     protected void rattacherLeParc(Long service) {
+        // Le parc est unique et la base de test est gardée : les demandes des tests précédents rempliraient les listes.
+        jdbc.sql("UPDATE vehicules.demande_vehicule SET statut = 'ANNULEE' WHERE statut NOT IN ('CLOTUREE', 'REFUSEE', 'ANNULEE')")
+                .update();
         jdbc.sql("UPDATE vehicules.parametres SET service_gestionnaire_id = ?, rappel_km = 500, rappel_jours = 14, echeance_jours = 30")
                 .params(service).update();
     }
