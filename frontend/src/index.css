@@ -886,3 +886,43 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 /* Reprise des soldes de congé */
 .tableau-reprise .champ-court { width: 5.5em; }
 .texte-erreur { color: #8a1c1c; }
+
+/* Évaluation du personnel */
+.texte-multiligne { white-space: pre-line; }
+.pastille-eval-a_remplir, .pastille-eval-a_signer { background: #fdf3dc; color: #6b5414; }
+.pastille-eval-a_evaluer { background: #efebf9; color: #5b3fa0; }
+.pastille-eval-cloturee, .pastille-campagne-ouverte { background: #e3f1e6; color: #24613a; }
+.barre-question { display: flex; gap: 8px; margin-bottom: 10px; }
+.barre-question button:last-child { margin-left: auto; }
+.eval-question { padding: 12px 0; border-bottom: 1px solid #eef1f4; }
+.eval-question:first-child { padding-top: 0; }
+.eval-question:last-child { border-bottom: none; padding-bottom: 0; }
+.eval-question.eval-manquante { border-left: 4px solid #a12626; padding-left: 12px; }
+.eval-libelle { font-weight: 600; margin-bottom: 8px; }
+.eval-libelle .pastille { margin-left: 8px; }
+.eval-lecture { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; margin: 4px 0; }
+.eval-qui { color: var(--texte-discret); font-size: 0.85rem; padding-top: 1px; }
+.eval-saisie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 8px; }
+.eval-saisie > input { flex: 1 1 240px; }
+.eval-echelle { display: flex; align-items: center; gap: 6px; }
+.eval-echelle label {
+  position: relative; display: flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; margin: 0;
+  padding: 0 8px; border: 1px solid var(--bordure-champ); border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600;
+}
+.eval-echelle label:hover { border-color: var(--teinte); }
+.eval-echelle label.eval-choisi { background: var(--teinte); border-color: var(--teinte); color: #fff; }
+.eval-echelle label:has(input:focus-visible) { outline: 2px solid var(--lien); outline-offset: 2px; }
+.eval-echelle input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.eval-echelle .discret { min-width: 120px; margin-left: 4px; }
+.eval-texte { width: 100%; }
+.champ-date { max-width: 220px; }
+.eval-barre {
+  position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px;
+  padding: 12px 16px; background: #fff; border: 1px solid var(--bordure); border-radius: 12px; box-shadow: 0 -4px 16px rgba(15, 39, 71, 0.08);
+}
+.eval-barre > .discret { margin-right: auto; }
+.eval-tableau { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.9em; }
+.eval-tableau th, .eval-tableau td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; white-space: pre-line; }
+.eval-tableau th { background: #f1f4f8; }
+.eval-tableau th:not(:first-child), .eval-tableau td:not(:first-child) { width: 30%; }
+.eval-tableau tr { break-inside: avoid; }

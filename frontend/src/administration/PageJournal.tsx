@@ -5,7 +5,7 @@ import { LIBELLES_ACTION as ACTIONS, type LigneJournal as Ligne } from './types.
 import { Section } from '../composants/Formulaire.tsx'
 import Icone from '../composants/Icone.tsx'
 
-const MODULES = ['SOCLE', 'AGREMENT', 'STOCK', 'VEHICULES', 'PATRIMOINE', 'RH', 'ARCHIVES']
+const MODULES = ['SOCLE', 'AGREMENT', 'STOCK', 'VEHICULES', 'PATRIMOINE', 'RH', 'ARCHIVES', 'EVALUATION']
 
 /** Journal d'audit : recherche par utilisateur, module, objet, action et période, export (SOC-10). */
 export default function PageJournal() {

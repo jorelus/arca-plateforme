@@ -1,5 +1,7 @@
 import PageTableauDeBordAdministration from '../administration/PageTableauDeBordAdministration.tsx'
 import { useAuth } from '../auth/useAuth.ts'
+import { ACCES_EVALUATION } from '../evaluation/acces.ts'
+import TableauDeBordEvaluation from '../evaluation/TableauDeBordEvaluation.tsx'
 import { ACCES_RH } from '../rh/acces.ts'
 import PageTableauDeBordRh from '../rh/PageTableauDeBordRh.tsx'
 import MonEspace from './MonEspace.tsx'
@@ -23,6 +25,7 @@ export default function Accueil() {
       <MonEspace />
       {administration && <PageTableauDeBordAdministration />}
       {rh && <PageTableauDeBordRh />}
+      {ACCES_EVALUATION.consulter.some((p) => aPermission(p)) && <TableauDeBordEvaluation />}
     </section>
   )
 }

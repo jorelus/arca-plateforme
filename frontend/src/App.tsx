@@ -17,6 +17,13 @@ import PageSiteWeb from './agrement/PageSiteWeb.tsx'
 import AvertissementInactivite from './auth/AvertissementInactivite.tsx'
 import PageConnexion from './auth/PageConnexion.tsx'
 import { useAuth } from './auth/useAuth.ts'
+import { ACCES_EVALUATION } from './evaluation/acces.ts'
+import PageCampagne from './evaluation/PageCampagne.tsx'
+import PageCampagnes from './evaluation/PageCampagnes.tsx'
+import PageEvaluation from './evaluation/PageEvaluation.tsx'
+import PageEvaluations from './evaluation/PageEvaluations.tsx'
+import PageFicheEvaluation from './evaluation/PageFicheEvaluation.tsx'
+import PageQuestionnaires from './evaluation/PageQuestionnaires.tsx'
 import Gabarit from './mise-en-page/Gabarit.tsx'
 import Accueil from './pages/Accueil.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
@@ -132,6 +139,12 @@ export default function App() {
           <Route path="rh/personnel/:id" element={<Reserve permission={ACCES_RH.dossiers}><PageDossier /></Reserve>} />
           <Route path="rh/personnel/:id/badge" element={<Reserve permission={['RH_DOSSIER_GERER']}><PageBadge /></Reserve>} />
           <Route path="rh/presences" element={<Reserve permission={ACCES_RH.presences}><PagePresences /></Reserve>} />
+          <Route path="evaluations" element={<PageEvaluations />} />
+          <Route path="evaluations/campagnes" element={<Reserve permission={ACCES_EVALUATION.consulter}><PageCampagnes /></Reserve>} />
+          <Route path="evaluations/campagnes/:id" element={<Reserve permission={ACCES_EVALUATION.consulter}><PageCampagne /></Reserve>} />
+          <Route path="evaluations/questionnaires" element={<Reserve permission={ACCES_EVALUATION.consulter}><PageQuestionnaires /></Reserve>} />
+          <Route path="evaluations/:id" element={<PageEvaluation />} />
+          <Route path="evaluations/:id/fiche" element={<PageFicheEvaluation />} />
           <Route path="stock/pieces-maintenance" element={<Reserve permission={ACCES_PATRIMOINE.pieces}><PagePiecesAServir /></Reserve>} />
           <Route path="patrimoine/mes-biens" element={<PageMesBiens />} />
           <Route path="patrimoine/biens" element={<Reserve permission={ACCES_PATRIMOINE.lire}><PageBiens /></Reserve>} />

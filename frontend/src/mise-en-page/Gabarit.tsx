@@ -6,6 +6,7 @@ import { messageErreur } from '../composants/outils.ts'
 import Cloche from '../notifications/Cloche.tsx'
 import { useAuth } from '../auth/useAuth.ts'
 import { ACCES_AGREMENT } from '../agrement/acces.ts'
+import { ACCES_EVALUATION } from '../evaluation/acces.ts'
 import { ACCES_PATRIMOINE } from '../patrimoine/acces.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
@@ -118,6 +119,12 @@ export default function Gabarit() {
     { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
     { lien: '/rh/soldes/reprise', libelle: 'Reprise des soldes', permissions: ACCES_RH.reprise },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))
+  // « Mes évaluations » est ouvert à tous : l'agent y répond, le supérieur y évalue ses subordonnés.
+  const evaluation = [
+    { lien: '/evaluations', libelle: 'Mes évaluations', permissions: null },
+    { lien: '/evaluations/campagnes', libelle: 'Campagnes', permissions: ACCES_EVALUATION.consulter },
+    { lien: '/evaluations/questionnaires', libelle: 'Questionnaires', permissions: ACCES_EVALUATION.consulter },
+  ].filter((e) => e.permissions === null || uneDes(e.permissions))
   // « Mes biens » est ouvert à tous : chacun y voit ce qui lui est confié et signale un problème.
   const patrimoine = [
     { lien: '/patrimoine/mes-biens', libelle: 'Mes biens', permissions: null },
@@ -219,6 +226,12 @@ export default function Gabarit() {
                 {aValider}
               </span>
             )}
+          </NavLink>
+        ))}
+        <span className="menu-section">Évaluation du personnel</span>
+        {evaluation.map((e) => (
+          <NavLink key={e.lien} to={e.lien} end>
+            {e.libelle}
           </NavLink>
         ))}
         <span className="menu-section">Patrimoine</span>
