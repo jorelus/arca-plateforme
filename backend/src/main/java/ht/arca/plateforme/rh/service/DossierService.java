@@ -72,7 +72,7 @@ public class DossierService {
     /** Numéro d'une carte de débit, sans ses espaces. */
     private static final Pattern NUMERO_CARTE = Pattern.compile("\\d{12,19}");
     /** Au-delà, c'est une faute de frappe : un milliard de gourdes. */
-    private static final BigDecimal MONTANT_MAX = new BigDecimal("1000000000");
+    static final BigDecimal MONTANT_MAX = new BigDecimal("1000000000");
     private static final int PRIMES_MAX = 20;
 
     private final AgentDepot agents;
@@ -573,7 +573,7 @@ public class DossierService {
     }
 
     /** Montant en gourdes et centimes, comme en base : 45000 et 45000,00 sont le même salaire. */
-    private static BigDecimal montant(BigDecimal m) {
+    static BigDecimal montant(BigDecimal m) {
         return m == null ? null : m.setScale(2, RoundingMode.HALF_UP);
     }
 

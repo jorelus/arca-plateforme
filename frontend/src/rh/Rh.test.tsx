@@ -541,6 +541,28 @@ describe('Module RH', () => {
       actif: true,
     })
   })
+  it('la DRH donne son accord à un prêt interne, qui passe au DG', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_PRET_VISER']) }),
+      'GET /api/rh/demandes-pret': () => ({
+        corps: [
+          { id: 3, agent: 'Marie PIERRE', matricule: 'PIEM-00001', poste: 'Comptable', etat: 'DEMANDE', montant: 60000,
+            mensualite: 5000, demandeLe: '2026-12-22T15:00:00Z', viseLe: null, retenue: { salaire: 40000, retenue: 0, net: 40000 } },
+        ],
+      }),
+      'POST /api/rh/demandes-pret/3/decision': () => ({ statut: 204 }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/demandes-pret')
+    const carte = within(await screen.findByRole('article', { name: 'Prêt demandé par Marie PIERRE' }))
+    expect(carte.getByText(/pendant 12 mois/)).toBeInTheDocument()
+    expect(carte.getByText(/après cette retenue/)).toHaveTextContent(/35\s000,00/)
+    await u.click(carte.getByRole('button', { name: 'Accorder' }))
+    await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accorder le prêt' }))
+    expect(await screen.findByText(/la demande passe au DG/)).toBeInTheDocument()
+    expect(appels.find((a) => a.cle.startsWith('POST'))!.corps).toEqual({ accorder: true, motifRefus: null })
+  })
+
   it('le DRH tranche une demande de modification : refus motivé', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),

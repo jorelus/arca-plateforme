@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr } from '../composants/outils.ts'
-import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
+import { ActionsLigne, ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import {
   LIBELLES_EVENEMENT,
   LIBELLES_MOTIF_DISPONIBILITE,
@@ -37,7 +37,6 @@ export default function EvenementsCarriere({
   const url = `/api/rh/agents/${agent.id}/carriere`
   const [ouvert, setOuvert] = useState<EvenementVue | 'nouveau' | null>(null)
   const [aRetirer, setARetirer] = useState<EvenementVue | null>(null)
-  const changer = droits?.modifier || droits?.proposer
 
   return (
     <section>
@@ -84,20 +83,7 @@ export default function EvenementsCarriere({
                 {e.acte && <span className="discret">Acte : {e.acte}</span>}
                 {e.observations && <span className="discret">{e.observations}</span>}
               </div>
-              {(changer || droits?.supprimer) && (
-                <div className="frise-actions">
-                  {changer && (
-                    <button className="lien" onClick={() => setOuvert(e)}>
-                      {droits?.modifier ? 'Modifier' : 'Demander une modification'}
-                    </button>
-                  )}{' '}
-                  {droits?.supprimer && (
-                    <button className="lien" onClick={() => setARetirer(e)}>
-                      Retirer
-                    </button>
-                  )}
-                </div>
-              )}
+              <ActionsLigne droits={droits} onModifier={() => setOuvert(e)} onRetirer={() => setARetirer(e)} />
             </li>
           ))}
         </ol>
