@@ -37,6 +37,18 @@ export const LIBELLES_STATUT_EMPLOI: Record<StatutEmploi, string> = {
   AUTRE: 'Autre',
 }
 export type NiveauEtude = 'FONDAMENTAL' | 'SECONDAIRE' | 'TECHNIQUE' | 'LICENCE' | 'MASTER' | 'DOCTORAT'
+export type Periodicite = 'MENSUELLE' | 'ANNUELLE' | 'PONCTUELLE'
+export const LIBELLES_PERIODICITE: Record<Periodicite, string> = {
+  MENSUELLE: 'Chaque mois',
+  ANNUELLE: 'Chaque année',
+  PONCTUELLE: 'Une seule fois',
+}
+/** Prime d'un agent, en gourdes. */
+export interface Prime {
+  libelle: string
+  montant: number
+  periodicite: Periodicite
+}
 export type EtatCivil = 'CELIBATAIRE' | 'MARIE' | 'PLACE' | 'DIVORCE' | 'VEUF'
 export const LIBELLES_ETAT_CIVIL: Record<EtatCivil, string> = {
   CELIBATAIRE: 'Célibataire',
@@ -184,6 +196,13 @@ export interface AgentDetail {
   banqueCode: string | null
   banque: string | null
   numeroCompte: string | null
+  /** Montants en gourdes ; ceux du salaire et de la carte sont mensuels. */
+  salaireMensuel?: number | null
+  carteNumero?: string | null
+  carteBanqueCode?: string | null
+  carteBanque?: string | null
+  carteMontant?: number | null
+  primes?: Prime[]
   photoVersion: number | null
   version: number
 }
@@ -206,6 +225,8 @@ export interface DossierVue {
   periodes: PeriodeVue[]
   anciennete: Anciennete
   modifiable: boolean
+  /** Vrai quand un administrateur voit la plateforme comme un autre agent. */
+  remunerationMasquee?: boolean
 }
 
 export interface Anciennete {

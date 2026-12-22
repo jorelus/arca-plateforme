@@ -1,16 +1,27 @@
 package ht.arca.plateforme.rh.domaine;
 
 import ht.arca.plateforme.socle.domaine.EntiteSuivie;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 /**
  * Dossier d'un employé de l'ARCA (RH-01). Tout employé en a un, qu'il ait ou non un compte sur la
@@ -62,6 +73,28 @@ public class Agent extends EntiteSuivie {
 
     @Column(name = "numero_compte", length = 34)
     private String numeroCompte;
+
+    /** Salaire mensuel brut, en gourdes. */
+    @Column(name = "salaire_mensuel", precision = 14, scale = 2)
+    private BigDecimal salaireMensuel;
+
+    @Convert(converter = NumeroCarteChiffre.class)
+    @Column(name = "carte_numero_chiffre", length = 200)
+    private String carteNumero;
+
+    @Column(name = "carte_banque_code", length = 20)
+    private String carteBanqueCode;
+
+    /** Somme versée chaque mois sur la carte de débit, en plus du salaire, en gourdes. */
+    @Column(name = "carte_montant", precision = 14, scale = 2)
+    private BigDecimal carteMontant;
+
+    /** Chargées avec le dossier, en une seule requête pour toute une liste d'agents. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "agent_prime", schema = "rh", joinColumns = @JoinColumn(name = "agent_id"))
+    @OrderColumn(name = "position")
+    private List<Prime> primes = new ArrayList<>();
 
     @Column(length = 30)
     private String telephone;
@@ -172,6 +205,21 @@ public class Agent extends EntiteSuivie {
     public void setBanqueCode(String banqueCode) { this.banqueCode = banqueCode; }
     public String getNumeroCompte() { return numeroCompte; }
     public void setNumeroCompte(String numeroCompte) { this.numeroCompte = numeroCompte; }
+    public BigDecimal getSalaireMensuel() { return salaireMensuel; }
+    public void setSalaireMensuel(BigDecimal salaireMensuel) { this.salaireMensuel = salaireMensuel; }
+    public String getCarteNumero() { return carteNumero; }
+    public void setCarteNumero(String carteNumero) { this.carteNumero = carteNumero; }
+    public String getCarteBanqueCode() { return carteBanqueCode; }
+    public void setCarteBanqueCode(String carteBanqueCode) { this.carteBanqueCode = carteBanqueCode; }
+    public BigDecimal getCarteMontant() { return carteMontant; }
+    public void setCarteMontant(BigDecimal carteMontant) { this.carteMontant = carteMontant; }
+    public List<Prime> getPrimes() { return List.copyOf(primes); }
+    public void setPrimes(List<Prime> nouvelles) {
+        if (!getPrimes().equals(nouvelles)) {
+            primes.clear();
+            primes.addAll(nouvelles);
+        }
+    }
     public String getTelephone() { return telephone; }
     public void setTelephone(String telephone) { this.telephone = telephone; }
     public String getCourriel() { return courriel; }

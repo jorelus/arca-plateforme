@@ -5,6 +5,8 @@ import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { montantGourdes } from './formats.ts'
+import { LIBELLES_PERIODICITE, type Prime } from './types.ts'
 
 export interface Changement {
   champ: string
@@ -54,6 +56,11 @@ const CHAMPS: Record<string, string> = {
   dateContrat: 'Date du contrat',
   banqueCode: 'Banque',
   numeroCompte: 'Numéro de compte',
+  salaireMensuel: 'Salaire mensuel',
+  carteNumero: 'Numéro de la carte de débit',
+  carteBanqueCode: 'Banque de la carte',
+  carteMontant: 'Montant versé sur la carte',
+  primes: 'Primes',
   dateDebut: 'Début',
   dateFin: 'Fin',
   acte: 'Acte',
@@ -75,8 +82,19 @@ const NATURES = {
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
-const valeur = (v: unknown) => 
-  v === null || v === undefined || v === '' ? '—' : typeof v === 'boolean' ? (v ? 'Oui' : 'Non') : String(v)
+const MONTANTS = ['salaireMensuel', 'carteMontant']
+
+function valeur(champ: string, v: unknown): string {
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'
+  if (MONTANTS.includes(champ)) return montantGourdes(Number(v))
+  if (champ === 'primes') {
+    return (v as Prime[])
+      .map((p) => `${p.libelle} : ${montantGourdes(Number(p.montant))} (${LIBELLES_PERIODICITE[p.periodicite].toLowerCase()})`)
+      .join(' ; ')
+  }
+  if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
+  return String(v)
+}
 
 /** Demandes de modification d'un dossier, sur sa fiche. Le validateur y trouve le bouton pour trancher. */
 export function DemandesDuDossier({ agentId, version }: { agentId: number; version: number }) {
@@ -123,8 +141,8 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
                 {d.changements.length > 0 ? (
                   d.changements.map((c) => (
                     <div key={c.champ}>
-                      {CHAMPS[c.champ] ?? c.champ} : <span className="discret">{valeur(c.actuel)}</span> →{' '}
-                      <strong>{valeur(c.demande)}</strong>
+                      {CHAMPS[c.champ] ?? c.champ} : <span className="discret">{valeur(c.champ, c.actuel)}</span> →{' '}
+                      <strong>{valeur(c.champ, c.demande)}</strong>
                     </div>
                   ))
                 ) : (
@@ -300,9 +318,9 @@ export default function PageModifications() {
                           />
                         </td>
                         <td>{nom}</td>
-                        <td className="valeur-avant">{valeur(c.actuel)}</td>
+                        <td className="valeur-avant">{valeur(c.champ, c.actuel)}</td>
                         <td className="valeur-apres">
-                          <strong>{valeur(c.demande)}</strong>
+                          <strong>{valeur(c.champ, c.demande)}</strong>
                         </td>
                       </tr>
                     )

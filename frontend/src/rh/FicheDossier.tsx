@@ -6,6 +6,7 @@ import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import EvenementsCarriere from './EvenementsCarriere.tsx'
 import OngletFamille from './OngletFamille.tsx'
 import type { CarriereVue, DroitsDossier } from './familleCarriere.ts'
+import { CarteRemuneration } from './Remuneration.tsx'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
 import {
   LIBELLES_CATEGORIE_PIECE,
@@ -246,6 +247,7 @@ export default function FicheDossier({
               <Ligne libelle="Entrée à l'ARCA">{dateFr(a.dateEntree)}</Ligne>
               <Ligne libelle="Ancienneté">{ancienneteTexte(dossier.anciennete)}</Ligne>
             </Carte>
+            <CarteRemuneration agent={a} masquee={dossier.remunerationMasquee ?? false} />
             <Carte titre="Formation et banque" icone="diplome" teinte="ambre" sousTitre="Études et versement du salaire">
               <Ligne libelle="Niveau d'étude">{a.niveauEtude && LIBELLES_NIVEAU_ETUDE[a.niveauEtude]}</Ligne>
               <Ligne libelle="Diplôme">{a.diplome}</Ligne>
