@@ -80,6 +80,10 @@ CREATE TABLE rh.pret (
     banque_code   varchar(20) REFERENCES rh.banque (code),
     montant       numeric(12, 2) NOT NULL CHECK (montant > 0),
     date_pret     date,
+    mensualite    numeric(12, 2) CHECK (mensualite > 0),
+    date_fin      date,
+    solde_releve  numeric(12, 2) CHECK (solde_releve >= 0),
+    solde_au      date,
     rembourse_le  date,
     cree_le       timestamptz    NOT NULL DEFAULT now(),
     cree_par      bigint,
@@ -87,10 +91,12 @@ CREATE TABLE rh.pret (
     modifie_par   bigint,
     version       integer        NOT NULL DEFAULT 0,
     CHECK ((type = 'BANQUE') = (banque_code IS NOT NULL)),
+    CHECK ((solde_releve IS NULL) = (solde_au IS NULL)),
     CHECK (rembourse_le IS NULL OR date_pret IS NULL OR rembourse_le >= date_pret)
 );
 CREATE INDEX pret_agent_idx ON rh.pret (agent_id);
 COMMENT ON COLUMN rh.pret.montant IS 'Montant emprunté, en gourdes.';
+COMMENT ON COLUMN rh.pret.solde_releve IS 'Solde donné par le prêteur à la date solde_au ; le solde du jour s''en déduit.';
 
 ALTER TABLE rh.demande_modification
     ADD COLUMN sanction_id  bigint REFERENCES rh.sanction (id) ON DELETE CASCADE,

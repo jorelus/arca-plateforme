@@ -43,12 +43,18 @@ public class PretService {
     }
 
     public record Saisie(TypePret type, String banqueCode, BigDecimal montant, LocalDate datePret,
+                         BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve, LocalDate soldeAu,
                          LocalDate rembourseLe) {
     }
 
     @Transactional(readOnly = true)
     public List<Pret> lister(Long agentId) {
         return prets.findByAgentIdOrderByIdDesc(dossiers.visible(agentId).getId());
+    }
+
+    /** Solde du jour et fin du remboursement. */
+    public ReglesPret.Suivi suivi(Pret p) {
+        return ReglesPret.au(LocalDate.now(horloge), p);
     }
 
     @Transactional
@@ -106,7 +112,25 @@ public class PretService {
                 || s.montant().compareTo(DossierService.MONTANT_MAX) > 0) {
             throw new ErreurMetier("MONTANT_INVALIDE", "Montant du prêt : un montant positif, en gourdes.");
         }
+        if (s.mensualite() != null && (DossierService.montant(s.mensualite()).signum() <= 0
+                || s.mensualite().compareTo(s.montant()) > 0)) {
+            throw new ErreurMetier("MENSUALITE_INVALIDE", "La mensualité est positive et ne dépasse pas le montant du prêt.");
+        }
+        if ((s.soldeReleve() == null) != (s.soldeAu() == null)) {
+            throw new ErreurMetier("SOLDE_INCOMPLET", "Indiquez le solde relevé et la date de ce relevé.");
+        }
+        if (s.soldeReleve() != null && (s.soldeReleve().signum() < 0
+                || s.soldeReleve().compareTo(DossierService.MONTANT_MAX) > 0)) {
+            throw new ErreurMetier("MONTANT_INVALIDE", "Solde relevé : un montant positif ou nul, en gourdes.");
+        }
         LocalDate jour = LocalDate.now(horloge);
+        if (s.soldeAu() != null && (s.soldeAu().isAfter(jour)
+                || s.datePret() != null && s.soldeAu().isBefore(s.datePret()))) {
+            throw new ErreurMetier("DATES_INCOHERENTES", "Le relevé se situe entre la date du prêt et aujourd'hui.");
+        }
+        if (s.dateFin() != null && s.datePret() != null && s.dateFin().isBefore(s.datePret())) {
+            throw new ErreurMetier("DATES_INCOHERENTES", "La fin prévue suit la date du prêt.");
+        }
         if (s.datePret() != null && s.datePret().isAfter(jour) || s.rembourseLe() != null && s.rembourseLe().isAfter(jour)) {
             throw new ErreurMetier("DATES_INCOHERENTES", "Les dates du prêt ne peuvent pas être dans le futur.");
         }
@@ -120,11 +144,16 @@ public class PretService {
         p.setBanqueCode(s.type() == TypePret.BANQUE ? s.banqueCode().trim() : null);
         p.setMontant(DossierService.montant(s.montant()));
         p.setDatePret(s.datePret());
+        p.setMensualite(DossierService.montant(s.mensualite()));
+        p.setDateFin(s.dateFin());
+        p.setSoldeReleve(DossierService.montant(s.soldeReleve()));
+        p.setSoldeAu(s.soldeAu());
         p.setRembourseLe(s.rembourseLe());
     }
 
     public static Saisie saisieDe(Pret p) {
-        return new Saisie(p.getType(), p.getBanqueCode(), p.getMontant(), p.getDatePret(), p.getRembourseLe());
+        return new Saisie(p.getType(), p.getBanqueCode(), p.getMontant(), p.getDatePret(),
+                p.getMensualite(), p.getDateFin(), p.getSoldeReleve(), p.getSoldeAu(), p.getRembourseLe());
     }
 
     private void tracer(ActionAudit action, String resume, Agent a, Pret p) {

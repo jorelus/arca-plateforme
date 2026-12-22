@@ -85,6 +85,9 @@ const CHAMPS: Record<string, string> = {
   assureur: 'Assureur',
   montant: 'Montant',
   datePret: 'Date du prêt',
+  mensualite: 'Mensualité',
+  soldeReleve: 'Solde relevé',
+  soldeAu: 'Date du relevé',
   rembourseLe: 'Remboursé le',
   numeroAssurance: "Numéro d'assuré",
   assuranceDebut: 'Assuré depuis le',
@@ -104,7 +107,7 @@ const NATURES = {
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
-const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant']
+const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant', 'mensualite', 'soldeReleve']
 
 function valeur(champ: string, v: unknown): string {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'

@@ -183,6 +183,43 @@ class DisciplineProtectionTest extends TestRhBase {
     }
 
     @Test
+    void le_solde_d_un_pret_baisse_chaque_mois() throws Exception {
+        String url = base + "/prets";
+        LocalDate jour = LocalDate.now();
+        Map<String, Object> p = new HashMap<>(Map.of("type", "INTERNE", "montant", 60000, "mensualite", 70000));
+        refuse(envoyer(gestionnaire, url, p), "MENSUALITE_INVALIDE");
+        p.put("mensualite", 5000);
+        p.put("soldeReleve", 30000);
+        refuse(envoyer(gestionnaire, url, p), "SOLDE_INCOMPLET");
+        p.put("soldeAu", jour.plusDays(1).toString());
+        refuse(envoyer(gestionnaire, url, p), "DATES_INCOHERENTES");
+
+        // Sans relevé : 60 000 en 12 mensualités, 3 mois écoulés.
+        p.remove("soldeReleve");
+        p.remove("soldeAu");
+        LocalDate debut = jour.minusMonths(3).minusDays(5);
+        p.put("datePret", debut.toString());
+        long id = id(envoyer(gestionnaire, url, p));
+        mvc.perform(get(url).with(en(gestionnaire))).andExpect(jsonPath("$.prets[0].soldeRestant").value(45000.0))
+                .andExpect(jsonPath("$.prets[0].finPrevue").value(debut.plusMonths(12).toString()));
+
+        // Le relevé du prêteur, intérêts compris, recale le solde ; la fin du contrat prime.
+        p.put("soldeReleve", 52000);
+        p.put("soldeAu", jour.minusMonths(1).minusDays(2).toString());
+        p.put("dateFin", jour.plusYears(1).toString());
+        remplacer(drhTitulaire, url + "/" + id, p).andExpect(status().isOk())
+                .andExpect(jsonPath("$.soldeRestant").value(47000.0))
+                .andExpect(jsonPath("$.finPrevue").value(jour.plusYears(1).toString()));
+
+        p.put("rembourseLe", jour.toString());
+        remplacer(drhTitulaire, url + "/" + id, p).andExpect(jsonPath("$.soldeRestant").value(0));
+
+        // Sans mensualité ni relevé, rien n'est calculé.
+        envoyer(gestionnaire, url, Map.of("type", "INTERNE", "montant", 100)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.soldeRestant").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void les_modifications_du_gestionnaire_sont_des_demandes() throws Exception {
         long s = id(envoyer(gestionnaire, base + "/sanctions", sanction("BLAME", LocalDate.now())));
         long f = id(envoyer(gestionnaire, base + "/formations", Map.of("intitule", "Excel", "dateDebut", "2025-03-03")));

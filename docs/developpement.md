@@ -412,7 +412,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   Ces trois rubriques suivent les droits par niveau (natures de demande `SANCTION`, `FORMATION`, `PROTECTION`).
   Discipline et assurance sont masquées en « Voir comme cet agent ».
 - **Prêts** (Orelus, 22 déc., V6_19, table `rh.pret`, `/prets`) : à une banque de la liste BRH, ou interne (accordé
-  par l'ARCA) ; montant obligatoire, dates du prêt et du remboursement facultatives. Même confidentialité que la
+  par l'ARCA) ; montant obligatoire, dates du prêt et du remboursement facultatives. Suivi : `ReglesPret`
+  calcule le solde du jour et la fin d'après la mensualité, sans les intérêts, depuis la date du prêt ou depuis le
+  dernier solde relevé chez le prêteur ; rien de calculé n'est enregistré. Même confidentialité que la
   rémunération, nature de demande `PRET`, ni banque ni montant dans le journal.
 - **Onglets du dossier** (Orelus, 22 déc. : « Regroupe par onglet », « Évite le doublon ») : Identité et famille,
   Carrière (avec l'emploi), Paie et retraite, Formation, Congés, Discipline, Pièces. Chaque information n'a qu'un

@@ -123,6 +123,20 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
     expect(appels.at(-1)!.corps).toMatchObject({ saisie: { assureur: 'OFATMA', numeroPension: 'PC-1' }, motif: null })
   })
 
+  it('montre la mensualité, le solde restant et la fin du prêt', async () => {
+    const pret = {
+      id: 1, type: 'BANQUE', banqueCode: 'BNC', banque: 'BNC', montant: 60000, datePret: '2026-09-01', mensualite: 5000,
+      dateFin: null, soldeReleve: null, soldeAu: null, rembourseLe: null, soldeRestant: 45000, finPrevue: '2027-09-01', version: 0,
+    }
+    serveurFactice({ ...lecture, 'GET /api/rh/agents/5/prets': () => ({ corps: { masquee: false, prets: [pret] } }) })
+    render(<FicheDossier dossier={dossier} />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    const prets = within(await screen.findByRole('region', { name: 'Prêts' }))
+    expect(await prets.findByText('Prêt à la banque : BNC')).toBeInTheDocument()
+    expect(prets.getByText(/45\s000,00/)).toBeInTheDocument()
+    expect(prets.getByText('Fin prévue le 01/09/2027')).toBeInTheDocument()
+  })
+
   it('ajoute un prêt à une banque, sans banque pour un prêt interne', async () => {
     const appels = serveurFactice({
       ...lecture,

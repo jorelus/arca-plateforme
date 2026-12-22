@@ -16,6 +16,14 @@ interface PretVue {
   banque: string | null
   montant: number
   datePret: string | null
+  mensualite: number | null
+  dateFin: string | null
+  /** Solde donné par le prêteur, à la date soldeAu. */
+  soldeReleve: number | null
+  soldeAu: string | null
+  /** Calculés à ce jour par le serveur ; null s'il manque une donnée. */
+  soldeRestant: number | null
+  finPrevue: string | null
   rembourseLe: string | null
   version: number
 }
@@ -62,10 +70,34 @@ export default function RubriquePrets({
               <div className="frise-dates">{p.datePret ? dateFr(p.datePret) : 'Date non précisée'}</div>
               <div className="frise-corps">
                 <strong>{titrePret(p)}</strong>
-                <span>{montantGourdes(p.montant)}</span>
-                <span className="discret">
-                  {p.rembourseLe ? `Remboursé le ${dateFr(p.rembourseLe)}` : 'En cours de remboursement'}
+                <span>
+                  {montantGourdes(p.montant)}
+                  {p.mensualite !== null && `, ${montantGourdes(p.mensualite)} par mois`}
                 </span>
+                {p.rembourseLe ? (
+                  <span className="discret">Remboursé le {dateFr(p.rembourseLe)}</span>
+                ) : (
+                  <>
+                    <span>
+                      Solde restant :{' '}
+                      {p.soldeRestant === null ? (
+                        <span className="non-renseigne">à compléter (mensualité et date du prêt)</span>
+                      ) : (
+                        <strong>{montantGourdes(p.soldeRestant)}</strong>
+                      )}
+                    </span>
+                    {p.finPrevue && <span className="discret">Fin prévue le {dateFr(p.finPrevue)}</span>}
+                    {p.soldeRestant !== null && (
+                      <span className="discret petit">
+                        {p.soldeRestant === 0
+                          ? 'Le prêt semble soldé : indiquez la date de remboursement.'
+                          : p.soldeAu
+                            ? `Calculé depuis le relevé du ${dateFr(p.soldeAu)}`
+                            : 'Calculé sans les intérêts : un relevé du prêteur le précise'}
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
               <ActionsLigne droits={droits} onModifier={() => setOuvert(p)} onRetirer={() => setARetirer(p)} />
             </li>
@@ -121,6 +153,10 @@ function FormulairePret({
   const [banqueCode, setBanqueCode] = useState(pret?.banqueCode ?? '')
   const [montant, setMontant] = useState(pret ? String(pret.montant) : '')
   const [datePret, setDatePret] = useState(pret?.datePret ?? '')
+  const [mensualite, setMensualite] = useState(String(pret?.mensualite ?? ''))
+  const [dateFin, setDateFin] = useState(pret?.dateFin ?? '')
+  const [soldeReleve, setSoldeReleve] = useState(String(pret?.soldeReleve ?? ''))
+  const [soldeAu, setSoldeAu] = useState(pret?.soldeAu ?? '')
   const [rembourseLe, setRembourseLe] = useState(pret?.rembourseLe ?? '')
   const banques = [...(referentiels?.banques ?? [])]
   // La banque actuelle reste choisie, le temps du chargement ou si elle a quitté la liste.
@@ -133,6 +169,10 @@ function FormulairePret({
       banqueCode: type === 'BANQUE' ? banqueCode : null,
       montant: Number(montant),
       datePret: datePret || null,
+      mensualite: mensualite === '' ? null : Number(mensualite),
+      dateFin: dateFin || null,
+      soldeReleve: soldeReleve === '' ? null : Number(soldeReleve),
+      soldeAu: soldeAu || null,
       rembourseLe: rembourseLe || null,
     }
     if (pret && demande) await api.post(`${url}/${pret.id}/demandes-modification`, { saisie, motif })
@@ -190,6 +230,46 @@ function FormulairePret({
       <label>
         Date du prêt
         <input type="date" max={aujourdhuiIso()} value={datePret} onChange={(e) => setDatePret(e.target.value)} />
+      </label>
+      <label>
+        Mensualité (HTG)
+        <input
+          type="number"
+          min="0.01"
+          max={montant || undefined}
+          step="0.01"
+          value={mensualite}
+          onChange={(e) => setMensualite(e.target.value)}
+        />
+        <span className="discret petit">Avec la date du prêt, elle sert à calculer le solde restant.</span>
+      </label>
+      <label>
+        Fin prévue
+        <input type="date" min={datePret || undefined} value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
+        <span className="discret petit">Vide : calculée d'après la mensualité.</span>
+      </label>
+      <label>
+        Solde relevé (HTG)
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          required={soldeAu !== ''}
+          value={soldeReleve}
+          onChange={(e) => setSoldeReleve(e.target.value)}
+        />
+        <span className="discret petit">Facultatif : le solde donné par la banque ou la comptabilité.</span>
+      </label>
+      <label>
+        Date du relevé
+        <input
+          type="date"
+          required={soldeReleve !== ''}
+          min={datePret || undefined}
+          max={aujourdhuiIso()}
+          value={soldeAu}
+          onChange={(e) => setSoldeAu(e.target.value)}
+        />
       </label>
       <label>
         Remboursé le

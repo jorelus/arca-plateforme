@@ -37,6 +37,19 @@ public class Pret extends EntiteSuivie {
     @Column(name = "date_pret")
     private LocalDate datePret;
 
+    @Column(precision = 12, scale = 2)
+    private BigDecimal mensualite;
+
+    /** Fin prévue au contrat de prêt. */
+    @Column(name = "date_fin")
+    private LocalDate dateFin;
+
+    @Column(name = "solde_releve", precision = 12, scale = 2)
+    private BigDecimal soldeReleve;
+
+    @Column(name = "solde_au")
+    private LocalDate soldeAu;
+
     @Column(name = "rembourse_le")
     private LocalDate rembourseLe;
 
@@ -57,6 +70,14 @@ public class Pret extends EntiteSuivie {
     public void setMontant(BigDecimal montant) { this.montant = montant; }
     public LocalDate getDatePret() { return datePret; }
     public void setDatePret(LocalDate datePret) { this.datePret = datePret; }
+    public BigDecimal getMensualite() { return mensualite; }
+    public void setMensualite(BigDecimal mensualite) { this.mensualite = mensualite; }
+    public LocalDate getDateFin() { return dateFin; }
+    public void setDateFin(LocalDate dateFin) { this.dateFin = dateFin; }
+    public BigDecimal getSoldeReleve() { return soldeReleve; }
+    public void setSoldeReleve(BigDecimal soldeReleve) { this.soldeReleve = soldeReleve; }
+    public LocalDate getSoldeAu() { return soldeAu; }
+    public void setSoldeAu(LocalDate soldeAu) { this.soldeAu = soldeAu; }
     public LocalDate getRembourseLe() { return rembourseLe; }
     public void setRembourseLe(LocalDate rembourseLe) { this.rembourseLe = rembourseLe; }
 }

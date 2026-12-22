@@ -6,6 +6,7 @@ import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PretService;
+import ht.arca.plateforme.rh.service.ReglesPret;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,14 +38,19 @@ public class PretControleur {
     }
 
     public record SaisiePret(TypePret type, String banqueCode, BigDecimal montant, LocalDate datePret,
+                             BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve, LocalDate soldeAu,
                              LocalDate rembourseLe) {
         PretService.Saisie versService() {
-            return new PretService.Saisie(type, banqueCode, montant, datePret, rembourseLe);
+            return new PretService.Saisie(type, banqueCode, montant, datePret, mensualite, dateFin, soldeReleve,
+                    soldeAu, rembourseLe);
         }
     }
 
+    /** {@code soldeRestant} et {@code finPrevue} sont calculés à ce jour ({@code ReglesPret}). */
     public record PretVue(Long id, TypePret type, String banqueCode, String banque, BigDecimal montant,
-                          LocalDate datePret, LocalDate rembourseLe, int version) {
+                          LocalDate datePret, BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve,
+                          LocalDate soldeAu, LocalDate rembourseLe, BigDecimal soldeRestant, LocalDate finPrevue,
+                          int version) {
     }
 
     public record PretsVue(boolean masquee, List<PretVue> prets) {
@@ -81,7 +87,9 @@ public class PretControleur {
     private PretVue vue(Pret p) {
         String banque = p.getBanqueCode() == null ? null
                 : banques.findById(p.getBanqueCode()).map(Banque::getLibelle).orElse(p.getBanqueCode());
+        ReglesPret.Suivi suivi = prets.suivi(p);
         return new PretVue(p.getId(), p.getType(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
-                p.getRembourseLe(), p.getVersion());
+                p.getMensualite(), p.getDateFin(), p.getSoldeReleve(), p.getSoldeAu(), p.getRembourseLe(),
+                suivi.solde(), suivi.fin(), p.getVersion());
     }
 }
