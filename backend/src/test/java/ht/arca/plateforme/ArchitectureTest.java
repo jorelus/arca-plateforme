@@ -15,7 +15,7 @@ import com.tngtech.archunit.lang.ArchRule;
 class ArchitectureTest {
 
     private static final String[] MODULES_METIER = {
-        "..agrement..", "..stock..", "..vehicules..", "..patrimoine..", "..rh..", "..archives.."
+        "..agrement..", "..stock..", "..vehicules..", "..patrimoine..", "..rh..", "..archives..", "..evaluation.."
     };
 
     @ArchTest
@@ -31,7 +31,7 @@ class ArchitectureTest {
                     "ht.arca.plateforme.socle..", "ht.arca.plateforme.agrement..",
                     "ht.arca.plateforme.stock..", "ht.arca.plateforme.vehicules..",
                     "ht.arca.plateforme.patrimoine..", "ht.arca.plateforme.rh..",
-                    "ht.arca.plateforme.archives..")
+                    "ht.arca.plateforme.archives..", "ht.arca.plateforme.evaluation..")
             .allowEmptyShould(true);
 
     @ArchTest

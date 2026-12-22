@@ -16,7 +16,7 @@ spring:
           time_zone: UTC   # dates stockées en UTC (ENF-07)
   flyway:
     # Un dossier de migrations par module ; l'historique Flyway est dans le schéma socle.
-    locations: classpath:db/migration/socle,classpath:db/migration/agrement,classpath:db/migration/stock,classpath:db/migration/vehicules,classpath:db/migration/rh,classpath:db/migration/patrimoine
+    locations: classpath:db/migration/socle,classpath:db/migration/agrement,classpath:db/migration/stock,classpath:db/migration/vehicules,classpath:db/migration/rh,classpath:db/migration/patrimoine,classpath:db/migration/evaluation
     schemas: socle
     default-schema: socle
     # Numéros réservés par module (V1 socle, V2 agrement, V3 stock…) : un module livré après un autre
@@ -105,6 +105,9 @@ arca:
     ouverture-conges: ${ARCA_RH_OUVERTURE_CONGES:ANNIVERSAIRE}
     # Une arrivée pointée après cette heure compte comme un retard.
     heure-limite-arrivee: ${ARCA_RH_HEURE_LIMITE_ARRIVEE:08:15}
+  evaluation:
+    # Résultat « négatif » (décret du 17 mai 2005, art. 75) : note moyenne sur 5 inférieure à ce seuil.
+    seuil-negatif: ${ARCA_EVALUATION_SEUIL_NEGATIF:2.5}
   patrimoine:
     # INF-04 : alerte des gestionnaires quand une garantie ou une licence arrive à moins de N jours.
     alerte-jours: ${ARCA_PATRIMOINE_ALERTE_JOURS:30}
