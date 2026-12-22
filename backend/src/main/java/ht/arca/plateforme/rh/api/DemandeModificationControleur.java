@@ -1,11 +1,9 @@
 package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.depot.AgentDepot;
-import ht.arca.plateforme.rh.depot.PeriodeServiceDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.DemandeModification;
 import ht.arca.plateforme.rh.service.DemandeModificationService;
-import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import jakarta.validation.Valid;
@@ -25,35 +23,35 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Demandes de modification de dossier des gestionnaires RH, tranchées par le DRH ou un chef de service RH. */
 @RestController
 @RequestMapping("/api/rh")
 public class DemandeModificationControleur {
 
-    private static final TypeReference<Map<String, Object>> CARTE = new TypeReference<>() { };
-
     private final DemandeModificationService service;
     private final AgentDepot agents;
-    private final PeriodeServiceDepot periodes;
     private final UtilisateurDepot utilisateurs;
-    private final JsonMapper json;
 
     public DemandeModificationControleur(DemandeModificationService service, AgentDepot agents,
-                                         PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, JsonMapper json) {
+                                         UtilisateurDepot utilisateurs) {
         this.service = service;
         this.agents = agents;
-        this.periodes = periodes;
         this.utilisateurs = utilisateurs;
-        this.json = json;
     }
 
     public record DemandeDossier(@NotNull @Valid DossierControleur.SaisieAgent saisie, @Size(max = 500) String motif) {
     }
 
     public record DemandePeriode(@NotNull @Valid DossierControleur.SaisiePeriode saisie, @Size(max = 500) String motif) {
+    }
+
+    public record DemandeProche(@NotNull @Valid FamilleCarriereControleur.SaisieProche saisie,
+                                @Size(max = 500) String motif) {
+    }
+
+    public record DemandeEvenement(@NotNull @Valid FamilleCarriereControleur.SaisieEvenement saisie,
+                                   @Size(max = 500) String motif) {
     }
 
     /** {@code champs} : changements retenus (acceptation partielle) ; absent = tous. */
@@ -84,6 +82,22 @@ public class DemandeModificationControleur {
         return vue(service.proposerPeriode(id, periodeId, d.saisie().versService(), d.motif()));
     }
 
+    @PostMapping("/agents/{id}/proches/{procheId}/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerProche(@PathVariable Long id, @PathVariable Long procheId,
+                                     @Valid @RequestBody DemandeProche d) {
+        return vue(service.proposerProche(id, procheId, d.saisie().versService(), d.motif()));
+    }
+
+    @PostMapping("/agents/{id}/carriere/{evenementId}/demandes-modification")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('RH_MODIFICATION_PROPOSER')")
+    public DemandeVue proposerEvenement(@PathVariable Long id, @PathVariable Long evenementId,
+                                        @Valid @RequestBody DemandeEvenement d) {
+        return vue(service.proposerEvenement(id, evenementId, d.saisie().versService(), d.motif()));
+    }
+
     @GetMapping("/demandes-modification")
     @PreAuthorize("hasAuthority('RH_MODIFICATION_VALIDER')")
     public List<DemandeVue> aTrancher() {
@@ -106,9 +120,7 @@ public class DemandeModificationControleur {
         Agent a = agents.findById(d.getAgentId()).orElseThrow();
         List<Changement> changements = new ArrayList<>();
         if (d.getStatut() == DemandeModification.Statut.EN_ATTENTE) {
-            Object actuelle = d.getNature() == DemandeModification.Nature.DOSSIER ? DossierService.saisieDe(a)
-                    : periodes.findById(d.getPeriodeId()).map(DossierService::saisieDe).orElse(null);
-            Map<String, Object> avant = actuelle == null ? Map.of() : json.convertValue(actuelle, CARTE);
+            Map<String, Object> avant = service.etatActuel(d);
             d.getContenu().forEach((champ, valeur) -> {
                 Object ancien = avant.get(champ);
                 if (!Objects.equals(texte(ancien), texte(valeur))) {

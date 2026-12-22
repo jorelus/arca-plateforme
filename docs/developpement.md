@@ -385,6 +385,18 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   saisie est appliquée telle quelle et tracée ; personne ne tranche sa propre demande ; refus motivé.
 - **Carrière** : périodes de service (`/periodes`), base de l'ancienneté (`Anciennete`, chevauchements
   comptés une fois ; sans période, depuis la date d'entrée).
+- **Famille** (Orelus, 22 déc., V6_18, table `rh.proche`, `/proches`) : conjoint, enfants, parents ; à charge ou à
+  prévenir (téléphone alors obligatoire, `TELEPHONE_OBLIGATOIRE`). Le contact d'urgence de la fiche d'identité
+  reste et s'affiche avec les proches à prévenir. Le journal ne garde jamais le nom d'un proche.
+- **Événements de carrière** (Orelus, 22 déc., V6_18, table `rh.evenement_carriere`, `/carriere`) : prolongation de
+  stage, titularisation, promotion, détachement, disponibilité, réintégration. `ReglesCarriere` applique le
+  décret de 2005 : détachement deux ans au plus (art. 130) ; disponibilité pour convenances personnelles un an,
+  renouvelable une fois (art. 138) ; disciplinaire trois mois (art. 140) ; prolongation de stage six mois (art. 59
+  et 63) ; positions sans chevauchement et réservées aux fonctionnaires. `GET .../carriere` donne aussi la position
+  du jour. Avec `appliquerAuDossier`, une titularisation (statut, poste) ou une promotion (poste) met à jour le
+  dossier : droit `RH_DOSSIER_MODIFIER`, date d'effet passée. Les périodes de service et l'ancienneté ne changent pas.
+  Famille et événements suivent les droits par niveau ci-dessus ; les demandes de modification ont les natures
+  `PROCHE` et `EVENEMENT`.
 - **Pièces** (`/pieces`, multipart) : PDF, ou photo JPEG ou PNG (Word et Excel refusés, choix d'Orelus du 11 déc.) ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.

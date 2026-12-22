@@ -9,7 +9,6 @@ import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.DemandeModification;
 import ht.arca.plateforme.rh.domaine.DemandeModification.Nature;
 import ht.arca.plateforme.rh.domaine.DemandeModification.Statut;
-import ht.arca.plateforme.rh.domaine.PeriodeService;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
@@ -42,6 +41,8 @@ public class DemandeModificationService {
     private final AgentDepot agents;
     private final PeriodeServiceDepot periodes;
     private final DossierService dossiers;
+    private final FamilleService famille;
+    private final CarriereService carriere;
     private final CloisonnementService cloisonnement;
     private final TitulairesRequetes titulaires;
     private final NotificationService notifications;
@@ -51,6 +52,7 @@ public class DemandeModificationService {
 
     public DemandeModificationService(DemandeModificationDepot demandes, AgentDepot agents,
                                       PeriodeServiceDepot periodes, DossierService dossiers,
+                                      FamilleService famille, CarriereService carriere,
                                       CloisonnementService cloisonnement, TitulairesRequetes titulaires,
                                       NotificationService notifications, JournalAudit audit, JsonMapper json,
                                       Clock horloge) {
@@ -58,6 +60,8 @@ public class DemandeModificationService {
         this.agents = agents;
         this.periodes = periodes;
         this.dossiers = dossiers;
+        this.famille = famille;
+        this.carriere = carriere;
         this.cloisonnement = cloisonnement;
         this.titulaires = titulaires;
         this.notifications = notifications;
@@ -81,6 +85,35 @@ public class DemandeModificationService {
                 .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
         DossierService.validerPeriode(s);
         return enregistrer(a, Nature.PERIODE, periodeId, json.convertValue(s, CARTE), motif);
+    }
+
+    @Transactional
+    public DemandeModification proposerProche(Long agentId, Long procheId, FamilleService.Saisie s, String motif) {
+        Agent a = proposable(agentId);
+        famille.duDossier(a.getId(), procheId);
+        famille.valider(s);
+        return enregistrer(a, Nature.PROCHE, procheId, json.convertValue(s, CARTE), motif);
+    }
+
+    @Transactional
+    public DemandeModification proposerEvenement(Long agentId, Long evenementId, CarriereService.Saisie s,
+                                                 String motif) {
+        Agent a = proposable(agentId);
+        carriere.validerModification(a.getId(), evenementId, s);
+        return enregistrer(a, Nature.EVENEMENT, evenementId, json.convertValue(s, CARTE), motif);
+    }
+
+    /** L'état actuel de ce que la demande modifie, sous la forme de sa saisie. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> etatActuel(DemandeModification d) {
+        Object saisie = switch (d.getNature()) {
+            case DOSSIER -> DossierService.saisieDe(agents.findById(d.getAgentId()).orElseThrow(DossierService::introuvable));
+            case PERIODE -> DossierService.saisieDe(periodes.findById(d.getPeriodeId())
+                    .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable.")));
+            case PROCHE -> FamilleService.saisieDe(famille.duDossier(d.getAgentId(), d.getProcheId()));
+            case EVENEMENT -> CarriereService.saisieDe(carriere.duDossier(d.getAgentId(), d.getEvenementId()));
+        };
+        return json.convertValue(saisie, CARTE);
     }
 
     /** Demandes en attente que l'appelant peut trancher (dans sa portée). */
@@ -138,17 +171,16 @@ public class DemandeModificationService {
         }
         if (accepter) {
             // La saisie s'applique avec les droits de celui qui accepte (modification tracée à son nom).
-            if (d.getNature() == Nature.DOSSIER) {
-                Map<String, Object> contenu = retenus(d.getContenu(), json.convertValue(DossierService.saisieDe(a), CARTE),
-                        champs);
-                dossiers.modifier(a.getId(), json.convertValue(contenu, DossierService.Saisie.class), null);
-            } else {
-                PeriodeService p = periodes.findById(d.getPeriodeId())
-                        .orElseThrow(() -> ErreurMetier.introuvable("Période introuvable."));
-                Map<String, Object> contenu = retenus(d.getContenu(), json.convertValue(DossierService.saisieDe(p), CARTE),
-                        champs);
-                dossiers.modifierPeriode(a.getId(), d.getPeriodeId(),
+            Map<String, Object> contenu = retenus(d.getContenu(), etatActuel(d), champs);
+            switch (d.getNature()) {
+                case DOSSIER -> dossiers.modifier(a.getId(),
+                        json.convertValue(contenu, DossierService.Saisie.class), null);
+                case PERIODE -> dossiers.modifierPeriode(a.getId(), d.getPeriodeId(),
                         json.convertValue(contenu, DossierService.SaisiePeriode.class), null);
+                case PROCHE -> famille.modifier(a.getId(), d.getProcheId(),
+                        json.convertValue(contenu, FamilleService.Saisie.class), null);
+                case EVENEMENT -> carriere.modifier(a.getId(), d.getEvenementId(),
+                        json.convertValue(contenu, CarriereService.Saisie.class), null);
             }
         }
         d.decider(accepter, moi.id(), horloge.instant(), refus);
@@ -194,14 +226,14 @@ public class DemandeModificationService {
         return a;
     }
 
-    private DemandeModification enregistrer(Agent a, Nature nature, Long periodeId, Map<String, Object> contenu,
+    private DemandeModification enregistrer(Agent a, Nature nature, Long objetId, Map<String, Object> contenu,
                                             String motif) {
         String m = Textes.nettoyer(motif);
         if (m != null && m.length() > 500) {
             throw new ErreurMetier("TEXTE_TROP_LONG", "Motif : 500 caractères au plus.");
         }
         UtilisateurConnecte moi = DossierService.connecte();
-        DemandeModification d = demandes.save(new DemandeModification(a.getId(), nature, periodeId, contenu, m, moi.id(),
+        DemandeModification d = demandes.save(new DemandeModification(a.getId(), nature, objetId, contenu, m, moi.id(),
                 horloge.instant()));
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.CREATION,
                         "Demande de modification du dossier " + a.getMatricule())
@@ -210,7 +242,12 @@ public class DemandeModificationService {
                 LocalDate.now(horloge)).stream().filter(u -> !u.equals(moi.id())).toList();
         notifications.notifierTous(destinataires, Module.RH, "MODIFICATION_A_VALIDER",
                 "Modification à valider : " + a.getNomComplet(),
-                (nature == Nature.DOSSIER ? "Fiche d'identité" : "Période de service")
+                switch (nature) {
+                    case DOSSIER -> "Fiche d'identité";
+                    case PERIODE -> "Période de service";
+                    case PROCHE -> "Famille";
+                    case EVENEMENT -> "Événement de carrière";
+                }
                         + (m == null ? "" : ". Motif : " + m),
                 "/rh/modifications");
         return d;

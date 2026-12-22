@@ -47,6 +47,14 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("ouvrir un départ", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer une période de service", "DIRECTEUR_RH"),
             ligne("demander une modification de dossier", "GESTIONNAIRE_RH"),
+            ligne("voir la famille d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter un proche", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier un proche", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer un proche", "DIRECTEUR_RH"),
+            ligne("voir la carrière d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter un événement de carrière", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier un événement de carrière", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retirer un événement de carrière", "DIRECTEUR_RH"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -83,6 +91,20 @@ class DroitsParRoleRhTest extends TestRhBase {
         String r = envoyer(gestionnaire, "/api/rh/agents/" + dossier + "/periodes",
                 Map.of("statutEmploi", "CONTRACTUEL", "dateDebut", "2020-01-01")).andReturn().getResponse()
                 .getContentAsString();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.id")).longValue();
+    }
+
+    private static final Map<String, Object> PROCHE = Map.of("lien", "ENFANT", "nom", "Pierre", "prenom", "Anna");
+    private static final Map<String, Object> PROMOTION = Map.of("type", "PROMOTION", "dateEffet", "2025-10-01",
+            "poste", "Chef comptable");
+
+    private String sousDossier(String rubrique) {
+        return "/api/rh/agents/" + dossier + "/" + rubrique;
+    }
+
+    /** Un proche ou un événement du dossier, ajouté par le DRH. */
+    private long ajoute(String rubrique, Map<String, Object> corps) throws Exception {
+        String r = envoyer(gestionnaire, sousDossier(rubrique), corps).andReturn().getResponse().getContentAsString();
         return ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.id")).longValue();
     }
 
@@ -164,6 +186,17 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
             case "retirer une période de service" -> mvc.perform(delete("/api/rh/agents/" + dossier + "/periodes/"
                     + periode()).with(en(u)).with(csrf()));
+            case "voir la famille d'un autre agent" -> mvc.perform(get(sousDossier("proches")).with(en(u)));
+            case "ajouter un proche" -> envoyer(u, sousDossier("proches"), PROCHE);
+            case "modifier un proche" -> remplacer(u, sousDossier("proches") + "/" + ajoute("proches", PROCHE), PROCHE);
+            case "retirer un proche" -> mvc.perform(delete(sousDossier("proches") + "/" + ajoute("proches", PROCHE))
+                    .with(en(u)).with(csrf()));
+            case "voir la carrière d'un autre agent" -> mvc.perform(get(sousDossier("carriere")).with(en(u)));
+            case "ajouter un événement de carrière" -> envoyer(u, sousDossier("carriere"), PROMOTION);
+            case "modifier un événement de carrière" -> remplacer(u,
+                    sousDossier("carriere") + "/" + ajoute("carriere", PROMOTION), PROMOTION);
+            case "retirer un événement de carrière" -> mvc.perform(delete(sousDossier("carriere") + "/"
+                    + ajoute("carriere", PROMOTION)).with(en(u)).with(csrf()));
             case "demander une modification de dossier" -> envoyer(u, "/api/rh/agents/" + dossier
                     + "/demandes-modification", Map.of("saisie", sansMatricule(saisieAgent(comptabilite)), "motif", "Erreur de saisie"));
             case "voir les modifications à valider" -> mvc.perform(get("/api/rh/demandes-modification").with(en(u)));

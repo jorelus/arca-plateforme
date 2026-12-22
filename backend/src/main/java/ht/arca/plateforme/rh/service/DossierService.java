@@ -519,7 +519,7 @@ public class DossierService {
                 : c.substring(0, 3) + "-" + c.substring(3, 6) + "-" + c.substring(6, 9) + "-" + c.substring(9);
     }
 
-    private static void controlerTelephone(String valeur, String libelle) {
+    static void controlerTelephone(String valeur, String libelle) {
         String t = Textes.nettoyer(valeur);
         if (t != null && !TELEPHONE.matcher(t).matches()) {
             throw new ErreurMetier("TELEPHONE_INVALIDE",

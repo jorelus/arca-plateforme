@@ -21,7 +21,7 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "demande_modification", schema = "rh")
 public class DemandeModification {
 
-    public enum Nature { DOSSIER, PERIODE }
+    public enum Nature { DOSSIER, PERIODE, PROCHE, EVENEMENT }
 
     public enum Statut { EN_ATTENTE, ACCEPTEE, REFUSEE }
 
@@ -38,6 +38,12 @@ public class DemandeModification {
 
     @Column(name = "periode_id", updatable = false)
     private Long periodeId;
+
+    @Column(name = "proche_id", updatable = false)
+    private Long procheId;
+
+    @Column(name = "evenement_id", updatable = false)
+    private Long evenementId;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb", updatable = false)
@@ -68,11 +74,14 @@ public class DemandeModification {
     protected DemandeModification() {
     }
 
-    public DemandeModification(Long agentId, Nature nature, Long periodeId, Map<String, Object> contenu, String motif,
+    /** {@code objetId} : la période, le proche ou l'événement visé ; null pour la fiche d'identité. */
+    public DemandeModification(Long agentId, Nature nature, Long objetId, Map<String, Object> contenu, String motif,
                                Long demandeePar, Instant demandeeLe) {
         this.agentId = agentId;
         this.nature = nature;
-        this.periodeId = periodeId;
+        this.periodeId = nature == Nature.PERIODE ? objetId : null;
+        this.procheId = nature == Nature.PROCHE ? objetId : null;
+        this.evenementId = nature == Nature.EVENEMENT ? objetId : null;
         this.contenu = contenu;
         this.motif = motif;
         this.demandeePar = demandeePar;
@@ -90,6 +99,8 @@ public class DemandeModification {
     public Long getAgentId() { return agentId; }
     public Nature getNature() { return nature; }
     public Long getPeriodeId() { return periodeId; }
+    public Long getProcheId() { return procheId; }
+    public Long getEvenementId() { return evenementId; }
     public Map<String, Object> getContenu() { return contenu; }
     public String getMotif() { return motif; }
     public Statut getStatut() { return statut; }
