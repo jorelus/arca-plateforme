@@ -60,11 +60,29 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
     ])
     expect(screen.queryByText('Licence en gestion')).toBeNull()
     await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
-    expect(screen.getByRole('heading', { name: 'Compte bancaire' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Paiement du salaire' })).toBeInTheDocument()
     expect(await screen.findByText('12/04/2043')).toBeInTheDocument()
     await u.click(screen.getByRole('tab', { name: 'Formation' }))
     expect(screen.getByText('Licence en gestion')).toBeInTheDocument()
     expect(await screen.findByText('Aucune formation saisie')).toBeInTheDocument()
+  })
+
+  it('montre le mode de paiement et le nom des bénéficiaires de la pension', async () => {
+    const proche = { id: 1, lien: 'CONJOINT', nom: 'Pierre', prenom: 'Rose', sexe: null, dateNaissance: null,
+      telephone: null, aCharge: false, observations: null, version: 0 }
+    serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/proches': () => ({ corps: [
+        { ...proche, beneficiairePension: true },
+        { ...proche, id: 2, lien: 'ENFANT', prenom: 'Anna', beneficiairePension: false },
+      ] }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={{ ...dossier, agent: { ...dossier.agent, modePaiement: 'CHEQUE' } }} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    expect(screen.getByText('Chèque')).toBeInTheDocument()
+    expect(await screen.findByText('Rose Pierre')).toBeInTheDocument()
+    expect(screen.queryByText('Anna Pierre')).toBeNull()
   })
 
   it("montre les sanctions et la mise en disponibilité d'office saisie dans la carrière", async () => {

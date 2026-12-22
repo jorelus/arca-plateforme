@@ -78,6 +78,29 @@ class FamilleCarriereTest extends TestRhBase {
     }
 
     @Test
+    void les_beneficiaires_de_la_pension_sont_des_proches_du_dossier() throws Exception {
+        long p = id(envoyer(gestionnaire, proches, enfant()).andExpect(jsonPath("$.beneficiairePension").value(false)));
+        Map<String, Object> m = enfant();
+        m.put("beneficiairePension", true);
+        long demande = id(envoyer(gestionnaire, proches + "/" + p + "/demandes-modification", Map.of("saisie", m))
+                .andExpect(jsonPath("$.changements.length()").value(1))
+                .andExpect(jsonPath("$.changements[0].champ").value("beneficiairePension")));
+        envoyer(drhTitulaire, "/api/rh/demandes-modification/" + demande + "/decision", Map.of("accepter", true))
+                .andExpect(status().isOk());
+        mvc.perform(get(proches).with(en(gestionnaire))).andExpect(jsonPath("$[0].beneficiairePension").value(true));
+
+        // Une demande faite avant cet ajout ne retire pas le bénéficiaire.
+        m.put("prenom", "Annabelle");
+        long ancienne = id(envoyer(gestionnaire, proches + "/" + p + "/demandes-modification", Map.of("saisie", m)));
+        jdbc.sql("UPDATE rh.demande_modification SET contenu = contenu - 'beneficiairePension' WHERE id = ?")
+                .param(ancienne).update();
+        envoyer(drhTitulaire, "/api/rh/demandes-modification/" + ancienne + "/decision", Map.of("accepter", true))
+                .andExpect(status().isOk());
+        mvc.perform(get(proches).with(en(gestionnaire))).andExpect(jsonPath("$[0].prenom").value("Annabelle"))
+                .andExpect(jsonPath("$[0].beneficiairePension").value(true));
+    }
+
+    @Test
     void saisies_de_proche_refusees() throws Exception {
         Map<String, Object> m = enfant();
         m.put("dateNaissance", LocalDate.now().plusDays(2).toString());

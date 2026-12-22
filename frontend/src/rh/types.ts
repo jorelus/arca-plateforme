@@ -198,6 +198,7 @@ export interface AgentDetail {
   banqueCode: string | null
   banque: string | null
   numeroCompte: string | null
+  modePaiement?: ModePaiement | null
   /** Montants en gourdes ; ceux du salaire et de la carte sont mensuels. */
   salaireMensuel?: number | null
   carteNumero?: string | null
@@ -207,6 +208,13 @@ export interface AgentDetail {
   primes?: Prime[]
   photoVersion: number | null
   version: number
+}
+
+export type ModePaiement = 'CHEQUE' | 'VIREMENT'
+
+export const LIBELLES_MODE_PAIEMENT: Record<ModePaiement, string> = {
+  CHEQUE: 'Chèque',
+  VIREMENT: 'Virement bancaire',
 }
 
 export interface PeriodeVue {
