@@ -18,7 +18,7 @@ export interface DemandeModificationVue {
   agentId: number
   agent: string
   matricule: string
-  nature: 'DOSSIER' | 'PERIODE'
+  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT'
   motif: string | null
   statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE'
   demandeePar: string | null
@@ -65,6 +65,19 @@ const CHAMPS: Record<string, string> = {
   dateFin: 'Fin',
   acte: 'Acte',
   observations: 'Observations',
+  lien: "Lien avec l'agent",
+  aCharge: 'À charge',
+  type: 'Événement',
+  dateEffet: "Date d'effet",
+  motifDisponibilite: 'Motif de la disponibilité',
+  grade: 'Grade ou échelon',
+  organisme: "Administration d'accueil",
+}
+const NATURES = {
+  DOSSIER: "Fiche d'identité",
+  PERIODE: 'Période de service',
+  PROCHE: 'Famille',
+  EVENEMENT: 'Événement de carrière',
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
@@ -78,6 +91,7 @@ function valeur(champ: string, v: unknown): string {
       .map((p) => `${p.libelle} : ${montantGourdes(Number(p.montant))} (${LIBELLES_PERIODICITE[p.periodicite].toLowerCase()})`)
       .join(' ; ')
   }
+  if (typeof v === 'boolean') return v ? 'Oui' : 'Non'
   return String(v)
 }
 
@@ -121,7 +135,7 @@ export function DemandesDuDossier({ agentId, version }: { agentId: number; versi
             <tr key={d.id}>
               <td>{dateHeureFr(d.demandeeLe)}</td>
               <td>{d.demandeePar}</td>
-              <td>{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</td>
+              <td>{NATURES[d.nature]}</td>
               <td>
                 {d.changements.length > 0 ? (
                   d.changements.map((c) => (
@@ -268,7 +282,7 @@ export default function PageModifications() {
                   Demandée par <strong>{d.demandeePar}</strong> le {dateHeureFr(d.demandeeLe)}
                 </span>
               </div>
-              <span className="pastille">{d.nature === 'DOSSIER' ? "Fiche d'identité" : 'Période de service'}</span>
+              <span className="pastille">{NATURES[d.nature]}</span>
             </header>
             {d.motif && (
               <blockquote className="motif-demande">

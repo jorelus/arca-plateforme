@@ -577,7 +577,7 @@ public class DossierService {
         return m == null ? null : m.setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static void controlerTelephone(String valeur, String libelle) {
+    static void controlerTelephone(String valeur, String libelle) {
         String t = Textes.nettoyer(valeur);
         if (t != null && !TELEPHONE.matcher(t).matches()) {
             throw new ErreurMetier("TELEPHONE_INVALIDE",

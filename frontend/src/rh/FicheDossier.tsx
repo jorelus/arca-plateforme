@@ -3,6 +3,9 @@ import ChoixPhoto from '../composants/ChoixPhoto.tsx'
 import { CarteFiche as Carte, Ligne, type Teinte } from '../composants/Fiche.tsx'
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
+import EvenementsCarriere from './EvenementsCarriere.tsx'
+import OngletFamille from './OngletFamille.tsx'
+import type { CarriereVue, DroitsDossier } from './familleCarriere.ts'
 import { CarteRemuneration } from './Remuneration.tsx'
 import { ancienneteTexte, tailleTexte } from './outils.ts'
 import {
@@ -19,11 +22,11 @@ import {
   type Solde,
 } from './types.ts'
 
-type Onglet = 'identite' | 'carriere' | 'conges' | 'pieces'
+type Onglet = 'identite' | 'famille' | 'carriere' | 'conges' | 'pieces'
 
 /**
  * Dossier d'un agent en lecture : en-tête (photo, nom, poste, matricule, situation), puis onglets
- * Identité, Carrière, Congés et Pièces. Les actions de gestion sont passées par la page.
+ * Identité, Famille, Carrière, Congés et Pièces. Les actions de gestion sont passées par la page.
  */
 export default function FicheDossier({
   dossier,
@@ -38,6 +41,9 @@ export default function FicheDossier({
   versionSoldes = 0,
   photoModifiable = false,
   onPhotoModifiee = () => {},
+  droits,
+  onDossierModifie = () => {},
+  onDemande = () => {},
 }: {
   dossier: DossierVue
   /** Boutons de l'en-tête (badge, compte, départ…). */
@@ -52,6 +58,10 @@ export default function FicheDossier({
   versionSoldes?: number
   photoModifiable?: boolean
   onPhotoModifiee?: () => void
+  /** Droits sur la famille et les événements de carrière ; absent : lecture seule. */
+  droits?: DroitsDossier
+  onDossierModifie?: () => void
+  onDemande?: () => void
 }) {
   const a = dossier.agent
   const [onglet, setOnglet] = useState<Onglet>('identite')
@@ -59,9 +69,18 @@ export default function FicheDossier({
   const { donnees: soldes } = useDonnees<Solde[]>(`/api/rh/agents/${a.id}/soldes?v=${versionSoldes}`)
   const { donnees: pieces, erreur: erreurPieces } = useDonnees<PieceVue[]>(`/api/rh/agents/${a.id}/pieces?v=${versionPieces}`)
 
+  const { donnees: carriere, recharger: rechargerCarriere } = useDonnees<CarriereVue>(`/api/rh/agents/${a.id}/carriere`)
+
   const onglets: { cle: Onglet; libelle: string; icone: NomIcone; teinte: Teinte; compte?: number }[] = [
     { cle: 'identite', libelle: 'Identité', icone: 'personne', teinte: 'bleu' },
-    { cle: 'carriere', libelle: 'Carrière', icone: 'frise', teinte: 'sarcelle', compte: dossier.periodes.length },
+    { cle: 'famille', libelle: 'Famille', icone: 'utilisateurs', teinte: 'violet' },
+    {
+      cle: 'carriere',
+      libelle: 'Carrière',
+      icone: 'frise',
+      teinte: 'sarcelle',
+      compte: dossier.periodes.length + (carriere?.evenements.length ?? 0),
+    },
     { cle: 'conges', libelle: 'Congés', icone: 'calendrier', teinte: 'vert' },
     { cle: 'pieces', libelle: 'Pièces', icone: 'dossier', teinte: 'brique', compte: pieces?.length },
   ]
@@ -97,11 +116,23 @@ export default function FicheDossier({
           </div>
           <div className="profil-identite">
             <div className="profil-pastilles">
-              <span className={`pastille pastille-statut-${a.statut.toLowerCase()}`}>
-                <span className="point" aria-hidden="true" />
-                {LIBELLES_STATUT_AGENT[a.statut]}
-              </span>
+              {/* Détaché ou en disponibilité : l'agent n'est plus « en activité » (décret de 2005, art. 102). */}
+              {!(carriere?.position && a.statut === 'ACTIF') && (
+                <span className={`pastille pastille-statut-${a.statut.toLowerCase()}`}>
+                  <span className="point" aria-hidden="true" />
+                  {LIBELLES_STATUT_AGENT[a.statut]}
+                </span>
+              )}
               <span className="pastille pastille-emploi">{LIBELLES_STATUT_EMPLOI[a.statutEmploi]}</span>
+              {carriere?.position && (
+                <span className="pastille pastille-attente">
+                  {carriere.position.type === 'DETACHEMENT' ? 'En détachement' : 'En disponibilité'}
+                  {carriere.position.jusquau &&
+                    (carriere.position.echue
+                      ? `, échéance passée le ${dateFr(carriere.position.jusquau)}`
+                      : ` jusqu'au ${dateFr(carriere.position.jusquau)}`)}
+                </span>
+              )}
             </div>
             <h2 className="profil-nom">
               {a.prenom} <span className="profil-nom-famille">{a.nom}</span>
@@ -227,9 +258,24 @@ export default function FicheDossier({
         </div>
       )}
 
+      {onglet === 'famille' && <OngletFamille agent={a} droits={droits} onDemande={onDemande} />}
+
       {onglet === 'carriere' && (
         <div role="tabpanel" aria-label="Carrière" className="panneau-onglet teinte-sarcelle">
-          {actionsCarriere && <div className="barre-onglet">{actionsCarriere}</div>}
+          {carriere && (
+            <EvenementsCarriere
+              agent={a}
+              carriere={carriere}
+              droits={droits}
+              onChange={rechargerCarriere}
+              onDossierModifie={onDossierModifie}
+              onDemande={onDemande}
+            />
+          )}
+          <div className="barre-onglet">
+            <h3>Périodes de service</h3>
+            {actionsCarriere}
+          </div>
           {dossier.periodes.length === 0 ? (
             <div className="etat-vide">
               <strong>Aucune période saisie</strong>
