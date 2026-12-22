@@ -80,8 +80,8 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.dg` | Direction (tous modules) | Direction générale | toute l'ARCA | lecture seule ; alertes de contrôle des comptes ; accorde les congés |
 | `demo.auditeur` | Contrôle (journal, comptes) | Auditeur interne | toute l'ARCA | journal d'audit, comptes, alertes de contrôle |
 | `demo.demandeur` | Stock | Demandeur de fournitures | Service comptabilité (démo) | faire une demande |
-| `demo.chef` | Stock et Congés | Chef de service | Service comptabilité (démo) | 1re validation des demandes ; avis sur les congés |
-| `demo.directeur` | Stock et Congés | Directeur | Direction administrative (démo) | 2e validation des demandes ; avis sur les congés |
+| `demo.chef` | Stock, Congés et Véhicules | Chef de service | Service comptabilité (démo) | 1re validation des demandes ; avis sur les congés ; demande un véhicule |
+| `demo.directeur` | Stock, Congés et Véhicules | Directeur | Direction administrative (démo) | 2e validation des demandes ; avis sur les congés ; voit tout le parc et valide les demandes de véhicule en dernier |
 | `demo.magasinier` | Stock | Gestionnaire de stock | Service logistique (démo) | magasin, entrées, service des demandes, inventaires |
 | `demo.guichet` | Certificats | Agent au guichet (agréments) | Direction des agréments (démo) | recherche de nom |
 | `demo.agent-certificats` | Certificats | Agent habilité Certificats | Direction des agréments (démo) | compagnies, certificats |
@@ -92,6 +92,8 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
 | `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
 | `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
+| `demo.parc` | Véhicules | Gestionnaire du parc de véhicules | Service logistique (démo) | véhicules, attribution aux missions, entretiens, fiches et bons de carburant |
+| `demo.adjoint` | Véhicules | Directeur adjoint | Direction des agréments (démo) | demande un véhicule, sans validation de sa direction |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique
@@ -100,7 +102,10 @@ base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Se
 dossier pour `demo.demandeur` et y relie son compte ; `demo.demandeur` demande un congé ;
 `demo.chef`, `demo.directeur` et `demo.dga` donnent leur avis ; `demo.rh` contrôle et approuve ;
 `demo.dg` accorde. Scénario Droits RH : `demo.rh` demande une modification d'un dossier ;
-`demo.chef-rh` ou `demo.drh` l'accepte ou la refuse dans « Modifications à valider ». Un rôle qui exige la double
+`demo.chef-rh` ou `demo.drh` l'accepte ou la refuse dans « Modifications à valider ». Scénario Véhicules :
+`demo.parc` enregistre un véhicule (le parc est alors rattaché au Service logistique (démo)) ;
+`demo.chef` ou `demo.adjoint` demande un véhicule ; `demo.directeur` valide ; `demo.parc` attribue le
+véhicule, puis le retour est enregistré avec le kilométrage. Un rôle qui exige la double
 authentification demande l'enregistrement d'une application à la première connexion.
 
 Pour remettre un compte de démonstration à son état de départ, l'administrateur réinitialise son

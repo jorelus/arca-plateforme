@@ -1,0 +1,16 @@
+package ht.arca.plateforme.vehicules.depot;
+
+import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
+import java.util.Collection;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface EntretienVehiculeDepot extends JpaRepository<EntretienVehicule, Long> {
+
+    List<EntretienVehicule> findByVehiculeIdOrderByDateDebutDescIdDesc(Long vehiculeId);
+
+    List<EntretienVehicule> findByVehiculeIdAndStatutIn(Long vehiculeId, Collection<StatutEntretien> statuts);
+
+    List<EntretienVehicule> findByStatutOrderByDateDebut(StatutEntretien statut);
+}

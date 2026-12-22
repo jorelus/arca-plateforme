@@ -42,6 +42,7 @@ Variables d'environnement lues par le backend :
 | `ARCA_SITE_URL` | Adresse du site web qui reçoit la liste des noms chaque nuit (CER-10) ; vide : liste préparée, pas envoyée | vide |
 | `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
 | `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
+| `ARCA_VEHICULES_ALERTE_PLANIFICATION` | Heure des rappels d'échéances des véhicules (cron Spring, heure d'Haïti) ; `-` les désactive | `0 0 7 * * *` |
 | `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_EVALUATION_SEUIL_NEGATIF` | Note moyenne (sur 5) sous laquelle un résultat d'évaluation est négatif (alerte après trois exercices de suite) | `2.5` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
@@ -519,7 +520,7 @@ informatique » élargi à tous les biens durables (D-20).
 - **Catégories** (INF-11), `/api/patrimoine/categories` : code (2 à 10 majuscules, préfixe des numéros),
   domaine et `champsInformatiques` (nom réseau, adresse MAC, système, processeur, mémoire, stockage ; ces
   champs sont vidés pour les autres catégories). Code et domaine ne changent plus. Fournies : INF, MOB,
-  BUR, TEC. **Lieux** : `/api/patrimoine/lieux`, communs aux deux gestionnaires.
+  BUR, TEC, GEN (V5_05). **Lieux** : `/api/patrimoine/lieux`, communs aux deux gestionnaires.
 - **Biens** (INF-01), `/api/patrimoine/biens` : numéro **généré** pour un bien nouveau,
   `ARCA-<code>-<année>-0001`, sans trou par catégorie et par année (`patrimoine.compteur_inventaire`,
   `INSERT … ON CONFLICT … RETURNING`) ; numéro **repris** tel quel (`numeroInventaire` dans la saisie,
@@ -586,6 +587,43 @@ informatique » élargi à tous les biens durables (D-20).
   maintenance et pièces), demandes d'intervention, logiciels et licences (service informatique et
   lecteurs), échéances, catégories et lieux, import, planche d'étiquettes à imprimer. Le magasinier sert
   les pièces dans Stock › « Pièces de maintenance ».
+
+## Module Véhicules (phase 4, dossier sections 4.6, D-33, D-45, D-46, D-48, D-49, D-51 à D-53)
+
+Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules`.
+
+- **Qui voit quoi** (Orelus, 22 déc.) : la logistique gère le parc (`GESTIONNAIRE_PARC`,
+  `VEHICULES_GERER`) et le directeur administratif voit tout. Il n'a pas de rôle à part : c'est le
+  directeur dont la portée couvre le **service gestionnaire du parc** (`vehicules.parametres`, fixé par
+  le premier véhicule enregistré, modifiable dans les paramètres). Règle dans `ParcService` ;
+  l'interface la lit par `GET /api/vehicules/acces`. La DG et l'auditeur interne consultent
+  (`VEHICULES_CONSULTER`). Matrice : `vehicules/DroitsParRoleVehiculesTest`.
+- **Parc** : `/api/vehicules/parc`. Statuts `EN_SERVICE`, `EN_ENTRETIEN`, `HORS_SERVICE`, `REFORME`. Un
+  véhicule ne se supprime pas, il se réforme avec la référence de la décision. Affectation à un agent
+  (dossier RH) ou à une entité, une seule en cours ; `BiensAffectesVehicules` bloque la clôture du
+  départ RH tant qu'un véhicule n'est pas rendu (RG-26).
+- **Kilométrage** (D-48) : il ne baisse jamais, sauf `.../correction-compteur` avec un motif. Relevé au
+  retour de chaque mission, à la sortie du garage ou à la main ; rappel si rien depuis un mois.
+- **Demandes de véhicule** (D-51 à D-53), `/api/vehicules/demandes` : un chef de service, un directeur ou
+  son adjoint demande. `SOUMISE` → `VALIDEE_DIRECTION` → `VALIDEE` → `ATTRIBUEE` → `CLOTUREE`, ou
+  `REFUSEE` / `ANNULEE`. La demande d'un directeur ou d'un adjoint est validée d'office pour sa
+  direction ; la validation finale revient au directeur administratif, puis la logistique attribue un
+  véhicule et un chauffeur. RG-29 : ni véhicule ni chauffeur réservé deux fois ; un véhicule affecté, au
+  garage ou trop petit n'est pas proposé (`GET .../demandes/{id}/vehicules` donne la raison).
+- **Mes missions** : `GET /api/vehicules/mes-vehicules`, ouvert à tous ; le chauffeur y enregistre le
+  retour et l'agent y relève le compteur du véhicule qui lui est confié.
+- **Entretiens** (D-45), **batterie et pneus** (D-46), **documents** (assurance, inspection) : chacun
+  peut porter une prochaine échéance. `EcheanceVehicules` prévient chaque matin
+  (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 2 semaines (D-49), 30 jours pour les
+  documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
+- **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans
+  Stock › « Pièces de maintenance ».
+- **Carburant** : fiches dotées chaque mois par direction et par service (D-33),
+  `/api/vehicules/dotations`, avec reprise du mois précédent. **Bons des génératrices** (Orelus,
+  22 déc.), `/api/vehicules/bons` : gallons et montant en gourdes obligatoires, numéro `BC-2026-0001`
+  sans trou ; un bon s'annule avec un motif, il ne se supprime pas. Une génératrice est un **bien du
+  Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
+- **Écrans** : `frontend/src/vehicules`, menu « Véhicules ».
 
 ## Module Évaluation du personnel
 

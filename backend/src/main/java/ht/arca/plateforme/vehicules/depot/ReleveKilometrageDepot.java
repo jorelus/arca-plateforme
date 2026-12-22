@@ -1,0 +1,13 @@
+package ht.arca.plateforme.vehicules.depot;
+
+import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ReleveKilometrageDepot extends JpaRepository<ReleveKilometrage, Long> {
+
+    List<ReleveKilometrage> findTop50ByVehiculeIdOrderByDateDescIdDesc(Long vehiculeId);
+
+    Optional<ReleveKilometrage> findFirstByVehiculeIdOrderByDateDescIdDesc(Long vehiculeId);
+}

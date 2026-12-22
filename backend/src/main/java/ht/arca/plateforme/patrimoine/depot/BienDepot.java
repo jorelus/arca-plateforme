@@ -19,6 +19,9 @@ public interface BienDepot extends JpaRepository<Bien, Long> {
             """)
     java.util.List<Bien> garantieFinissantAvant(java.time.LocalDate limite);
 
+    /** Biens d'une catégorie, réformés compris (le module Véhicules y lit les génératrices). */
+    java.util.List<Bien> findByCategorieCodeOrderByNumeroInventaire(String code);
+
     @Query("select count(b) > 0 from Bien b where upper(b.numeroInventaire) = upper(?1)")
     boolean numeroPris(String numero);
 

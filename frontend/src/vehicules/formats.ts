@@ -1,0 +1,48 @@
+import { dateFr } from '../composants/outils.ts'
+import type { Echeance } from './types.ts'
+
+// Espace insécable : l'unité reste sur la ligne du nombre.
+const INSECABLE = '\u00a0'
+const FUSEAU = 'America/Port-au-Prince'
+
+export const km = (n: number | null | undefined) => (n == null ? '' : `${n.toLocaleString('fr-FR')}${INSECABLE}km`)
+
+/** Montant en gourdes, avec les centimes quand il y en a. */
+export const htg = (n: number | null | undefined) =>
+  n == null ? '' : `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}${INSECABLE}HTG`
+
+export const gallons = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${INSECABLE}gal`
+
+/** « 24/12/2026 à 08:00 », à l'heure d'Haïti. */
+export function dateHeure(iso: string | null | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const jour = d.toLocaleDateString('fr-FR', { timeZone: FUSEAU, day: '2-digit', month: '2-digit', year: 'numeric' })
+  const heure = d.toLocaleTimeString('fr-FR', { timeZone: FUSEAU, hour: '2-digit', minute: '2-digit' })
+  return `${jour} à ${heure}`
+}
+
+/** Instant du serveur vers un champ date et heure (AAAA-MM-JJTHH:MM), à l'heure d'Haïti. */
+export function pourChamp(iso: string | null | undefined): string {
+  if (!iso) return ''
+  return new Date(iso).toLocaleString('sv-SE', { timeZone: FUSEAU }).slice(0, 16).replace(' ', 'T')
+}
+
+/** « décembre 2026 » à partir de « 2026-12 ». */
+export function moisFr(mois: string): string {
+  const [a, m] = mois.split('-').map(Number)
+  return new Date(a, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+}
+
+/** Texte de champ vers le serveur : vide = absent. */
+export const texte = (v: string) => (v.trim() === '' ? null : v.trim())
+/** Nombre de champ vers le serveur ; la virgule décimale est acceptée. */
+export const nombre = (v: string) => (v.trim() === '' ? null : Number(v.trim().replace(',', '.')))
+
+export function quand(e: Echeance): string {
+  if (e.nature === 'RELEVE') return `à relever depuis le ${dateFr(e.date)}`
+  const parties = []
+  if (e.date) parties.push(`le ${dateFr(e.date)}`)
+  if (e.kilometrage != null) parties.push(`à ${km(e.kilometrage)} (compteur : ${km(e.kilometrageActuel)})`)
+  return parties.join(' ou ')
+}

@@ -64,6 +64,16 @@ import PageEtatStock from './stock/PageEtatStock.tsx'
 import PageInventaire from './stock/PageInventaire.tsx'
 import PageInventaires from './stock/PageInventaires.tsx'
 import PageMouvements from './stock/PageMouvements.tsx'
+import { ACCES_VEHICULES } from './vehicules/acces.ts'
+import PageCarburant from './vehicules/PageCarburant.tsx'
+import PageDemandesVehicule from './vehicules/PageDemandesVehicule.tsx'
+import PageDemandeVehicule from './vehicules/PageDemandeVehicule.tsx'
+import PageEcheancesVehicules from './vehicules/PageEcheancesVehicules.tsx'
+import PageMesMissions from './vehicules/PageMesMissions.tsx'
+import PageParametresVehicules from './vehicules/PageParametresVehicules.tsx'
+import PageParc from './vehicules/PageParc.tsx'
+import PageTableauDeBordVehicules from './vehicules/PageTableauDeBordVehicules.tsx'
+import PageVehicule from './vehicules/PageVehicule.tsx'
 
 /** Page réservée : sans l'une des permissions, elle n'existe pas (le serveur refuse de toute façon). */
 function Reserve({ permission, children }: { permission: string | string[]; children: ReactNode }) {
@@ -157,6 +167,16 @@ export default function App() {
           <Route path="patrimoine/import" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageImport /></Reserve>} />
           <Route path="patrimoine/etiquettes" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageEtiquettes /></Reserve>} />
           <Route path="patrimoine/parametres" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageParametresPatrimoine /></Reserve>} />
+          <Route path="vehicules" element={<Reserve permission={ACCES_VEHICULES.parc}><PageTableauDeBordVehicules /></Reserve>} />
+          <Route path="vehicules/mes-missions" element={<PageMesMissions />} />
+          <Route path="vehicules/demandes" element={<Reserve permission={ACCES_VEHICULES.demandes}><PageDemandesVehicule /></Reserve>} />
+          {/* Le chauffeur ouvre aussi la fiche de sa mission : le serveur filtre. */}
+          <Route path="vehicules/demandes/:id" element={<PageDemandeVehicule />} />
+          <Route path="vehicules/parc" element={<Reserve permission={ACCES_VEHICULES.parc}><PageParc /></Reserve>} />
+          <Route path="vehicules/parc/:id" element={<Reserve permission={ACCES_VEHICULES.parc}><PageVehicule /></Reserve>} />
+          <Route path="vehicules/carburant" element={<Reserve permission={ACCES_VEHICULES.parc}><PageCarburant /></Reserve>} />
+          <Route path="vehicules/echeances" element={<Reserve permission={ACCES_VEHICULES.parc}><PageEcheancesVehicules /></Reserve>} />
+          <Route path="vehicules/parametres" element={<Reserve permission={ACCES_VEHICULES.parc}><PageParametresVehicules /></Reserve>} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />
         </Route>

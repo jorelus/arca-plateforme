@@ -1,0 +1,352 @@
+package ht.arca.plateforme.vehicules.api;
+
+import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
+import ht.arca.plateforme.vehicules.depot.DemandeVehiculeDepot;
+import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
+import ht.arca.plateforme.vehicules.domaine.Carburant;
+import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
+import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
+import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
+import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
+import ht.arca.plateforme.vehicules.domaine.PositionPneu;
+import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
+import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
+import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
+import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
+import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
+import ht.arca.plateforme.vehicules.domaine.TypeAffectataire;
+import ht.arca.plateforme.vehicules.domaine.TypeDocument;
+import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
+import ht.arca.plateforme.vehicules.domaine.TypeRemplacement;
+import ht.arca.plateforme.vehicules.domaine.TypeVehicule;
+import ht.arca.plateforme.vehicules.domaine.Vehicule;
+import ht.arca.plateforme.vehicules.service.EcheanceVehicules;
+import ht.arca.plateforme.vehicules.service.EntretienVehiculeService;
+import ht.arca.plateforme.vehicules.service.NomsVehicules;
+import ht.arca.plateforme.vehicules.service.ParcService;
+import ht.arca.plateforme.vehicules.service.VehiculeService;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Parc, fiche d'un véhicule et son suivi (VEH-01, 02, 04 à 08). Les droits dépendent du service qui gère
+ * le parc : ils sont contrôlés par {@link ParcService}, pas par une permission seule.
+ */
+@RestController
+@RequestMapping("/api/vehicules")
+public class VehiculeControleur {
+
+    private final VehiculeService service;
+    private final EntretienVehiculeService suivi;
+    private final EcheanceVehicules echeances;
+    private final ParcService parc;
+    private final AffectationVehiculeDepot affectations;
+    private final DemandeVehiculeDepot demandes;
+    private final NomsVehicules noms;
+    private final Clock horloge;
+
+    public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, EcheanceVehicules echeances,
+                              ParcService parc, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
+                              NomsVehicules noms, Clock horloge) {
+        this.service = service;
+        this.suivi = suivi;
+        this.echeances = echeances;
+        this.parc = parc;
+        this.affectations = affectations;
+        this.demandes = demandes;
+        this.noms = noms;
+        this.horloge = horloge;
+    }
+
+    // Accès et paramètres ------------------------------------------------------------------------
+
+    /** Ce que l'agent connecté peut ouvrir : le menu s'en sert. */
+    @GetMapping("/acces")
+    public ParcService.Acces acces() {
+        return parc.acces();
+    }
+
+    @GetMapping("/parametres")
+    public ParametresVue parametres() {
+        parc.exigerConsultation();
+        return vue(parc.parametres());
+    }
+
+    @PutMapping("/parametres")
+    public ParametresVue modifierParametres(@RequestBody ParcService.SaisieParametres s) {
+        return vue(parc.modifier(s));
+    }
+
+    @GetMapping("/agents")
+    public List<AgentChoix> agents(@RequestParam(required = false) String q) {
+        return service.agents(q).stream()
+                .map(a -> new AgentChoix(a.getId(), a.getMatricule(), a.getNomComplet(), noms.direction(a.getDirectionId())))
+                .toList();
+    }
+
+    // Véhicules ----------------------------------------------------------------------------------
+
+    @GetMapping("/parc")
+    public List<LigneVehicule> lister() {
+        List<Vehicule> tous = service.tous();
+        Map<Long, AffectationVehicule> parVehicule = affectations.findByDateFinIsNull().stream()
+                .collect(Collectors.toMap(AffectationVehicule::getVehiculeId, Function.identity()));
+        Map<Long, DemandeVehicule> missions = demandes.findByStatutOrderByDepartAscIdAsc(StatutDemandeVehicule.ATTRIBUEE).stream()
+                .filter(d -> d.enMission(horloge.instant()))
+                .collect(Collectors.toMap(DemandeVehicule::getVehiculeId, Function.identity(), (a, b) -> a));
+        Map<Long, EcheanceVehicules.Etat> alertes = echeances.toutes().stream()
+                .collect(Collectors.toMap(EcheanceVehicules.Echeance::vehiculeId, EcheanceVehicules.Echeance::etat,
+                        (a, b) -> a.compareTo(b) <= 0 ? a : b));
+        return tous.stream().map(v -> {
+            AffectationVehicule a = parVehicule.get(v.getId());
+            DemandeVehicule m = missions.get(v.getId());
+            return new LigneVehicule(v.getId(), v.getImmatriculation(), v.getMarque() + " " + v.getModele(), v.getType(),
+                    v.getAnnee(), v.getPlaces(), v.getKilometrage(), v.getStatut(), a == null ? null : noms.affectataire(a),
+                    m == null ? null : m.getDestination(), alertes.get(v.getId()));
+        }).toList();
+    }
+
+    @PostMapping("/parc")
+    @ResponseStatus(HttpStatus.CREATED)
+    public FicheVehicule creer(@RequestBody VehiculeService.SaisieVehicule s) {
+        return fiche(service.creer(s));
+    }
+
+    @GetMapping("/parc/{id}")
+    public FicheVehicule lire(@PathVariable Long id) {
+        return fiche(service.visible(id));
+    }
+
+    @PutMapping("/parc/{id}")
+    public FicheVehicule modifier(@PathVariable Long id, @RequestBody VehiculeService.SaisieVehicule s) {
+        return fiche(service.modifier(id, s));
+    }
+
+    @PostMapping("/parc/{id}/statut")
+    public FicheVehicule statut(@PathVariable Long id, @RequestBody SaisieStatut s) {
+        return fiche(service.changerStatut(id, s.statut()));
+    }
+
+    @PostMapping("/parc/{id}/reforme")
+    public FicheVehicule reformer(@PathVariable Long id, @RequestBody SaisieReforme s) {
+        return fiche(service.reformer(id, s.date(), s.decision(), s.motif()));
+    }
+
+    @PostMapping("/parc/{id}/affectation")
+    public FicheVehicule affecter(@PathVariable Long id, @RequestBody VehiculeService.SaisieAffectation s) {
+        service.affecter(id, s);
+        return fiche(service.visible(id));
+    }
+
+    @PostMapping("/parc/{id}/restitution")
+    public FicheVehicule restituer(@PathVariable Long id, @RequestBody SaisieRestitution s) {
+        service.restituer(id, s.date(), s.observations());
+        return fiche(service.visible(id));
+    }
+
+    /** Ouvert aussi à l'agent à qui le véhicule est affecté. */
+    @PostMapping("/parc/{id}/releves")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ReleveVue relever(@PathVariable Long id, @RequestBody SaisieReleve s) {
+        return vue(service.relever(id, s.kilometrage(), s.date()));
+    }
+
+    @PostMapping("/parc/{id}/correction-compteur")
+    public ReleveVue corriger(@PathVariable Long id, @RequestBody SaisieReleve s) {
+        return vue(service.corriger(id, s.kilometrage(), s.motif()));
+    }
+
+    // Entretiens, batteries et pneus, documents --------------------------------------------------
+
+    @PostMapping("/parc/{id}/entretiens")
+    @ResponseStatus(HttpStatus.CREATED)
+    public EntretienVue ajouterEntretien(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieEntretien s) {
+        return vue(suivi.creer(id, s));
+    }
+
+    @PutMapping("/entretiens/{id}")
+    public EntretienVue modifierEntretien(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieEntretien s) {
+        return vue(suivi.modifier(id, s));
+    }
+
+    @PostMapping("/entretiens/{id}/debut")
+    public EntretienVue demarrer(@PathVariable Long id) {
+        return vue(suivi.demarrer(id));
+    }
+
+    @PostMapping("/entretiens/{id}/fin")
+    public EntretienVue terminer(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieFin s) {
+        return vue(suivi.terminer(id, s));
+    }
+
+    @DeleteMapping("/entretiens/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerEntretien(@PathVariable Long id) {
+        suivi.supprimer(id);
+    }
+
+    @PostMapping("/parc/{id}/remplacements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RemplacementVue ajouterRemplacement(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieRemplacement s) {
+        return vue(suivi.ajouterRemplacement(id, s));
+    }
+
+    @PutMapping("/remplacements/{id}")
+    public RemplacementVue modifierRemplacement(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieRemplacement s) {
+        return vue(suivi.modifierRemplacement(id, s));
+    }
+
+    @DeleteMapping("/remplacements/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerRemplacement(@PathVariable Long id) {
+        suivi.supprimerRemplacement(id);
+    }
+
+    @PostMapping("/parc/{id}/documents")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DocumentVue ajouterDocument(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieDocument s) {
+        return vue(suivi.ajouterDocument(id, s));
+    }
+
+    @PutMapping("/documents/{id}")
+    public DocumentVue modifierDocument(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieDocument s) {
+        return vue(suivi.modifierDocument(id, s));
+    }
+
+    @DeleteMapping("/documents/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void supprimerDocument(@PathVariable Long id) {
+        suivi.supprimerDocument(id);
+    }
+
+    @GetMapping("/echeances")
+    public List<EcheanceVehicules.Echeance> echeances() {
+        return echeances.toutes();
+    }
+
+    // Vues ---------------------------------------------------------------------------------------
+
+    private FicheVehicule fiche(Vehicule v) {
+        List<AffectationVue> historique = service.historique(v.getId()).stream()
+                .map(a -> new AffectationVue(a.getId(), a.getTypeBeneficiaire(), noms.affectataire(a), a.getDateDebut(),
+                        a.getDateFin(), a.getObservations(), a.getObservationsFin())).toList();
+        List<MissionVue> missions = demandes.missionsDuVehicule(v.getId(), PageRequest.of(0, 50)).stream()
+                .map(d -> new MissionVue(d.getId(), d.getDestination(), noms.direction(d.getDirectionId()), d.getDepart(),
+                        d.getRetour(), noms.agent(d.getConducteurId()), d.getStatut(), d.getKilometrageDepart(),
+                        d.getKilometrageRetour(), d.getRetourEffectif(), d.getProbleme())).toList();
+        return new FicheVehicule(v.getId(), v.getImmatriculation(), v.getType(), v.getMarque(), v.getModele(), v.getAnnee(),
+                v.getCouleur(), v.getNumeroChassis(), v.getNumeroMoteur(), v.getCarburant(), v.getPlaces(), v.getKilometrage(),
+                v.getDateAcquisition(), v.getFournisseur(), v.getValeurAcquisition(), v.getStatut(), v.getObservations(),
+                v.getDateReforme(), v.getDecisionReforme(), v.getMotifReforme(), v.getVersion(),
+                parc.peutGerer() && v.getStatut() != StatutVehicule.REFORME,
+                historique.stream().filter(a -> a.dateFin() == null).findFirst().orElse(null), historique, missions,
+                suivi.entretiens(v.getId()).stream().map(VehiculeControleur::vue).toList(),
+                suivi.remplacements(v.getId()).stream().map(VehiculeControleur::vue).toList(),
+                suivi.documents(v.getId()).stream().map(VehiculeControleur::vue).toList(),
+                service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v));
+    }
+
+    private ParametresVue vue(ParametresVehicules p) {
+        return new ParametresVue(p.getServiceGestionnaireId(), noms.direction(p.getServiceGestionnaireId()), p.getRappelKm(),
+                p.getRappelJours(), p.getEcheanceJours(), p.getVersion());
+    }
+
+    private ReleveVue vue(ReleveKilometrage r) {
+        return new ReleveVue(r.getId(), r.getDate(), r.getKilometrage(), r.getOrigine(), r.getMotif(), noms.compte(r.getCreePar()));
+    }
+
+    private static EntretienVue vue(EntretienVehicule e) {
+        return new EntretienVue(e.getId(), e.getVehiculeId(), e.getType(), e.getStatut(), e.getDateDebut(), e.getDateFinPrevue(),
+                e.getDateFin(), e.getGarage(), e.getTravaux(), e.getKilometrage(), e.getCout(), e.getProchainKilometrage(),
+                e.getProchaineDate(), e.getVersion());
+    }
+
+    private static RemplacementVue vue(RemplacementPiece r) {
+        return new RemplacementVue(r.getId(), r.getType(), r.getPosition(), r.getDate(), r.getKilometrage(), r.getReference(),
+                r.getFournisseur(), r.getCout(), r.getProchainKilometrage(), r.getProchaineDate(), r.getVersion());
+    }
+
+    private static DocumentVue vue(DocumentVehicule d) {
+        return new DocumentVue(d.getId(), d.getType(), d.getNumero(), d.getOrganisme(), d.getDateDebut(), d.getDateEcheance(),
+                d.getMontant(), d.getObservations(), d.getVersion());
+    }
+
+    public record SaisieStatut(StatutVehicule statut) {
+    }
+
+    public record SaisieReforme(LocalDate date, String decision, String motif) {
+    }
+
+    public record SaisieRestitution(LocalDate date, String observations) {
+    }
+
+    public record SaisieReleve(Integer kilometrage, LocalDate date, String motif) {
+    }
+
+    public record ParametresVue(Long serviceGestionnaireId, String serviceGestionnaire, int rappelKm, int rappelJours,
+                                int echeanceJours, int version) {
+    }
+
+    public record AgentChoix(Long id, String matricule, String nomComplet, String direction) {
+    }
+
+    public record LigneVehicule(Long id, String immatriculation, String libelle, TypeVehicule type, Integer annee,
+                                Integer places, int kilometrage, StatutVehicule statut, String affecteA, String enMissionA,
+                                EcheanceVehicules.Etat echeance) {
+    }
+
+    public record AffectationVue(Long id, TypeAffectataire type, String beneficiaire, LocalDate dateDebut, LocalDate dateFin,
+                                 String observations, String observationsFin) {
+    }
+
+    public record MissionVue(Long id, String destination, String direction, Instant depart, Instant retour, String conducteur,
+                             StatutDemandeVehicule statut, Integer kilometrageDepart, Integer kilometrageRetour,
+                             Instant retourEffectif, String probleme) {
+    }
+
+    public record EntretienVue(Long id, Long vehiculeId, TypeEntretien type, StatutEntretien statut, LocalDate dateDebut,
+                               LocalDate dateFinPrevue, LocalDate dateFin, String garage, String travaux, Integer kilometrage,
+                               BigDecimal cout, Integer prochainKilometrage, LocalDate prochaineDate, int version) {
+    }
+
+    public record RemplacementVue(Long id, TypeRemplacement type, PositionPneu position, LocalDate date, Integer kilometrage,
+                                  String reference, String fournisseur, BigDecimal cout, Integer prochainKilometrage,
+                                  LocalDate prochaineDate, int version) {
+    }
+
+    public record DocumentVue(Long id, TypeDocument type, String numero, String organisme, LocalDate dateDebut,
+                              LocalDate dateEcheance, BigDecimal montant, String observations, int version) {
+    }
+
+    public record ReleveVue(Long id, LocalDate date, int kilometrage, OrigineReleve origine, String motif, String auteur) {
+    }
+
+    public record FicheVehicule(Long id, String immatriculation, TypeVehicule type, String marque, String modele, Integer annee,
+                                String couleur, String numeroChassis, String numeroMoteur, Carburant carburant, Integer places,
+                                int kilometrage, LocalDate dateAcquisition, String fournisseur, BigDecimal valeurAcquisition,
+                                StatutVehicule statut, String observations, LocalDate dateReforme, String decisionReforme,
+                                String motifReforme, int version, boolean modifiable, AffectationVue affectation,
+                                List<AffectationVue> affectations, List<MissionVue> missions, List<EntretienVue> entretiens,
+                                List<RemplacementVue> remplacements, List<DocumentVue> documents, List<ReleveVue> releves,
+                                List<EcheanceVehicules.Echeance> echeances) {
+    }
+}

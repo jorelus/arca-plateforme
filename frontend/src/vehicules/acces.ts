@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api/client.ts'
+import { useAuth } from '../auth/useAuth.ts'
+
+/** Permissions qui ouvrent chaque partie du module Véhicules. « Mes missions » est ouvert à tous. */
+export const ACCES_VEHICULES = {
+  demander: ['VEHICULES_DEMANDE_CREER'],
+  demandes: ['VEHICULES_DEMANDE_CREER', 'VEHICULES_DEMANDE_VALIDER', 'VEHICULES_GERER', 'VEHICULES_CONSULTER'],
+  /** Le directeur dont relève le parc le voit aussi : le serveur dit s'il s'agit bien de lui. */
+  parc: ['VEHICULES_GERER', 'VEHICULES_CONSULTER', 'VEHICULES_DEMANDE_VALIDER'],
+}
+
+export interface AccesVehicules {
+  gerer: boolean
+  consulter: boolean
+  demander: boolean
+  valider: boolean
+}
+
+const AUCUN: AccesVehicules = { gerer: false, consulter: false, demander: false, valider: false }
+
+/**
+ * Ce que l'agent connecté peut ouvrir. Tous les directeurs ont la même permission, mais seul celui
+ * dont relève la logistique voit le parc : la réponse vient donc du serveur.
+ */
+export function useAccesVehicules(): AccesVehicules {
+  const { aPermission } = useAuth()
+  const concerne = ACCES_VEHICULES.parc.some((p) => aPermission(p))
+  const [acces, setAcces] = useState<AccesVehicules>(AUCUN)
+  useEffect(() => {
+    if (!concerne) return
+    let annule = false
+    api
+      .get<AccesVehicules>('/api/vehicules/acces')
+      .then((a) => !annule && setAcces(a))
+      .catch(() => undefined)
+    return () => {
+      annule = true
+    }
+  }, [concerne])
+  return concerne ? acces : AUCUN
+}

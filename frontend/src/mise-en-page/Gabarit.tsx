@@ -10,6 +10,7 @@ import { ACCES_EVALUATION } from '../evaluation/acces.ts'
 import { ACCES_PATRIMOINE } from '../patrimoine/acces.ts'
 import { ACCES_RH } from '../rh/acces.ts'
 import { ACCES_STOCK } from '../stock/acces.ts'
+import { ACCES_VEHICULES, useAccesVehicules } from '../vehicules/acces.ts'
 
 /** Largeur sous laquelle le menu devient un tiroir (téléphone, tablette) ; même valeur que dans index.css. */
 const REQUETE_ECRAN_ETROIT = '(max-width: 1023px)'
@@ -135,6 +136,17 @@ export default function Gabarit() {
     { lien: '/patrimoine/echeances', libelle: 'Échéances', permissions: ACCES_PATRIMOINE.lire },
     { lien: '/patrimoine/parametres', libelle: 'Catégories et lieux', permissions: ACCES_PATRIMOINE.gerer },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))
+  // Tous les directeurs valident des demandes, mais seul celui dont relève la logistique voit le parc.
+  const parc = useAccesVehicules()
+  const vehicules = [
+    { lien: '/vehicules', libelle: 'Tableau de bord', visible: parc.consulter },
+    { lien: '/vehicules/mes-missions', libelle: 'Mes missions', visible: true },
+    { lien: '/vehicules/demandes', libelle: 'Demandes de véhicule', visible: uneDes(ACCES_VEHICULES.demandes) },
+    { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
+    { lien: '/vehicules/carburant', libelle: 'Carburant', visible: parc.consulter },
+    { lien: '/vehicules/echeances', libelle: 'Échéances des véhicules', visible: parc.consulter },
+    { lien: '/vehicules/parametres', libelle: 'Paramètres des véhicules', visible: parc.gerer },
+  ].filter((e) => e.visible)
   return (
     <div
       className={['gabarit', etat.apercuPar && 'en-apercu', menuReduit && 'menu-reduit', tiroirOuvert && 'tiroir-ouvert']
@@ -238,6 +250,12 @@ export default function Gabarit() {
         <span className="menu-section">Patrimoine</span>
         {patrimoine.map((e) => (
           <NavLink key={e.lien} to={e.lien} end>
+            {e.libelle}
+          </NavLink>
+        ))}
+        <span className="menu-section">Véhicules</span>
+        {vehicules.map((e) => (
+          <NavLink key={e.lien} to={e.lien} end={e.lien === '/vehicules'}>
             {e.libelle}
           </NavLink>
         ))}

@@ -943,3 +943,16 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
   .ligne-prime { grid-template-columns: minmax(0, 1fr); }
   .ligne-prime > .lien { justify-self: start; margin-bottom: 14px; }
 }
+
+/* Module Véhicules */
+.pastille-verte { background: #e3f1e6; color: #24613a; }
+.pastille-ambre { background: #fdf3dc; color: #6b5414; }
+.pastille-brique { background: #fbe9e6; color: #a8382c; }
+.pastille-bleue { background: #d6e4f2; color: var(--arca-bleu); }
+.pastille-grise { background: #eef1f4; color: #44505c; }
+.tableau button.lien { margin-right: 10px; }
+.tableau tfoot th { background: #f8fafc; color: var(--texte); font-size: 0.9rem; }
+.tableau tr.ligne-annulee td { color: var(--texte-discret); }
+.liste-vehicules { border: 1px solid var(--bordure-champ); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+.liste-vehicules .pastille { margin-left: 6px; white-space: normal; }
+fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }

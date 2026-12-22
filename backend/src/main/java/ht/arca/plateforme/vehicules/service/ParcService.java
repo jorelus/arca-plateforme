@@ -1,0 +1,159 @@
+package ht.arca.plateforme.vehicules.service;
+
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.patrimoine.depot.Destinataires;
+import ht.arca.plateforme.socle.depot.DirectionDepot;
+import ht.arca.plateforme.socle.domaine.ActionAudit;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.DroitsService;
+import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.Perimetre;
+import ht.arca.plateforme.vehicules.depot.ParametresVehiculesDepot;
+import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Qui fait quoi sur le parc. L'ARCA a un seul parc, géré par un service (la logistique). Le directeur
+ * dont ce service relève (le directeur administratif) voit tout (Orelus, 22 déc. 2026) et valide les
+ * demandes en dernier (D-52) ; les autres directeurs ne voient que les demandes de leur direction.
+ */
+@Service
+public class ParcService {
+
+    private final ParametresVehiculesDepot depot;
+    private final CloisonnementService cloisonnement;
+    private final DroitsService droits;
+    private final Destinataires destinataires;
+    private final DirectionDepot directions;
+    private final JournalAudit audit;
+
+    public ParcService(ParametresVehiculesDepot depot, CloisonnementService cloisonnement, DroitsService droits,
+                       Destinataires destinataires, DirectionDepot directions, JournalAudit audit) {
+        this.depot = depot;
+        this.cloisonnement = cloisonnement;
+        this.droits = droits;
+        this.destinataires = destinataires;
+        this.directions = directions;
+        this.audit = audit;
+    }
+
+    /** Ce que l'agent connecté peut ouvrir dans le module. */
+    public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider) {
+    }
+
+    public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
+                                   Integer echeanceJours, Integer version) {
+    }
+
+    @Transactional(readOnly = true)
+    public Acces acces() {
+        return new Acces(peutGerer(), peutConsulter(),
+                !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
+                !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide());
+    }
+
+    @Transactional(readOnly = true)
+    public ParametresVehicules parametres() {
+        return depot.findById(ParametresVehicules.UNIQUE).orElseThrow();
+    }
+
+    /** Les réservations passent l'une après l'autre : personne ne réserve deux fois un véhicule (RG-29). */
+    @Transactional
+    public void verrouillerReservations() {
+        depot.verrouiller().orElseThrow();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean peutGerer() {
+        return couvreLeParc(PermissionsVehicules.GERER);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean peutConsulter() {
+        return peutGerer() || couvreLeParc(PermissionsVehicules.CONSULTER) || donneValidationFinale();
+    }
+
+    /** Le directeur dont relève le service gestionnaire (D-52). */
+    @Transactional(readOnly = true)
+    public boolean donneValidationFinale() {
+        Long service = parametres().getServiceGestionnaireId();
+        return service != null && cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).couvre(service);
+    }
+
+    @Transactional(readOnly = true)
+    public void exigerGestion() {
+        if (!peutGerer()) {
+            throw ErreurMetier.interdit("Seul le gestionnaire du parc peut faire cette action.");
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void exigerConsultation() {
+        if (!peutConsulter()) {
+            throw ErreurMetier.interdit("Vous n'avez pas accès au parc de véhicules.");
+        }
+    }
+
+    /** Comptes à prévenir côté parc. */
+    @Transactional(readOnly = true)
+    public Set<Long> gestionnaires() {
+        Set<Long> ids = new LinkedHashSet<>(
+                droits.titulaires(PermissionsVehicules.GERER, parametres().getServiceGestionnaireId()));
+        ids.addAll(destinataires.pourTouteLArca(PermissionsVehicules.GERER, droits.aujourdhui()));
+        return ids;
+    }
+
+    /** Le premier véhicule enregistré rattache le parc au service de celui qui l'enregistre. */
+    @Transactional
+    public void rattacherSiBesoin() {
+        ParametresVehicules p = depot.verrouiller().orElseThrow();
+        Long mien = CloisonnementService.utilisateurCourant().directionId();
+        if (p.getServiceGestionnaireId() == null && mien != null
+                && cloisonnement.perimetre(PermissionsVehicules.GERER).couvre(mien)) {
+            p.setServiceGestionnaireId(mien);
+        }
+    }
+
+    @Transactional
+    public ParametresVehicules modifier(SaisieParametres s) {
+        exigerGestion();
+        ParametresVehicules p = parametres();
+        Saisies.verifierVersion(ParametresVehicules.class, p.getVersion(), s.version());
+        Long service = Saisies.present(s.serviceGestionnaireId(), "Service qui gère le parc");
+        Direction d = directions.findById(service).filter(Direction::isActif)
+                .orElseThrow(() -> new ErreurMetier("ENTITE_INCONNUE", "Service inconnu ou retiré de l'organigramme."));
+        if (!cloisonnement.perimetre(PermissionsVehicules.GERER).couvre(service)) {
+            throw new ErreurMetier("HORS_PERIMETRE", "Choisissez un service que vous gérez.");
+        }
+        Map<String, Object> avant = etat(p);
+        p.setServiceGestionnaireId(d.getId());
+        p.setRappelKm(Saisies.entre(Saisies.present(s.rappelKm(), "Rappel en kilomètres"), 0, 10000, "Rappel en kilomètres"));
+        p.setRappelJours(Saisies.entre(Saisies.present(s.rappelJours(), "Rappel en jours"), 0, 180, "Rappel en jours"));
+        p.setEcheanceJours(Saisies.entre(Saisies.present(s.echeanceJours(), "Alerte des documents"), 0, 180, "Alerte des documents"));
+        audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Paramètres du parc de véhicules")
+                .entite("parametres_vehicules", 1L).avant(avant).apres(etat(p)).construire());
+        return depot.saveAndFlush(p);
+    }
+
+    private static Map<String, Object> etat(ParametresVehicules p) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("service_gestionnaire_id", p.getServiceGestionnaireId());
+        m.put("rappel_km", p.getRappelKm());
+        m.put("rappel_jours", p.getRappelJours());
+        m.put("echeance_jours", p.getEcheanceJours());
+        return m;
+    }
+
+    private boolean couvreLeParc(String permission) {
+        Long service = parametres().getServiceGestionnaireId();
+        Perimetre p = cloisonnement.perimetre(permission);
+        return service == null ? !p.estVide() : p.couvre(service);
+    }
+}
