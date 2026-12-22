@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Prêts de l'agent (Orelus, 22 déc.) : à une banque, en précisant laquelle, ou internes. Même confidentialité
  * que la rémunération. L'agent déclare lui-même son prêt à la banque et demande son prêt interne, que la DRH
- * puis le DG accordent ou refusent (Orelus, 22 déc.) ; la mensualité d'un prêt interne accordé est retenue sur le salaire. Le journal note l'opération, jamais la banque ni le montant.
+ * puis le DG ou le DGA accordent ou refusent (Orelus, 22 déc.) ; la mensualité d'un prêt interne accordé est retenue sur le salaire. Le journal note l'opération, jamais la banque ni le montant.
  */
 @Service
 public class PretService {
@@ -133,7 +133,7 @@ public class PretService {
         appliquer(p, s);
         verifierRetenue(a, p);
         if (interne) {
-            // La demande de la DRH va droit au DG : personne n'approuve sa propre demande.
+            // La demande de la DRH va droit au DG ou au DGA : personne n'approuve sa propre demande.
             p.setEtat(peut(PermissionsRh.PRET_VISER, a) ? EtatPret.VISE : EtatPret.DEMANDE);
         }
         prets.save(p);
@@ -151,7 +151,7 @@ public class PretService {
         Agent a = sonDossier(agentId);
         Pret p = duDossier(a.getId(), pretId);
         if (!p.enAttente() || p.getVisePar() != null) {
-            throw new ErreurMetier("DEJA_TRANCHEE", "La DRH ou le DG a déjà répondu à cette demande.");
+            throw new ErreurMetier("DEJA_TRANCHEE", "La DRH ou la direction générale a déjà répondu à cette demande.");
         }
         prets.delete(p);
         tracer(ActionAudit.ANNULATION, "Demande de prêt interne retirée par l'agent ", a, p);
@@ -183,7 +183,7 @@ public class PretService {
     }
 
     /**
-     * Réponse de l'étape en cours. Le refus de la DRH arrête la demande ; l'accord du DG l'accorde à la date du jour,
+     * Réponse de l'étape en cours. Le refus de la DRH arrête la demande ; l'accord du DG ou du DGA l'accorde à la date du jour,
      * et la première retenue tombe un mois plus tard.
      */
     @Transactional
@@ -198,7 +198,7 @@ public class PretService {
             throw new ErreurMetier("DEJA_TRANCHEE", "Cette demande de prêt a déjà reçu une décision.");
         }
         if (!peutDecider(a, p)) {
-            throw ErreurMetier.interdit("La DRH répond d'abord, puis le DG ; jamais le demandeur lui-même.");
+            throw ErreurMetier.interdit("La DRH répond d'abord, puis le DG ou le DGA ; jamais le demandeur lui-même.");
         }
         String refus = Textes.nettoyer(motifRefus);
         if (!accorder && (refus == null || refus.length() > 500)) {
@@ -218,7 +218,7 @@ public class PretService {
         }
         prets.flush();
         tracer(ActionAudit.MODIFICATION, (accorder ? "Prêt interne accordé par " : "Prêt interne refusé par ")
-                + (etapeDrh ? "la DRH" : "le DG") + " : dossier ", a, p);
+                + (etapeDrh ? "la DRH" : "la direction générale") + " : dossier ", a, p);
         if (accorder && etapeDrh) {
             prevenir(a, p);
         } else if (a.getUtilisateurId() != null) {

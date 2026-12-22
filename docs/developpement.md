@@ -414,8 +414,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Prêts** (Orelus, 22 déc., V6_19, table `rh.pret`, `/prets`) : à une banque de la liste BRH, ou interne (accordé
   par l'ARCA) ; montant obligatoire, dates du prêt et du remboursement facultatives. L'agent
   saisit lui-même son prêt et sa mensualité (`POST /prets/demandes`, dossier de l'appelant seulement) : à la banque, il
-  est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG (`RH_PRET_DECIDER`), sur
-  `/rh/demandes-pret` ; la demande de la DRH va droit au DG, et le DG ne voit pas le salaire (RG-20). `ReglesPret` : un prêt
+  est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG ou du DGA (`RH_PRET_DECIDER`,
+  le premier qui répond), sur `/rh/demandes-pret` ; la demande de la DRH leur va directement, et ils ne voient pas le
+  salaire (RG-20). `ReglesPret` : un prêt
   interne est sans intérêt, sa mensualité est retenue sur le salaire (sans le dépasser) et le solde baisse chaque
   mois ; pour une banque, la mensualité comprend capital et intérêts fixés par elle, donc rien n'est calculé ni
   retenu. Rien de calculé n'est enregistré. Même confidentialité que la

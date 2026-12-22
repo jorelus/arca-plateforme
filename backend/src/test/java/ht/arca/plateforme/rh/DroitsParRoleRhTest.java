@@ -70,7 +70,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("ajouter un prêt", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("modifier un prêt", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer un prêt", "DIRECTEUR_RH"),
-            ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE"),
+            ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE DGA"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),

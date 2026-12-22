@@ -294,7 +294,7 @@ class DisciplineProtectionTest extends TestRhBase {
     }
 
     @Test
-    void la_demande_de_la_drh_va_droit_au_dg() throws Exception {
+    void le_dga_decide_aussi_et_la_demande_de_la_drh_lui_va_directement() throws Exception {
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", drhTitulaire.getId())).andExpect(status().isOk());
         long id = id(envoyer(drhTitulaire, base + "/prets/demandes",
                 Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
@@ -302,7 +302,8 @@ class DisciplineProtectionTest extends TestRhBase {
         envoyer(drhTitulaire, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
         mvc.perform(get("/api/rh/demandes-pret").with(en(drhTitulaire)))
                 .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
-        envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
+        envoyer(avecRole("dgadp", "DGA", null), decision, Map.of("accorder", true)).andExpect(status().isNoContent());
+        refuse(envoyer(dg, decision, Map.of("accorder", true)), "DEJA_TRANCHEE");
     }
 
     @Test

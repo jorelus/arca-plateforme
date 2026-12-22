@@ -19,8 +19,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Demandes de prêt interne qui attendent la réponse de l'utilisateur connecté : la DRH, puis le DG. Le DG n'ouvre pas
- * les dossiers (RG-20) : il voit la demande, sans le salaire.
+ * Demandes de prêt interne qui attendent la réponse de l'utilisateur connecté : la DRH, puis le DG ou le DGA.
+ * Eux n'ouvrent pas les dossiers (RG-20) : ils voient la demande, sans le salaire.
  */
 @RestController
 @RequestMapping("/api/rh/demandes-pret")

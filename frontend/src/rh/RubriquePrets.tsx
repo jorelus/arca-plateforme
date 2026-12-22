@@ -12,7 +12,7 @@ type TypePret = 'BANQUE' | 'INTERNE'
 interface PretVue {
   id: number
   type: TypePret
-  /** Prêt interne demandé par l'agent : DEMANDE attend la DRH, VISE attend le DG. */
+  /** Prêt interne demandé par l'agent : DEMANDE attend la DRH, VISE attend le DG ou le DGA. */
   etat: 'DEMANDE' | 'VISE' | 'ACCORDE' | 'REFUSE'
   motifRefus: string | null
   banqueCode: string | null
@@ -110,9 +110,9 @@ export default function RubriquePrets({
                     `, ${montantGourdes(p.mensualite)} par mois${p.type === 'BANQUE' ? ' (capital et intérêts)' : ''}`}
                 </span>
                 {p.etat === 'DEMANDE' ? (
-                  <span className="pastille pastille-attente">Attend l'accord de la DRH, puis du DG</span>
+                  <span className="pastille pastille-attente">Attend l'accord de la DRH, puis du DG ou du DGA</span>
                 ) : p.etat === 'VISE' ? (
-                  <span className="pastille pastille-attente">Attend l'accord du DG</span>
+                  <span className="pastille pastille-attente">Attend l'accord du DG ou du DGA</span>
                 ) : p.etat === 'REFUSE' ? (
                   <span className="discret">Motif du refus : {p.motifRefus}</span>
                 ) : p.rembourseLe ? (
@@ -254,7 +254,7 @@ function FormulaireAgentPret({
     >
       <Intro icone="banque" teinte="violet">
         {interne
-          ? "Prêt de l'ARCA, sans intérêt. La DRH puis le DG répondent à la demande. Une fois le prêt accordé, la mensualité est retenue sur votre salaire."
+          ? "Prêt de l'ARCA, sans intérêt. La DRH, puis le DG ou le DGA, répondent à la demande. Une fois le prêt accordé, la mensualité est retenue sur votre salaire."
           : 'Vous payez vous-même votre banque, qui fixe les intérêts : rien n\'est retenu sur votre salaire. SIGA garde seulement ce que vous déclarez.'}
       </Intro>
       <label>

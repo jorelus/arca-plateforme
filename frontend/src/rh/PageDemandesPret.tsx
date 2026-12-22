@@ -16,11 +16,11 @@ interface DemandePretVue {
   mensualite: number
   demandeLe: string
   viseLe: string | null
-  /** À l'étape de la DRH seulement : le DG ne voit pas le salaire. */
+  /** À l'étape de la DRH seulement : la direction générale ne voit pas le salaire. */
   retenue: { salaire: number | null; retenue: number; net: number | null } | null
 }
 
-/** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG. */
+/** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG ou le DGA. */
 export default function PageDemandesPret() {
   const decideDg = useAuth().aPermission('RH_PRET_DECIDER')
   const { donnees, erreur, recharger } = useDonnees<DemandePretVue[]>('/api/rh/demandes-pret')
@@ -33,7 +33,7 @@ export default function PageDemandesPret() {
         <div>
           <h1>Prêts internes à décider</h1>
           <p className="discret sous-titre">
-            Prêts de l'ARCA, sans intérêt, remboursés par une retenue sur le salaire. La DRH répond, puis le DG.
+            Prêts de l'ARCA, sans intérêt, remboursés par une retenue sur le salaire. La DRH répond, puis le DG ou le DGA.
           </p>
         </div>
         {donnees && donnees.length > 0 && <span className="pastille pastille-attente">{donnees.length} en attente</span>}
@@ -99,7 +99,7 @@ export default function PageDemandesPret() {
               !accorder
                 ? `Prêt refusé pour ${demande.agent}.`
                 : demande.etat === 'DEMANDE'
-                  ? `Accord donné pour ${demande.agent} : la demande passe au DG.`
+                  ? `Accord donné pour ${demande.agent} : la demande passe au DG ou au DGA.`
                   : `Prêt accordé à ${demande.agent}.`,
             )
             setReponse(null)
@@ -141,7 +141,7 @@ function Reponse({
         {!accorder
           ? "L'agent recevra ce motif dans sa notification."
           : demande.etat === 'DEMANDE'
-            ? 'La demande passera ensuite au DG, qui décide en dernier.'
+            ? 'La demande passera ensuite au DG ou au DGA, qui décide en dernier.'
             : `${montantGourdes(demande.mensualite)} seront retenus chaque mois sur le salaire, à partir du mois prochain.`}
       </Intro>
       {!accorder && (
