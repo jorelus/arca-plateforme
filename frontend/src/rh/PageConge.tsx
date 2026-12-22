@@ -25,7 +25,8 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | null>(null)
+  const [erreurReserve, setErreurReserve] = useState<string | null>(null)
   const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
 
@@ -35,6 +36,15 @@ export default function PageConge() {
   const fait = (n: DemandeDetail) => {
     setModifie(n)
     setFenetre(null)
+  }
+
+  const reserver = async (oui: boolean) => {
+    setErreurReserve(null)
+    try {
+      fait(await api.post<DemandeDetail>(`/api/rh/conges/${r.id}/reservation`, { reserver: oui }))
+    } catch (ex) {
+      setErreurReserve(messageErreur(ex))
+    }
   }
 
   const solde = d.solde
@@ -58,6 +68,10 @@ export default function PageConge() {
               {LIBELLES_STATUT_CONGE[r.statut]}
             </span>
             {r.etapeEnAttente && <span className="pastille">En attente de : {r.etapeEnAttente}</span>}
+            {d.reserveePar && <span className="pastille">Réservée par le DG : {d.reserveePar}</span>}
+            {d.decisionTitre && r.statut !== 'EN_COURS' && (
+              <span className="pastille">Décidée par le {d.decisionTitre}</span>
+            )}
           </>
         }
         actions={
@@ -77,6 +91,21 @@ export default function PageConge() {
               </button>
             )}
             {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
+            {d.actions.reserver && (
+              <button className="secondaire" onClick={() => reserver(true)}>
+                Me la réserver
+              </button>
+            )}
+            {d.actions.leverReserve && (
+              <button className="secondaire" onClick={() => reserver(false)}>
+                Rendre à la file DG/DGA
+              </button>
+            )}
+            {d.actions.reviser && (
+              <button className="secondaire" onClick={() => setFenetre('reviser')}>
+                Revenir sur la décision du DGA
+              </button>
+            )}
             {d.actions.annuler && (
               <button className="secondaire" onClick={() => setFenetre('annuler')}>
                 Annuler la demande
@@ -107,6 +136,11 @@ export default function PageConge() {
         }
       />
 
+      {erreurReserve && (
+        <p className="alerte alerte-erreur" role="alert">
+          {erreurReserve}
+        </p>
+      )}
       <div className="grille-cartes">
         <CarteFiche titre="Agent" icone="personne" teinte="bleu" sousTitre="Qui part en congé">
           <Ligne libelle="Nom">{r.agent}</Ligne>
@@ -172,7 +206,11 @@ export default function PageConge() {
             >
               <span className="frise-dates">{dateHeureFr(h.date)}</span>
               <span className="frise-corps">
-                <strong>{h.etape ?? LIBELLES_HISTORIQUE[h.nature] ?? h.nature}</strong>
+                <strong>
+                  {h.nature === 'RESERVATION' || h.nature === 'REVISION'
+                    ? LIBELLES_HISTORIQUE[h.nature]
+                    : (h.etape ?? LIBELLES_HISTORIQUE[h.nature] ?? h.nature)}
+                </strong>
                 <span className="discret">{h.signataire ?? h.auteur}</span>
                 {h.codeVerification && (
                   <span className="discret">Signé électroniquement, code {h.codeVerification}</span>
@@ -191,6 +229,7 @@ export default function PageConge() {
       {fenetre === 'traiter' && d.actions.traiter && (
         <Traitement demande={d} onFermer={() => setFenetre(null)} onFait={fait} />
       )}
+      {fenetre === 'reviser' && <Revision demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
       {fenetre === 'annuler' && <Annulation demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
       {fenetre === 'modifier' && (
         <FormulaireDemande
@@ -286,6 +325,71 @@ function Traitement({
           <label>
             Dérogation au solde{depasse ? ' (obligatoire : la demande dépasse le solde)' : ' (si la demande dépasse le solde)'}
             <input value={derogation} required={depasse} onChange={(e) => setDerogation(e.target.value)} maxLength={500} />
+          </label>
+        )}
+        <ChampSignature valeur={signature} onChange={setSignature} />
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <div className="actions">
+          <button type="button" className="secondaire" onClick={onFermer}>
+            Annuler
+          </button>
+          <button type="submit">Signer et enregistrer</button>
+        </div>
+      </form>
+    </Dialogue>
+  )
+}
+
+/** Le DG revient sur la décision du DGA, avant le début du congé, motif écrit et signature. */
+function Revision({
+  demande,
+  onFermer,
+  onFait,
+}: {
+  demande: DemandeDetail
+  onFermer: () => void
+  onFait: (d: DemandeDetail) => void
+}) {
+  const [motif, setMotif] = useState('')
+  const [derogation, setDerogation] = useState('')
+  const [signature, setSignature] = useState('')
+  const [erreur, setErreur] = useState<string | null>(null)
+  const r = demande.demande
+  const versAccord = r.statut === 'REFUSEE'
+  const depasse = versAccord && !!demande.solde && r.joursOuvrables > demande.solde.restant
+  const envoyer = async (e: FormEvent) => {
+    e.preventDefault()
+    try {
+      onFait(
+        await api.post<DemandeDetail>(`/api/rh/conges/${r.id}/revision`, {
+          motif,
+          derogation: derogation || null,
+          signature,
+        }),
+      )
+    } catch (ex) {
+      setErreur(messageErreur(ex))
+    }
+  }
+  return (
+    <Dialogue titre="Revenir sur la décision du DGA" onFermer={onFermer}>
+      <form onSubmit={envoyer}>
+        <Intro icone="alerte" teinte="ambre" titre={`${r.type} de ${r.agent}`}>
+          Le DGA a {versAccord ? 'refusé' : 'accordé'} ce congé. Votre décision le rendra{' '}
+          <strong>{versAccord ? 'accordé' : 'refusé'}</strong> ; le demandeur et le DGA seront prévenus.
+        </Intro>
+        <label>
+          Motif (obligatoire)
+          <textarea value={motif} required onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+        </label>
+        {depasse && (
+          <label>
+            Dérogation au solde (obligatoire : la demande dépasse le solde)
+            <input value={derogation} required onChange={(e) => setDerogation(e.target.value)} maxLength={500} />
           </label>
         )}
         <ChampSignature valeur={signature} onChange={setSignature} />

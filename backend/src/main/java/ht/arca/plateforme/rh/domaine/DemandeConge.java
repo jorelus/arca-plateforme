@@ -88,6 +88,14 @@ public class DemandeConge extends EntiteSuivie {
     @Column(name = "decidee_le")
     private Instant decideeLe;
 
+    /** Compte du DG qui s'est réservé la décision (file commune DG/DGA), vide sinon. */
+    @Column(name = "reservee_par")
+    private Long reserveePar;
+
+    /** À quel titre la décision finale a été prise : DG ou DGA. */
+    @Column(name = "decision_titre", length = 3)
+    private String decisionTitre;
+
     @OneToMany(mappedBy = "demande", cascade = CascadeType.ALL)
     @OrderBy("date, id")
     private List<HistoriqueConge> historique = new ArrayList<>();
@@ -141,6 +149,13 @@ public class DemandeConge extends EntiteSuivie {
         this.decideeLe = le;
     }
 
+    /** Le DG revient sur la décision du DGA : nouveau statut, décision désormais au titre du DG. */
+    public void reviser(StatutConge statut, Instant le) {
+        this.statut = statut;
+        this.decideeLe = le;
+        this.decisionTitre = "DG";
+    }
+
     public Long getId() { return id; }
     public Long getAgentId() { return agentId; }
     public Long getDirectionId() { return directionId; }
@@ -166,4 +181,8 @@ public class DemandeConge extends EntiteSuivie {
     public Instant getSoumiseLe() { return soumiseLe; }
     public Instant getDecideeLe() { return decideeLe; }
     public List<HistoriqueConge> getHistorique() { return historique; }
+    public Long getReserveePar() { return reserveePar; }
+    public void setReserveePar(Long reserveePar) { this.reserveePar = reserveePar; }
+    public String getDecisionTitre() { return decisionTitre; }
+    public void setDecisionTitre(String decisionTitre) { this.decisionTitre = decisionTitre; }
 }

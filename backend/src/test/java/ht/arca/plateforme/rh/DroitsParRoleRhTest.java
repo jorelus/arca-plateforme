@@ -80,7 +80,7 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("donner l'avis du directeur", "DIRECTEUR"),
             ligne("donner l'avis du DGA", "DGA"),
             ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
-            ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
+            ligne("décider d'un congé (DG)", "DGA DIRECTION_GENERALE"),
             ligne("ajuster le droit à congé d'un agent", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("ajouter un jour férié", "DIRECTEUR_RH"),
             // Présences (RH-03)
