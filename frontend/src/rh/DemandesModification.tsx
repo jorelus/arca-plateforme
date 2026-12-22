@@ -18,7 +18,7 @@ export interface DemandeModificationVue {
   agentId: number
   agent: string
   matricule: string
-  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT'
+  nature: 'DOSSIER' | 'PERIODE' | 'PROCHE' | 'EVENEMENT' | 'SANCTION' | 'FORMATION' | 'PROTECTION' | 'PRET'
   motif: string | null
   statut: 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE'
   demandeePar: string | null
@@ -67,21 +67,47 @@ const CHAMPS: Record<string, string> = {
   observations: 'Observations',
   lien: "Lien avec l'agent",
   aCharge: 'À charge',
-  type: 'Événement',
+  type: 'Type',
   dateEffet: "Date d'effet",
   motifDisponibilite: 'Motif de la disponibilité',
   grade: 'Grade ou échelon',
-  organisme: "Administration d'accueil",
+  organisme: 'Organisme',
+  dateDecision: 'Date de la décision',
+  dateNotification: 'Notifiée le',
+  motif: 'Motif de la sanction',
+  joursRetenus: 'Jours de traitement retenus',
+  autorite: 'Décidée par',
+  recours: 'Recours et suite donnée',
+  intitule: 'Intitulé',
+  lieu: 'Lieu',
+  certificatObtenu: 'Certificat obtenu',
+  certificat: 'Certificat',
+  assureur: 'Assureur',
+  montant: 'Montant',
+  datePret: 'Date du prêt',
+  mensualite: 'Mensualité',
+  soldeReleve: 'Solde relevé',
+  soldeAu: 'Date du relevé',
+  rembourseLe: 'Remboursé le',
+  numeroAssurance: "Numéro d'assuré",
+  assuranceDebut: 'Assuré depuis le',
+  assuranceFin: "Assuré jusqu'au",
+  numeroPension: 'Numéro de pension',
+  dateRetraitePrevue: 'Date de retraite fixée par la RH',
 }
 const NATURES = {
   DOSSIER: "Fiche d'identité",
   PERIODE: 'Période de service',
   PROCHE: 'Famille',
   EVENEMENT: 'Événement de carrière',
+  SANCTION: 'Discipline',
+  FORMATION: 'Formation suivie',
+  PROTECTION: 'Assurance et retraite',
+  PRET: 'Prêt',
 }
 const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Refusée' }
 
-const MONTANTS = ['salaireMensuel', 'carteMontant']
+const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant', 'mensualite', 'soldeReleve']
 
 function valeur(champ: string, v: unknown): string {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'

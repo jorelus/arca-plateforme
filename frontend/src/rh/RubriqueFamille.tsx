@@ -6,20 +6,19 @@ import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import ChampTelephone from './ChampTelephone.tsx'
 import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import { LIBELLES_LIEN, age, type DroitsDossier, type LienProche, type ProcheVue } from './familleCarriere.ts'
-import type { AgentDetail } from './types.ts'
 
-/** Famille de l'agent : conjoint, enfants et autres proches. Le contact d'urgence est dans l'identité. */
-export default function OngletFamille({
-  agent,
+/** Famille de l'agent : conjoint, enfants et autres proches. Le contact d'urgence est dans les coordonnées. */
+export default function RubriqueFamille({
+  agentId,
   droits,
   onDemande,
 }: {
-  agent: AgentDetail
+  agentId: number
   droits?: DroitsDossier
   /** Une demande de modification vient de partir (gestionnaire RH). */
   onDemande: () => void
 }) {
-  const url = `/api/rh/agents/${agent.id}/proches`
+  const url = `/api/rh/agents/${agentId}/proches`
   const { donnees: proches, erreur, recharger } = useDonnees<ProcheVue[]>(url)
   const [ouvert, setOuvert] = useState<ProcheVue | 'nouveau' | null>(null)
   const [aRetirer, setARetirer] = useState<ProcheVue | null>(null)
@@ -27,13 +26,17 @@ export default function OngletFamille({
   const aCharge = proches?.filter((p) => p.aCharge).length ?? 0
 
   return (
-    <div role="tabpanel" aria-label="Famille" className="panneau-onglet teinte-violet">
+    <section aria-label="Famille" className="teinte-violet">
       <div className="barre-onglet">
-        {aCharge > 0 && (
-          <span className="discret">
-            {aCharge} personne{aCharge > 1 ? 's' : ''} à charge
-          </span>
-        )}
+        <h3>
+          Famille
+          {aCharge > 0 && (
+            <span className="discret petit">
+              {' '}
+              {aCharge} personne{aCharge > 1 ? 's' : ''} à charge
+            </span>
+          )}
+        </h3>
         {droits?.gerer && (
           <button className="secondaire" onClick={() => setOuvert('nouveau')}>
             Ajouter un proche
@@ -109,7 +112,7 @@ export default function OngletFamille({
           Ses informations seront effacées du dossier.
         </ConfirmationRetrait>
       )}
-    </div>
+    </section>
   )
 }
 

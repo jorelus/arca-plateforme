@@ -397,6 +397,34 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   dossier : droit `RH_DOSSIER_MODIFIER`, date d'effet passée. Les périodes de service et l'ancienneté ne changent pas.
   Famille et événements suivent les droits par niveau ci-dessus ; les demandes de modification ont les natures
   `PROCHE` et `EVENEMENT`.
+- **Discipline** (Orelus, 22 déc., V6_19, table `rh.sanction`, `/sanctions`) : sanctions de l'art. 188 du décret de
+  2005, motif obligatoire, durées contrôlées par `ReglesDiscipline`. L'avertissement n'est pas proposé (seul le
+  blâme est inscrit dans le premier groupe, art. 189). Un blâme n'est plus renvoyé trois ans après la décision si
+  aucune sanction n'est intervenue entre-temps ; la ligne reste en base, car une sanction saisie en retard peut le
+  faire revenir. La mise en disponibilité d'office se saisit dans la carrière (motif `DISCIPLINE`) et s'affiche ici.
+  Le journal ne garde ni la nature de la sanction ni son motif.
+- **Formations suivies** (V6_19, table `rh.formation_suivie`, `/formations`) : un certificat suppose une date de
+  fin passée (`FORMATION_EN_COURS`).
+- **Assurance et retraite** (V6_19, table `rh.protection_sociale`, une fiche par agent, `/protection`) : `POST` la
+  première fois, `PUT` ensuite. `ReglesRetraite` calcule les échéances du décret du 9 octobre 2015 sur la pension
+  civile (Le Moniteur n° 205) : 58 ans et cinq ans cotisés (art. 4), départ anticipé dès 55 ans (art. 19). La RH
+  peut fixer une autre date ; elle ne se saisit que si elle diffère.
+  Ces trois rubriques suivent les droits par niveau (natures de demande `SANCTION`, `FORMATION`, `PROTECTION`).
+  Discipline et assurance sont masquées en « Voir comme cet agent ».
+- **Prêts** (Orelus, 22 déc., V6_19, table `rh.pret`, `/prets`) : à une banque de la liste BRH, ou interne (accordé
+  par l'ARCA) ; montant obligatoire, dates du prêt et du remboursement facultatives. L'agent
+  saisit lui-même son prêt et sa mensualité (`POST /prets/demandes`, dossier de l'appelant seulement) : à la banque, il
+  est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG ou du DGA (`RH_PRET_DECIDER`,
+  le premier qui répond), sur `/rh/demandes-pret` ; la demande de la DRH leur va directement, et ils ne voient pas le
+  salaire (RG-20). File commune DG/DGA (`DecisionDirectionGenerale`, V6_21) : le DG se réserve une demande
+  (`/reserve`) et revient sur une décision du DGA avec un motif (`/revision`) ; l'autre décideur est notifié. `ReglesPret` : un prêt
+  interne est sans intérêt, sa mensualité est retenue sur le salaire (sans le dépasser) et le solde baisse chaque
+  mois ; pour une banque, la mensualité comprend capital et intérêts fixés par elle, donc rien n'est calculé ni
+  retenu. Rien de calculé n'est enregistré. Même confidentialité que la
+  rémunération, nature de demande `PRET`, ni banque ni montant dans le journal.
+- **Onglets du dossier** (Orelus, 22 déc. : « Regroupe par onglet », « Évite le doublon ») : Identité et famille,
+  Carrière (avec l'emploi), Paie et retraite, Formation, Congés, Discipline, Pièces. Chaque information n'a qu'un
+  endroit.
 - **Pièces** (`/pieces`, multipart) : PDF, ou photo JPEG ou PNG (Word et Excel refusés, choix d'Orelus du 11 déc.) ; 10 Mo au plus. Fichiers hors base dans
   `ARCA_FICHIERS_REPERTOIRE` (défaut `./donnees/fichiers`), nom tiré au hasard ; en base le nom d'origine,
   la taille et l'empreinte SHA-256. Une pièce se retire avec un motif ; le fichier est gardé.

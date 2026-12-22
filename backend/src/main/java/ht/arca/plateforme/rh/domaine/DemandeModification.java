@@ -21,7 +21,7 @@ import org.hibernate.type.SqlTypes;
 @Table(name = "demande_modification", schema = "rh")
 public class DemandeModification {
 
-    public enum Nature { DOSSIER, PERIODE, PROCHE, EVENEMENT }
+    public enum Nature { DOSSIER, PERIODE, PROCHE, EVENEMENT, SANCTION, FORMATION, PROTECTION, PRET }
 
     public enum Statut { EN_ATTENTE, ACCEPTEE, REFUSEE }
 
@@ -44,6 +44,15 @@ public class DemandeModification {
 
     @Column(name = "evenement_id", updatable = false)
     private Long evenementId;
+
+    @Column(name = "sanction_id", updatable = false)
+    private Long sanctionId;
+
+    @Column(name = "formation_id", updatable = false)
+    private Long formationId;
+
+    @Column(name = "pret_id", updatable = false)
+    private Long pretId;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb", updatable = false)
@@ -74,7 +83,7 @@ public class DemandeModification {
     protected DemandeModification() {
     }
 
-    /** {@code objetId} : la période, le proche ou l'événement visé ; null pour la fiche d'identité. */
+    /** {@code objetId} : la ligne visée ; null pour la fiche d'identité, l'assurance et la retraite. */
     public DemandeModification(Long agentId, Nature nature, Long objetId, Map<String, Object> contenu, String motif,
                                Long demandeePar, Instant demandeeLe) {
         this.agentId = agentId;
@@ -82,6 +91,9 @@ public class DemandeModification {
         this.periodeId = nature == Nature.PERIODE ? objetId : null;
         this.procheId = nature == Nature.PROCHE ? objetId : null;
         this.evenementId = nature == Nature.EVENEMENT ? objetId : null;
+        this.sanctionId = nature == Nature.SANCTION ? objetId : null;
+        this.formationId = nature == Nature.FORMATION ? objetId : null;
+        this.pretId = nature == Nature.PRET ? objetId : null;
         this.contenu = contenu;
         this.motif = motif;
         this.demandeePar = demandeePar;
@@ -101,6 +113,9 @@ public class DemandeModification {
     public Long getPeriodeId() { return periodeId; }
     public Long getProcheId() { return procheId; }
     public Long getEvenementId() { return evenementId; }
+    public Long getSanctionId() { return sanctionId; }
+    public Long getFormationId() { return formationId; }
+    public Long getPretId() { return pretId; }
     public Map<String, Object> getContenu() { return contenu; }
     public String getMotif() { return motif; }
     public Statut getStatut() { return statut; }
