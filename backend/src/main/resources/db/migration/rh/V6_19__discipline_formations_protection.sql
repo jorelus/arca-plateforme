@@ -79,6 +79,12 @@ CREATE TABLE rh.pret (
     type          varchar(10)    NOT NULL CHECK (type IN ('BANQUE', 'INTERNE')),
     banque_code   varchar(20) REFERENCES rh.banque (code),
     montant       numeric(12, 2) NOT NULL CHECK (montant > 0),
+    etat          varchar(10)    NOT NULL DEFAULT 'ACCORDE' CHECK (etat IN ('DEMANDE', 'VISE', 'ACCORDE', 'REFUSE')),
+    vise_par      bigint REFERENCES socle.utilisateur (id),
+    vise_le       timestamptz,
+    decide_par    bigint REFERENCES socle.utilisateur (id),
+    decide_le     timestamptz,
+    motif_refus   varchar(500),
     date_pret     date,
     mensualite    numeric(12, 2) CHECK (mensualite > 0),
     date_fin      date,
@@ -91,12 +97,17 @@ CREATE TABLE rh.pret (
     modifie_par   bigint,
     version       integer        NOT NULL DEFAULT 0,
     CHECK ((type = 'BANQUE') = (banque_code IS NOT NULL)),
+    CHECK (type = 'INTERNE' OR etat = 'ACCORDE'),
+    CHECK ((etat = 'REFUSE') = (motif_refus IS NOT NULL)),
     CHECK ((solde_releve IS NULL) = (solde_au IS NULL)),
     CHECK (rembourse_le IS NULL OR date_pret IS NULL OR rembourse_le >= date_pret)
 );
 CREATE INDEX pret_agent_idx ON rh.pret (agent_id);
+CREATE UNIQUE INDEX pret_une_demande_idx ON rh.pret (agent_id) WHERE etat IN ('DEMANDE', 'VISE');
+COMMENT ON COLUMN rh.pret.etat IS 'Prêt interne demandé par l''agent : accord de la DRH (VISE), puis du DG ; un prêt à la banque est seulement déclaré.';
+COMMENT ON COLUMN rh.pret.mensualite IS 'Prêt interne : retenue mensuelle sur le salaire, sans intérêt. Banque : versement de l''agent, capital et intérêts.';
 COMMENT ON COLUMN rh.pret.montant IS 'Montant emprunté, en gourdes.';
-COMMENT ON COLUMN rh.pret.solde_releve IS 'Solde donné par le prêteur à la date solde_au ; le solde du jour s''en déduit.';
+COMMENT ON COLUMN rh.pret.solde_releve IS 'Solde donné par le prêteur à la date solde_au ; un prêt interne en déduit le solde du jour.';
 
 ALTER TABLE rh.demande_modification
     ADD COLUMN sanction_id  bigint REFERENCES rh.sanction (id) ON DELETE CASCADE,
@@ -111,3 +122,13 @@ ALTER TABLE rh.demande_modification
                                                        AND (nature <> 'SANCTION' OR sanction_id IS NOT NULL)
                                                        AND (nature <> 'FORMATION' OR formation_id IS NOT NULL)
                                                        AND (nature <> 'PRET' OR pret_id IS NOT NULL));
+
+-- Prêt interne : la DRH, puis le DG (Orelus, 22 déc.).
+INSERT INTO socle.permission (code, module, libelle, sensible) VALUES
+    ('RH_PRET_VISER',   'RH', 'Donner le premier accord à un prêt interne (DRH)', true),
+    ('RH_PRET_DECIDER', 'RH', 'Décider en dernier d''un prêt interne (DG)', true);
+
+INSERT INTO socle.role_permission (role_id, permission_id)
+SELECT r.id, p.id FROM socle.role r JOIN socle.permission p
+    ON (r.code = 'DIRECTEUR_RH' AND p.code = 'RH_PRET_VISER')
+    OR (r.code = 'DIRECTION_GENERALE' AND p.code = 'RH_PRET_DECIDER');

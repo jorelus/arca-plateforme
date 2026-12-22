@@ -1,0 +1,67 @@
+package ht.arca.plateforme.rh.api;
+
+import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.EtatPret;
+import ht.arca.plateforme.rh.service.DossierService;
+import ht.arca.plateforme.rh.service.PretService;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Demandes de prêt interne qui attendent la réponse de l'utilisateur connecté : la DRH, puis le DG. Le DG n'ouvre pas
+ * les dossiers (RG-20) : il voit la demande, sans le salaire.
+ */
+@RestController
+@RequestMapping("/api/rh/demandes-pret")
+public class DemandesPretControleur {
+
+    private static final String DECIDER = "hasAnyAuthority('RH_PRET_VISER', 'RH_PRET_DECIDER')";
+
+    private final PretService prets;
+    private final AgentDepot agents;
+
+    public DemandesPretControleur(PretService prets, AgentDepot agents) {
+        this.prets = prets;
+        this.agents = agents;
+    }
+
+    public record DemandePretVue(Long id, Long agentId, String agent, String matricule, String poste,
+                                 EtatPret etat, BigDecimal montant, BigDecimal mensualite, Instant demandeLe,
+                                 Instant viseLe, PretService.Retenue retenue) {
+    }
+
+    public record DecisionPret(boolean accorder, String motifRefus) {
+    }
+
+    @PostMapping("/{pretId}/decision")
+    @PreAuthorize(DECIDER)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void decider(@PathVariable Long pretId, @RequestBody DecisionPret d) {
+        prets.decider(pretId, d.accorder(), d.motifRefus());
+    }
+
+    @GetMapping
+    @PreAuthorize(DECIDER)
+    public List<DemandePretVue> aDecider() {
+        if (DossierService.remunerationMasquee()) {
+            return List.of();
+        }
+        return prets.aDecider().stream().map(p -> {
+            Agent a = agents.findById(p.getAgentId()).orElseThrow();
+            return new DemandePretVue(p.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
+                    p.getEtat(), p.getMontant(), p.getMensualite(), p.getCreeLe(), p.getViseLe(),
+                    p.getEtat() == EtatPret.DEMANDE ? prets.retenueDuMois(a.getId()) : null);
+        }).toList();
+    }
+}

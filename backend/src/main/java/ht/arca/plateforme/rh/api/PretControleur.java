@@ -2,6 +2,7 @@ package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.depot.BanqueDepot;
 import ht.arca.plateforme.rh.domaine.Banque;
+import ht.arca.plateforme.rh.domaine.EtatPret;
 import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
 import ht.arca.plateforme.rh.service.DossierService;
@@ -46,21 +47,31 @@ public class PretControleur {
         }
     }
 
+    /** Saisie de l'agent dans son propre dossier. */
+    public record DemandePret(TypePret type, String banqueCode, BigDecimal montant, BigDecimal mensualite,
+                              LocalDate datePret, LocalDate dateFin) {
+    }
+
     /** {@code soldeRestant} et {@code finPrevue} sont calculés à ce jour ({@code ReglesPret}). */
-    public record PretVue(Long id, TypePret type, String banqueCode, String banque, BigDecimal montant,
+    public record PretVue(Long id, TypePret type, EtatPret etat, String motifRefus, String banqueCode, String banque, BigDecimal montant,
                           LocalDate datePret, BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve,
                           LocalDate soldeAu, LocalDate rembourseLe, BigDecimal soldeRestant, LocalDate finPrevue,
                           int version) {
     }
 
-    public record PretsVue(boolean masquee, List<PretVue> prets) {
+    /** {@code peutDemander} : l'agent dans son propre dossier. */
+    public record PretsVue(boolean masquee, boolean peutDemander, PretService.Retenue retenue, List<PretVue> prets) {
     }
 
     @GetMapping
     public PretsVue lister(@PathVariable Long id) {
         List<Pret> tous = prets.lister(id);
         boolean masquee = DossierService.remunerationMasquee();
-        return new PretsVue(masquee, masquee ? List.of() : tous.stream().map(this::vue).toList());
+        if (masquee) {
+            return new PretsVue(true, false, null, List.of());
+        }
+        return new PretsVue(false, prets.peutDemander(id), prets.retenueDuMois(id),
+                tous.stream().map(this::vue).toList());
     }
 
     @PostMapping
@@ -68,6 +79,19 @@ public class PretControleur {
     @PreAuthorize("hasAuthority('RH_DOSSIER_GERER')")
     public PretVue ajouter(@PathVariable Long id, @Valid @RequestBody SaisiePret s) {
         return vue(prets.ajouter(id, s.versService()));
+    }
+
+    @PostMapping("/demandes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PretVue demander(@PathVariable Long id, @RequestBody DemandePret d) {
+        return vue(prets.demander(id, new PretService.Demande(d.type(), d.banqueCode(), d.montant(), d.mensualite(),
+                d.datePret(), d.dateFin())));
+    }
+
+    @DeleteMapping("/demandes/{pretId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerDemande(@PathVariable Long id, @PathVariable Long pretId) {
+        prets.retirerDemande(id, pretId);
     }
 
     @PutMapping("/{pretId}")
@@ -88,7 +112,7 @@ public class PretControleur {
         String banque = p.getBanqueCode() == null ? null
                 : banques.findById(p.getBanqueCode()).map(Banque::getLibelle).orElse(p.getBanqueCode());
         ReglesPret.Suivi suivi = prets.suivi(p);
-        return new PretVue(p.getId(), p.getType(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
+        return new PretVue(p.getId(), p.getType(), p.getEtat(), p.getMotifRefus(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
                 p.getMensualite(), p.getDateFin(), p.getSoldeReleve(), p.getSoldeAu(), p.getRembourseLe(),
                 suivi.solde(), suivi.fin(), p.getVersion());
     }

@@ -125,16 +125,48 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
 
   it('montre la mensualité, le solde restant et la fin du prêt', async () => {
     const pret = {
-      id: 1, type: 'BANQUE', banqueCode: 'BNC', banque: 'BNC', montant: 60000, datePret: '2026-09-01', mensualite: 5000,
-      dateFin: null, soldeReleve: null, soldeAu: null, rembourseLe: null, soldeRestant: 45000, finPrevue: '2027-09-01', version: 0,
+      id: 1, type: 'INTERNE', banqueCode: null, banque: null, montant: 60000, datePret: '2026-09-01', mensualite: 5000,
+      etat: 'ACCORDE', motifRefus: null, dateFin: null, soldeReleve: null, soldeAu: null, rembourseLe: null, soldeRestant: 45000, finPrevue: '2027-09-01', version: 0,
     }
-    serveurFactice({ ...lecture, 'GET /api/rh/agents/5/prets': () => ({ corps: { masquee: false, prets: [pret] } }) })
+    serveurFactice({ ...lecture, 'GET /api/rh/agents/5/prets': () => ({ corps: { masquee: false, peutDemander: false, retenue: { salaire: 40000, retenue: 5000, net: 35000 }, prets: [pret] } }) })
     render(<FicheDossier dossier={dossier} />)
     await userEvent.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
     const prets = within(await screen.findByRole('region', { name: 'Prêts' }))
-    expect(await prets.findByText('Prêt à la banque : BNC')).toBeInTheDocument()
+    expect(await prets.findByText('Prêt interne (ARCA)')).toBeInTheDocument()
+    expect(prets.getByText(/35\s000,00/)).toBeInTheDocument()
     expect(prets.getByText(/45\s000,00/)).toBeInTheDocument()
     expect(prets.getByText('Fin prévue le 01/09/2027')).toBeInTheDocument()
+  })
+
+  it("l'agent demande un prêt interne ou déclare un prêt à la banque", async () => {
+    const appels = serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/prets': () => ({
+        corps: { masquee: false, peutDemander: true, retenue: { salaire: 40000, retenue: 0, net: 40000 }, prets: [] },
+      }),
+      'GET /api/rh/referentiels': () => ({ corps: { communes: [], banques: [{ code: 'BNC', libelle: 'BNC' }] } }),
+      'POST /api/rh/agents/5/prets/demandes': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    for (const externe of [false, true]) {
+      await u.click(await screen.findByRole('button', { name: 'Demander ou déclarer un prêt' }))
+      const f = within(screen.getByRole('dialog'))
+      if (externe) {
+        await u.selectOptions(f.getByLabelText('Type de prêt'), 'BANQUE')
+        await f.findByRole('option', { name: 'BNC' })
+        await u.selectOptions(f.getByLabelText(/^Banque/), 'BNC')
+      }
+      await u.type(f.getByLabelText(externe ? /^Montant emprunté/ : /^Montant demandé/), '60000')
+      await u.type(f.getByLabelText(/^Remboursé chaque mois/), '5000')
+      if (!externe) expect(f.getByText(/Remboursé en 12 mois/)).toHaveTextContent(/35\s000,00/)
+      await u.click(f.getByRole('button', { name: externe ? 'Enregistrer' : 'Envoyer la demande' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(appels.filter((a) => a.cle.startsWith('POST')).at(-1)!.corps).toMatchObject({
+        type: externe ? 'BANQUE' : 'INTERNE', banqueCode: externe ? 'BNC' : null, montant: 60000, mensualite: 5000,
+      })
+    }
   })
 
   it('ajoute un prêt à une banque, sans banque pour un prêt interne', async () => {

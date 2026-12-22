@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 /** Discipline, formations suivies, assurance, retraite et prêts du dossier (Orelus, 22 déc.). */
 class DisciplineProtectionTest extends TestRhBase {
 
-    Utilisateur drhTitulaire, gestionnaire;
+    Utilisateur drhTitulaire, gestionnaire, dg;
     long dossier;
     String base;
 
@@ -31,6 +31,7 @@ class DisciplineProtectionTest extends TestRhBase {
         organigramme();
         drhTitulaire = avecRole("drhdp", "DIRECTEUR_RH", null);
         gestionnaire = avecRole("gestdp", "GESTIONNAIRE_RH", null);
+        dg = avecRole("dgdp", "DIRECTION_GENERALE", null);
         dossier = creerDossier(drhTitulaire, comptabilite);
         base = "/api/rh/agents/" + dossier;
     }
@@ -203,7 +204,7 @@ class DisciplineProtectionTest extends TestRhBase {
         mvc.perform(get(url).with(en(gestionnaire))).andExpect(jsonPath("$.prets[0].soldeRestant").value(45000.0))
                 .andExpect(jsonPath("$.prets[0].finPrevue").value(debut.plusMonths(12).toString()));
 
-        // Le relevé du prêteur, intérêts compris, recale le solde ; la fin du contrat prime.
+        // Un relevé (remboursement en avance ou en retard) recale le solde ; la fin du contrat prime.
         p.put("soldeReleve", 52000);
         p.put("soldeAu", jour.minusMonths(1).minusDays(2).toString());
         p.put("dateFin", jour.plusYears(1).toString());
@@ -217,6 +218,91 @@ class DisciplineProtectionTest extends TestRhBase {
         // Sans mensualité ni relevé, rien n'est calculé.
         envoyer(gestionnaire, url, Map.of("type", "INTERNE", "montant", 100)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.soldeRestant").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void un_pret_a_la_banque_garde_les_interets_de_la_banque() throws Exception {
+        String url = base + "/prets";
+        LocalDate jour = LocalDate.now();
+        Map<String, Object> p = new HashMap<>(Map.of("type", "BANQUE", "banqueCode", "SOGEBANK", "montant", 100000,
+                "mensualite", 12000, "datePret", jour.minusMonths(4).toString()));
+        long id = id(envoyer(gestionnaire, url, p).andExpect(jsonPath("$.soldeRestant").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.finPrevue").value(org.hamcrest.Matchers.nullValue())));
+        p.put("soldeReleve", 71500);
+        p.put("soldeAu", jour.minusMonths(2).toString());
+        remplacer(drhTitulaire, url + "/" + id, p).andExpect(jsonPath("$.soldeRestant").value(71500.0));
+        // La banque est payée par l'agent : aucune retenue sur le salaire.
+        mvc.perform(get(url).with(en(drhTitulaire))).andExpect(jsonPath("$.retenue.retenue").value(0));
+    }
+
+    @Test
+    void l_agent_demande_un_pret_interne_retenu_sur_son_salaire() throws Exception {
+        String url = base + "/prets";
+        Utilisateur lui = agent("empr", comptabilite);
+        Map<String, Object> d = new HashMap<>(Map.of("type", "INTERNE", "montant", 60000, "mensualite", 5000));
+        envoyer(lui, url + "/demandes", d).andExpect(status().isNotFound());
+        remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());
+        jdbc.sql("UPDATE rh.agent SET salaire_mensuel = 40000 WHERE id = ?").params(dossier).update();
+        envoyer(gestionnaire, url + "/demandes", d).andExpect(status().isForbidden());
+        envoyer(lui, url, d).andExpect(status().isForbidden());
+
+        d.put("mensualite", 45000);
+        refuse(envoyer(lui, url + "/demandes", d), "RETENUE_TROP_ELEVEE");
+        d.remove("mensualite");
+        refuse(envoyer(lui, url + "/demandes", d), "MENSUALITE_INVALIDE");
+        d.put("mensualite", 5000);
+        long id = id(envoyer(lui, url + "/demandes", d).andExpect(jsonPath("$.etat").value("DEMANDE")));
+        refuse(envoyer(lui, url + "/demandes", d), "DEMANDE_EN_COURS");
+        mvc.perform(delete(url + "/demandes/" + id).with(en(lui)).with(csrf())).andExpect(status().isNoContent());
+
+        // La DRH, puis le DG ; tant que rien n'est décidé, le salaire ne bouge pas.
+        id = id(envoyer(lui, url + "/demandes", d));
+        mvc.perform(get(url).with(en(lui))).andExpect(jsonPath("$.peutDemander").value(true))
+                .andExpect(jsonPath("$.retenue.net").value(40000.0));
+        String decision = "/api/rh/demandes-pret/" + id + "/decision";
+        String ligne = "$[?(@.id == " + id + ")]";
+        mvc.perform(get("/api/rh/demandes-pret").with(en(dg))).andExpect(jsonPath(ligne).isEmpty());
+        mvc.perform(get("/api/rh/demandes-pret").with(en(drhTitulaire)))
+                .andExpect(jsonPath(ligne + ".retenue.net").value(40000.0));
+        envoyer(gestionnaire, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
+        envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
+        refuse(envoyer(drhTitulaire, decision, Map.of("accorder", false)), "MOTIF_OBLIGATOIRE");
+        envoyer(drhTitulaire, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
+        envoyer(drhTitulaire, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
+        refuse(mvc.perform(delete(url + "/demandes/" + id).with(en(lui)).with(csrf())), "DEJA_TRANCHEE");
+        refuse(remplacer(drhTitulaire, url + "/" + id, d), "PRET_NON_ACCORDE");
+        // Le DG voit la demande, jamais le salaire.
+        mvc.perform(get("/api/rh/demandes-pret").with(en(dg))).andExpect(jsonPath(ligne + ".mensualite").value(5000.0))
+                .andExpect(jsonPath(ligne + ".retenue").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
+        mvc.perform(get(url).with(en(dg))).andExpect(status().isNotFound());
+        envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
+        refuse(envoyer(dg, decision, Map.of("accorder", true)), "DEJA_TRANCHEE");
+        mvc.perform(get(url).with(en(lui))).andExpect(jsonPath("$.retenue.retenue").value(5000.0))
+                .andExpect(jsonPath("$.retenue.net").value(35000.0)).andExpect(jsonPath("$.prets[0].etat").value("ACCORDE"))
+                .andExpect(jsonPath("$.prets[0].soldeRestant").value(60000.0));
+
+        // Un refus est motivé et ne retient rien ; un prêt à la banque est déclaré sans décision.
+        id = id(envoyer(lui, url + "/demandes", d));
+        envoyer(drhTitulaire, "/api/rh/demandes-pret/" + id + "/decision",
+                Map.of("accorder", false, "motifRefus", "Budget épuisé")).andExpect(status().isNoContent());
+        mvc.perform(get(url).with(en(lui))).andExpect(jsonPath("$.prets[0].motifRefus").value("Budget épuisé"));
+        d.putAll(Map.of("type", "BANQUE", "banqueCode", "SOGEBANK"));
+        envoyer(lui, url + "/demandes", d).andExpect(status().isCreated()).andExpect(jsonPath("$.etat").value("ACCORDE"));
+        mvc.perform(get(url).with(en(lui))).andExpect(jsonPath("$.retenue.net").value(35000.0));
+        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type LIKE 'PRET_%'")
+                .params(lui.getId()).query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void la_demande_de_la_drh_va_droit_au_dg() throws Exception {
+        remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", drhTitulaire.getId())).andExpect(status().isOk());
+        long id = id(envoyer(drhTitulaire, base + "/prets/demandes",
+                Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
+        String decision = "/api/rh/demandes-pret/" + id + "/decision";
+        envoyer(drhTitulaire, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/rh/demandes-pret").with(en(drhTitulaire)))
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
     }
 
     @Test

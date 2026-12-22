@@ -1,16 +1,22 @@
 package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.depot.BanqueDepot;
 import ht.arca.plateforme.rh.depot.PretDepot;
+import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Banque;
+import ht.arca.plateforme.rh.domaine.EtatPret;
 import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.NotificationService;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -22,19 +28,31 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Prêts de l'agent (Orelus, 22 déc.) : à une banque, en précisant laquelle, ou internes. Même confidentialité
- * que la rémunération ; le journal note l'opération, jamais la banque ni le montant.
+ * que la rémunération. L'agent déclare lui-même son prêt à la banque et demande son prêt interne, que la DRH
+ * puis le DG accordent ou refusent (Orelus, 22 déc.) ; la mensualité d'un prêt interne accordé est retenue sur le salaire. Le journal note l'opération, jamais la banque ni le montant.
  */
 @Service
 public class PretService {
 
+    private static final List<EtatPret> EN_ATTENTE = List.of(EtatPret.DEMANDE, EtatPret.VISE);
+
     private final PretDepot prets;
     private final BanqueDepot banques;
     private final DossierService dossiers;
+    private final AgentDepot agents;
+    private final CloisonnementService cloisonnement;
+    private final TitulairesRequetes titulaires;
+    private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
 
-    public PretService(PretDepot prets, BanqueDepot banques, DossierService dossiers, JournalAudit audit,
-                       Clock horloge) {
+    public PretService(PretDepot prets, BanqueDepot banques, DossierService dossiers, AgentDepot agents,
+                       CloisonnementService cloisonnement, TitulairesRequetes titulaires,
+                       NotificationService notifications, JournalAudit audit, Clock horloge) {
+        this.agents = agents;
+        this.cloisonnement = cloisonnement;
+        this.titulaires = titulaires;
+        this.notifications = notifications;
         this.prets = prets;
         this.banques = banques;
         this.dossiers = dossiers;
@@ -63,6 +81,7 @@ public class PretService {
         valider(s, null);
         Pret p = new Pret(a.getId());
         appliquer(p, s);
+        verifierRetenue(a, p);
         prets.save(p);
         tracer(ActionAudit.CREATION, "Prêt ajouté au dossier ", a, p);
         return p;
@@ -75,6 +94,7 @@ public class PretService {
         Textes.verifierVersion(Pret.class, p.getVersion(), version);
         valider(s, p);
         appliquer(p, s);
+        verifierRetenue(a, p);
         prets.flush();
         tracer(ActionAudit.MODIFICATION, "Prêt modifié dans le dossier ", a, p);
         return p;
@@ -88,6 +108,171 @@ public class PretService {
         tracer(ActionAudit.ANNULATION, "Prêt retiré du dossier ", a, p);
     }
 
+    // Côté agent ----------------------------------------------------------------------------------
+
+    /** Ce que l'agent saisit pour lui-même ; les autres champs du prêt sont tenus par la RH. */
+    public record Demande(TypePret type, String banqueCode, BigDecimal montant, BigDecimal mensualite,
+                          LocalDate datePret, LocalDate dateFin) {
+    }
+
+    /** Un prêt à la banque est enregistré aussitôt ; un prêt interne attend la décision. */
+    @Transactional
+    public Pret demander(Long agentId, Demande d) {
+        Agent a = sonDossier(agentId);
+        boolean interne = d.type() == TypePret.INTERNE;
+        Saisie s = new Saisie(d.type(), d.banqueCode(), d.montant(), interne ? null : d.datePret(), d.mensualite(),
+                interne ? null : d.dateFin(), null, null, null);
+        valider(s, null);
+        if (d.mensualite() == null) {
+            throw new ErreurMetier("MENSUALITE_INVALIDE", "Indiquez le montant remboursé chaque mois.");
+        }
+        if (interne && prets.existsByAgentIdAndEtatIn(a.getId(), EN_ATTENTE)) {
+            throw new ErreurMetier("DEMANDE_EN_COURS", "Une demande de prêt interne attend déjà une décision.");
+        }
+        Pret p = new Pret(a.getId());
+        appliquer(p, s);
+        verifierRetenue(a, p);
+        if (interne) {
+            // La demande de la DRH va droit au DG : personne n'approuve sa propre demande.
+            p.setEtat(peut(PermissionsRh.PRET_VISER, a) ? EtatPret.VISE : EtatPret.DEMANDE);
+        }
+        prets.save(p);
+        tracer(ActionAudit.CREATION, interne ? "Prêt interne demandé par l'agent " : "Prêt à la banque déclaré par l'agent ",
+                a, p);
+        if (interne) {
+            prevenir(a, p);
+        }
+        return p;
+    }
+
+    /** L'agent retire sa demande tant que personne n'y a répondu. */
+    @Transactional
+    public void retirerDemande(Long agentId, Long pretId) {
+        Agent a = sonDossier(agentId);
+        Pret p = duDossier(a.getId(), pretId);
+        if (!p.enAttente() || p.getVisePar() != null) {
+            throw new ErreurMetier("DEJA_TRANCHEE", "La DRH ou le DG a déjà répondu à cette demande.");
+        }
+        prets.delete(p);
+        tracer(ActionAudit.ANNULATION, "Demande de prêt interne retirée par l'agent ", a, p);
+    }
+
+    public boolean peutDemander(Long agentId) {
+        return DossierService.estLuiMeme(dossiers.visible(agentId), DossierService.connecte());
+    }
+
+    // Décision ------------------------------------------------------------------------------------
+
+    /** Demandes que l'utilisateur connecté peut trancher à cette étape ; jamais la sienne. */
+    @Transactional(readOnly = true)
+    public List<Pret> aDecider() {
+        return prets.findByEtatInOrderById(EN_ATTENTE).stream()
+                .filter(p -> peutDecider(agents.getReferenceById(p.getAgentId()), p)).toList();
+    }
+
+    private boolean peutDecider(Agent a, Pret p) {
+        return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a);
+    }
+
+    private static String permission(Pret p) {
+        return p.getEtat() == EtatPret.DEMANDE ? PermissionsRh.PRET_VISER : PermissionsRh.PRET_DECIDER;
+    }
+
+    private boolean peut(String permission, Agent a) {
+        return cloisonnement.perimetre(permission).couvre(a.getDirectionId());
+    }
+
+    /**
+     * Réponse de l'étape en cours. Le refus de la DRH arrête la demande ; l'accord du DG l'accorde à la date du jour,
+     * et la première retenue tombe un mois plus tard.
+     */
+    @Transactional
+    public Pret decider(Long pretId, boolean accorder, String motifRefus) {
+        Pret p = prets.findById(pretId).orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
+        Agent a = agents.getReferenceById(p.getAgentId());
+        UtilisateurConnecte moi = DossierService.connecte();
+        if (!peut(PermissionsRh.PRET_VISER, a) && !peut(PermissionsRh.PRET_DECIDER, a)) {
+            throw ErreurMetier.introuvable("Demande introuvable.");
+        }
+        if (!p.enAttente()) {
+            throw new ErreurMetier("DEJA_TRANCHEE", "Cette demande de prêt a déjà reçu une décision.");
+        }
+        if (!peutDecider(a, p)) {
+            throw ErreurMetier.interdit("La DRH répond d'abord, puis le DG ; jamais le demandeur lui-même.");
+        }
+        String refus = Textes.nettoyer(motifRefus);
+        if (!accorder && (refus == null || refus.length() > 500)) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Indiquez le motif du refus, en 500 caractères au plus.");
+        }
+        boolean etapeDrh = p.getEtat() == EtatPret.DEMANDE;
+        if (accorder && etapeDrh) {
+            p.viser(moi.id(), horloge.instant());
+        } else {
+            p.decider(moi.id(), horloge.instant(), accorder ? null : refus);
+            if (accorder) {
+                p.setDatePret(LocalDate.now(horloge));
+            }
+        }
+        if (accorder) {
+            verifierRetenue(a, p);
+        }
+        prets.flush();
+        tracer(ActionAudit.MODIFICATION, (accorder ? "Prêt interne accordé par " : "Prêt interne refusé par ")
+                + (etapeDrh ? "la DRH" : "le DG") + " : dossier ", a, p);
+        if (accorder && etapeDrh) {
+            prevenir(a, p);
+        } else if (a.getUtilisateurId() != null) {
+            notifications.notifier(a.getUtilisateurId(), Module.RH, accorder ? "PRET_ACCORDE" : "PRET_REFUSE",
+                    accorder ? "Prêt interne accordé" : "Prêt interne refusé",
+                    accorder ? "La mensualité sera retenue sur votre salaire." : "Motif du refus : " + refus,
+                    "/rh/mon-dossier");
+        }
+        return p;
+    }
+
+    /** Notifie ceux qui répondent à l'étape en cours. */
+    private void prevenir(Agent a, Pret p) {
+        notifications.notifierTous(titulaires.titulaires(permission(p), a.getDirectionId(), LocalDate.now(horloge)).stream()
+                        .filter(u -> !u.equals(a.getUtilisateurId())).toList(),
+                Module.RH, "PRET_A_DECIDER", "Prêt interne demandé : " + a.getNomComplet(),
+                "Une demande de prêt interne attend votre décision.", "/rh/demandes-pret");
+    }
+
+    // Retenue sur le salaire ----------------------------------------------------------------------
+
+    /** Salaire mensuel hors primes ; {@code net} est nul quand le salaire n'est pas renseigné. */
+    public record Retenue(BigDecimal salaire, BigDecimal retenue, BigDecimal net) {
+    }
+
+    @Transactional(readOnly = true)
+    public Retenue retenueDuMois(Long agentId) {
+        BigDecimal salaire = dossiers.visible(agentId).getSalaireMensuel();
+        BigDecimal retenue = ReglesPret.retenues(LocalDate.now(horloge), prets.findByAgentIdOrderByIdDesc(agentId));
+        return new Retenue(salaire, retenue, salaire == null ? null : salaire.subtract(retenue));
+    }
+
+    /** Les retenues ne dépassent jamais le salaire ; sans salaire au dossier, rien à comparer. */
+    private void verifierRetenue(Agent a, Pret p) {
+        LocalDate jour = LocalDate.now(horloge);
+        BigDecimal celleCi = ReglesPret.retenue(jour, p);
+        if (a.getSalaireMensuel() == null || celleCi.signum() == 0) {
+            return;
+        }
+        BigDecimal autres = ReglesPret.retenues(jour, prets.findByAgentIdOrderByIdDesc(a.getId()).stream()
+                .filter(x -> !x.getId().equals(p.getId())).toList());
+        if (autres.add(celleCi).compareTo(a.getSalaireMensuel()) > 0) {
+            throw new ErreurMetier("RETENUE_TROP_ELEVEE", "Les mensualités des prêts internes dépassent le salaire mensuel.");
+        }
+    }
+
+    private Agent sonDossier(Long agentId) {
+        Agent a = dossiers.visible(agentId);
+        if (!DossierService.estLuiMeme(a, DossierService.connecte())) {
+            throw ErreurMetier.interdit("Seul l'agent demande un prêt depuis son dossier.");
+        }
+        return a;
+    }
+
     Pret duDossier(Long agentId, Long pretId) {
         return prets.findById(pretId).filter(x -> x.getAgentId().equals(agentId))
                 .orElseThrow(() -> ErreurMetier.introuvable("Prêt introuvable."));
@@ -95,6 +280,9 @@ public class PretService {
 
     /** {@code actuel} : le prêt modifié ; sa banque reste acceptée même si elle n'est plus dans la liste. */
     void valider(Saisie s, Pret actuel) {
+        if (actuel != null && actuel.getEtat() != EtatPret.ACCORDE) {
+            throw new ErreurMetier("PRET_NON_ACCORDE", "Une demande de prêt ne se modifie pas : l'agent la retire et la refait.");
+        }
         if (s.type() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Précisez s'il s'agit d'un prêt à la banque ou d'un prêt interne.");
         }
@@ -113,8 +301,9 @@ public class PretService {
             throw new ErreurMetier("MONTANT_INVALIDE", "Montant du prêt : un montant positif, en gourdes.");
         }
         if (s.mensualite() != null && (DossierService.montant(s.mensualite()).signum() <= 0
-                || s.mensualite().compareTo(s.montant()) > 0)) {
-            throw new ErreurMetier("MENSUALITE_INVALIDE", "La mensualité est positive et ne dépasse pas le montant du prêt.");
+                || s.mensualite().compareTo(s.type() == TypePret.INTERNE ? s.montant() : DossierService.MONTANT_MAX) > 0)) {
+            throw new ErreurMetier("MENSUALITE_INVALIDE",
+                    "La mensualité est positive ; pour un prêt interne, elle ne dépasse pas le montant du prêt.");
         }
         if ((s.soldeReleve() == null) != (s.soldeAu() == null)) {
             throw new ErreurMetier("SOLDE_INCOMPLET", "Indiquez le solde relevé et la date de ce relevé.");

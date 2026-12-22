@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 /** Prêt d'un agent, à une banque ou interne. */
@@ -33,6 +34,25 @@ public class Pret extends EntiteSuivie {
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal montant;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private EtatPret etat = EtatPret.ACCORDE;
+
+    @Column(name = "vise_par")
+    private Long visePar;
+
+    @Column(name = "vise_le")
+    private Instant viseLe;
+
+    @Column(name = "decide_par")
+    private Long decidePar;
+
+    @Column(name = "decide_le")
+    private Instant decideLe;
+
+    @Column(name = "motif_refus", length = 500)
+    private String motifRefus;
 
     @Column(name = "date_pret")
     private LocalDate datePret;
@@ -68,6 +88,32 @@ public class Pret extends EntiteSuivie {
     public void setBanqueCode(String banqueCode) { this.banqueCode = banqueCode; }
     public BigDecimal getMontant() { return montant; }
     public void setMontant(BigDecimal montant) { this.montant = montant; }
+    public EtatPret getEtat() { return etat; }
+    public void setEtat(EtatPret etat) { this.etat = etat; }
+    public Long getVisePar() { return visePar; }
+    public Instant getViseLe() { return viseLe; }
+    public Instant getDecideLe() { return decideLe; }
+    public String getMotifRefus() { return motifRefus; }
+
+    /** Accord de la DRH : la demande passe au DG. */
+    public void viser(Long par, Instant quand) {
+        this.etat = EtatPret.VISE;
+        this.visePar = par;
+        this.viseLe = quand;
+    }
+
+    /** {@code motifRefus} nul : prêt accordé. */
+    public void decider(Long par, Instant quand, String motifRefus) {
+        this.etat = motifRefus == null ? EtatPret.ACCORDE : EtatPret.REFUSE;
+        this.decidePar = par;
+        this.decideLe = quand;
+        this.motifRefus = motifRefus;
+    }
+
+    public boolean enAttente() {
+        return etat == EtatPret.DEMANDE || etat == EtatPret.VISE;
+    }
+
     public LocalDate getDatePret() { return datePret; }
     public void setDatePret(LocalDate datePret) { this.datePret = datePret; }
     public BigDecimal getMensualite() { return mensualite; }
