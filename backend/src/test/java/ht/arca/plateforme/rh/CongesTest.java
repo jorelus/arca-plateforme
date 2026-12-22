@@ -175,6 +175,20 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void le_responsable_d_une_direction_dans_l_organigramme_est_traite_en_directeur() throws Exception {
+        // Directeur désigné dans l'organigramme, sans le rôle « Directeur » (cas réel, 22 déc. 2026).
+        Utilisateur coordo = agent("coordo", da);
+        jdbc.sql("UPDATE socle.direction SET responsable_id = ? WHERE id = ?").param(coordo.getId()).param(da.getId()).update();
+        long dossier = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossier + "/compte", Map.of("utilisateurId", coordo.getId()));
+        long id = id(demander(coordo, null, "2027-05-24", "2027-05-25").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale")));
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isForbidden());
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
+    }
+
+    @Test
     void le_dg_motive_une_derogation_si_le_directeur_depasse_son_solde() throws Exception {
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));

@@ -770,7 +770,8 @@ public class CongeService {
             }
             List<Long> t = titulairesDe(e, d);
             if (e.getNature() == NatureEtapeCircuit.AVIS) {
-                if (demandeur != null && t.contains(demandeur)) {
+                if (demandeur != null && (t.contains(demandeur)
+                        || e.getPortee() == PorteeEtape.DIRECTION && estDirecteur(a, d, etapes))) {
                     d.tracer(e.getCode(), NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
                             "Demande du titulaire de cette étape : avis passé.");
                     continue;
@@ -907,10 +908,19 @@ public class CongeService {
         return etapes;
     }
 
-    /** Le demandeur est le titulaire de l'avis du directeur de sa direction. */
+    /**
+     * Le demandeur est un directeur : titulaire de l'avis du directeur de sa direction, ou responsable,
+     * dans l'organigramme, d'une entité de rang direction (direction, unité, cellule), même si son rôle
+     * ou son dossier est rattaché ailleurs (Orelus, 22 déc. 2026 : un directeur restait au contrôle DRH).
+     */
     private boolean estDirecteur(Agent a, DemandeConge d, List<EtapeCircuitConge> etapes) {
         Long demandeur = a.getUtilisateurId();
-        return demandeur != null && etapes.stream()
+        if (demandeur == null) {
+            return false;
+        }
+        boolean responsable = directions.findByResponsableIdAndActifTrue(demandeur).stream()
+                .anyMatch(x -> x.getType().estDeRangDirection());
+        return responsable || etapes.stream()
                 .filter(e -> e.getNature() == NatureEtapeCircuit.AVIS && e.getPortee() == PorteeEtape.DIRECTION)
                 .anyMatch(e -> titulairesDe(e, d).contains(demandeur));
     }

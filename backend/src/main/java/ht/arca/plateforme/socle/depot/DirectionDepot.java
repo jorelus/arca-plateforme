@@ -16,6 +16,9 @@ public interface DirectionDepot extends JpaRepository<Direction, Long> {
     @Query("select d from Direction d left join fetch d.parent order by d.libelle")
     List<Direction> toutes();
 
+    /** Entités actives dont l'utilisateur est le responsable (directeur, coordonnateur, chef…). */
+    List<Direction> findByResponsableIdAndActifTrue(Long responsableId);
+
     @Query("select count(d) from Direction d where d.parent.id = ?1 and d.actif = true")
     long compterEnfantsActifs(Long id);
 }
