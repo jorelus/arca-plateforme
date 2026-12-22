@@ -85,6 +85,37 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
     expect(screen.queryByText('Anna Pierre')).toBeNull()
   })
 
+  it('ajoute un bénéficiaire depuis la carte : un proche déjà saisi ou une autre personne', async () => {
+    const paul = { id: 1, lien: 'CONJOINT', nom: 'Pierre', prenom: 'Paul', sexe: null, dateNaissance: null,
+      telephone: null, aCharge: false, beneficiairePension: false, observations: null, version: 3 }
+    const appels = serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/proches': () => ({ corps: [paul] }),
+      'PUT /api/rh/agents/5/proches/1?version=3': () => ({ corps: {} }),
+      'POST /api/rh/agents/5/proches': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} droits={drh} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    await u.click(await screen.findByRole('button', { name: 'Ajouter un bénéficiaire' }))
+    expect(screen.getByLabelText('Personne')).toHaveDisplayValue('Paul Pierre (conjoint(e))')
+    expect(screen.getByLabelText("Reçoit la pension en cas de décès de l'agent")).toBeChecked()
+    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(appels.find((a) => a.cle.startsWith('PUT'))?.corps).toMatchObject({ nom: 'Pierre', beneficiairePension: true })
+
+    await u.click(screen.getByRole('button', { name: 'Ajouter un bénéficiaire' }))
+    await u.selectOptions(screen.getByLabelText('Personne'), 'Une autre personne…')
+    await u.selectOptions(screen.getByLabelText("Lien avec l'agent"), 'ENFANT')
+    await u.type(screen.getByLabelText(/^Nom/), 'Pierre')
+    await u.type(screen.getByLabelText(/^Prénom/), 'Anna')
+    await u.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(appels.find((a) => a.cle === 'POST /api/rh/agents/5/proches')?.corps).toMatchObject({
+      lien: 'ENFANT', prenom: 'Anna', beneficiairePension: true,
+    })
+  })
+
   it("montre les sanctions et la mise en disponibilité d'office saisie dans la carrière", async () => {
     serveurFactice(lecture)
     const u = userEvent.setup()

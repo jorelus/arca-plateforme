@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { api } from '../api/client.ts'
 import { CarteFiche, Ligne } from '../composants/Fiche.tsx'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
@@ -117,16 +117,25 @@ export default function RubriqueFamille({
   )
 }
 
-function FormulaireProche({
+/** Saisie d'un proche ; aussi ouverte depuis « Paie et retraite » pour désigner un bénéficiaire. */
+export function FormulaireProche({
   url,
   proche,
   demande,
+  beneficiaire = false,
+  titre,
+  choix,
   onFermer,
   onFait,
 }: {
   url: string
   proche?: ProcheVue
   demande: boolean
+  /** Coche d'avance « Reçoit la pension ». */
+  beneficiaire?: boolean
+  titre?: string
+  /** Champ placé en tête du formulaire. */
+  choix?: ReactNode
   onFermer: () => void
   onFait: (demandee: boolean) => void
 }) {
@@ -137,7 +146,7 @@ function FormulaireProche({
   const [dateNaissance, setDateNaissance] = useState(proche?.dateNaissance ?? '')
   const [telephone, setTelephone] = useState(proche?.telephone ?? '')
   const [aCharge, setACharge] = useState(proche?.aCharge ?? false)
-  const [beneficiairePension, setBeneficiaire] = useState(proche?.beneficiairePension ?? false)
+  const [beneficiairePension, setBeneficiaire] = useState(beneficiaire || (proche?.beneficiairePension ?? false))
   const [observations, setObservations] = useState(proche?.observations ?? '')
 
   const envoyer = async (motif: string | null) => {
@@ -160,7 +169,10 @@ function FormulaireProche({
 
   return (
     <FormulaireRubrique
-      titre={proche ? (demande ? 'Demander une modification du proche' : 'Modifier le proche') : 'Ajouter un proche'}
+      titre={
+        titre ??
+        (proche ? (demande ? 'Demander une modification du proche' : 'Modifier le proche') : 'Ajouter un proche')
+      }
       libelle={proche ? 'Enregistrer' : 'Ajouter'}
       demande={demande}
       onFermer={onFermer}
@@ -170,6 +182,7 @@ function FormulaireProche({
         Conjoint, enfants, parents : ces informations ne sont vues que par l'agent et la RH. La personne à prévenir en cas
         d'urgence se note dans la fiche d'identité.
       </Intro>
+      {choix}
       <label>
         Lien avec l'agent
         <select value={lien} onChange={(e) => setLien(e.target.value as LienProche)}>
