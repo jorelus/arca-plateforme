@@ -10,6 +10,7 @@ import ht.arca.plateforme.rh.domaine.Banque;
 import ht.arca.plateforme.rh.domaine.EtatPret;
 import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
+import ht.arca.plateforme.rh.service.DecisionDirectionGenerale.Titre;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.CloisonnementService;
@@ -42,13 +43,16 @@ public class PretService {
     private final AgentDepot agents;
     private final CloisonnementService cloisonnement;
     private final TitulairesRequetes titulaires;
+    private final DecisionDirectionGenerale directionGenerale;
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
 
     public PretService(PretDepot prets, BanqueDepot banques, DossierService dossiers, AgentDepot agents,
                        CloisonnementService cloisonnement, TitulairesRequetes titulaires,
-                       NotificationService notifications, JournalAudit audit, Clock horloge) {
+                       DecisionDirectionGenerale directionGenerale, NotificationService notifications,
+                       JournalAudit audit, Clock horloge) {
+        this.directionGenerale = directionGenerale;
         this.agents = agents;
         this.cloisonnement = cloisonnement;
         this.titulaires = titulaires;
@@ -163,15 +167,98 @@ public class PretService {
 
     // Décision ------------------------------------------------------------------------------------
 
-    /** Demandes que l'utilisateur connecté peut trancher à cette étape ; jamais la sienne. */
+    /** Ce que l'utilisateur connecté peut faire de la demande ; le DGA voit une demande réservée sans pouvoir décider. */
+    public record Actions(boolean decider, boolean reserver, boolean leverReserve) {
+    }
+
+    @Transactional(readOnly = true)
+    public Actions actions(Pret p) {
+        Agent a = agents.getReferenceById(p.getAgentId());
+        UtilisateurConnecte moi = DossierService.connecte();
+        Long demandeur = a.getUtilisateurId();
+        boolean finale = p.getEtat() == EtatPret.VISE;
+        return new Actions(peutDecider(a, p),
+                finale && directionGenerale.peutReserver(moi, demandeur, p.getReservePar()),
+                finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()));
+    }
+
+    /** Demandes de l'étape de l'utilisateur connecté ; jamais la sienne. */
     @Transactional(readOnly = true)
     public List<Pret> aDecider() {
         return prets.findByEtatInOrderById(EN_ATTENTE).stream()
-                .filter(p -> peutDecider(agents.getReferenceById(p.getAgentId()), p)).toList();
+                .filter(p -> concerne(agents.getReferenceById(p.getAgentId()), p)).toList();
+    }
+
+    private boolean concerne(Agent a, Pret p) {
+        return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a);
     }
 
     private boolean peutDecider(Agent a, Pret p) {
-        return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a);
+        return concerne(a, p) && (p.getEtat() == EtatPret.DEMANDE
+                || directionGenerale.peutDecider(DossierService.connecte(), a.getUtilisateurId(), p.getReservePar()));
+    }
+
+    /** Le DG se réserve la demande, ou la rend à la file commune. */
+    @Transactional
+    public void reserver(Long pretId, boolean reserver) {
+        Pret p = demande(pretId);
+        if (!p.enAttente()) {
+            throw new ErreurMetier("DEJA_TRANCHEE", "Cette demande de prêt a déjà reçu une décision.");
+        }
+        Actions actions = actions(p);
+        if (!(reserver ? actions.reserver() : actions.leverReserve())) {
+            throw ErreurMetier.interdit("Seul le DG se réserve une demande ou la rend, jamais la sienne.");
+        }
+        p.reserver(reserver ? DossierService.connecte().id() : null, horloge.instant());
+        prets.flush();
+        tracer(ActionAudit.MODIFICATION, reserver ? "Prêt interne réservé au DG : dossier "
+                : "Prêt interne rendu à la file du DG et du DGA : dossier ", agents.getReferenceById(p.getAgentId()), p);
+    }
+
+    /** Décisions du DGA sur lesquelles le DG connecté peut revenir. */
+    @Transactional(readOnly = true)
+    public List<Pret> revisables() {
+        return prets.findTop50ByDecideAOrderByDecideLeDesc(Titre.DGA.name()).stream().filter(this::revisable).toList();
+    }
+
+    private boolean revisable(Pret p) {
+        Agent a = agents.getReferenceById(p.getAgentId());
+        return p.getType() == TypePret.INTERNE && p.getRembourseLe() == null && Titre.DGA.name().equals(p.getDecideA())
+                && directionGenerale.peutReviser(DossierService.connecte(), a.getUtilisateurId(), Titre.DGA);
+    }
+
+    /** Le DG inverse la décision du DGA, avec un motif écrit. */
+    @Transactional
+    public void reviser(Long pretId, String motif) {
+        Pret p = demande(pretId);
+        if (!revisable(p)) {
+            throw ErreurMetier.interdit("Seul le DG revient sur une décision du DGA, pour un prêt en cours.");
+        }
+        String m = motif(motif, "Indiquez le motif, en 500 caractères au plus.");
+        Agent a = agents.getReferenceById(p.getAgentId());
+        p.reviser(DossierService.connecte().id(), horloge.instant(), m);
+        if (p.getEtat() == EtatPret.ACCORDE) {
+            p.setDatePret(LocalDate.now(horloge));
+            verifierRetenue(a, p);
+        }
+        conclure(a, p, "Décision du DGA revue par le DG, prêt interne ");
+    }
+
+    private Pret demande(Long pretId) {
+        Pret p = prets.findById(pretId).orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
+        Agent a = agents.getReferenceById(p.getAgentId());
+        if (!peut(PermissionsRh.PRET_VISER, a) && !peut(PermissionsRh.PRET_DECIDER, a)) {
+            throw ErreurMetier.introuvable("Demande introuvable.");
+        }
+        return p;
+    }
+
+    private static String motif(String saisi, String message) {
+        String m = Textes.nettoyer(saisi);
+        if (m == null || m.length() > 500) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", message);
+        }
+        return m;
     }
 
     private static String permission(Pret p) {
@@ -187,54 +274,61 @@ public class PretService {
      * et la première retenue tombe un mois plus tard.
      */
     @Transactional
-    public Pret decider(Long pretId, boolean accorder, String motifRefus) {
-        Pret p = prets.findById(pretId).orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
+    public void decider(Long pretId, boolean accorder, String motifRefus) {
+        Pret p = demande(pretId);
         Agent a = agents.getReferenceById(p.getAgentId());
-        UtilisateurConnecte moi = DossierService.connecte();
-        if (!peut(PermissionsRh.PRET_VISER, a) && !peut(PermissionsRh.PRET_DECIDER, a)) {
-            throw ErreurMetier.introuvable("Demande introuvable.");
-        }
         if (!p.enAttente()) {
             throw new ErreurMetier("DEJA_TRANCHEE", "Cette demande de prêt a déjà reçu une décision.");
         }
         if (!peutDecider(a, p)) {
-            throw ErreurMetier.interdit("La DRH répond d'abord, puis le DG ou le DGA ; jamais le demandeur lui-même.");
+            throw ErreurMetier.interdit(p.getReservePar() != null ? "Le DG s'est réservé cette demande."
+                    : "La DRH répond d'abord, puis le DG ou le DGA ; jamais le demandeur lui-même.");
         }
-        String refus = Textes.nettoyer(motifRefus);
-        if (!accorder && (refus == null || refus.length() > 500)) {
-            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Indiquez le motif du refus, en 500 caractères au plus.");
-        }
+        String refus = accorder ? null : motif(motifRefus, "Indiquez le motif du refus, en 500 caractères au plus.");
+        UtilisateurConnecte moi = DossierService.connecte();
         boolean etapeDrh = p.getEtat() == EtatPret.DEMANDE;
         if (accorder && etapeDrh) {
             p.viser(moi.id(), horloge.instant());
-        } else {
-            p.decider(moi.id(), horloge.instant(), accorder ? null : refus);
-            if (accorder) {
-                p.setDatePret(LocalDate.now(horloge));
-            }
+            prets.flush();
+            tracer(ActionAudit.MODIFICATION, "Prêt interne accordé par la DRH : dossier ", a, p);
+            prevenir(a, p);
+            return;
         }
+        String titre = etapeDrh ? null : directionGenerale.titre(moi).orElseThrow().name();
+        p.decider(moi.id(), horloge.instant(), refus, titre);
         if (accorder) {
+            p.setDatePret(LocalDate.now(horloge));
             verifierRetenue(a, p);
         }
+        conclure(a, p, "Décision " + (etapeDrh ? "de la DRH" : "du " + titre) + ", prêt interne ");
+    }
+
+    /** Trace la décision, l'annonce à l'agent et à l'autre décideur. */
+    private void conclure(Agent a, Pret p, String resume) {
         prets.flush();
-        tracer(ActionAudit.MODIFICATION, (accorder ? "Prêt interne accordé par " : "Prêt interne refusé par ")
-                + (etapeDrh ? "la DRH" : "la direction générale") + " : dossier ", a, p);
-        if (accorder && etapeDrh) {
-            prevenir(a, p);
-        } else if (a.getUtilisateurId() != null) {
-            notifications.notifier(a.getUtilisateurId(), Module.RH, accorder ? "PRET_ACCORDE" : "PRET_REFUSE",
-                    accorder ? "Prêt interne accordé" : "Prêt interne refusé",
-                    accorder ? "La mensualité sera retenue sur votre salaire." : "Motif du refus : " + refus,
+        boolean accorde = p.getEtat() == EtatPret.ACCORDE;
+        String mot = accorde ? "accordé" : "refusé";
+        tracer(ActionAudit.MODIFICATION, resume + mot + " : dossier ", a, p);
+        if (a.getUtilisateurId() != null) {
+            notifications.notifier(a.getUtilisateurId(), Module.RH, accorde ? "PRET_ACCORDE" : "PRET_REFUSE",
+                    "Prêt interne " + mot,
+                    accorde ? "La mensualité sera retenue sur votre salaire." : "Motif du refus : " + p.getMotifRefus(),
                     "/rh/mon-dossier");
         }
-        return p;
+        if (p.getDecideA() != null) {
+            notifications.notifierTous(directionGenerale.autresDecideurs(a.getUtilisateurId(), p.getDecidePar()),
+                    Module.RH, "PRET_DECIDE", "Prêt interne " + mot + " : " + a.getNomComplet(),
+                    "Décision prise par le " + p.getDecideA() + ".", "/rh/demandes-pret");
+        }
     }
 
     /** Notifie ceux qui répondent à l'étape en cours. */
     private void prevenir(Agent a, Pret p) {
-        notifications.notifierTous(titulaires.titulaires(permission(p), a.getDirectionId(), LocalDate.now(horloge)).stream()
-                        .filter(u -> !u.equals(a.getUtilisateurId())).toList(),
-                Module.RH, "PRET_A_DECIDER", "Prêt interne demandé : " + a.getNomComplet(),
+        List<Long> destinataires = p.getEtat() == EtatPret.VISE ? directionGenerale.decideurs(a.getUtilisateurId())
+                : titulaires.titulaires(PermissionsRh.PRET_VISER, a.getDirectionId(), LocalDate.now(horloge)).stream()
+                        .filter(u -> !u.equals(a.getUtilisateurId())).toList();
+        notifications.notifierTous(destinataires, Module.RH, "PRET_A_DECIDER",
+                "Prêt interne demandé : " + a.getNomComplet(),
                 "Une demande de prêt interne attend votre décision.", "/rh/demandes-pret");
     }
 

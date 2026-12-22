@@ -3,8 +3,11 @@ package ht.arca.plateforme.rh.api;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.EtatPret;
+import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PretService;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -30,15 +33,18 @@ public class DemandesPretControleur {
 
     private final PretService prets;
     private final AgentDepot agents;
+    private final UtilisateurDepot utilisateurs;
 
-    public DemandesPretControleur(PretService prets, AgentDepot agents) {
+    public DemandesPretControleur(PretService prets, AgentDepot agents, UtilisateurDepot utilisateurs) {
+        this.utilisateurs = utilisateurs;
         this.prets = prets;
         this.agents = agents;
     }
 
     public record DemandePretVue(Long id, Long agentId, String agent, String matricule, String poste,
                                  EtatPret etat, BigDecimal montant, BigDecimal mensualite, Instant demandeLe,
-                                 Instant viseLe, PretService.Retenue retenue) {
+                                 Instant viseLe, PretService.Retenue retenue, String reserveePar,
+                                 PretService.Actions actions, Instant decideLe, String decidePar) {
     }
 
     public record DecisionPret(boolean accorder, String motifRefus) {
@@ -51,17 +57,54 @@ public class DemandesPretControleur {
         prets.decider(pretId, d.accorder(), d.motifRefus());
     }
 
+    public record Reserve(boolean reserver) {
+    }
+
+    /** Le DG se réserve la demande ou la rend à la file commune. */
+    @PostMapping("/{pretId}/reserve")
+    @PreAuthorize("hasAuthority('RH_PRET_DECIDER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reserver(@PathVariable Long pretId, @RequestBody Reserve r) {
+        prets.reserver(pretId, r.reserver());
+    }
+
+    public record Revision(String motif) {
+    }
+
+    /** Le DG inverse une décision du DGA. */
+    @PostMapping("/{pretId}/revision")
+    @PreAuthorize("hasAuthority('RH_PRET_DECIDER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reviser(@PathVariable Long pretId, @RequestBody Revision r) {
+        prets.reviser(pretId, r.motif());
+    }
+
+    /** Décisions du DGA que le DG connecté peut revoir. */
+    @GetMapping("/revisables")
+    @PreAuthorize("hasAuthority('RH_PRET_DECIDER')")
+    public List<DemandePretVue> revisables() {
+        return DossierService.remunerationMasquee() ? List.of() : prets.revisables().stream().map(this::vue).toList();
+    }
+
     @GetMapping
     @PreAuthorize(DECIDER)
     public List<DemandePretVue> aDecider() {
         if (DossierService.remunerationMasquee()) {
             return List.of();
         }
-        return prets.aDecider().stream().map(p -> {
-            Agent a = agents.findById(p.getAgentId()).orElseThrow();
-            return new DemandePretVue(p.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
-                    p.getEtat(), p.getMontant(), p.getMensualite(), p.getCreeLe(), p.getViseLe(),
-                    p.getEtat() == EtatPret.DEMANDE ? prets.retenueDuMois(a.getId()) : null);
-        }).toList();
+        return prets.aDecider().stream().map(this::vue).toList();
+    }
+
+    private DemandePretVue vue(Pret p) {
+        Agent a = agents.findById(p.getAgentId()).orElseThrow();
+        return new DemandePretVue(p.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
+                p.getEtat(), p.getMontant(), p.getMensualite(), p.getCreeLe(), p.getViseLe(),
+                p.getEtat() == EtatPret.DEMANDE ? prets.retenueDuMois(a.getId()) : null, nom(p.getReservePar()),
+                prets.actions(p), p.getDecideLe(), nom(p.getDecidePar()));
+    }
+
+    private String nom(Long utilisateurId) {
+        return utilisateurId == null ? null
+                : utilisateurs.findById(utilisateurId).map(Utilisateur::getNomComplet).orElse(null);
     }
 }

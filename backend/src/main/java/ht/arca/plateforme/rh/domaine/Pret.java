@@ -51,6 +51,20 @@ public class Pret extends EntiteSuivie {
     @Column(name = "decide_le")
     private Instant decideLe;
 
+    /** Titre de la dernière décision (DG ou DGA) ; vide si la DRH a refusé avant. */
+    @Column(name = "decide_a", length = 3)
+    private String decideA;
+
+    /** Le DG s'est réservé la demande. */
+    @Column(name = "reserve_par")
+    private Long reservePar;
+
+    @Column(name = "reserve_le")
+    private Instant reserveLe;
+
+    @Column(name = "motif_revision", length = 500)
+    private String motifRevision;
+
     @Column(name = "motif_refus", length = 500)
     private String motifRefus;
 
@@ -92,7 +106,24 @@ public class Pret extends EntiteSuivie {
     public void setEtat(EtatPret etat) { this.etat = etat; }
     public Long getVisePar() { return visePar; }
     public Instant getViseLe() { return viseLe; }
+    public Long getDecidePar() { return decidePar; }
     public Instant getDecideLe() { return decideLe; }
+    public String getDecideA() { return decideA; }
+    public Long getReservePar() { return reservePar; }
+    public String getMotifRevision() { return motifRevision; }
+
+    /** {@code par} nul : la demande revient à la file commune. */
+    public void reserver(Long par, Instant quand) {
+        this.reservePar = par;
+        this.reserveLe = par == null ? null : quand;
+    }
+
+    /** Le DG inverse la décision du DGA. */
+    public void reviser(Long par, Instant quand, String motif) {
+        decider(par, quand, etat == EtatPret.ACCORDE ? motif : null, "DG");
+        this.motifRevision = motif;
+    }
+
     public String getMotifRefus() { return motifRefus; }
 
     /** Accord de la DRH : la demande passe au DG ou au DGA. */
@@ -102,8 +133,9 @@ public class Pret extends EntiteSuivie {
         this.viseLe = quand;
     }
 
-    /** {@code motifRefus} nul : prêt accordé. */
-    public void decider(Long par, Instant quand, String motifRefus) {
+    /** {@code motifRefus} nul : prêt accordé ; {@code titre} nul : refus de la DRH. */
+    public void decider(Long par, Instant quand, String motifRefus, String titre) {
+        this.decideA = titre;
         this.etat = motifRefus == null ? EtatPret.ACCORDE : EtatPret.REFUSE;
         this.decidePar = par;
         this.decideLe = quand;

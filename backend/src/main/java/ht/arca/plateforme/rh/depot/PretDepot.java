@@ -12,5 +12,7 @@ public interface PretDepot extends JpaRepository<Pret, Long> {
 
     boolean existsByAgentIdAndEtatIn(Long agentId, Collection<EtatPret> etats);
 
+    List<Pret> findTop50ByDecideAOrderByDecideLeDesc(String decideA);
+
     List<Pret> findByEtatInOrderById(Collection<EtatPret> etats);
 }

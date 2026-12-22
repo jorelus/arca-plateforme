@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
-import { dateHeureFr, useDonnees } from '../composants/outils.ts'
+import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
 import { montantGourdes } from './formats.ts'
 
@@ -18,7 +18,14 @@ interface DemandePretVue {
   viseLe: string | null
   /** À l'étape de la DRH seulement : la direction générale ne voit pas le salaire. */
   retenue: { salaire: number | null; retenue: number; net: number | null } | null
+  /** Le DG s'est réservé la demande. */
+  reserveePar: string | null
+  actions: { decider: boolean; reserver: boolean; leverReserve: boolean }
+  decideLe: string | null
+  decidePar: string | null
 }
+
+const duree = (d: DemandePretVue) => `${Math.ceil(d.montant / d.mensualite)} mois`
 
 /** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG ou le DGA. */
 export default function PageDemandesPret() {
@@ -26,6 +33,20 @@ export default function PageDemandesPret() {
   const { donnees, erreur, recharger } = useDonnees<DemandePretVue[]>('/api/rh/demandes-pret')
   const [reponse, setReponse] = useState<{ demande: DemandePretVue; accorder: boolean } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [echec, setEchec] = useState<string | null>(null)
+  // Changé après chaque décision : la liste des décisions du DGA se recharge avec la file.
+  const [version, setVersion] = useState(0)
+
+  const reserver = async (d: DemandePretVue, oui: boolean) => {
+    setEchec(null)
+    try {
+      await api.post(`/api/rh/demandes-pret/${d.id}/reserve`, { reserver: oui })
+      setMessage(oui ? 'Demande réservée : le DGA la voit, sans pouvoir décider.' : 'Demande rendue : le DGA peut aussi décider.')
+      recharger()
+    } catch (ex) {
+      setEchec(messageErreur(ex))
+    }
+  }
 
   return (
     <section>
@@ -39,9 +60,9 @@ export default function PageDemandesPret() {
         {donnees && donnees.length > 0 && <span className="pastille pastille-attente">{donnees.length} en attente</span>}
       </div>
       {message && <p className="alerte alerte-succes">{message}</p>}
-      {erreur && (
+      {(erreur || echec) && (
         <p className="alerte alerte-erreur" role="alert">
-          {erreur}
+          {erreur ?? echec}
         </p>
       )}
       {donnees && donnees.length === 0 && (
@@ -66,10 +87,11 @@ export default function PageDemandesPret() {
                 {d.viseLe && ` · Accord de la DRH le ${dateHeureFr(d.viseLe)}`}
               </span>
             </div>
+            {d.reserveePar && <span className="pastille pastille-attente">Réservée au DG : {d.reserveePar}</span>}
           </header>
           <p>
             <strong>{montantGourdes(d.montant)}</strong>, remboursés à raison de{' '}
-            <strong>{montantGourdes(d.mensualite)}</strong> par mois pendant {Math.ceil(d.montant / d.mensualite)} mois.
+            <strong>{montantGourdes(d.mensualite)}</strong> par mois pendant {duree(d)}.
           </p>
           {d.retenue && (
             <p className="discret">
@@ -79,16 +101,33 @@ export default function PageDemandesPret() {
             </p>
           )}
           <div className="actions">
-            <button
-              className="secondaire bouton-danger"
-              onClick={() => setReponse({ demande: d, accorder: false })}
-            >
-              Refuser
-            </button>
-            <button onClick={() => setReponse({ demande: d, accorder: true })}>Accorder</button>
+            {d.actions.reserver && (
+              <button className="lien" onClick={() => reserver(d, true)}>
+                Me réserver la demande
+              </button>
+            )}
+            {d.actions.leverReserve && (
+              <button className="lien" onClick={() => reserver(d, false)}>
+                Ne plus me la réserver
+              </button>
+            )}
+            {d.actions.decider ? (
+              <>
+                <button
+                  className="secondaire bouton-danger"
+                  onClick={() => setReponse({ demande: d, accorder: false })}
+                >
+                  Refuser
+                </button>
+                <button onClick={() => setReponse({ demande: d, accorder: true })}>Accorder</button>
+              </>
+            ) : (
+              <span className="discret">Le DG décidera de cette demande.</span>
+            )}
           </div>
         </article>
       ))}
+      {decideDg && <DecisionsDuDga key={version} onFait={setMessage} />}
       {reponse && (
         <Reponse
           {...reponse}
@@ -103,9 +142,88 @@ export default function PageDemandesPret() {
                   : `Prêt accordé à ${demande.agent}.`,
             )
             setReponse(null)
+            setVersion((v) => v + 1)
             recharger()
           }}
         />
+      )}
+    </section>
+  )
+}
+
+/** Décisions du DGA que le DG peut revoir ; rien pour les autres. */
+function DecisionsDuDga({ onFait }: { onFait: (message: string) => void }) {
+  const { donnees, recharger } = useDonnees<(Omit<DemandePretVue, 'etat'> & { etat: 'ACCORDE' | 'REFUSE' })[]>(
+    '/api/rh/demandes-pret/revisables',
+  )
+  const [aRevoir, setARevoir] = useState<{ id: number; agent: string; montant: number; accorde: boolean } | null>(null)
+  const [motif, setMotif] = useState('')
+  if (!donnees || donnees.length === 0) return null
+  return (
+    <section aria-label="Décisions du DGA">
+      <h2>Décisions du DGA</h2>
+      <p className="discret">Vous pouvez revenir sur une décision, avec un motif écrit.</p>
+      <table className="tableau">
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th>Prêt</th>
+            <th>Décision</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {donnees.map((d) => (
+            <tr key={d.id}>
+              <td>{d.agent}</td>
+              <td>
+                {montantGourdes(d.montant)}, {montantGourdes(d.mensualite)} par mois
+              </td>
+              <td>
+                {d.etat === 'ACCORDE' ? 'Accordé' : 'Refusé'} par {d.decidePar}
+                {d.decideLe && ` le ${dateHeureFr(d.decideLe)}`}
+              </td>
+              <td>
+                <button
+                  className="lien"
+                  onClick={() => {
+                    setMotif('')
+                    setARevoir({ id: d.id, agent: d.agent, montant: d.montant, accorde: d.etat === 'ACCORDE' })
+                  }}
+                >
+                  {d.etat === 'ACCORDE' ? 'Refuser finalement' : 'Accorder finalement'}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {aRevoir && (
+        <FormulaireRubrique
+          titre={`Revenir sur la décision pour ${aRevoir.agent} ?`}
+          libelle={aRevoir.accorde ? 'Refuser le prêt' : 'Accorder le prêt'}
+          demande={false}
+          onFermer={() => setARevoir(null)}
+          envoyer={async () => {
+            await api.post(`/api/rh/demandes-pret/${aRevoir.id}/revision`, { motif: motif.trim() })
+            onFait(`Décision revue pour ${aRevoir.agent} : prêt ${aRevoir.accorde ? 'refusé' : 'accordé'}.`)
+            setARevoir(null)
+            recharger()
+          }}
+        >
+          <Intro icone="alerte" teinte="brique" titre={montantGourdes(aRevoir.montant)}>
+            {aRevoir.accorde
+              ? 'Le prêt accordé par le DGA sera refusé, et la retenue sur le salaire cessera.'
+              : "Le prêt refusé par le DGA sera accordé à la date d'aujourd'hui."}{' '}
+            L'agent et le DGA seront notifiés.
+          </Intro>
+          <label>
+            <span>
+              Motif <Requis />
+            </span>
+            <textarea required maxLength={500} rows={3} value={motif} onChange={(e) => setMotif(e.target.value)} />
+          </label>
+        </FormulaireRubrique>
       )}
     </section>
   )

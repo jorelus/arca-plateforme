@@ -547,7 +547,8 @@ describe('Module RH', () => {
       'GET /api/rh/demandes-pret': () => ({
         corps: [
           { id: 3, agent: 'Marie PIERRE', matricule: 'PIEM-00001', poste: 'Comptable', etat: 'DEMANDE', montant: 60000,
-            mensualite: 5000, demandeLe: '2026-12-22T15:00:00Z', viseLe: null, retenue: { salaire: 40000, retenue: 0, net: 40000 } },
+            mensualite: 5000, demandeLe: '2026-12-22T15:00:00Z', viseLe: null, retenue: { salaire: 40000, retenue: 0, net: 40000 },
+            reserveePar: null, actions: { decider: true, reserver: false, leverReserve: false }, decideLe: null, decidePar: null },
         ],
       }),
       'POST /api/rh/demandes-pret/3/decision': () => ({ statut: 204 }),
@@ -563,6 +564,32 @@ describe('Module RH', () => {
     expect(appels.find((a) => a.cle.startsWith('POST'))!.corps).toEqual({ accorder: true, motifRefus: null })
   })
 
+  it('le DG se réserve un prêt et revient sur une décision du DGA', async () => {
+    const pret = { agent: 'Marie PIERRE', matricule: 'PIEM-00001', poste: null, montant: 60000, mensualite: 5000,
+      demandeLe: '2026-12-22T15:00:00Z', viseLe: '2026-12-22T15:10:00Z', retenue: null, reserveePar: null }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_PRET_DECIDER']) }),
+      'GET /api/rh/demandes-pret': () => ({
+        corps: [{ ...pret, id: 3, etat: 'VISE', actions: { decider: true, reserver: true, leverReserve: false }, decideLe: null, decidePar: null }],
+      }),
+      'GET /api/rh/demandes-pret/revisables': () => ({
+        corps: [{ ...pret, id: 2, agent: 'Jean PAUL', etat: 'ACCORDE', actions: { decider: false, reserver: false, leverReserve: false },
+          decideLe: '2026-12-22T15:20:00Z', decidePar: 'La DGA' }],
+      }),
+      'POST /api/rh/demandes-pret/3/reserve': () => ({ statut: 204 }),
+      'POST /api/rh/demandes-pret/2/revision': () => ({ statut: 204 }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/demandes-pret')
+    await u.click(await screen.findByRole('button', { name: 'Me réserver la demande' }))
+    expect(await screen.findByText(/Demande réservée/)).toBeInTheDocument()
+    await u.click(await screen.findByRole('button', { name: 'Refuser finalement' }))
+    const f = within(screen.getByRole('dialog'))
+    await u.type(f.getByLabelText(/^Motif/), 'Budget épuisé')
+    await u.click(f.getByRole('button', { name: 'Refuser le prêt' }))
+    expect(await screen.findByText(/Décision revue pour Jean PAUL/)).toBeInTheDocument()
+    expect(appels.filter((a) => a.cle.startsWith('POST')).map((a) => a.corps)).toEqual([{ reserver: true }, { motif: 'Budget épuisé' }])
+  })
   it('le DRH tranche une demande de modification : refus motivé', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_DOSSIER_LIRE', 'RH_MODIFICATION_VALIDER']) }),

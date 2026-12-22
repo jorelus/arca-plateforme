@@ -8,8 +8,11 @@ import ht.arca.plateforme.rh.domaine.TypePret;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PretService;
 import ht.arca.plateforme.rh.service.ReglesPret;
+import ht.arca.plateforme.socle.depot.UtilisateurDepot;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -32,8 +35,10 @@ public class PretControleur {
 
     private final PretService prets;
     private final BanqueDepot banques;
+    private final UtilisateurDepot utilisateurs;
 
-    public PretControleur(PretService prets, BanqueDepot banques) {
+    public PretControleur(PretService prets, BanqueDepot banques, UtilisateurDepot utilisateurs) {
+        this.utilisateurs = utilisateurs;
         this.prets = prets;
         this.banques = banques;
     }
@@ -53,7 +58,8 @@ public class PretControleur {
     }
 
     /** {@code soldeRestant} et {@code finPrevue} sont calculés à ce jour ({@code ReglesPret}). */
-    public record PretVue(Long id, TypePret type, EtatPret etat, String motifRefus, String banqueCode, String banque, BigDecimal montant,
+    public record PretVue(Long id, TypePret type, EtatPret etat, String motifRefus, String decideA, String decidePar,
+                          Instant decideLe, String motifRevision, String banqueCode, String banque, BigDecimal montant,
                           LocalDate datePret, BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve,
                           LocalDate soldeAu, LocalDate rembourseLe, BigDecimal soldeRestant, LocalDate finPrevue,
                           int version) {
@@ -112,7 +118,10 @@ public class PretControleur {
         String banque = p.getBanqueCode() == null ? null
                 : banques.findById(p.getBanqueCode()).map(Banque::getLibelle).orElse(p.getBanqueCode());
         ReglesPret.Suivi suivi = prets.suivi(p);
-        return new PretVue(p.getId(), p.getType(), p.getEtat(), p.getMotifRefus(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
+        return new PretVue(p.getId(), p.getType(), p.getEtat(), p.getMotifRefus(), p.getDecideA(),
+                p.getDecidePar() == null ? null
+                        : utilisateurs.findById(p.getDecidePar()).map(Utilisateur::getNomComplet).orElse(null),
+                p.getDecideLe(), p.getMotifRevision(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
                 p.getMensualite(), p.getDateFin(), p.getSoldeReleve(), p.getSoldeAu(), p.getRembourseLe(),
                 suivi.solde(), suivi.fin(), p.getVersion());
     }
