@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Chiffre } from '../composants/TableauDeBord.tsx'
-import { dateFr, useDonnees } from '../composants/outils.ts'
+import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
+import { aFaire, type MesEvaluations } from '../evaluation/types.ts'
 import type { BienConfie, Intervention } from '../patrimoine/types.ts'
 import type { DemandeResume, DossierVue, Solde } from '../rh/types.ts'
 
@@ -17,6 +18,9 @@ export default function MonEspace() {
   const { donnees: demandes } = useDonnees<DemandeResume[]>('/api/rh/conges?vue=MES_DEMANDES')
   const { donnees: biens } = useDonnees<BienConfie[]>('/api/patrimoine/mes-biens')
   const { donnees: interventions } = useDonnees<Intervention[]>('/api/patrimoine/mes-interventions')
+
+  const { donnees: evaluations } = useDonnees<MesEvaluations>('/api/evaluations/mes-evaluations')
+  const evaluationsAFaire = evaluations ? aFaire(evaluations, aujourdhuiIso()).length : 0
 
   const enCours = demandes?.filter((d) => d.statut === 'EN_COURS') ?? []
   const aVenir = (demandes ?? [])
@@ -52,6 +56,9 @@ export default function MonEspace() {
           />
         ))}
         <Chiffre valeur={enCours.length} libelle="Demandes de congé en cours" lien="/rh/conges" />
+        {evaluationsAFaire > 0 && (
+          <Chiffre valeur={evaluationsAFaire} libelle="Évaluations à faire" lien="/evaluations" alerte />
+        )}
         <Chiffre valeur={biens?.length ?? 0} libelle="Biens qui me sont confiés" lien="/patrimoine/mes-biens" />
         <Chiffre
           valeur={interventionsOuvertes.length}

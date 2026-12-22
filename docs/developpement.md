@@ -6,7 +6,7 @@ Une seule application Spring Boot, une seule base PostgreSQL, une interface Reac
 (dossier de conception, section 8).
 
 - Un paquetage Java par module sous `ht.arca.plateforme` : `socle`, puis `agrement`, `stock`,
-  `vehicules`, `patrimoine`, `rh`, `archives`. Le paquetage `commun` ne contient que de la
+  `vehicules`, `patrimoine`, `rh`, `evaluation`, `archives`. Le paquetage `commun` ne contient que de la
   technique (configuration, erreurs).
 - Dans chaque module : `api` (contrôleurs REST), `service` (règles métier, transactions),
   `domaine` (entités JPA), `depot` (accès aux données).
@@ -19,7 +19,7 @@ Une seule application Spring Boot, une seule base PostgreSQL, une interface Reac
 - Migrations Flyway dans `backend/src/main/resources/db/migration/<module>/`.
 - Un seul historique Flyway pour tous les modules, donc des numéros de version réservés
   par module : `V1_xx` socle, `V2_xx` agrement, `V3_xx` stock, `V4_xx` vehicules,
-  `V5_xx` patrimoine, `V6_xx` rh, `V7_xx` archives.
+  `V5_xx` patrimoine, `V6_xx` rh, `V7_xx` archives, `V8_xx` evaluation.
 - Une migration publiée ne se modifie jamais : on en ajoute une nouvelle.
 - Dates en `timestamptz`, stockées en UTC et affichées à l'heure d'Haïti (ENF-07).
 - Nommage en français, en snake_case.
@@ -43,6 +43,7 @@ Variables d'environnement lues par le backend :
 | `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
 | `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
 | `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
+| `ARCA_EVALUATION_SEUIL_NEGATIF` | Note moyenne (sur 5) sous laquelle un résultat d'évaluation est négatif (alerte après trois exercices de suite) | `2.5` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
 
 Environnement de démonstration en ligne (Render, Vercel, Neon) : voir
@@ -116,7 +117,8 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
   couple (action, rôle), avec un agent neuf qui n'a que ce rôle : le rôle autorisé doit réussir
   (2xx), tous les autres doivent être refusés (403, ou 404 quand le cloisonnement cache l'objet).
   Socle et Stock : `stock/DroitsParRoleTest` ; RH : `rh/DroitsParRoleRhTest` ; Patrimoine :
-  `patrimoine/DroitsParRolePatrimoineTest`. Un nouveau rôle ou une nouvelle action = une ligne
+  `patrimoine/DroitsParRolePatrimoineTest` ; Évaluation :
+  `evaluation/DroitsParRoleEvaluationTest`. Un nouveau rôle ou une nouvelle action = une ligne
   de plus dans la matrice ; un rôle oublié fait échouer le test.
 - **Essais à la main** : comptes `demo.*`, un par rôle, créés au démarrage avec le profil `demo`
   seulement (voir [deploiement-demo.md](deploiement-demo.md#5-comptes-de-démonstration-un-par-rôle)).
@@ -584,3 +586,36 @@ informatique » élargi à tous les biens durables (D-20).
   maintenance et pièces), demandes d'intervention, logiciels et licences (service informatique et
   lecteurs), échéances, catégories et lieux, import, planche d'étiquettes à imprimer. Le magasinier sert
   les pièces dans Stock › « Pièces de maintenance ».
+
+## Module Évaluation du personnel
+
+Schéma `evaluation`, migrations `V8_xx`, paquetage `ht.arca.plateforme.evaluation`. Évaluation annuelle
+prévue par le décret du 17 mai 2005 (art. 71 à 75). Le module lit les dossiers du module RH ; RH ne
+dépend pas de lui.
+
+- **Questionnaires** (`/api/evaluations/questionnaires`) : questions rangées sous les quatre critères de
+  l'article 72 (connaissances professionnelles, efficacité, organisation et méthode, qualités dans
+  l'exécution du service) et une rubrique « Bilan et entretien ». Réponse : note de 1 à 5, texte ou
+  oui/non ; répond l'agent, le supérieur ou les deux. `V8_01` fournit un modèle de départ, **proposé et à
+  valider par la DRH**. Les questions sont recopiées dans chaque évaluation à sa création : modifier un
+  questionnaire ne change pas les évaluations déjà ouvertes.
+- **Campagnes** (`/api/evaluations/campagnes`) : brouillon, ouverte, close. L'ouverture crée une évaluation
+  par agent en activité des statuts d'emploi choisis (une seule par agent et par exercice) ; la relancer
+  ajoute les agents arrivés depuis.
+- **Évaluateur** : le supérieur immédiat, soit le responsable de l'entité de l'agent dans l'organigramme,
+  sinon celui de l'entité au-dessus. La DRH en désigne un autre au besoin (poste vacant, intérim).
+- **Circuit** : `A_REMPLIR` (l'agent répond), `A_EVALUER` (le supérieur mène l'entretien, note et signe),
+  `A_SIGNER` (l'agent prend connaissance, ajoute ses observations et signe), `CLOTUREE`. Passé la date
+  limite, ou si l'agent n'a pas de compte, le supérieur évalue sans ses réponses ; la DRH constate alors
+  la prise de connaissance sur papier. La DRH peut renvoyer une évaluation au supérieur avec un motif.
+  Signatures : mot de passe ou code à 6 chiffres, comme pour les congés.
+- **Questions du supérieur** : il ajoute ses propres questions à un subordonné, ou à tous ceux de la
+  campagne qui n'ont pas encore répondu.
+- **Confidentialité** : une évaluation n'est vue que par l'agent, son évaluateur et la DRH
+  (`EVALUATION_CONSULTER`) ; ni la DG, ni l'auditeur, ni l'administrateur. Les réponses de l'agent restent
+  cachées jusqu'à l'envoi, celles du supérieur jusqu'à la remise. Nul n'agit comme DRH sur sa propre
+  évaluation. `EVALUATION_GERER` : DRH et chef de service RH ; `EVALUATION_SUPPRIMER` : DRH seulement.
+- **Résultats** : la note est la moyenne des notes du supérieur. Trois exercices négatifs de suite
+  (art. 75) lèvent une alerte sur l'accueil de la DRH, sans aucune suite automatique.
+- **Écrans** (`frontend/src/evaluation`), menu « Évaluation du personnel » : « Mes évaluations » pour tous,
+  « Campagnes » et « Questionnaires » pour la DRH, fiche individuelle à imprimer (art. 71.2).
