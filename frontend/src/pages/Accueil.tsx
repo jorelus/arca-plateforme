@@ -6,6 +6,7 @@ import { ACCES_RH } from '../rh/acces.ts'
 import PageTableauDeBordRh from '../rh/PageTableauDeBordRh.tsx'
 import { useAccesVehicules } from '../vehicules/acces.ts'
 import PageTableauDeBordVehicules from '../vehicules/PageTableauDeBordVehicules.tsx'
+import MesRoles from './MesRoles.tsx'
 import MonEspace from './MonEspace.tsx'
 
 /**
@@ -25,6 +26,7 @@ export default function Accueil() {
       <p>
         SIGA, le système intégré de gestion de l'Autorité de Régulation et de Contrôle des Assurances.
       </p>
+      <MesRoles />
       <MonEspace />
       {administration && <PageTableauDeBordAdministration />}
       {rh && <PageTableauDeBordRh />}
