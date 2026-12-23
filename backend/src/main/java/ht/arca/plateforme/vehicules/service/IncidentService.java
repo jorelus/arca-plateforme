@@ -14,11 +14,9 @@ import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.vehicules.depot.IncidentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.PhotoIncidentDepot;
 import ht.arca.plateforme.vehicules.domaine.AssuranceIncident;
-import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
 import ht.arca.plateforme.vehicules.domaine.IncidentVehicule;
 import ht.arca.plateforme.vehicules.domaine.PhotoIncident;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
-import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
 import ht.arca.plateforme.vehicules.domaine.TypeIncident;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.io.InputStream;
@@ -34,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Accidents et pannes (Orelus, 23 déc. 2026). Celui qui utilise le véhicule les déclare avec ses photos ; la
- * logistique suit la déclaration à l'assurance, la réparation et le coût.
+ * logistique suit la déclaration à l'assurance et le coût ; la réparation passe par une demande.
  */
 @Service
 public class IncidentService {
@@ -46,7 +44,6 @@ public class IncidentService {
     private final FichiersJoints fichiers;
     private final VehiculeService vehicules;
     private final SignalementService signalements;
-    private final EntretienVehiculeService entretiens;
     private final AgentDepot agents;
     private final ParcService parc;
     private final DroitsService droits;
@@ -54,14 +51,13 @@ public class IncidentService {
     private final JournalAudit audit;
 
     public IncidentService(IncidentVehiculeDepot depot, PhotoIncidentDepot photos, FichiersJoints fichiers, VehiculeService vehicules,
-                           SignalementService signalements, EntretienVehiculeService entretiens, AgentDepot agents, ParcService parc,
+                           SignalementService signalements, AgentDepot agents, ParcService parc,
                            DroitsService droits, NotificationService notifications, JournalAudit audit) {
         this.depot = depot;
         this.photos = photos;
         this.fichiers = fichiers;
         this.vehicules = vehicules;
         this.signalements = signalements;
-        this.entretiens = entretiens;
         this.agents = agents;
         this.parc = parc;
         this.droits = droits;
@@ -77,9 +73,6 @@ public class IncidentService {
     /** Ce que suit la logistique ; {@code cout} : frais autres que la réparation liée. */
     public record SaisieSuivi(AssuranceIncident assurance, LocalDate declareeLe, String referenceAssurance, BigDecimal indemnite,
                               BigDecimal cout, Integer version) {
-    }
-
-    public record SaisieReparation(LocalDate date, String garage, String travaux, Boolean enCours) {
     }
 
     public record Fichier(PhotoIncident photo, Resource contenu) {
@@ -158,20 +151,6 @@ public class IncidentService {
         }
         i.setCout(Saisies.montant(s.cout(), "Autres frais"));
         tracer(ActionAudit.MODIFICATION, "Suivi : " + libelle(i), i);
-        return depot.saveAndFlush(i);
-    }
-
-    /** Crée la réparation dans les entretiens du véhicule : son coût y reste, il n'est pas saisi deux fois. */
-    @Transactional
-    public IncidentVehicule reparer(Long id, SaisieReparation s) {
-        IncidentVehicule i = ouvert(id);
-        if (i.getEntretienId() != null) {
-            throw new ErreurMetier("REPARATION_EXISTANTE", "La réparation est déjà enregistrée dans les entretiens du véhicule.");
-        }
-        EntretienVehicule e = entretiens.creer(i.getVehiculeId(), new EntretienVehiculeService.SaisieEntretien(TypeEntretien.REPARATION,
-                s.date(), null, s.garage(), s.travaux(), s.enCours(), null));
-        i.setEntretienId(e.getId());
-        tracer(ActionAudit.MODIFICATION, "Réparation : " + libelle(i), i);
         return depot.saveAndFlush(i);
     }
 

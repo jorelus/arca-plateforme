@@ -8,6 +8,7 @@ import ht.arca.plateforme.socle.service.OrganigrammeService;
 import ht.arca.plateforme.stock.depot.ArticleDepot;
 import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
+import ht.arca.plateforme.vehicules.depot.DemandeReparationDepot;
 import ht.arca.plateforme.vehicules.depot.DemandeVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.DotationCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.DocumentVehiculeDepot;
@@ -19,6 +20,7 @@ import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
+import ht.arca.plateforme.vehicules.domaine.DemandeReparation;
 import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
 import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
@@ -26,6 +28,7 @@ import ht.arca.plateforme.vehicules.domaine.PieceEntretien;
 import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
+import ht.arca.plateforme.vehicules.domaine.StatutReparation;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
@@ -64,6 +67,7 @@ public class RapportVehicules {
     private final AffectationVehiculeDepot affectations;
     private final DemandeVehiculeDepot demandes;
     private final EntretienVehiculeDepot entretiens;
+    private final DemandeReparationDepot reparations;
     private final RemplacementPieceDepot remplacements;
     private final DocumentVehiculeDepot documents;
     private final ReleveKilometrageDepot releves;
@@ -85,7 +89,7 @@ public class RapportVehicules {
     private final ZoneId fuseau;
 
     public RapportVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
-                            EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
+                            EntretienVehiculeDepot entretiens, DemandeReparationDepot reparations, RemplacementPieceDepot remplacements,
                             DocumentVehiculeDepot documents, ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
                             PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation, CoutsVehicules couts,
                             CarburantService carburant, BonsEntiteService entites, ParcService parc, NomsVehicules noms,
@@ -95,6 +99,7 @@ public class RapportVehicules {
         this.affectations = affectations;
         this.demandes = demandes;
         this.entretiens = entretiens;
+        this.reparations = reparations;
         this.remplacements = remplacements;
         this.documents = documents;
         this.releves = releves;
@@ -184,10 +189,15 @@ public class RapportVehicules {
                              String reference, String fournisseur, boolean duStock, BigDecimal cout) {
     }
 
+    /** Demande déposée pendant la période ; {@code cout} : facture du garage, au retour du véhicule. */
+    public record LigneReparation(Long id, LocalDate date, Long vehiculeId, String vehicule, String probleme, String demandeur,
+                                  StatutReparation statut, String garage, BigDecimal devis, BigDecimal cout) {
+    }
+
     public record Rapport(LocalDate du, LocalDate au, List<Critere> filtres, Conso vehicules, Conso generatrices, Conso total,
                           List<LigneVehicule> parVehicule, List<LigneDirection> parDirection, List<LigneEntite> parEntite, List<LignePersonne> personnes,
                           List<LigneGeneratrice> parGeneratrice, List<LigneMois> parMois, List<LigneService> services,
-                          List<LignePiece> pieces, List<LignePapiers> papiers, List<DetailBon> bons) {
+                          List<LignePiece> pieces, List<LignePapiers> papiers, List<LigneReparation> reparations, List<DetailBon> bons) {
     }
 
     @Transactional(readOnly = true)
@@ -228,7 +238,7 @@ public class RapportVehicules {
                         .sorted(Comparator.comparing(LigneGeneratrice::libelle)).toList(),
                 parMois(du, au, duParc, desGeneratrices), services(suivis, aVenir),
                 pieces(du, au, parId).stream().filter(p -> selection.affecte(p.vehiculeId(), p.date())).toList(),
-                papiers(suivis, aVenir),
+                papiers(suivis, aVenir), reparations(du, au, selection, parId),
                 valables.stream().map(b -> new DetailBon(b.getNumero(), b.getDate(),
                         b.getVehiculeId() != null ? parId.get(b.getVehiculeId()).getLibelle()
                                 : generatrices.getOrDefault(b.getBienId(), "Génératrice"),
@@ -440,6 +450,16 @@ public class RapportVehicules {
                     return new LignePapiers(v.getId(), v.getLibelle(), p.get(TypeDocument.ASSURANCE), p.get(TypeDocument.VIGNETTE),
                             p.get(TypeDocument.IMMATRICULATION), p.get(TypeDocument.VITRES_TEINTEES));
                 }).toList();
+    }
+
+    private List<LigneReparation> reparations(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, Map<Long, Vehicule> parId) {
+        List<DemandeReparation> liste = reparations.findByDateBetweenOrderByDateDescIdDesc(du, au).stream()
+                .filter(d -> selection.affecte(d.getVehiculeId(), d.getDate())).toList();
+        Map<Long, BigDecimal> payes = new HashMap<>();
+        entretiens.findAllById(liste.stream().map(DemandeReparation::getEntretienId).filter(Objects::nonNull).toList())
+                .forEach(e -> payes.put(e.getId(), e.getCout()));
+        return liste.stream().map(d -> new LigneReparation(d.getId(), d.getDate(), d.getVehiculeId(), parId.get(d.getVehiculeId()).getLibelle(),
+                d.getProbleme(), noms.compte(d.getDemandeurId()), d.getStatut(), d.getGarage(), d.getDevis(), payes.get(d.getEntretienId()))).toList();
     }
 
     /** Pièces notées au suivi du véhicule et pièces servies par le Stock, de la plus récente à la plus ancienne. */

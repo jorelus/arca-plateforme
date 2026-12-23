@@ -62,10 +62,13 @@ class IncidentsVehiculeTest extends TestVehiculesBase {
         String jour = aujourdhui().toString();
         remplacer(parc, i + "/suivi", Map.of("assurance", "DECLAREE", "declareeLe", jour, "referenceAssurance", "S-12", "indemnite", 20_000,
                 "cout", 1_500)).andExpect(status().isOk());
-        long e = id(envoyer(parc, i + "/reparation", Map.of("date", jour, "garage", "Garage Central", "travaux", "Pare-chocs", "enCours", true))
-                .andExpect(status().isOk()), "$.reparation.id");
-        refuse(envoyer(parc, i + "/reparation", Map.of("date", jour, "travaux", "Encore")), "REPARATION_EXISTANTE");
-        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 10_010, "cout", 30_000)).andExpect(status().isOk());
+        long dossierId = Long.parseLong(i.substring(i.lastIndexOf('/') + 1));
+        String reparation = auGarage(v, Map.of("probleme", "Pare-chocs", "incidentId", dossierId), "Pare-chocs");
+        mvc.perform(get("/api/vehicules/incidents?vehiculeId=" + v).with(en(parc))).andExpect(jsonPath("$[0].reparation.statut").value("EN_COURS"))
+                .andExpect(jsonPath("$[0].demande.statut").value("EN_REPARATION"));
+        envoyer(parc, reparation + "/retour", Map.of("dateFin", jour, "kilometrage", 10_010, "travaux", "Pare-chocs changé", "cout", 30_000))
+                .andExpect(status().isOk());
+        refuse(envoyer(parc, fiche + "/reparations", Map.of("probleme", "Encore", "incidentId", dossierId)), "REPARATION_EXISTANTE");
         envoyer(parc, i + "/cloture", Map.of("suite", "Réparé")).andExpect(status().isOk()).andExpect(jsonPath("$.coutTotal").value(31_500.0));
         assertThat(notifications(chauffeur, "INCIDENT_CLOS")).isEqualTo(1);
         mvc.perform(get(fiche).with(en(directeurDa))).andExpect(jsonPath("$.statut").value("EN_SERVICE"))
@@ -87,8 +90,7 @@ class IncidentsVehiculeTest extends TestVehiculesBase {
                 .andExpect(jsonPath("$.conducteur").value("Jean Louis")).andExpect(jsonPath("$.assurance").isEmpty()), "$.id");
         mvc.perform(get(fiche).with(en(parc))).andExpect(jsonPath("$.statut").value("EN_SERVICE"))
                 .andExpect(jsonPath("$.echeances[?(@.nature == 'INCIDENT')].libelle").value("Panne à réparer : Ne démarre plus"));
-        envoyer(parc, i + "/reparation", Map.of("date", aujourdhui().plusDays(2).toString(), "travaux", "Démarreur")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.reparation.statut").value("PLANIFIE"));
+        auGarage(v, Map.of("probleme", "Démarreur", "incidentId", Long.parseLong(i.substring(i.lastIndexOf('/') + 1))), "Démarreur");
         mvc.perform(get(fiche).with(en(parc))).andExpect(jsonPath("$.echeances[?(@.nature == 'INCIDENT')]").isEmpty());
 
         refuse(envoyer(parc, fiche + "/incidents", Map.of("type", "ACCIDENT", "date", jour, "circonstances", "Choc")), "CHAMP_OBLIGATOIRE");

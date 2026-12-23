@@ -6,11 +6,13 @@ import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.vehicules.depot.DemandeReparationDepot;
 import ht.arca.plateforme.vehicules.depot.DemandeVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.DocumentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.PieceEntretienDepot;
 import ht.arca.plateforme.vehicules.depot.RemplacementPieceDepot;
+import ht.arca.plateforme.vehicules.domaine.DemandeReparation;
 import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
@@ -30,6 +32,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +51,7 @@ public class EntretienVehiculeService {
     private final DocumentVehiculeDepot documents;
     private final ScanDocumentService scans;
     private final DemandeVehiculeDepot demandes;
+    private final DemandeReparationDepot reparations;
     private final VehiculeService vehicules;
     private final ParcService parc;
     private final DroitsService droits;
@@ -57,7 +62,8 @@ public class EntretienVehiculeService {
     public EntretienVehiculeService(EntretienVehiculeDepot entretiens, PieceEntretienDepot pieces,
                                     RemplacementPieceDepot remplacements, DocumentVehiculeDepot documents,
                                     ScanDocumentService scans,
-                                    DemandeVehiculeDepot demandes, VehiculeService vehicules, ParcService parc,
+                                    DemandeVehiculeDepot demandes, DemandeReparationDepot reparations,
+                                    VehiculeService vehicules, ParcService parc,
                                     DroitsService droits, JournalAudit audit, Clock horloge,
                                     @Value("${arca.fuseau-affichage}") String fuseau) {
         this.entretiens = entretiens;
@@ -66,6 +72,7 @@ public class EntretienVehiculeService {
         this.documents = documents;
         this.scans = scans;
         this.demandes = demandes;
+        this.reparations = reparations;
         this.vehicules = vehicules;
         this.parc = parc;
         this.droits = droits;
@@ -101,8 +108,24 @@ public class EntretienVehiculeService {
         return entretiens.findByVehiculeIdOrderByDateDebutDescIdDesc(vehiculeId);
     }
 
+    /** Demande de réparation de chaque entretien qui en a une. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> demandesDeReparation(Long vehiculeId) {
+        return reparations.findByVehiculeIdAndEntretienIdIsNotNull(vehiculeId).stream()
+                .collect(Collectors.toMap(DemandeReparation::getEntretienId, DemandeReparation::getId));
+    }
+
+    /** Une réparation commence par une demande (Orelus, 23 déc. 2026) : voir {@link ReparationService}. */
     @Transactional
     public EntretienVehicule creer(Long vehiculeId, SaisieEntretien s) {
+        if (s.type() == TypeEntretien.REPARATION) {
+            throw new ErreurMetier("PASSER_PAR_UNE_DEMANDE", "Une réparation passe par une demande de réparation.");
+        }
+        return ouvrir(vehiculeId, s);
+    }
+
+    @Transactional
+    EntretienVehicule ouvrir(Long vehiculeId, SaisieEntretien s) {
         parc.verrouillerReservations();
         Vehicule v = vehicules.modifiable(vehiculeId);
         EntretienVehicule e = new EntretienVehicule(vehiculeId);
@@ -125,6 +148,10 @@ public class EntretienVehiculeService {
         Saisies.verifierVersion(EntretienVehicule.class, e.getVersion(), s.version());
         if (e.getStatut() == StatutEntretien.TERMINE) {
             throw new ErreurMetier("ENTRETIEN_TERMINE", "Cet entretien est terminé.");
+        }
+        exigerSansDemande(id);
+        if (s.type() == TypeEntretien.REPARATION && e.getType() != TypeEntretien.REPARATION) {
+            throw new ErreurMetier("PASSER_PAR_UNE_DEMANDE", "Une réparation passe par une demande de réparation.");
         }
         decrire(e, s);
         if (e.getStatut() == StatutEntretien.PLANIFIE) {
@@ -155,6 +182,12 @@ public class EntretienVehiculeService {
 
     @Transactional
     public EntretienVehicule terminer(Long id, SaisieFin s) {
+        exigerSansDemande(id);
+        return sortir(id, s);
+    }
+
+    @Transactional
+    EntretienVehicule sortir(Long id, SaisieFin s) {
         EntretienVehicule e = gere(id);
         if (e.getStatut() != StatutEntretien.EN_COURS) {
             throw new ErreurMetier("PAS_EN_COURS", "Indiquez d'abord que le véhicule est au garage.");
@@ -194,6 +227,12 @@ public class EntretienVehiculeService {
         }
         entretiens.delete(e);
         tracer(ActionAudit.ANNULATION, "Suppression de l'entretien prévu n° " + id, "entretien_vehicule", id);
+    }
+
+    private void exigerSansDemande(Long id) {
+        if (reparations.existsByEntretienId(id)) {
+            throw new ErreurMetier("PASSER_PAR_LA_DEMANDE", "Cette réparation se suit dans sa demande de réparation.");
+        }
     }
 
     /** Entretien d'un véhicule que l'agent connecté gère. */

@@ -61,7 +61,7 @@ public class DemandeVehiculeControleur {
                 t.aValider(), t.aAttribuer(), t.aReattribuer(), t.echeancesDepassees(), t.echeancesProches(),
                 t.compteursARelever(), t.echeances(),
                 t.missions().stream().map(m -> new MissionAccueil(ligne(m.demande()), m.enCours(), m.enRetard(), m.aReattribuer())).toList(),
-                t.fichesDuMois(), t.generatrices(), t.carburantVehicules());
+                t.fichesDuMois(), t.generatrices(), t.carburantVehicules(), t.permisARenouveler(), t.reparations(), t.reparationsADecider());
     }
 
     @GetMapping("/demandes")
@@ -193,7 +193,8 @@ public class DemandeVehiculeControleur {
                              long aValider, long aAttribuer, long aReattribuer, long echeancesDepassees, long echeancesProches,
                              long compteursARelever, List<EcheanceVehicules.Echeance> echeances, List<MissionAccueil> missions,
                              int fichesDuMois, List<TableauDeBordVehicules.MoisCarburant> generatrices,
-                             List<TableauDeBordVehicules.MoisCarburant> carburantVehicules) {
+                             List<TableauDeBordVehicules.MoisCarburant> carburantVehicules, long permisARenouveler,
+                             long reparations, long reparationsADecider) {
     }
 
     public record MaMission(LigneDemande demande, boolean retour, int kilometrage, Long vehiculeId) {
