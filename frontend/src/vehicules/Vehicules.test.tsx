@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { DialogueDocument } from './DialoguesVehicule.tsx'
 import { TableauCouts } from './Couts.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
-import type { Bon, FicheDemande, LigneDemande } from './types.ts'
+import type { Bon, FicheDemande, FicheVehicule, LigneDemande } from './types.ts'
 
 const session = (permissions: string[]) => ({
   connecte: true,
@@ -479,4 +480,23 @@ test('le coût total additionne les années, sans déduire le remboursement', ()
   const total = within(screen.getByRole('row', { name: /^Total/ }))
   expect(total.getByText(/^800/)).toBeInTheDocument()
   expect(total.getByText(/^Remboursé : 50/)).toBeInTheDocument()
+})
+
+test("un scan refusé se renvoie sans créer le papier une seconde fois", async () => {
+  let refuser = true
+  const appels = serveurFactice({
+    'POST /api/vehicules/parc/1/documents': () => ({ statut: 201, corps: { id: 7 } }),
+    'POST /api/vehicules/documents/7/scans': () => (refuser ? { statut: 422, corps: { detail: 'Le fichier est vide.' } } : { statut: 201, corps: { id: 1 } }),
+  })
+  let fait = false
+  render(<DialogueDocument vehicule={{ id: 1, immatriculation: 'AA-1', photo: null } as FicheVehicule} onFermer={() => {}} onFait={() => (fait = true)} />)
+  await userEvent.type(screen.getByLabelText(/Expire le/), '2027-12-31')
+  await userEvent.upload(screen.getByLabelText(/Scan ou photo/), new File(['x'], 'assurance.pdf', { type: 'application/pdf' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(await screen.findByText('Le fichier est vide.')).toBeInTheDocument()
+  expect(fait).toBe(false)
+  refuser = false
+  await userEvent.click(screen.getByRole('button', { name: 'Envoyer les scans' }))
+  await waitFor(() => expect(fait).toBe(true))
+  expect(appels.filter((a) => a.cle === 'POST /api/vehicules/parc/1/documents')).toHaveLength(1)
 })

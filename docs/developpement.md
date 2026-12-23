@@ -642,6 +642,10 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
 - **Papiers** (Orelus, 23 déc., V4_06) : assurance, vignette, plaque et autorisation de vitres teintées, chacune avec sa
   date d'expiration. Alerte 30 jours avant (réglable). Le rapport et la fiche montrent les papiers expirés et ceux qui
   ne sont pas enregistrés ; l'autorisation de vitres teintées est facultative.
+- **Papiers scannés et photo** (Orelus, 23 déc., V4_10) : `documents/{id}/scans` (10 fichiers au plus par papier) et
+  `parc/{id}/photo` (une seule, la nouvelle remplace l'ancienne). La logistique ajoute et retire, ceux qui voient le parc
+  consultent. `FichiersJoints` écrit sur le volume des pièces, aussi pour les photos d'accident. L'écran allège les
+  photos de plus de 2 Mo avant l'envoi.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
   sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou

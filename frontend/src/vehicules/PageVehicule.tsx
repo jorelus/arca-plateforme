@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
+import Dialogue from '../composants/Dialogue.tsx'
 import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -23,7 +24,9 @@ import { dateHeure, htg, km, quand } from './formats.ts'
 import FormulaireVehicule from './FormulaireVehicule.tsx'
 import { PastilleDemande, PastilleEtat } from './Pastilles.tsx'
 import PiecesEntretien from './PiecesEntretien.tsx'
+import { FichiersJoints } from './FichiersJoints.tsx'
 import { IncidentsDuVehicule } from './Incidents.tsx'
+import PhotoVehicule from './PhotoVehicule.tsx'
 import {
   LIBELLES_CARBURANT,
   LIBELLES_DOCUMENT,
@@ -49,6 +52,7 @@ type Fenetre =
   | { nom: 'fin' | 'piecesStock'; objet: Entretien }
   | { nom: 'remplacement'; objet?: Remplacement }
   | { nom: 'document'; objet?: DocumentVehicule }
+  | { nom: 'scans'; id: number }
   | { nom: 'suppression'; url: string; message: string }
 
 const TEINTE_STATUT: Record<FicheVehicule['statut'], Teinte> = {
@@ -119,6 +123,8 @@ export default function PageVehicule() {
     { cle: 'cout', libelle: 'Coût', icone: 'argent', teinte: 'vert' },
     { cle: 'compteur', libelle: 'Compteur', icone: 'horloge', teinte: 'sarcelle' },
   ]
+  const avecScans = v.documents.some((d) => d.scans)
+  const papierOuvert = fenetre?.nom === 'scans' ? v.documents.find((d) => d.id === fenetre.id) : undefined
   const ajouter = (libelle: string, f: Fenetre) => gerer && <button onClick={() => setFenetre(f)}>{libelle}</button>
   const modifierSupprimer = (f: Fenetre, url: string, objet: string) =>
     gerer && (
@@ -251,6 +257,7 @@ export default function PageVehicule() {
                 </ul>
               </CarteFiche>
             )}
+            <PhotoVehicule vehicule={v} onChange={recharger} />
             <CarteFiche titre="Identification" icone="etiquette" teinte="bleu">
               <Ligne libelle="Plaque">{v.immatriculation}</Ligne>
               <Ligne libelle="Marque et modèle">{`${v.marque} ${v.modele}`}</Ligne>
@@ -459,7 +466,7 @@ export default function PageVehicule() {
           <>
             <div className="barre-onglet">{ajouter('Ajouter un papier', { nom: 'document' })}</div>
             <TuilesPapiers vehicule={v} />
-            <Tableau colonnes={['Papier', 'Numéro', 'Organisme', 'Du', "Jusqu'au", 'Montant', '']} vide="Aucun papier enregistré.">
+            <Tableau colonnes={['Papier', 'Numéro', 'Organisme', 'Du', "Jusqu'au", 'Montant', ...(avecScans ? ['Scan'] : []), '']} vide="Aucun papier enregistré.">
               {v.documents.map((d) => (
                 <tr key={d.id}>
                   <td>
@@ -471,6 +478,17 @@ export default function PageVehicule() {
                   <td>{dateFr(d.dateDebut)}</td>
                   <td>{dateFr(d.dateEcheance)}</td>
                   <td>{htg(d.montant)}</td>
+                  {avecScans && (
+                    <td>
+                      {d.scans?.length || gerer ? (
+                        <button className="lien" onClick={() => setFenetre({ nom: 'scans', id: d.id })}>
+                          {d.scans?.length ? `Voir (${d.scans.length})` : 'Scanner'}
+                        </button>
+                      ) : (
+                        <span className="non-renseigne">Aucun</span>
+                      )}
+                    </td>
+                  )}
                   <td>{modifierSupprimer({ nom: 'document', objet: d }, `/api/vehicules/documents/${d.id}`, 'ce papier')}</td>
                 </tr>
               ))}
@@ -534,6 +552,18 @@ export default function PageVehicule() {
       )}
       {fenetre?.nom === 'remplacement' && <DialogueRemplacement vehicule={v} remplacement={fenetre.objet} {...suite} />}
       {fenetre?.nom === 'document' && <DialogueDocument vehicule={v} document={fenetre.objet} {...suite} />}
+      {papierOuvert && (
+        <Dialogue titre={`Scan : ${LIBELLES_DOCUMENT[papierOuvert.type]} jusqu'au ${dateFr(papierOuvert.dateEcheance)}`} onFermer={fermer}>
+          <FichiersJoints
+            url={`/api/vehicules/documents/${papierOuvert.id}/scans`}
+            fichiers={papierOuvert.scans ?? []}
+            vide="Aucun scan."
+            ajouter={gerer ? 'Ajouter un scan ou une photo' : undefined}
+            retirer={gerer}
+            onChange={recharger}
+          />
+        </Dialogue>
+      )}
       {fenetre?.nom === 'suppression' && (
         <DialogueConfirmation
           titre="Confirmer la suppression"
