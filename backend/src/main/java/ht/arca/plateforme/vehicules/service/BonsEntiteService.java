@@ -9,6 +9,7 @@ import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.Perimetre;
 import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
+import ht.arca.plateforme.vehicules.depot.BonsNumerotes;
 import ht.arca.plateforme.vehicules.depot.DotationCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.TotalBons;
 import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
@@ -39,6 +40,7 @@ public class BonsEntiteService {
 
     private final DotationCarburantDepot dotations;
     private final BonCarburantDepot bons;
+    private final BonsNumerotes numeros;
     private final AffectationVehiculeDepot affectations;
     private final VehiculeService vehicules;
     private final ParcService parc;
@@ -47,11 +49,12 @@ public class BonsEntiteService {
     private final NomsVehicules noms;
     private final DroitsService droits;
 
-    public BonsEntiteService(DotationCarburantDepot dotations, BonCarburantDepot bons, AffectationVehiculeDepot affectations,
+    public BonsEntiteService(DotationCarburantDepot dotations, BonCarburantDepot bons, BonsNumerotes numeros, AffectationVehiculeDepot affectations,
                              VehiculeService vehicules, ParcService parc, CloisonnementService cloisonnement,
                              DirectionDepot directions, NomsVehicules noms, DroitsService droits) {
         this.dotations = dotations;
         this.bons = bons;
+        this.numeros = numeros;
         this.affectations = affectations;
         this.vehicules = vehicules;
         this.parc = parc;
@@ -112,6 +115,7 @@ public class BonsEntiteService {
         Map<Long, Map<Integer, Long>> soldes = new HashMap<>();
         dotations.remisAuxEntites().forEach(t -> ajouter(soldes, t, t.nombre()));
         bons.donnesParLesEntites().forEach(t -> ajouter(soldes, t, -t.nombre()));
+        numeros.perdusDesEntites().forEach(t -> ajouter(soldes, t, -t.nombre()));
         soldes.values().forEach(s -> s.values().removeIf(n -> n == 0));
         return soldes;
     }

@@ -59,6 +59,7 @@ public class CarburantService {
     private final ParcService parc;
     private final NomsVehicules noms;
     private final BonsEntiteService entites;
+    private final StockBonsService stock;
     private final ConsommationVehicules consommation;
     private final NotificationService notifications;
     private final DroitsService droits;
@@ -66,7 +67,8 @@ public class CarburantService {
 
     public CarburantService(DotationCarburantDepot dotations, BonCarburantDepot bons, RegistreVehicules registre,
                             BienDepot biens, DirectionDepot directions, VehiculeDepot vehicules,
-                            VehiculeService compteurs, ParcService parc, NomsVehicules noms, BonsEntiteService entites, ConsommationVehicules consommation,
+                            VehiculeService compteurs, ParcService parc, NomsVehicules noms, BonsEntiteService entites, StockBonsService stock,
+                            ConsommationVehicules consommation,
                             NotificationService notifications, DroitsService droits, JournalAudit audit) {
         this.dotations = dotations;
         this.bons = bons;
@@ -78,15 +80,19 @@ public class CarburantService {
         this.parc = parc;
         this.noms = noms;
         this.entites = entites;
+        this.stock = stock;
         this.consommation = consommation;
         this.notifications = notifications;
         this.droits = droits;
         this.audit = audit;
     }
 
-    /** Un seul bénéficiaire : une entité, un agent ou un membre du Conseil, désigné par son nom. */
+    /**
+     * Un seul bénéficiaire : une entité, un agent ou un membre du Conseil, désigné par son nom. {@code numeros} : numéros
+     * de série remis, par valeur ; sans eux, SIGA prend les plus anciens du stock.
+     */
     public record SaisieDotation(String mois, Long directionId, Long agentId, String membreConseil,
-                                 Map<Integer, Integer> coupures, LocalDate dateRemise, String recuPar,
+                                 Map<Integer, Integer> coupures, Map<Integer, String> numeros, LocalDate dateRemise, String recuPar,
                                  String observations, Integer version) {
     }
 
@@ -96,7 +102,7 @@ public class CarburantService {
      * ces bons sont pris sur ceux que l'entité a reçus.
      */
     public record SaisieBon(Long bienId, Long vehiculeId, Long directionId, Integer kilometrage, LocalDate date, Carburant carburant,
-                            BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, String station, String retirePar, String observations,
+                            BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, Map<Integer, String> numeros, String station, String retirePar, String observations,
                             Integer version) {
     }
 
@@ -115,6 +121,7 @@ public class CarburantService {
     @Transactional
     public DotationCarburant doter(SaisieDotation s) {
         parc.exigerGestion();
+        entites.verrouillerSoldes();
         LocalDate mois = mois(s.mois());
         String membre = Saisies.texte(s.membreConseil(), 150, "Membre du Conseil");
         if (Stream.of(s.directionId(), s.agentId(), membre).filter(Objects::nonNull).count() != 1) {
@@ -131,7 +138,8 @@ public class CarburantService {
             throw new ErreurMetier("DEJA_DOTEE", noms.beneficiaire(c) + " a déjà sa dotation pour ce mois : modifiez-la.");
         }
         remplir(c, s);
-        c = dotations.save(c);
+        c = dotations.saveAndFlush(c);
+        stock.remettre(c.getId(), Map.of(), remises(c), s.numeros());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION, "Dotation de bons de carburant à " + noms.beneficiaire(c))
                 .entite("dotation_carburant", c.getId()).apres(etat(c)).construire());
         if (c.getDateRemise() != null) {
@@ -146,9 +154,11 @@ public class CarburantService {
         DotationCarburant c = dotation(id);
         Saisies.verifierVersion(DotationCarburant.class, c.getVersion(), s.version());
         Map<String, Object> avant = etat(c);
+        Map<Integer, Integer> remisAvant = remises(c);
         boolean dejaRemise = c.getDateRemise() != null;
         remplir(c, s);
         c = dotations.saveAndFlush(c);
+        stock.remettre(id, remisAvant, remises(c), s.numeros());
         entites.verifierSolde(c.getDirectionId());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION,
                         "Dotation de bons de carburant à " + noms.beneficiaire(c))
@@ -163,6 +173,7 @@ public class CarburantService {
     public void supprimerDotation(Long id) {
         entites.verrouillerSoldes();
         DotationCarburant c = dotation(id);
+        stock.remettre(id, remises(c), Map.of(), null);
         dotations.delete(c);
         dotations.flush();
         entites.verifierSolde(c.getDirectionId());
@@ -205,6 +216,11 @@ public class CarburantService {
             return directions.findById(p.getDirectionId()).filter(CarburantService::dotable).isPresent();
         }
         return p.getAgentId() == null || compteurs.enActivite(p.getAgentId());
+    }
+
+    /** Bons sortis du stock : aucun tant que la dotation n'est pas remise. */
+    private static Map<Integer, Integer> remises(DotationCarburant c) {
+        return c.getDateRemise() == null ? Map.of() : Map.copyOf(c.getCoupures());
     }
 
     private DotationCarburant dotation(Long id) {
@@ -284,8 +300,8 @@ public class CarburantService {
             parc.exigerGestion();
         } else {
             entites.exigerSaisie(s.directionId());
-            entites.verrouillerSoldes();
         }
+        entites.verrouillerSoldes();
         LocalDate date = date(s);
         if ((s.bienId() == null) == (s.vehiculeId() == null)) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Choisissez un véhicule ou une génératrice.");
@@ -315,6 +331,7 @@ public class CarburantService {
         }
         remplir(b, s, date);
         b = bons.saveAndFlush(b);
+        stock.donner(b.getId(), b.getDirectionId(), Map.of(), b.getCoupures(), s.numeros());
         entites.verifierSolde(b.getDirectionId());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION,
                         "Bon de carburant " + b.getNumero() + " pour " + pour)
@@ -345,6 +362,7 @@ public class CarburantService {
             b.setBienId(generatrice(s.bienId()).getId());
         }
         Map<String, Object> avant = etat(b);
+        Map<Integer, Integer> donnesAvant = Map.copyOf(b.getCoupures());
         if (b.getGallons() != null) {
             Saisies.present(s.gallons(), "Gallons");
         }
@@ -353,6 +371,7 @@ public class CarburantService {
             Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
         }
         b = bons.saveAndFlush(b);
+        stock.donner(id, b.getDirectionId(), donnesAvant, b.getCoupures(), s.numeros());
         entites.verifierSolde(b.getDirectionId());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Bon de carburant " + b.getNumero())
                 .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
@@ -408,7 +427,9 @@ public class CarburantService {
     /** Un bon ne se supprime pas : son numéro reste, avec le motif, et il ne compte plus dans les totaux. */
     @Transactional
     public BonCarburant annuler(Long id, String motif) {
+        entites.verrouillerSoldes();
         BonCarburant b = bon(id);
+        stock.donner(id, b.getDirectionId(), b.getCoupures(), Map.of(), null);
         b.annuler(Saisies.obligatoire(motif, 500, "Motif"));
         tracer(ActionAudit.ANNULATION, "Annulation du bon de carburant " + b.getNumero(), "bon_carburant", id);
         return bons.saveAndFlush(b);
