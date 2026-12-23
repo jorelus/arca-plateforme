@@ -72,6 +72,27 @@ class RapportVehiculesTest extends TestVehiculesBase {
     }
 
     @Test
+    void leRapportDonneLesDatesDExpirationDesPapiers() throws Exception {
+        long v = creerVehicule(10_000);
+        String url = "/api/vehicules/parc/" + v;
+        envoyer(parc, url + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", aujourdhui().minusYears(1).toString()))
+                .andExpect(status().isCreated());
+        envoyer(parc, url + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", aujourdhui().plusYears(1).toString()))
+                .andExpect(status().isCreated());
+        envoyer(parc, url + "/documents", Map.of("type", "VIGNETTE", "dateEcheance", aujourdhui().minusDays(1).toString()))
+                .andExpect(status().isCreated());
+        envoyer(parc, url + "/documents", Map.of("type", "VITRES_TEINTEES", "dateEcheance", aujourdhui().plusDays(3).toString()))
+                .andExpect(status().isCreated());
+
+        String r = lire();
+        String ligne = "$.papiers[?(@.vehiculeId == " + v + ")]";
+        assertThat(texte(r, ligne + ".assurance.etat")).containsExactly("A_VENIR");
+        assertThat(texte(r, ligne + ".vignette.etat")).containsExactly("DEPASSEE");
+        assertThat(texte(r, ligne + ".vitresTeintees.etat")).containsExactly("PROCHE");
+        assertThat(texte(r, ligne + ".plaque.etat")).isEmpty();
+    }
+
+    @Test
     void leRapportMontreLesVehiculesAEntretenirEtLesPiecesChangees() throws Exception {
         long v = creerVehicule(10_000);
         String jour = aujourdhui().toString();
@@ -107,7 +128,7 @@ class RapportVehiculesTest extends TestVehiculesBase {
         byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(directeurDa))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
-            assertThat(wb.getNumberOfSheets()).isEqualTo(9);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(10);
             assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
             assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
         }

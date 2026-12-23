@@ -387,7 +387,7 @@ public class VehiculeService {
         v.setType(Saisies.present(s.type(), "Type de véhicule"));
         v.setMarque(Saisies.obligatoire(s.marque(), 100, "Marque"));
         v.setModele(Saisies.obligatoire(s.modele(), 100, "Modèle"));
-        v.setAnnee(Saisies.entre(s.annee(), 1950, jour.getYear() + 1, "Année"));
+        v.setAnnee(Saisies.entre(s.annee(), 1950, jour.getYear(), "Année"));
         v.setCouleur(Saisies.texte(s.couleur(), 50, "Couleur"));
         String chassis = Saisies.texte(s.numeroChassis(), 50, "Numéro de châssis");
         if (chassis != null && depot.chassisPris(chassis, id)) {

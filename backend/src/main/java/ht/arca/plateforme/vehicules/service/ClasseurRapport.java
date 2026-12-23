@@ -69,6 +69,9 @@ final class ClasseurRapport {
         feuille("À entretenir", new String[] {"Véhicule", "Service demandé", "État", "Date", "À (km)", "Compteur (km)"},
                 r.services().stream().map(s -> new Object[] {s.vehicule(), s.besoin(), etat(s.etat()), s.date(), s.kilometrage(),
                         s.kilometrageActuel()}).toList());
+        feuille("Papiers", new String[] {"Véhicule", "Assurance jusqu'au", "Vignette jusqu'au", "Plaque jusqu'au", "Vitres teintées jusqu'au"},
+                r.papiers().stream().map(p -> new Object[] {p.vehicule(), expiration(p.assurance()), expiration(p.vignette()),
+                        expiration(p.plaque()), expiration(p.vitresTeintees())}).toList());
         feuille("Pièces changées", new String[] {"Véhicule", "Date", "Pièce", "Quantité", "Compteur (km)", "Référence", "Fournisseur",
                         "Coût (HTG)"},
                 r.pieces().stream().map(p -> new Object[] {p.vehicule(), p.date(), p.piece(), p.quantite(), p.kilometrage(),
@@ -78,6 +81,10 @@ final class ClasseurRapport {
                 r.bons().stream().map(b -> new Object[] {b.numero(), b.date(), b.beneficiaire(), b.entite(),
                         b.carburant() == Carburant.DIESEL ? "Diesel" : "Gazoline",
                         b.gallons(), b.montant(), b.kilometrage(), b.station(), b.retirePar()}).toList());
+    }
+
+    private static LocalDate expiration(RapportVehicules.Papier p) {
+        return p == null ? null : p.expiration();
     }
 
     private static String etat(RapportVehicules.EtatService e) {

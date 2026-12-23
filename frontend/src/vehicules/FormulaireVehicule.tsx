@@ -76,7 +76,7 @@ export default function FormulaireVehicule({
         <Choix libelle="Type" vide="— Choisir —" libelles={LIBELLES_TYPE} valeur={f.type} onChange={(type) => setF({ ...f, type })} />
         <Champ libelle="Marque" required maxLength={100} {...champ('marque')} />
         <Champ libelle="Modèle" required maxLength={100} {...champ('modele')} />
-        <Champ libelle="Année" type="number" min={1950} max={2100} {...champ('annee')} />
+        <Champ libelle="Année" type="number" min={1950} max={Number(aujourdhuiIso().slice(0, 4))} {...champ('annee')} />
         <Champ libelle="Couleur" maxLength={50} {...champ('couleur')} />
         <Champ libelle="Numéro de châssis" maxLength={50} {...champ('numeroChassis')} />
         <Champ libelle="Numéro de moteur" maxLength={50} {...champ('numeroMoteur')} />

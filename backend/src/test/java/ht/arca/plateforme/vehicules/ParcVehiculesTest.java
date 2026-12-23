@@ -69,6 +69,18 @@ class ParcVehiculesTest extends TestVehiculesBase {
     }
 
     @Test
+    void lAnneeNeDepassePasLAnneeEnCoursNiLAcquisitionAujourdhui() throws Exception {
+        Map<String, Object> s = saisieVehicule(0);
+        s.put("annee", aujourdhui().getYear() + 1);
+        refuse(envoyer(parc, "/api/vehicules/parc", s), "NOMBRE_INVALIDE");
+        s.put("annee", aujourdhui().getYear());
+        s.put("dateAcquisition", aujourdhui().plusDays(1).toString());
+        envoyer(parc, "/api/vehicules/parc", s).andExpect(status().isUnprocessableEntity());
+        s.put("dateAcquisition", aujourdhui().toString());
+        envoyer(parc, "/api/vehicules/parc", s).andExpect(status().isCreated());
+    }
+
+    @Test
     void unVehiculeAffecteBloqueLeDepartDeLAgentJusquALaRestitution() throws Exception {
         Utilisateur agent = agent("ag", logistique);
         long dossier = dossierDe(agent);

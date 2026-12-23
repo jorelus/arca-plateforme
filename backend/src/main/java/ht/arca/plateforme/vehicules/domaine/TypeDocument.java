@@ -1,6 +1,6 @@
 package ht.arca.plateforme.vehicules.domaine;
 
-/** Documents du véhicule qui ont une échéance. */
+/** Papiers du véhicule qui ont une date d'expiration. {@code IMMATRICULATION} : la plaque. */
 public enum TypeDocument {
-    ASSURANCE, IMMATRICULATION, INSPECTION, AUTRE
+    ASSURANCE, VIGNETTE, IMMATRICULATION, VITRES_TEINTEES, INSPECTION, AUTRE
 }

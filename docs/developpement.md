@@ -612,7 +612,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   garage ou trop petit n'est pas proposé (`GET .../demandes/{id}/vehicules` donne la raison).
 - **Mes missions** : `GET /api/vehicules/mes-vehicules`, ouvert à tous ; le chauffeur y enregistre le
   retour et l'agent y relève le compteur du véhicule qui lui est confié.
-- **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, inspection) : chacun
+- **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, vignette, plaque, vitres teintées, inspection) : chacun
   peut porter une prochaine échéance. `EcheanceVehicules` prévient chaque matin
   (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 15 jours (réglable), 30 jours pour les
   documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
@@ -624,6 +624,9 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   le secrétariat de l'entité signale un bruit, un voyant ou une fuite. Le véhicule passe aussitôt dans la liste à
   entretenir, jusqu'à ce que la logistique dise ce qu'elle a fait. Un problème noté au retour d'une mission crée aussi
   un signalement.
+- **Papiers** (Orelus, 23 déc., V4_06) : assurance, vignette, plaque et autorisation de vitres teintées, chacune avec sa
+  date d'expiration. Alerte 30 jours avant (réglable). Le rapport et la fiche montrent les papiers expirés et ceux qui
+  ne sont pas enregistrés ; l'autorisation de vitres teintées est facultative.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
   sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { Champ } from './Champs.tsx'
 import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
-import type { Conso, EtatService, RapportParc } from './types.ts'
+import type { Conso, EtatService, PapierVehicule, RapportParc } from './types.ts'
 
 const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
   AU_GARAGE: { libelle: 'Au garage', teinte: 'pastille-bleue' },
@@ -102,6 +102,22 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
         ))}
       </Bloc>
       <p className="aide">Situation d'aujourd'hui, d'après le dernier kilométrage saisi.</p>
+
+      {r.papiers && (
+        <Bloc titre="Papiers des véhicules" colonnes={['Véhicule', 'Assurance auto', 'Vignette', "Plaque d'immatriculation", 'Vitres teintées']} vide="Aucun véhicule.">
+          {r.papiers.map((p) => (
+            <tr key={p.vehiculeId}>
+              <td>
+                <Link to={`/vehicules/parc/${p.vehiculeId}`}>{p.vehicule}</Link>
+              </td>
+              <CellulePapier papier={p.assurance} />
+              <CellulePapier papier={p.vignette} />
+              <CellulePapier papier={p.plaque} />
+              <CellulePapier papier={p.vitresTeintees} facultatif />
+            </tr>
+          ))}
+        </Bloc>
+      )}
 
       <Bloc
         titre="Par véhicule"
@@ -230,6 +246,23 @@ function Tuile({ valeur, libelle, alerte = false }: { valeur: string; libelle: s
       <span className="tdb-valeur">{valeur}</span>
       <span className="tdb-libelle">{libelle}</span>
     </div>
+  )
+}
+
+/** Date d'expiration d'un papier, et ce qu'il faut faire. */
+function CellulePapier({ papier: p, facultatif = false }: { papier: PapierVehicule | null; facultatif?: boolean }) {
+  if (!p) {
+    return <td>{!facultatif && <span className="pastille pastille-brique">Non enregistrée</span>}</td>
+  }
+  return (
+    <td>
+      {dateFr(p.expiration)}
+      {p.etat !== 'A_VENIR' && (
+        <div>
+          <span className={`pastille ${p.etat === 'PROCHE' ? 'pastille-ambre' : 'pastille-brique'}`}>{p.etat === 'PROCHE' ? 'Proche' : 'Expirée'}</span>
+        </div>
+      )}
+    </td>
   )
 }
 

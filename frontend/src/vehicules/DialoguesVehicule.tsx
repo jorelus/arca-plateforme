@@ -321,7 +321,7 @@ export function DialogueRemplacement({
   )
 }
 
-/** Assurance, immatriculation, inspection (VEH-05). */
+/** Assurance, vignette, plaque, vitres teintées, inspection (VEH-05). */
 export function DialogueDocument({
   vehicule: v,
   document: d,
@@ -340,10 +340,10 @@ export function DialogueDocument({
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   return (
     <FormulaireDialogue
-      titre={d ? 'Modifier le document' : `Document de ${v.immatriculation}`}
+      titre={d ? 'Modifier le papier' : `Papier de ${v.immatriculation}`}
       icone="document"
       teinte="bleu"
-      intro="Pour un renouvellement, ajoutez un nouveau document : l'ancien reste dans l'historique."
+      intro="Pour un renouvellement, ajoutez un nouveau papier : l'ancien reste dans l'historique."
       onFermer={onFermer}
       envoyer={async () => {
         const corps = {
@@ -360,11 +360,11 @@ export function DialogueDocument({
         onFait()
       }}
     >
-      <Choix libelle="Document" valeur={type} onChange={setType} libelles={LIBELLES_DOCUMENT} />
+      <Choix libelle="Papier" valeur={type} onChange={setType} libelles={LIBELLES_DOCUMENT} />
       <Champ libelle="Numéro" maxLength={100} {...champ('numero')} />
       <Champ libelle={type === 'ASSURANCE' ? 'Assureur' : 'Organisme'} maxLength={150} {...champ('organisme')} />
       <Champ libelle="Valable du" type="date" {...champ('dateDebut')} />
-      <Champ libelle="Jusqu'au" type="date" required min={f.dateDebut || undefined} {...champ('dateEcheance')} />
+      <Champ libelle="Expire le" type="date" required min={f.dateDebut || undefined} {...champ('dateEcheance')} />
       <Champ libelle="Montant (HTG)" type="number" min={0} step="0.01" {...champ('montant')} />
       <Texte libelle="Observations" {...champ('observations')} />
     </FormulaireDialogue>
