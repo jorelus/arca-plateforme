@@ -25,7 +25,7 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | 'retablir' | null>(null)
   const [erreurReserve, setErreurReserve] = useState<string | null>(null)
   const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
@@ -106,6 +106,7 @@ export default function PageConge() {
                 Revenir sur la décision du DGA
               </button>
             )}
+            {d.actions.retablir && <button onClick={() => setFenetre('retablir')}>Rétablir le congé</button>}
             {d.actions.annuler && (
               <button className="secondaire" onClick={() => setFenetre('annuler')}>
                 Annuler la demande
@@ -230,6 +231,9 @@ export default function PageConge() {
         <Traitement demande={d} onFermer={() => setFenetre(null)} onFait={fait} />
       )}
       {fenetre === 'reviser' && <Revision demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
+      {fenetre === 'retablir' && (
+        <Revision demande={d} retablir onFermer={() => setFenetre(null)} onFait={fait} />
+      )}
       {fenetre === 'annuler' && <Annulation demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
       {fenetre === 'modifier' && (
         <FormulaireDemande
@@ -347,10 +351,13 @@ function Traitement({
 /** Le DG revient sur la décision du DGA, avant le début du congé, motif écrit et signature. */
 function Revision({
   demande,
+  retablir = false,
   onFermer,
   onFait,
 }: {
   demande: DemandeDetail
+  /** Rétablir un congé annulé (au lieu de revenir sur la décision du DGA). */
+  retablir?: boolean
   onFermer: () => void
   onFait: (d: DemandeDetail) => void
 }) {
@@ -359,13 +366,13 @@ function Revision({
   const [signature, setSignature] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const r = demande.demande
-  const versAccord = r.statut === 'REFUSEE'
+  const versAccord = retablir || r.statut === 'REFUSEE'
   const depasse = versAccord && !!demande.solde && r.joursOuvrables > demande.solde.restant
   const envoyer = async (e: FormEvent) => {
     e.preventDefault()
     try {
       onFait(
-        await api.post<DemandeDetail>(`/api/rh/conges/${r.id}/revision`, {
+        await api.post<DemandeDetail>(`/api/rh/conges/${r.id}/${retablir ? 'retablissement' : 'revision'}`, {
           motif,
           derogation: derogation || null,
           signature,
@@ -376,11 +383,20 @@ function Revision({
     }
   }
   return (
-    <Dialogue titre="Revenir sur la décision du DGA" onFermer={onFermer}>
+    <Dialogue titre={retablir ? 'Rétablir le congé' : 'Revenir sur la décision du DGA'} onFermer={onFermer}>
       <form onSubmit={envoyer}>
         <Intro icone="alerte" teinte="ambre" titre={`${r.type} de ${r.agent}`}>
-          Le DGA a {versAccord ? 'refusé' : 'accordé'} ce congé. Votre décision le rendra{' '}
-          <strong>{versAccord ? 'accordé' : 'refusé'}</strong> ; le demandeur et le DGA seront prévenus.
+          {retablir ? (
+            <>
+              Ce congé accordé a été annulé. Le rétablir le rend de nouveau <strong>accordé</strong> ; le demandeur
+              sera prévenu.
+            </>
+          ) : (
+            <>
+              Le DGA a {versAccord ? 'refusé' : 'accordé'} ce congé. Votre décision le rendra{' '}
+              <strong>{versAccord ? 'accordé' : 'refusé'}</strong> ; le demandeur et le DGA seront prévenus.
+            </>
+          )}
         </Intro>
         <label>
           Motif (obligatoire)

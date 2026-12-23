@@ -348,6 +348,26 @@ describe('Module RH', () => {
     })
   })
 
+  it('laisse la Direction générale rétablir le congé annulé d’un directeur', async () => {
+    const annulee = demande({ traiter: null, annuler: false, retablir: true })
+    annulee.demande = { ...annulee.demande, statut: 'ANNULEE', etapeEnAttente: null }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_DECIDER']) }),
+      'GET /api/rh/conges/31': () => ({ corps: annulee }),
+      'POST /api/rh/conges/31/retablissement': () => ({ corps: demande({ traiter: null, annuler: false }) }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/conges/31')
+    await u.click(await screen.findByRole('button', { name: 'Rétablir le congé' }))
+    await u.type(screen.getByLabelText(/Motif/), 'Annulation à tort')
+    await u.type(screen.getByLabelText(/Dérogation au solde \(obligatoire/), 'Reliquat')
+    await u.type(screen.getByLabelText(/Signature électronique/), '123456')
+    await u.click(screen.getByRole('button', { name: 'Signer et enregistrer' }))
+    expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/retablissement')?.corps).toMatchObject({
+      motif: 'Annulation à tort',
+    })
+  })
+
   it('enregistre la feuille de présence du jour', async () => {
     const lignes: LignePresence[] = [
       { agentId: 5, matricule: 'M-001', nom: 'Pierre', prenom: 'Marie', directionId: 4, presence: null, conge: null },
