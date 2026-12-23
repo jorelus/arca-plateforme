@@ -26,3 +26,7 @@ export const PastilleDemande = ({ statut }: { statut: StatutDemande }) => (
 export const PastilleEtat = ({ etat }: { etat: EtatEcheance }) => (
   <span className={`pastille pastille-${COULEUR_ETAT[etat]}`}>{LIBELLES_ETAT[etat]}</span>
 )
+const LIBELLES_PERMIS: Record<EtatEcheance, string> = { DEPASSEE: 'Expiré', PROCHE: 'À renouveler', A_VENIR: 'Valable' }
+export const PastillePermis = ({ etat }: { etat: EtatEcheance }) => (
+  <span className={`pastille pastille-${{ DEPASSEE: 'brique', PROCHE: 'ambre', A_VENIR: 'verte' }[etat]}`}>{LIBELLES_PERMIS[etat]}</span>
+)

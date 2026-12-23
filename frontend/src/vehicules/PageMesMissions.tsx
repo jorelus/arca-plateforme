@@ -6,7 +6,8 @@ import DialogueRetour from './DialogueRetour.tsx'
 import { DialogueIncident, TableauIncidents } from './Incidents.tsx'
 import { DialogueReleve } from './DialoguesVehicule.tsx'
 import { dateHeure, km } from './formats.ts'
-import type { Incident, MesVehicules } from './types.ts'
+import { PastillePermis } from './Pastilles.tsx'
+import type { Incident, MesVehicules, Permis } from './types.ts'
 
 /** Ouvert à tous : les missions que l'agent conduit et les véhicules qui lui sont affectés (D-48). */
 export default function PageMesMissions() {
@@ -16,6 +17,7 @@ export default function PageMesMissions() {
   const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
   const [incident, setIncident] = useState<{ id: number; libelle: string } | null>(null)
   const { donnees: declares, recharger: rechargerDeclares } = useDonnees<Incident[]>('/api/vehicules/mes-incidents')
+  const { donnees: permis } = useDonnees<Permis[]>('/api/vehicules/mon-permis')
   const fait = () => {
     setIncident(null)
     rechargerDeclares()
@@ -28,6 +30,11 @@ export default function PageMesMissions() {
     <section>
       <h1>Mes missions et mon véhicule</h1>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {permis?.map((p) => (
+        <p key={p.id}>
+          Mon permis de conduire {p.etat === 'DEPASSEE' ? 'a expiré' : 'expire'} le {dateFr(p.dateExpiration)}. <PastillePermis etat={p.etat} />
+        </p>
+      ))}
       <h2>Missions que je conduis</h2>
       {donnees?.missions.length === 0 && <p className="discret">Aucune mission ne vous est confiée.</p>}
       {donnees && donnees.missions.length > 0 && (

@@ -451,3 +451,23 @@ test("la logistique déclare l'accident à l'assurance avant de pouvoir clore le
   await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/incidents/9/suivi')?.corps).toMatchObject({ assurance: 'DECLAREE', cout: 1500 })
 })
+
+test("les permis expirés et les chauffeurs sans permis se voient, et la logistique renouvelle", async () => {
+  const permis = { id: 2, agentId: 4, agent: 'Jean Louis', numero: 'P-1', categorie: 'B', dateDelivrance: null, dateExpiration: '2026-12-01', observations: null, etat: 'DEPASSEE', version: 3 }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/permis': () => ({ corps: { permis: [permis], manquants: [{ agentId: 5, agent: 'Marie Paul' }] } }),
+    'PUT /api/vehicules/permis/2': () => ({ corps: permis }),
+  })
+  afficher('/vehicules/permis')
+  expect(await screen.findByText('Expiré')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Enregistrer son permis' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Modifier' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  const fin = dialogue.getByLabelText(/^Expire le/)
+  await userEvent.clear(fin)
+  await userEvent.type(fin, '2031-12-01')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'PUT /api/vehicules/permis/2')?.corps).toMatchObject({ agentId: 4, dateExpiration: '2031-12-01', version: 3 })
+})
