@@ -17,6 +17,8 @@ export interface AccesVehicules {
   consulter: boolean
   demander: boolean
   valider: boolean
+  /** Service qui gère le parc, quand le rôle de gestionnaire de l'agent porte sur une autre entité. */
+  serviceDuParc?: string | null
 }
 
 const AUCUN: AccesVehicules = { gerer: false, consulter: false, demander: false, valider: false }

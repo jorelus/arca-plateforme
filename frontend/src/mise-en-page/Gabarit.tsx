@@ -139,12 +139,12 @@ export default function Gabarit() {
   // Tous les directeurs valident des demandes, mais seul celui dont relève la logistique voit le parc.
   const parc = useAccesVehicules()
   const vehicules = [
-    { lien: '/vehicules', libelle: 'Tableau de bord', visible: parc.consulter },
+    { lien: '/vehicules', libelle: 'Tableau de bord', visible: parc.consulter || parc.serviceDuParc != null },
     { lien: '/vehicules/mes-missions', libelle: 'Mes missions', visible: true },
     { lien: '/vehicules/mes-bons', libelle: 'Bons de carburant', visible: uneDes(ACCES_VEHICULES.mesBons) },
     { lien: '/vehicules/demandes', libelle: 'Demandes de véhicule', visible: uneDes(ACCES_VEHICULES.demandes) },
     { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
-    { lien: '/vehicules/carburant', libelle: 'Carburant', visible: parc.consulter },
+    { lien: '/vehicules/carburant', libelle: 'Bons et carburant', visible: parc.consulter },
     { lien: '/vehicules/echeances', libelle: 'Échéances des véhicules', visible: parc.consulter },
     { lien: '/vehicules/rapport', libelle: 'Rapport des véhicules', visible: parc.consulter },
     { lien: '/vehicules/parametres', libelle: 'Paramètres des véhicules', visible: parc.gerer },
