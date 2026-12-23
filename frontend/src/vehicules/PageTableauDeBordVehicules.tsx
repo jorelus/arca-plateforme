@@ -1,13 +1,23 @@
 import { Link } from 'react-router-dom'
 import { Barres, Chiffre } from '../composants/TableauDeBord.tsx'
 import { useDonnees } from '../composants/outils.ts'
+import { useAccesVehicules } from './acces.ts'
 import { dateHeure, htg, moisFr, quand } from './formats.ts'
 import { PastilleEtat } from './Pastilles.tsx'
 import type { TableauVehicules } from './types.ts'
 
 /** Accueil du module Véhicules : l'état du parc aujourd'hui et ce qui attend une action. */
 export default function PageTableauDeBordVehicules() {
+  const { gerer, serviceDuParc } = useAccesVehicules()
   const { donnees: t, erreur } = useDonnees<TableauVehicules>('/api/vehicules/tableau-de-bord')
+  if (serviceDuParc) {
+    return (
+      <p className="alerte alerte-info">
+        Le parc est géré par : {serviceDuParc}. Votre rôle de gestionnaire du parc porte sur une autre direction ou un autre service, c'est
+        pourquoi vous ne voyez ni les véhicules ni les bons. Demandez à l'administrateur de vous attribuer ce rôle sur : {serviceDuParc}.
+      </p>
+    )
+  }
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!t) return <p className="chargement">Chargement…</p>
   const mois = t.generatrices.at(-1)
@@ -24,6 +34,19 @@ export default function PageTableauDeBordVehicules() {
           <Link to="/vehicules/echeances">Échéances</Link>
         </nav>
       </div>
+      {gerer && (
+        <div className="barre-actions">
+          <Link className="bouton" to="/vehicules/carburant?onglet=fiches">
+            Distribuer des bons
+          </Link>
+          <Link className="bouton secondaire" to="/vehicules/carburant?onglet=vehicules">
+            Remettre des bons pour un véhicule
+          </Link>
+          <Link className="bouton secondaire" to="/vehicules/carburant?onglet=bons">
+            Faire un bon pour une génératrice
+          </Link>
+        </div>
+      )}
       {t.vehicules === 0 && (
         <p className="alerte alerte-info">
           Aucun véhicule n'est encore enregistré. <Link to="/vehicules/parc">Commencez par le parc</Link>.

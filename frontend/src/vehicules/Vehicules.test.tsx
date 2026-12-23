@@ -92,7 +92,7 @@ test("seul le directeur dont relève la logistique voit le parc dans le menu", a
   serveurFactice({ ...routes, ...acces(false, true) })
   afficher('/vehicules/mes-missions')
   expect(await screen.findByRole('link', { name: 'Parc de véhicules' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Carburant' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Bons et carburant' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Paramètres des véhicules' })).not.toBeInTheDocument()
 })
 
@@ -350,4 +350,15 @@ test('la logistique règle la fréquence des entretiens en kilomètres et en moi
   const corps = appels.find((a) => a.cle === 'PUT /api/vehicules/intervalles')?.corps as unknown[]
   expect(corps[0]).toMatchObject({ operation: 'VIDANGE', kilometres: 4000, mois: 6 })
   expect(corps).toHaveLength(4)
+})
+
+test("un gestionnaire dont le rôle porte sur une autre entité apprend pourquoi il ne voit rien", async () => {
+  serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    'GET /api/vehicules/acces': () => ({ corps: { gerer: false, consulter: false, demander: false, valider: false, serviceDuParc: 'Service logistique' } }),
+    'GET /api/vehicules/tableau-de-bord': () => ({ statut: 403, corps: { message: 'Refusé' } }),
+  })
+  afficher('/vehicules')
+  expect(await screen.findByText(/Le parc est géré par : Service logistique/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Distribuer des bons' })).not.toBeInTheDocument()
 })

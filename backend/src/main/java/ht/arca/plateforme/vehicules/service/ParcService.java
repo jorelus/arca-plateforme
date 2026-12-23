@@ -44,8 +44,11 @@ public class ParcService {
         this.audit = audit;
     }
 
-    /** Ce que l'agent connecté peut ouvrir dans le module. */
-    public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider) {
+    /**
+     * Ce que l'agent connecté peut ouvrir dans le module. {@code serviceDuParc} : rempli quand son rôle de gestionnaire
+     * porte sur une autre entité que celle qui gère le parc, pour lui dire pourquoi il ne voit rien.
+     */
+    public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider, String serviceDuParc) {
     }
 
     public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
@@ -54,9 +57,12 @@ public class ParcService {
 
     @Transactional(readOnly = true)
     public Acces acces() {
-        return new Acces(peutGerer(), peutConsulter(),
+        boolean gerer = peutGerer();
+        boolean ailleurs = !gerer && !cloisonnement.perimetre(PermissionsVehicules.GERER).estVide();
+        return new Acces(gerer, peutConsulter(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
-                !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide());
+                !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide(),
+                ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null);
     }
 
     @Transactional(readOnly = true)

@@ -633,7 +633,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   autre pièce (nom obligatoire), avec quantité, coût et prochaine échéance facultative.
 - **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans
   Stock › « Pièces de maintenance ».
-- **Dotations en bons** (D-33, précisée par Orelus le 23 déc.), `/api/vehicules/dotations` : chaque mois, la
+- **Distribution des bons** (D-33, précisée par Orelus le 23 déc.), `/api/vehicules/dotations` : chaque mois, la
   logistique remet des bons par valeur à une direction ou un service, à un agent (DG, directeur, chef de
   service) ou à un membre du Conseil, désigné par son nom. Reprise du mois précédent. Une dotation compte à
   partir de sa date de remise. Celles d'avant V4_03 n'ont qu'un nombre de bons, sans valeurs.
