@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { TableauCouts } from './Couts.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { Bon, FicheDemande, LigneDemande } from './types.ts'
 
@@ -470,4 +471,12 @@ test("les permis expirés et les chauffeurs sans permis se voient, et la logisti
   await userEvent.type(fin, '2031-12-01')
   await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/permis/2')?.corps).toMatchObject({ agentId: 4, dateExpiration: '2031-12-01', version: 3 })
+})
+
+test('le coût total additionne les années, sans déduire le remboursement', () => {
+  const cout = (carburant: number, rembourse: number) => ({ carburant, entretien: 100, pieces: 0, assurance: 0, papiers: 0, accidents: 0, total: carburant + 100, rembourse })
+  render(<TableauCouts titre="Année" lignes={[{ cle: 2026, libelle: 2026, cout: cout(400, 50) }, { cle: 2025, libelle: 2025, cout: cout(200, 0) }]} />)
+  const total = within(screen.getByRole('row', { name: /^Total/ }))
+  expect(total.getByText(/^800/)).toBeInTheDocument()
+  expect(total.getByText(/^Remboursé : 50/)).toBeInTheDocument()
 })

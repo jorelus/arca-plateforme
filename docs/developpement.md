@@ -628,6 +628,9 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
 - **Permis des chauffeurs** (Orelus, 23 déc., V4_09), `/api/vehicules/permis` : un permis par agent. La logistique et
   le chauffeur sont prévenus une fois avant l'expiration (délai des papiers) et une fois après. À l'attribution d'une
   mission, un permis absent ou expiré avant le retour est signalé sans bloquer.
+- **Coût total** (Orelus, 23 déc.), `CoutsVehicules`, `/api/vehicules/parc/{id}/couts` et tableau du rapport : carburant,
+  entretien, pièces, assurance, autres papiers et frais d'accident, chacun compté une fois à sa date. Un papier compte
+  au début de sa validité. Le remboursement de l'assurance est montré à part, non déduit.
 - **Fréquence des entretiens** (Orelus, 23 déc.), `/api/vehicules/intervalles` et `.../parc/{id}/intervalles` : vidange,
   freins, pneus et batterie, en kilomètres et en mois. La première échéance atteinte compte. Le compte part de la
   dernière opération, ou de l'entrée au parc si elle n'a jamais été faite dans SIGA. Un véhicule peut avoir sa propre

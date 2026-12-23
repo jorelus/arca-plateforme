@@ -53,6 +53,11 @@ final class ClasseurRapport {
                 r.parVehicule().stream().map(v -> valeurs(new Object[] {v.libelle(), v.affectation(), v.missions(), v.kilometres()},
                         v.carburant(), v.entretien(), v.kmParGallon(),
                         v.consommation() != null && v.consommation().anormale() ? "Anormale : " + v.consommation().ecart() + " %" : null)).toList());
+        feuille("Coût total", new String[] {"Véhicule", "Carburant (HTG)", "Entretien (HTG)", "Pièces (HTG)", "Assurance (HTG)",
+                        "Autres papiers (HTG)", "Frais d'accident (HTG)", "Coût total (HTG)", "Kilomètres", "Remboursé par l'assurance (HTG)"},
+                r.parVehicule().stream().map(v -> new Object[] {v.libelle(), v.cout().carburant(), v.cout().entretien(), v.cout().pieces(),
+                        v.cout().assurance(), v.cout().papiers(), v.cout().accidents(), v.cout().total(), v.kilometres(),
+                        v.cout().rembourse()}).toList());
         feuille("Directions et services", colonnes(new String[] {"Direction ou service", "Bons reçus", "Montant reçu (HTG)"},
                         new String[] {"Remises au chauffeur", "Gallons", "Montant donné (HTG)", "Remises sans gallons"}, "Reste aujourd'hui (HTG)"),
                 r.parEntite().stream().map(e -> valeurs(new Object[] {e.libelle(), e.bonsRecus(), e.montantRecu()}, e.donnes(), new Object[] {e.reste()}))
