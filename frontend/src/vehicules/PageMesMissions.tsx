@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { dateFr, useDonnees } from '../composants/outils.ts'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
+import { DialogueIncident, TableauIncidents } from './Incidents.tsx'
 import { DialogueReleve } from './DialoguesVehicule.tsx'
 import { dateHeure, km } from './formats.ts'
-import type { MesVehicules } from './types.ts'
+import type { Incident, MesVehicules } from './types.ts'
 
 /** Ouvert à tous : les missions que l'agent conduit et les véhicules qui lui sont affectés (D-48). */
 export default function PageMesMissions() {
@@ -13,7 +14,11 @@ export default function PageMesMissions() {
   const [retour, setRetour] = useState<MesVehicules['missions'][number] | null>(null)
   const [releve, setReleve] = useState<MesVehicules['vehicules'][number] | null>(null)
   const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
+  const [incident, setIncident] = useState<{ id: number; libelle: string } | null>(null)
+  const { donnees: declares, recharger: rechargerDeclares } = useDonnees<Incident[]>('/api/vehicules/mes-incidents')
   const fait = () => {
+    setIncident(null)
+    rechargerDeclares()
     setProbleme(null)
     setRetour(null)
     setReleve(null)
@@ -49,9 +54,14 @@ export default function PageMesMissions() {
                 <td>
                   {m.retour && <button onClick={() => setRetour(m)}>Enregistrer le retour</button>}{' '}
                   {m.vehiculeId != null && (
-                    <button className="secondaire" onClick={() => setProbleme({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
-                      Signaler un problème
-                    </button>
+                    <>
+                      <button className="secondaire" onClick={() => setProbleme({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
+                        Signaler un problème
+                      </button>{' '}
+                      <button className="secondaire" onClick={() => setIncident({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
+                        Accident ou panne
+                      </button>
+                    </>
                   )}
                 </td>
               </tr>
@@ -84,6 +94,9 @@ export default function PageMesMissions() {
                   <button onClick={() => setReleve(v)}>Relever le compteur</button>{' '}
                   <button className="secondaire" onClick={() => setProbleme(v)}>
                     Signaler un problème
+                  </button>{' '}
+                  <button className="secondaire" onClick={() => setIncident(v)}>
+                    Accident ou panne
                   </button>
                 </td>
               </tr>
@@ -91,6 +104,13 @@ export default function PageMesMissions() {
           </tbody>
         </table>
       )}
+      {!!declares?.length && (
+        <>
+          <h2>Accidents et pannes que j'ai déclarés</h2>
+          <TableauIncidents incidents={declares} gerer={false} onChange={rechargerDeclares} />
+        </>
+      )}
+      {incident && <DialogueIncident vehicules={[incident]} onFermer={() => setIncident(null)} onFait={fait} />}
       {retour && (
         <DialogueRetour
           demandeId={retour.demande.id}

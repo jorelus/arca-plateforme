@@ -101,7 +101,7 @@ public class SignalementService {
     }
 
     /** Le véhicule est confié à l'agent, il le conduit en mission, ou il suit les véhicules de l'entité. */
-    private boolean utilise(Long vehiculeId) {
+    boolean utilise(Long vehiculeId) {
         Agent moi = vehicules.moi();
         Long agent = moi == null ? null : moi.getId();
         boolean confie = affectations.findByVehiculeIdAndDateFinIsNull(vehiculeId)

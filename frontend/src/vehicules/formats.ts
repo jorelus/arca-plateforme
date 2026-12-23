@@ -76,6 +76,7 @@ export const enSaisie = (coupures: Record<string, number> = {}): Record<string, 
 export function quand(e: Echeance): string {
   if (e.nature === 'RELEVE') return `à relever depuis le ${dateFr(e.date)}`
   if (e.nature === 'SIGNALEMENT') return `signalé le ${dateFr(e.date)}`
+  if (e.nature === 'INCIDENT') return `arrivé le ${dateFr(e.date)}`
   const parties = []
   if (e.date) parties.push(`le ${dateFr(e.date)}`)
   if (e.kilometrage != null) parties.push(`à ${km(e.kilometrage)} (compteur : ${km(e.kilometrageActuel)})`)

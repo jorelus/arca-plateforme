@@ -8,6 +8,7 @@ import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
 import { detailBons, enCoupures, enNumeros, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
+import { DialogueIncident } from './Incidents.tsx'
 import { NumerosDeBons } from './StockBons.tsx'
 import type { Bon, Dotation, MesBons } from './types.ts'
 
@@ -40,6 +41,7 @@ export default function PageMesBons() {
   const { donnees: m, erreur, recharger } = useDonnees<MesBons>('/api/vehicules/mes-bons')
   const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
   const [probleme, setProbleme] = useState(false)
+  const [incident, setIncident] = useState(false)
   const suite = {
     onFermer: () => setFenetre(null),
     onFait: () => {
@@ -55,9 +57,14 @@ export default function PageMesBons() {
         <h1>Bons de carburant</h1>
         <div className="barre-actions">
           {m && m.vehicules.length > 0 && (
-            <button className="secondaire" onClick={() => setProbleme(true)}>
-              Signaler un problème
-            </button>
+            <>
+              <button className="secondaire" onClick={() => setProbleme(true)}>
+                Signaler un problème
+              </button>
+              <button className="secondaire" onClick={() => setIncident(true)}>
+                Accident ou panne
+              </button>
+            </>
           )}
           {peutDonner && <button onClick={() => setFenetre({})}>Donner des bons au chauffeur</button>}
         </div>
@@ -110,6 +117,7 @@ export default function PageMesBons() {
           <Recus dotations={m.personnels} />
         </>
       )}
+      {m && incident && <DialogueIncident vehicules={m.vehicules} onFermer={() => setIncident(false)} onFait={() => setIncident(false)} />}
       {m && probleme && (
         <DialogueSignalement vehicules={m.vehicules} onFermer={() => setProbleme(false)} onFait={() => setProbleme(false)} />
       )}

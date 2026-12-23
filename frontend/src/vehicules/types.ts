@@ -205,6 +205,7 @@ export interface Releve {
 export interface Echeance {
   nature:
     | 'SIGNALEMENT'
+    | 'INCIDENT'
     | 'ENTRETIEN_PREVU'
     | 'ENTRETIEN'
     | 'VIDANGE_INITIALE'
@@ -256,6 +257,51 @@ export interface Signalement {
   auteur: string | null
   suite: string | null
   traiteLe: string | null
+}
+
+export type TypeIncident = 'ACCIDENT' | 'PANNE'
+export const LIBELLES_INCIDENT: Record<TypeIncident, string> = { ACCIDENT: 'Accident', PANNE: 'Panne' }
+export type AssuranceIncident = 'A_DECLARER' | 'DECLAREE' | 'SANS_OBJET'
+export const LIBELLES_ASSURANCE: Record<AssuranceIncident, string> = {
+  A_DECLARER: 'À déclarer',
+  DECLAREE: 'Déclarée',
+  SANS_OBJET: 'Pas de déclaration',
+}
+export interface Incident {
+  id: number
+  vehiculeId: number
+  vehicule: string
+  type: TypeIncident
+  date: string
+  lieu: string | null
+  conducteurId: number | null
+  /** Chauffeur saisi à la main ; `conducteur` est le nom à afficher. */
+  conducteurNom: string | null
+  conducteur: string | null
+  circonstances: string
+  degats: string | null
+  tiers: string | null
+  assurance: AssuranceIncident | null
+  declareeLe: string | null
+  referenceAssurance: string | null
+  indemnite: number | null
+  /** Frais autres que la réparation. */
+  cout: number | null
+  reparation: {
+    id: number
+    statut: Entretien['statut']
+    dateDebut: string
+    dateFin: string | null
+    garage: string | null
+    travaux: string
+    cout: number | null
+  } | null
+  coutTotal: number | null
+  suite: string | null
+  closLe: string | null
+  auteur: string | null
+  photos: { id: number; nom: string; typeMime: string; taille: number }[]
+  version: number
 }
 
 /** En km par gallon ; écart en pour cent, négatif quand le véhicule consomme plus que d'habitude. */

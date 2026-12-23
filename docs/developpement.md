@@ -620,6 +620,11 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   suivent, et `bon_numerote` garde une ligne par bon : au stock, remis (dotation), donné (bon du chauffeur) ou perdu.
   Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
+- **Accidents et pannes** (Orelus, 23 déc., V4_08), `/api/vehicules/incidents` : déclarés par celui qui utilise le
+  véhicule (`parc/{id}/incidents`) ou par la logistique, avec photos JPEG, PNG ou PDF sur le volume des pièces
+  (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation est un entretien lié :
+  son coût reste là, et `cout` ne porte que les autres frais. Un accident non déclaré ou une panne sans réparation
+  apparaît dans les échéances. Un dossier clos ne change plus, sauf s'il est rouvert.
 - **Fréquence des entretiens** (Orelus, 23 déc.), `/api/vehicules/intervalles` et `.../parc/{id}/intervalles` : vidange,
   freins, pneus et batterie, en kilomètres et en mois. La première échéance atteinte compte. Le compte part de la
   dernière opération, ou de l'entrée au parc si elle n'a jamais été faite dans SIGA. Un véhicule peut avoir sa propre
