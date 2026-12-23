@@ -16,6 +16,9 @@ export const gallons = (n: number | null) => n == null ? '' : `${n.toLocaleStrin
 /** Le chauffeur n'a pas encore rapporté les gallons ou le kilométrage. */
 export const retourAttendu = (b: Bon) => b.vehiculeId != null && !b.annule && (b.gallons == null || b.kilometrage == null)
 
+/** Distance parcourue avec un gallon. */
+export const kmParGallon = (n: number | null | undefined) => (n == null ? '' : `${n.toLocaleString('fr-FR')}${INSECABLE}km/gal`)
+
 /** « 3 × 5 000 + 2 × 250 » : bons remis, du plus grand au plus petit. */
 export const detailBons = (coupures: Record<string, number>) =>
   Object.entries(coupures)
@@ -62,6 +65,7 @@ export const enSaisie = (coupures: Record<string, number> = {}): Record<string, 
 
 export function quand(e: Echeance): string {
   if (e.nature === 'RELEVE') return `à relever depuis le ${dateFr(e.date)}`
+  if (e.nature === 'SIGNALEMENT') return `signalé le ${dateFr(e.date)}`
   const parties = []
   if (e.date) parties.push(`le ${dateFr(e.date)}`)
   if (e.kilometrage != null) parties.push(`à ${km(e.kilometrage)} (compteur : ${km(e.kilometrageActuel)})`)

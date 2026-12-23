@@ -59,13 +59,14 @@ public class CarburantService {
     private final ParcService parc;
     private final NomsVehicules noms;
     private final BonsEntiteService entites;
+    private final ConsommationVehicules consommation;
     private final NotificationService notifications;
     private final DroitsService droits;
     private final JournalAudit audit;
 
     public CarburantService(DotationCarburantDepot dotations, BonCarburantDepot bons, RegistreVehicules registre,
                             BienDepot biens, DirectionDepot directions, VehiculeDepot vehicules,
-                            VehiculeService compteurs, ParcService parc, NomsVehicules noms, BonsEntiteService entites,
+                            VehiculeService compteurs, ParcService parc, NomsVehicules noms, BonsEntiteService entites, ConsommationVehicules consommation,
                             NotificationService notifications, DroitsService droits, JournalAudit audit) {
         this.dotations = dotations;
         this.bons = bons;
@@ -77,6 +78,7 @@ public class CarburantService {
         this.parc = parc;
         this.noms = noms;
         this.entites = entites;
+        this.consommation = consommation;
         this.notifications = notifications;
         this.droits = droits;
         this.audit = audit;
@@ -317,6 +319,7 @@ public class CarburantService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION,
                         "Bon de carburant " + b.getNumero() + " pour " + pour)
                 .entite("bon_carburant", b.getId()).apres(etat(b)).construire());
+        verifierConsommation(b);
         return b;
     }
 
@@ -384,7 +387,14 @@ public class CarburantService {
         b = bons.saveAndFlush(b);
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Retour du bon de carburant " + b.getNumero())
                 .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
+        verifierConsommation(b);
         return b;
+    }
+
+    private void verifierConsommation(BonCarburant b) {
+        if (b.getVehiculeId() != null && !b.isRetourAttendu()) {
+            vehicules.findById(b.getVehiculeId()).ifPresent(consommation::verifier);
+        }
     }
 
     /** Sans cela les gallons et le kilométrage ne seraient pas vraiment obligatoires. */

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dateFr, useDonnees } from '../composants/outils.ts'
+import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
 import { DialogueReleve } from './DialoguesVehicule.tsx'
 import { dateHeure, km } from './formats.ts'
@@ -11,7 +12,9 @@ export default function PageMesMissions() {
   const { donnees, erreur, recharger } = useDonnees<MesVehicules>('/api/vehicules/mes-vehicules')
   const [retour, setRetour] = useState<MesVehicules['missions'][number] | null>(null)
   const [releve, setReleve] = useState<MesVehicules['vehicules'][number] | null>(null)
+  const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
   const fait = () => {
+    setProbleme(null)
     setRetour(null)
     setReleve(null)
     recharger()
@@ -43,7 +46,14 @@ export default function PageMesMissions() {
                 <td>{dateHeure(m.demande.depart)}</td>
                 <td>{dateHeure(m.demande.retour)}</td>
                 <td>{m.demande.vehicule}</td>
-                <td>{m.retour && <button onClick={() => setRetour(m)}>Enregistrer le retour</button>}</td>
+                <td>
+                  {m.retour && <button onClick={() => setRetour(m)}>Enregistrer le retour</button>}{' '}
+                  {m.vehiculeId != null && (
+                    <button className="secondaire" onClick={() => setProbleme({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
+                      Signaler un problème
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -71,7 +81,10 @@ export default function PageMesMissions() {
                 <td>{km(v.kilometrage)}</td>
                 <td>{dateFr(v.dernierReleve)}</td>
                 <td>
-                  <button onClick={() => setReleve(v)}>Relever le compteur</button>
+                  <button onClick={() => setReleve(v)}>Relever le compteur</button>{' '}
+                  <button className="secondaire" onClick={() => setProbleme(v)}>
+                    Signaler un problème
+                  </button>
                 </td>
               </tr>
             ))}
@@ -87,6 +100,7 @@ export default function PageMesMissions() {
           onFait={fait}
         />
       )}
+      {probleme && <DialogueSignalement vehicules={[probleme]} onFermer={() => setProbleme(null)} onFait={fait} />}
       {releve && (
         <DialogueReleve
           vehiculeId={releve.id}

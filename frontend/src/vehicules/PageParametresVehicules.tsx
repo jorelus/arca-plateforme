@@ -6,17 +6,21 @@ import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import { useAccesVehicules } from './acces.ts'
 import { Champ } from './Champs.tsx'
+import ChampsFrequences from './ChampsFrequences.tsx'
 import { nombre } from './formats.ts'
-import type { ParametresParc } from './types.ts'
+import { enFrequences, enSaisieFrequences } from './frequences.ts'
+import type { Intervalle, ParametresParc } from './types.ts'
 
 /** Service qui gère le parc et délais de rappel (D-49). */
 export default function PageParametresVehicules() {
   const { donnees, erreur, recharger } = useDonnees<ParametresParc>('/api/vehicules/parametres')
+  const { donnees: intervalles } = useDonnees<Intervalle[]>('/api/vehicules/intervalles')
   return (
     <section>
       <h1>Paramètres des véhicules</h1>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees && <Formulaire key={donnees.version} parametres={donnees} onEnregistre={recharger} />}
+      {intervalles && <Frequences intervalles={intervalles} />}
     </section>
   )
 }
@@ -28,6 +32,7 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
   const [rappelKm, setRappelKm] = useState(String(p.rappelKm))
   const [rappelJours, setRappelJours] = useState(String(p.rappelJours))
   const [echeanceJours, setEcheanceJours] = useState(String(p.echeanceJours))
+  const [ecart, setEcart] = useState(String(p.ecartConsommation ?? 25))
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
@@ -38,6 +43,7 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
         rappelKm: nombre(rappelKm),
         rappelJours: nombre(rappelJours),
         echeanceJours: nombre(echeanceJours),
+        ecartConsommation: nombre(ecart),
         version: p.version,
       })
       onEnregistre()
@@ -62,6 +68,14 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
           <Champ libelle="Entretien et pièces : à moins de (jours)" type="number" min={0} max={180} required valeur={rappelJours} onChange={setRappelJours} />
           <Champ libelle="Assurance et documents : à moins de (jours)" type="number" min={0} max={180} required valeur={echeanceJours} onChange={setEcheanceJours} />
         </Section>
+        <Section
+          titre="Consommation"
+          icone="carburant"
+          teinte="violet"
+          description="Les trois derniers pleins de chaque véhicule sont comparés à ses pleins précédents, sur un an."
+        >
+          <Champ libelle="Prévenir si la consommation dépasse l'habitude de (%)" type="number" min={5} max={90} required valeur={ecart} onChange={setEcart} />
+        </Section>
         {message && (
           <p className={`alerte ${message.erreur ? 'alerte-erreur' : 'alerte-info'}`} role="status">
             {message.texte}
@@ -70,6 +84,48 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
         {gerer && (
           <div className="actions">
             <button type="submit">Enregistrer</button>
+          </div>
+        )}
+      </fieldset>
+    </form>
+  )
+}
+
+/** Fréquence des entretiens de tout le parc ; un véhicule peut avoir la sienne, réglée sur sa fiche. */
+function Frequences({ intervalles }: { intervalles: Intervalle[] }) {
+  const { gerer } = useAccesVehicules()
+  const [lignes, setLignes] = useState(() => enSaisieFrequences(intervalles))
+  const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setMessage(null)
+        try {
+          await api.put('/api/vehicules/intervalles', enFrequences(lignes))
+          setMessage({ texte: 'Fréquences enregistrées.', erreur: false })
+        } catch (ex) {
+          setMessage({ texte: messageErreur(ex), erreur: true })
+        }
+      }}
+    >
+      <fieldset className="sans-cadre" disabled={!gerer}>
+        <Section
+          titre="Fréquence des entretiens"
+          icone="outil"
+          teinte="vert"
+          description="L'entretien est dû à la première échéance atteinte, en kilomètres ou en mois. Reprenez les chiffres du constructeur ou du garage. Une case vide ne compte pas."
+        >
+          <ChampsFrequences lignes={lignes} onChange={setLignes} />
+        </Section>
+        {message && (
+          <p className={`alerte ${message.erreur ? 'alerte-erreur' : 'alerte-info'}`} role="status">
+            {message.texte}
+          </p>
+        )}
+        {gerer && (
+          <div className="actions">
+            <button type="submit">Enregistrer les fréquences</button>
           </div>
         )}
       </fieldset>

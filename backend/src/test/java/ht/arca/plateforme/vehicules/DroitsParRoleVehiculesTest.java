@@ -34,6 +34,11 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
 
     static final String LECTEURS = "DIRECTION_GENERALE AUDITEUR_INTERNE " + DA + " " + PARC;
 
+    /** Valeurs de départ (V4_05) : la base de test est gardée. */
+    static final List<Map<String, Object>> INTERVALLES = List.of(
+            Map.of("operation", "VIDANGE", "kilometres", 5000, "mois", 6), Map.of("operation", "FREINS", "kilometres", 20000, "mois", 12),
+            Map.of("operation", "PNEUS", "kilometres", 40000, "mois", 48), Map.of("operation", "BATTERIE", "mois", 36));
+
     static final List<MatriceDroits.Ligne> MATRICE = List.of(
             ligne("voir ses missions et véhicules", String.join(" ", ROLES)),
             ligne("voir l'accueil", LECTEURS),
@@ -55,6 +60,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir ses bons", String.join(" ", ROLES)),
             ligne("donner des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
             ligne("modifier les paramètres", PARC),
+            ligne("régler les entretiens", PARC),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
             ligne("servir une pièce", "GESTIONNAIRE_STOCK"),
@@ -136,6 +142,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
                 yield envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule, "directionId", autreDirection.getId(),
                         "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2), "retirePar", "Chauffeur"));
             }
+            case "régler les entretiens" -> remplacer(u, "/api/vehicules/intervalles", INTERVALLES);
             case "modifier les paramètres" -> remplacer(u, "/api/vehicules/parametres", Map.of("serviceGestionnaireId",
                     logistique.getId(), "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30));
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");

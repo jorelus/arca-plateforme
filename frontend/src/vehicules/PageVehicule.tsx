@@ -5,7 +5,9 @@ import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composant
 import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { BonsDuVehicule } from './Bons.tsx'
+import { DialogueFrequences } from './ChampsFrequences.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { DialogueSignalement, DialogueTraitement } from './DialogueSignalement.tsx'
 import {
   DialogueAffectation,
   DialogueDocument,
@@ -24,7 +26,9 @@ import {
   LIBELLES_CARBURANT,
   LIBELLES_DOCUMENT,
   LIBELLES_ENTRETIEN,
+  LIBELLES_OPERATION,
   LIBELLES_ORIGINE,
+  LIBELLES_SIGNALEMENT,
   LIBELLES_STATUT,
   LIBELLES_STATUT_ENTRETIEN,
   LIBELLES_TYPE,
@@ -32,11 +36,13 @@ import {
   type Entretien,
   type FicheVehicule,
   type Remplacement,
+  type Signalement,
 } from './types.ts'
 
 type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'pieces' | 'documents' | 'carburant' | 'compteur'
 type Fenetre =
-  | { nom: 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' }
+  | { nom: 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' | 'frequences' | 'signaler' }
+  | { nom: 'traiter'; objet: Signalement }
   | { nom: 'entretien'; objet?: Entretien }
   | { nom: 'fin' | 'piecesStock'; objet: Entretien }
   | { nom: 'remplacement'; objet?: Remplacement }
@@ -96,14 +102,14 @@ export default function PageVehicule() {
   const alertes = v.echeances.filter((e) => e.etat !== 'A_VENIR')
   const enMission = v.missions.find((m) => m.statut === 'ATTRIBUEE' && new Date(m.depart) <= new Date())
   const assurance = v.echeances.find((e) => e.nature === 'DOCUMENT' && e.libelle.startsWith('Assurance'))
-  const prochain = v.echeances.find((e) => e.nature === 'ENTRETIEN_PREVU') ?? v.echeances.find((e) => e.nature === 'ENTRETIEN')
+  const prochain = v.echeances.find((e) => e.nature === 'ENTRETIEN_PREVU') ?? v.echeances.find((e) => e.nature === 'ENTRETIEN' || e.nature === 'VIDANGE_INITIALE')
   const aVenir = v.missions.filter((m) => m.statut === 'ATTRIBUEE').length
 
   const onglets: { cle: Onglet; libelle: string; icone: NomIcone; teinte: Teinte; compte?: number }[] = [
     { cle: 'fiche', libelle: 'Fiche', icone: 'vehicule', teinte: 'sarcelle' },
     { cle: 'missions', libelle: 'Missions', icone: 'lieu', teinte: 'violet', compte: aVenir },
     { cle: 'affectations', libelle: 'Affectations', icone: 'personne', teinte: 'bleu' },
-    { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length },
+    { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length + (v.signalements ?? []).filter((s) => !s.traiteLe).length },
     { cle: 'pieces', libelle: 'Pièces changées', icone: 'reglages', teinte: 'violet' },
     { cle: 'documents', libelle: 'Assurance et documents', icone: 'document', teinte: 'bleu' },
     { cle: 'carburant', libelle: 'Carburant', icone: 'carburant', teinte: 'ambre' },
@@ -304,7 +310,70 @@ export default function PageVehicule() {
 
         {onglet === 'entretiens' && (
           <>
-            <div className="barre-onglet">{ajouter('Nouvel entretien', { nom: 'entretien' })}</div>
+            <div className="barre-onglet">
+              {ajouter('Nouvel entretien', { nom: 'entretien' })}
+              {gerer && (
+                <>
+                  <button className="secondaire" onClick={() => setFenetre({ nom: 'signaler' })}>
+                    Signaler un problème
+                  </button>
+                  {v.intervalles && (
+                    <button className="secondaire" onClick={() => setFenetre({ nom: 'frequences' })}>
+                      Régler la fréquence
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+            {v.intervalles && (
+              <p className="aide">
+                {v.intervalles
+                  .filter((i) => i.kilometres != null || i.mois != null)
+                  .map(
+                    (i) =>
+                      `${LIBELLES_OPERATION[i.operation]} : ${[km(i.kilometres), i.mois != null && `${i.mois} mois`].filter(Boolean).join(' ou ')}${i.propre ? ' (propre à ce véhicule)' : ''}`,
+                  )
+                  .join('. ')}
+                . La première échéance atteinte compte.
+              </p>
+            )}
+            {!!v.signalements?.length && (
+              <>
+                <h2>Problèmes signalés</h2>
+                <Tableau colonnes={['Problème', 'Signalé', 'Suite', '']} vide="">
+                  {v.signalements.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        {LIBELLES_SIGNALEMENT[s.type]}
+                        <div className="discret">{s.description}</div>
+                      </td>
+                      <td>
+                        {dateFr(s.date)}
+                        <div className="discret">{s.auteur}</div>
+                      </td>
+                      <td>
+                        {s.traiteLe ? (
+                          <>
+                            {s.suite}
+                            <div className="discret">{dateFr(s.traiteLe)}</div>
+                          </>
+                        ) : (
+                          <span className="pastille pastille-brique">À traiter</span>
+                        )}
+                      </td>
+                      <td>
+                        {gerer && !s.traiteLe && (
+                          <button className="lien" onClick={() => setFenetre({ nom: 'traiter', objet: s })}>
+                            Marquer comme traité
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </Tableau>
+                <h2>Entretiens</h2>
+              </>
+            )}
             <Tableau colonnes={['Entretien', 'Dates', 'Garage', 'Coût', 'Prochain', 'État', '']} vide="Aucun entretien.">
               {v.entretiens.map((e) => (
                 <tr key={e.id}>
@@ -443,6 +512,11 @@ export default function PageVehicule() {
         />
       )}
       {fenetre?.nom === 'entretien' && <DialogueEntretien vehicule={v} entretien={fenetre.objet} {...suite} />}
+      {fenetre?.nom === 'frequences' && <DialogueFrequences vehicule={v} {...suite} />}
+      {fenetre?.nom === 'signaler' && (
+        <DialogueSignalement vehicules={[{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }]} {...suite} />
+      )}
+      {fenetre?.nom === 'traiter' && <DialogueTraitement signalement={fenetre.objet} {...suite} />}
       {fenetre?.nom === 'fin' && <DialogueFinEntretien vehicule={v} entretien={fenetre.objet} {...suite} />}
       {fenetre?.nom === 'piecesStock' && (
         <PiecesEntretien entretien={fenetre.objet} gerer={gerer && fenetre.objet.statut !== 'TERMINE'} onFermer={fermer} />

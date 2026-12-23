@@ -11,10 +11,14 @@ import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.RegistreVehicules;
 import ht.arca.plateforme.vehicules.depot.ReleveKilometrageDepot;
 import ht.arca.plateforme.vehicules.depot.RemplacementPieceDepot;
+import ht.arca.plateforme.vehicules.depot.SignalementVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
+import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.OperationEntretien;
 import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
+import ht.arca.plateforme.vehicules.domaine.PositionPneu;
 import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
@@ -29,6 +33,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -53,6 +58,8 @@ public class EcheanceVehicules {
     private final ReleveKilometrageDepot releves;
     private final AffectationVehiculeDepot affectations;
     private final AgentDepot agents;
+    private final SignalementVehiculeDepot signalements;
+    private final IntervallesEntretien intervalles;
     private final RegistreVehicules registre;
     private final ParcService parc;
     private final DroitsService droits;
@@ -60,7 +67,8 @@ public class EcheanceVehicules {
 
     public EcheanceVehicules(VehiculeDepot vehicules, EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
                              DocumentVehiculeDepot documents, ReleveKilometrageDepot releves,
-                             AffectationVehiculeDepot affectations, AgentDepot agents, RegistreVehicules registre,
+                             AffectationVehiculeDepot affectations, AgentDepot agents,
+                             SignalementVehiculeDepot signalements, IntervallesEntretien intervalles, RegistreVehicules registre,
                              ParcService parc, DroitsService droits, NotificationService notifications) {
         this.vehicules = vehicules;
         this.entretiens = entretiens;
@@ -69,13 +77,21 @@ public class EcheanceVehicules {
         this.releves = releves;
         this.affectations = affectations;
         this.agents = agents;
+        this.signalements = signalements;
+        this.intervalles = intervalles;
         this.registre = registre;
         this.parc = parc;
         this.droits = droits;
         this.notifications = notifications;
     }
 
-    public enum Nature { ENTRETIEN_PREVU, ENTRETIEN, REMPLACEMENT, DOCUMENT, RELEVE }
+    /**
+     * {@code SIGNALEMENT} : problème signalé et pas encore traité. {@code VIDANGE_INITIALE}, {@code FREINS}, {@code PNEUS} et
+     * {@code BATTERIE} : jamais faits dans SIGA, donc comptés depuis l'entrée au parc ; leur objet est le véhicule.
+     */
+    public enum Nature {
+        SIGNALEMENT, ENTRETIEN_PREVU, ENTRETIEN, VIDANGE_INITIALE, FREINS, PNEUS, BATTERIE, REMPLACEMENT, DOCUMENT, RELEVE
+    }
 
     public enum Etat { DEPASSEE, PROCHE, A_VENIR }
 
@@ -102,7 +118,8 @@ public class EcheanceVehicules {
         LocalDate jour = droits.aujourdhui();
         Set<Long> gestionnaires = parc.gestionnaires();
         for (Echeance e : calculer()) {
-            if (e.etat() == Etat.A_VENIR) {
+            // Un signalement a prévenu la logistique au moment où il a été fait.
+            if (e.etat() == Etat.A_VENIR || e.nature() == Nature.SIGNALEMENT) {
                 continue;
             }
             String repere = e.nature() == Nature.RELEVE ? jour.toString().substring(0, 7)
@@ -158,18 +175,39 @@ public class EcheanceVehicules {
         tous.stream().filter(e -> e.getStatut() == StatutEntretien.PLANIFIE)
                 .forEach(e -> liste.add(echeance(Nature.ENTRETIEN_PREVU, e.getId(), v, libelle(e.getType()) + " au garage",
                         e.getDateDebut(), null, p.getRappelJours(), 0, jour)));
-        // Le dernier entretien courant fait foi, même si le garage n'a pas fixé le suivant.
-        tous.stream().filter(e -> e.getStatut() == StatutEntretien.TERMINE)
-                .filter(e -> e.getType() == TypeEntretien.VIDANGE || e.getType() == TypeEntretien.REVISION
-                        || e.getProchainKilometrage() != null || e.getProchaineDate() != null)
-                .max(Comparator.comparing(EntretienVehicule::getDateFin).thenComparing(EntretienVehicule::getId))
-                .filter(e -> e.getProchainKilometrage() != null || e.getProchaineDate() != null)
-                .ifPresent(e -> liste.add(echeance(Nature.ENTRETIEN, e.getId(), v, "Prochain entretien",
-                        e.getProchaineDate(), e.getProchainKilometrage(), p.getRappelJours(), p.getRappelKm(), jour)));
-        premiers(remplacements.findByVehiculeIdOrderByDateDescIdDesc(v.getId()), r -> r.getLibelle().toLowerCase(Locale.ROOT))
-                .filter(r -> r.getProchainKilometrage() != null || r.getProchaineDate() != null)
-                .forEach(r -> liste.add(echeance(Nature.REMPLACEMENT, r.getId(), v, r.getLibelle() + " : à remplacer",
-                        r.getProchaineDate(), r.getProchainKilometrage(), p.getRappelJours(), p.getRappelKm(), jour)));
+        signalements.findByVehiculeIdAndTraiteLeIsNullOrderByDateAscIdAsc(v.getId()).forEach(x -> liste.add(new Echeance(
+                Nature.SIGNALEMENT, x.getId(), v.getId(), v.getLibelle(), x.getType().getLibelle() + " : " + x.getDescription(),
+                x.getDate(), null, v.getKilometrage(), Etat.DEPASSEE)));
+
+        // Fréquences réglées (Orelus, 23 déc. 2026) ; ce que le garage a fixé passe avant (D-45).
+        Map<OperationEntretien, IntervallesEntretien.Intervalle> frequences = intervalles.applicables(v.getId());
+        Depart entree = releves.findFirstByVehiculeIdOrderByDateAscIdAsc(v.getId())
+                .map(r -> new Depart(r.getDate(), r.getKilometrage())).orElse(new Depart(null, null));
+        List<EntretienVehicule> faits = tous.stream().filter(e -> e.getStatut() == StatutEntretien.TERMINE)
+                .sorted(Comparator.comparing(EntretienVehicule::getDateFin).thenComparing(EntretienVehicule::getId).reversed()).toList();
+        EntretienVehicule courant = faits.stream().filter(EcheanceVehicules::courant).findFirst().orElse(null);
+        EntretienVehicule dernier = faits.stream()
+                .filter(e -> courant(e) || e.getProchainKilometrage() != null || e.getProchaineDate() != null).findFirst().orElse(null);
+        Depart vidange = v.getCarburant() == Carburant.ELECTRIQUE ? new Depart(null, null) : courant == null ? entree
+                : new Depart(courant.getDateFin(), courant.getKilometrage());
+        ajouter(liste, dernier == null ? Nature.VIDANGE_INITIALE : Nature.ENTRETIEN, dernier == null ? v.getId() : dernier.getId(), v,
+                dernier == null ? "Vidange" : "Prochain entretien", dernier == null ? null : dernier.getProchaineDate(),
+                dernier == null ? null : dernier.getProchainKilometrage(), vidange, frequences.get(OperationEntretien.VIDANGE), p, jour);
+
+        List<RemplacementPiece> changees = remplacements.findByVehiculeIdOrderByDateDescIdDesc(v.getId());
+        premiers(changees, r -> r.getLibelle().toLowerCase(Locale.ROOT)).forEach(r -> ajouter(liste, Nature.REMPLACEMENT, r.getId(), v,
+                r.getLibelle() + " : à remplacer", r.getProchaineDate(), r.getProchainKilometrage(),
+                new Depart(r.getDate(), r.getKilometrage()), operation(r) == null ? null : frequences.get(operation(r)), p, jour));
+        Set<OperationEntretien> connues = changees.stream().map(EcheanceVehicules::operation).collect(java.util.stream.Collectors.toSet());
+        for (OperationEntretien o : List.of(OperationEntretien.FREINS, OperationEntretien.PNEUS, OperationEntretien.BATTERIE)) {
+            if (!connues.contains(o)) {
+                ajouter(liste, Nature.valueOf(o.name()), v.getId(), v, switch (o) {
+                    case FREINS -> "Freins à contrôler";
+                    case PNEUS -> "Pneus à contrôler";
+                    default -> "Batterie à contrôler";
+                }, null, null, entree, frequences.get(o), p, jour);
+            }
+        }
         premiers(documents.findByVehiculeIdOrderByDateEcheanceDescIdDesc(v.getId()), d -> d.getType() == TypeDocument.AUTRE
                 ? "AUTRE/" + String.valueOf(d.getOrganisme()).toLowerCase(Locale.ROOT) : d.getType().name())
                 .forEach(d -> liste.add(echeance(Nature.DOCUMENT, d.getId(), v, libelle(d), d.getDateEcheance(), null,
@@ -180,6 +218,36 @@ public class EcheanceVehicules {
                     releve.plusDays(RELEVE_JOURS), null, v.getKilometrage(), Etat.DEPASSEE));
         }
         return liste;
+    }
+
+    /** D'où part le compte : dernière opération, ou entrée au parc. */
+    private record Depart(LocalDate date, Integer kilometrage) {
+    }
+
+    private static boolean courant(EntretienVehicule e) {
+        return e.getType() == TypeEntretien.VIDANGE || e.getType() == TypeEntretien.REVISION;
+    }
+
+    /** Opération suivie dont relève une pièce changée ; vide pour les autres pièces et la roue de secours. */
+    private static OperationEntretien operation(RemplacementPiece r) {
+        return switch (r.getType()) {
+            case FREINS -> OperationEntretien.FREINS;
+            case PNEU -> r.getPosition() == PositionPneu.SECOURS ? null : OperationEntretien.PNEUS;
+            case BATTERIE -> OperationEntretien.BATTERIE;
+            default -> null;
+        };
+    }
+
+    /** Date et kilométrage fixés, complétés par la fréquence réglée : la première échéance atteinte compte. */
+    private static void ajouter(List<Echeance> liste, Nature nature, Long objetId, Vehicule v, String libelle, LocalDate date, Integer km,
+                                Depart depart, IntervallesEntretien.Intervalle frequence, ParametresVehicules p, LocalDate jour) {
+        LocalDate d = date != null || depart.date() == null || frequence == null || frequence.mois() == null ? date
+                : depart.date().plusMonths(frequence.mois());
+        Integer k = km != null || depart.kilometrage() == null || frequence == null || frequence.kilometres() == null ? km
+                : Integer.valueOf(depart.kilometrage() + frequence.kilometres());
+        if (d != null || k != null) {
+            liste.add(echeance(nature, objetId, v, libelle, d, k, p.getRappelJours(), p.getRappelKm(), jour));
+        }
     }
 
     /** Le premier élément de chaque genre : les listes vont du plus récent au plus ancien. */

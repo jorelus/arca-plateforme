@@ -28,6 +28,7 @@ import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
+import ht.arca.plateforme.vehicules.domaine.TypeSignalement;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.time.Clock;
 import java.time.Instant;
@@ -66,6 +67,7 @@ public class DemandeVehiculeService {
     private final EntretienVehiculeDepot entretiens;
     private final DocumentVehiculeDepot documents;
     private final VehiculeService parcVehicules;
+    private final SignalementService signalements;
     private final ParcService parc;
     private final AgentDepot agents;
     private final DemandeCongeDepot conges;
@@ -80,7 +82,7 @@ public class DemandeVehiculeService {
 
     public DemandeVehiculeService(DemandeVehiculeDepot depot, VehiculeDepot vehicules, AffectationVehiculeDepot affectations,
                                   EntretienVehiculeDepot entretiens, DocumentVehiculeDepot documents,
-                                  VehiculeService parcVehicules, ParcService parc, AgentDepot agents,
+                                  VehiculeService parcVehicules, SignalementService signalements, ParcService parc, AgentDepot agents,
                                   DemandeCongeDepot conges, DirectionDepot directions, CloisonnementService cloisonnement,
                                   DroitsService droits, NomsVehicules noms, NotificationService notifications,
                                   JournalAudit audit, Clock horloge, @Value("${arca.fuseau-affichage}") String fuseau) {
@@ -90,6 +92,7 @@ public class DemandeVehiculeService {
         this.entretiens = entretiens;
         this.documents = documents;
         this.parcVehicules = parcVehicules;
+        this.signalements = signalements;
         this.parc = parc;
         this.agents = agents;
         this.conges = conges;
@@ -451,8 +454,7 @@ public class DemandeVehiculeService {
         d.etape(NatureEtapeVehicule.RETOUR, moi(), maintenant, (v.getKilometrage() - depart) + " km parcourus");
         tracer(d, ActionAudit.MODIFICATION, "Retour de mission du véhicule " + v.getLibelle());
         if (p != null) {
-            notifications.notifierTous(sansMoi(parc.gestionnaires()), Module.VEHICULES, "PROBLEME_VEHICULE",
-                    "Problème signalé : " + v.getLibelle(), p, "/vehicules/parc/" + v.getId());
+            signalements.inscrire(v, TypeSignalement.AUTRE, p);
         }
         return depot.saveAndFlush(d);
     }
