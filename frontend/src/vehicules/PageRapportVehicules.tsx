@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { Champ } from './Champs.tsx'
+import { NoteCouts, TableauCouts } from './Couts.tsx'
 import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
 import type { Conso, EtatService, PapierVehicule, RapportParc } from './types.ts'
 
@@ -65,6 +66,7 @@ export default function PageRapportVehicules() {
 function Contenu({ rapport: r }: { rapport: RapportParc }) {
   const anormales = r.parVehicule.filter((v) => v.consommation?.anormale)
   const aFaire = new Set(r.services.map((s) => s.vehiculeId)).size
+  const couts = r.parVehicule.flatMap((v) => (v.cout && v.cout.total > 0 ? [{ ...v, cout: v.cout }] : []))
   return (
     <>
       <p>
@@ -145,6 +147,23 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
           </tr>
         ))}
       </Bloc>
+
+      {couts.length > 0 && (
+        <>
+          <h2>Coût total par véhicule</h2>
+          <TableauCouts
+            titre="Véhicule"
+            derniere="Par kilomètre"
+            lignes={couts.map((v) => ({
+              cle: v.id,
+              libelle: <Link to={`/vehicules/parc/${v.id}`}>{v.libelle}</Link>,
+              cout: v.cout,
+              fin: v.kilometres > 0 ? htg(Math.round(v.cout.total / v.kilometres)) : '',
+            }))}
+          />
+          <NoteCouts />
+        </>
+      )}
 
       {anormales.length > 0 && (
         <Bloc titre="Consommation anormale" colonnes={['Véhicule', '#Habitude', '#Trois derniers pleins', '#Écart']} vide="">

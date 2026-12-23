@@ -123,12 +123,53 @@ class RapportVehiculesTest extends TestVehiculesBase {
     }
 
     @Test
+    void leCoutTotalAdditionneChaqueDepenseUneSeuleFois() throws Exception {
+        long v = creerVehicule(10_000);
+        String jour = aujourdhui().toString();
+        String fiche = "/api/vehicules/parc/" + v;
+        envoyer(parc, "/api/vehicules/bons", Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "coupures", Map.of("1000", 2)))
+                .andExpect(status().isCreated());
+        envoyer(parc, fiche + "/remplacements", Map.of("type", "FILTRE", "date", jour, "cout", 1500)).andExpect(status().isCreated());
+        // Payée l'an dernier : elle ne compte pas dans la période, mais dans son année.
+        envoyer(parc, fiche + "/documents", Map.of("type", "ASSURANCE", "dateDebut", aujourdhui().minusYears(1).toString(), "dateEcheance", jour,
+                "montant", 40_000)).andExpect(status().isCreated());
+        envoyer(parc, fiche + "/documents", Map.of("type", "ASSURANCE", "dateDebut", jour, "dateEcheance",
+                aujourdhui().plusYears(1).toString(), "montant", 50_000)).andExpect(status().isCreated());
+        envoyer(parc, fiche + "/documents", Map.of("type", "VIGNETTE", "dateEcheance", aujourdhui().plusYears(1).toString(), "montant", 2500))
+                .andExpect(status().isCreated());
+        String i = "/api/vehicules/incidents/" + id(envoyer(parc, fiche + "/incidents", Map.of("type", "ACCIDENT", "date", jour,
+                "circonstances", "Choc", "degats", "Phare")).andExpect(status().isCreated()), "$.id");
+        remplacer(parc, i + "/suivi", Map.of("assurance", "DECLAREE", "declareeLe", jour, "indemnite", 9_000, "cout", 3_000))
+                .andExpect(status().isOk());
+        long e = id(envoyer(parc, i + "/reparation", Map.of("date", jour, "travaux", "Phare", "enCours", true)).andExpect(status().isOk()),
+                "$.reparation.id");
+        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 10_010, "cout", 12_000))
+                .andExpect(status().isOk());
+
+        String r = lire();
+        String cout = "$.parVehicule[?(@.id == " + v + ")].cout";
+        assertThat(nombre(r, cout + ".carburant")).isEqualTo(2000);
+        assertThat(nombre(r, cout + ".entretien")).isEqualTo(12_000);
+        assertThat(nombre(r, cout + ".pieces")).isEqualTo(1500);
+        assertThat(nombre(r, cout + ".assurance")).isEqualTo(50_000);
+        assertThat(nombre(r, cout + ".papiers")).isEqualTo(2500);
+        assertThat(nombre(r, cout + ".accidents")).isEqualTo(3000);
+        assertThat(nombre(r, cout + ".total")).isEqualTo(71_000);
+        assertThat(nombre(r, cout + ".rembourse")).isEqualTo(9000);
+
+        mvc.perform(get(fiche + "/couts").with(en(directeurDa))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].annee").value(aujourdhui().getYear())).andExpect(jsonPath("$[0].cout.total").value(71_000.0))
+                .andExpect(jsonPath("$[1].cout.total").value(40_000.0));
+        mvc.perform(get(fiche + "/couts").with(en(chef))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void leFichierExcelReprendChaqueTableau() throws Exception {
         creerVehicule(500);
         byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(directeurDa))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
-            assertThat(wb.getNumberOfSheets()).isEqualTo(10);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(11);
             assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
             assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
         }

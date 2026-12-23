@@ -48,6 +48,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir les dotations de carburant", LECTEURS),
             ligne("voir les bons des génératrices", LECTEURS),
             ligne("voir le rapport", LECTEURS),
+            ligne("voir le coût d'un véhicule", LECTEURS),
             ligne("voir le stock de bons", LECTEURS),
             ligne("contrôler le stock de bons", PARC),
             ligne("voir les accidents et pannes", LECTEURS),
@@ -135,6 +136,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "enregistrer un permis" -> envoyer(u, "/api/vehicules/permis", Map.of("agentId", creerDossier(rh, logistique),
                     "numero", "P-1", "dateExpiration", aujourdhui().plusYears(1).toString()));
             case "voir le rapport" -> lire(u, "/api/vehicules/rapport?du=" + jour + "&au=" + jour);
+            case "voir le coût d'un véhicule" -> lire(u, fiche + "/couts");
             case "voir les paramètres" -> lire(u, "/api/vehicules/parametres");
             case "enregistrer un véhicule" -> envoyer(u, "/api/vehicules/parc", saisieVehicule(10));
             case "affecter un véhicule" -> envoyer(u, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", da.getId()));

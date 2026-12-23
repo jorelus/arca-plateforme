@@ -69,6 +69,7 @@ public class RapportVehicules {
     private final ArticleDepot articles;
     private final EcheanceVehicules echeances;
     private final ConsommationVehicules consommation;
+    private final CoutsVehicules couts;
     private final CarburantService carburant;
     private final BonsEntiteService entites;
     private final ParcService parc;
@@ -78,7 +79,7 @@ public class RapportVehicules {
     public RapportVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                             EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
                             DocumentVehiculeDepot documents, ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
-                            PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation,
+                            PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation, CoutsVehicules couts,
                             CarburantService carburant, BonsEntiteService entites, ParcService parc, NomsVehicules noms,
                             @Value("${arca.fuseau-affichage}") String fuseau) {
         this.vehicules = vehicules;
@@ -94,6 +95,7 @@ public class RapportVehicules {
         this.articles = articles;
         this.echeances = echeances;
         this.consommation = consommation;
+        this.couts = couts;
         this.carburant = carburant;
         this.entites = entites;
         this.parc = parc;
@@ -107,10 +109,11 @@ public class RapportVehicules {
 
     /**
      * {@code entretien} : entretiens terminés et pièces changées. {@code kmParGallon} : vide si un bon n'a pas ses gallons.
-     * {@code consommation} : derniers pleins comparés à l'habitude, vide s'il y en a trop peu.
+     * {@code cout} : toutes les dépenses de la période. {@code consommation} : derniers pleins comparés à l'habitude, vide s'il y en a trop peu.
      */
     public record LigneVehicule(Long id, String libelle, String affectation, int missions, int kilometres, Conso carburant,
-                                BigDecimal entretien, BigDecimal kmParGallon, ConsommationVehicules.Bilan consommation) {
+                                BigDecimal entretien, BigDecimal kmParGallon, ConsommationVehicules.Bilan consommation,
+                                CoutsVehicules.Cout cout) {
     }
 
     /** {@code directionId} vide : bons remis par la logistique elle-même. {@code reste} : aujourd'hui, en gourdes. */
@@ -199,27 +202,24 @@ public class RapportVehicules {
                         StatutDemandeVehicule.CLOTUREE, debut(du), debut(au.plusDays(1)))
                 .stream().collect(Collectors.groupingBy(DemandeVehicule::getVehiculeId, Collectors.counting()));
         Map<Long, Integer> kilometres = kilometres(du, au);
-        Map<Long, BigDecimal> couts = new HashMap<>();
-        entretiens.findByDateFinBetween(du, au).stream().filter(e -> e.getCout() != null)
-                .forEach(e -> couts.merge(e.getVehiculeId(), e.getCout(), BigDecimal::add));
-        remplacements.findByDateBetween(du, au).stream().filter(r -> r.getCout() != null)
-                .forEach(r -> couts.merge(r.getVehiculeId(), r.getCout(), BigDecimal::add));
+        Map<Long, CoutsVehicules.Cout> depenses = couts.entre(du, au);
         Map<Long, AffectationVehicule> affectes = affectations.findByDateFinIsNull().stream()
                 .collect(Collectors.toMap(AffectationVehicule::getVehiculeId, Function.identity()));
         // Un véhicule réformé reste dans le rapport des périodes où il a servi.
         return parId.values().stream()
                 .filter(v -> v.getStatut() != StatutVehicule.REFORME || parVehicule.containsKey(v.getId()) || missions.containsKey(v.getId())
-                        || couts.containsKey(v.getId()) || kilometres.getOrDefault(v.getId(), 0) > 0)
+                        || depenses.containsKey(v.getId()) || kilometres.getOrDefault(v.getId(), 0) > 0)
                 .sorted(Comparator.comparing(Vehicule::getImmatriculation))
                 .map(v -> {
                     Conso c = conso(parVehicule.getOrDefault(v.getId(), List.of()));
                     int km = kilometres.getOrDefault(v.getId(), 0);
+                    CoutsVehicules.Cout cout = depenses.getOrDefault(v.getId(), CoutsVehicules.aucun());
                     return new LigneVehicule(v.getId(), v.getLibelle(),
                             affectes.containsKey(v.getId()) ? noms.affectataire(affectes.get(v.getId())) : null,
-                            missions.getOrDefault(v.getId(), 0L).intValue(), km, c, couts.getOrDefault(v.getId(), BigDecimal.ZERO),
+                            missions.getOrDefault(v.getId(), 0L).intValue(), km, c, cout.entretien().add(cout.pieces()),
                             km == 0 || c.sansGallons() > 0 || c.gallons().signum() == 0 ? null
                                     : ConsommationVehicules.arrondi(km / c.gallons().doubleValue()),
-                            consommation.bilan(v.getId()).orElse(null));
+                            consommation.bilan(v.getId()).orElse(null), cout);
                 })
                 .toList();
     }

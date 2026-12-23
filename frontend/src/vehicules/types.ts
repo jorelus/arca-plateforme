@@ -603,6 +603,18 @@ export interface PapierVehicule {
   etat: EtatEcheance
 }
 
+/** Dépenses d'un véhicule, en gourdes ; `rembourse` n'est pas déduit du total. */
+export interface CoutVehicule {
+  carburant: number
+  entretien: number
+  pieces: number
+  assurance: number
+  papiers: number
+  accidents: number
+  total: number
+  rembourse: number
+}
+
 export interface RapportParc {
   /** Absents tant que le serveur n'est pas à jour. */
   papiers?: {
@@ -618,7 +630,7 @@ export interface RapportParc {
   vehicules: Conso
   generatrices: Conso
   total: Conso
-  parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number; kmParGallon: number | null; consommation: Consommation | null }[]
+  parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number; kmParGallon: number | null; consommation: Consommation | null; cout?: CoutVehicule }[]
   /** directionId vide : bons remis par la logistique elle-même. */
   parEntite: { directionId: number | null; libelle: string; bonsRecus: number; montantRecu: number; donnes: Conso; reste: number | null }[]
   personnes: { nom: string; bonsRecus: number; montantRecu: number }[]
