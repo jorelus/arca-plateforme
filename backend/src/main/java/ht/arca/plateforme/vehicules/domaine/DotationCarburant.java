@@ -1,15 +1,25 @@
 package ht.arca.plateforme.vehicules.domaine;
 
 import ht.arca.plateforme.socle.domaine.EntiteSuivie;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.TreeMap;
 
-/** Fiches de carburant dotées un mois à une direction ou à un service (VEH-03, D-33). */
+/**
+ * Bons de carburant remis pour un mois à une direction ou un service (VEH-03, D-33), ou à une personne : un
+ * agent, ou un membre du Conseil d'administration désigné par son nom. Un seul bénéficiaire.
+ */
 @Entity
 @Table(name = "dotation_carburant", schema = "vehicules")
 public class DotationCarburant extends EntiteSuivie {
@@ -21,11 +31,24 @@ public class DotationCarburant extends EntiteSuivie {
     @Column(nullable = false)
     private LocalDate mois;
 
-    @Column(name = "direction_id", nullable = false)
+    @Column(name = "direction_id")
     private Long directionId;
 
-    @Column(name = "nombre_fiches", nullable = false)
-    private int nombreFiches;
+    @Column(name = "agent_id")
+    private Long agentId;
+
+    @Column(name = "membre_conseil", length = 150)
+    private String membreConseil;
+
+    @Column(name = "nombre_bons", nullable = false)
+    private int nombreBons;
+
+    /** Nombre de bons par valeur, en gourdes ; vide pour les anciennes dotations. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "dotation_coupure", schema = "vehicules", joinColumns = @JoinColumn(name = "dotation_id"))
+    @MapKeyColumn(name = "valeur")
+    @Column(name = "nombre", nullable = false)
+    private Map<Integer, Integer> coupures = new TreeMap<>();
 
     @Column(name = "date_remise")
     private LocalDate dateRemise;
@@ -39,17 +62,25 @@ public class DotationCarburant extends EntiteSuivie {
     protected DotationCarburant() {
     }
 
-    public DotationCarburant(LocalDate mois, Long directionId, int nombreFiches) {
+    public DotationCarburant(LocalDate mois, Long directionId, Long agentId, String membreConseil) {
         this.mois = mois;
         this.directionId = directionId;
-        this.nombreFiches = nombreFiches;
+        this.agentId = agentId;
+        this.membreConseil = membreConseil;
     }
 
     public Long getId() { return id; }
     public LocalDate getMois() { return mois; }
     public Long getDirectionId() { return directionId; }
-    public int getNombreFiches() { return nombreFiches; }
-    public void setNombreFiches(int nombreFiches) { this.nombreFiches = nombreFiches; }
+    public Long getAgentId() { return agentId; }
+    public String getMembreConseil() { return membreConseil; }
+    public int getNombreBons() { return nombreBons; }
+    public Map<Integer, Integer> getCoupures() { return coupures; }
+    public void setCoupures(Map<Integer, Integer> nouvelles) {
+        coupures.clear();
+        coupures.putAll(nouvelles);
+        nombreBons = coupures.values().stream().mapToInt(Integer::intValue).sum();
+    }
     public LocalDate getDateRemise() { return dateRemise; }
     public void setDateRemise(LocalDate dateRemise) { this.dateRemise = dateRemise; }
     public String getRecuPar() { return recuPar; }

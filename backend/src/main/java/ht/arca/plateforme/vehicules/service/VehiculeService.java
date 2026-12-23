@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -315,6 +316,15 @@ public class VehiculeService {
                 .orElseThrow(() -> new ErreurMetier("AGENT_INCONNU", "Agent inconnu ou plus en activité."));
     }
 
+    boolean enActivite(Long agentId) {
+        return agents.findById(agentId).filter(a -> a.getStatut() == StatutAgent.ACTIF).isPresent();
+    }
+
+    /** Compte de l'agent, s'il en a un. */
+    Optional<Long> compteDe(Long agentId) {
+        return agentId == null ? Optional.empty() : agents.findById(agentId).map(Agent::getUtilisateurId);
+    }
+
     /** Dossier RH de l'agent connecté, s'il en a un. */
     Agent moi() {
         return agents.findByUtilisateurId(CloisonnementService.utilisateurCourant().id()).orElse(null);
@@ -352,6 +362,11 @@ public class VehiculeService {
     /** Véhicule que le gestionnaire peut modifier : pas un véhicule réformé. */
     Vehicule modifiable(Long id) {
         parc.exigerGestion();
+        return enUsage(id);
+    }
+
+    /** Véhicule verrouillé, pas réformé ; l'appelant a contrôlé les droits. */
+    Vehicule enUsage(Long id) {
         Vehicule v = verrouiller(id);
         if (v.getStatut() == StatutVehicule.REFORME) {
             throw new ErreurMetier("VEHICULE_REFORME", "Ce véhicule est réformé : sa fiche ne change plus.");

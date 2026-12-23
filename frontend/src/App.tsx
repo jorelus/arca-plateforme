@@ -69,6 +69,7 @@ import PageCarburant from './vehicules/PageCarburant.tsx'
 import PageDemandesVehicule from './vehicules/PageDemandesVehicule.tsx'
 import PageDemandeVehicule from './vehicules/PageDemandeVehicule.tsx'
 import PageEcheancesVehicules from './vehicules/PageEcheancesVehicules.tsx'
+import PageMesBons from './vehicules/PageMesBons.tsx'
 import PageMesMissions from './vehicules/PageMesMissions.tsx'
 import PageParametresVehicules from './vehicules/PageParametresVehicules.tsx'
 import PageParc from './vehicules/PageParc.tsx'
@@ -169,6 +170,8 @@ export default function App() {
           <Route path="patrimoine/parametres" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageParametresPatrimoine /></Reserve>} />
           <Route path="vehicules" element={<Reserve permission={ACCES_VEHICULES.parc}><PageTableauDeBordVehicules /></Reserve>} />
           <Route path="vehicules/mes-missions" element={<PageMesMissions />} />
+          {/* Ouvert à tous : le serveur ne donne que les bons de l'agent et de ses entités. */}
+          <Route path="vehicules/mes-bons" element={<PageMesBons />} />
           <Route path="vehicules/demandes" element={<Reserve permission={ACCES_VEHICULES.demandes}><PageDemandesVehicule /></Reserve>} />
           {/* Le chauffeur ouvre aussi la fiche de sa mission : le serveur filtre. */}
           <Route path="vehicules/demandes/:id" element={<PageDemandeVehicule />} />

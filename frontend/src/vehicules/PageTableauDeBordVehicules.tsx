@@ -39,7 +39,7 @@ export default function PageTableauDeBordVehicules() {
         <Chiffre valeur={t.aAttribuer} libelle="Véhicules à attribuer" lien="/vehicules/demandes?vue=TOUTES&statut=VALIDEE" alerte />
         <Chiffre valeur={t.echeancesDepassees} libelle="Échéances dépassées" lien="/vehicules/echeances" alerte />
         <Chiffre valeur={t.compteursARelever} libelle="Compteurs non relevés depuis un mois" lien="/vehicules/echeances" alerte />
-        <Chiffre valeur={t.fichesDuMois} libelle="Fiches de carburant dotées ce mois-ci" lien="/vehicules/carburant" />
+        <Chiffre valeur={t.fichesDuMois} libelle="Bons de carburant dotés ce mois-ci" lien="/vehicules/carburant" />
         <Chiffre
           valeur={mois?.gallons ?? 0}
           libelle={`Gallons pour les génératrices ce mois-ci (${htg(mois?.montant ?? 0)})`}

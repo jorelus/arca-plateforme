@@ -6,6 +6,8 @@ import { useAuth } from '../auth/useAuth.ts'
 export const ACCES_VEHICULES = {
   demander: ['VEHICULES_DEMANDE_CREER'],
   demandes: ['VEHICULES_DEMANDE_CREER', 'VEHICULES_DEMANDE_VALIDER', 'VEHICULES_GERER', 'VEHICULES_CONSULTER'],
+  /** Bons de carburant : ceux de son entité, et les siens pour la Direction générale. */
+  mesBons: ['VEHICULES_BONS_ENTITE', 'VEHICULES_CONSULTER'],
   /** Le directeur dont relève le parc le voit aussi : le serveur dit s'il s'agit bien de lui. */
   parc: ['VEHICULES_GERER', 'VEHICULES_CONSULTER', 'VEHICULES_DEMANDE_VALIDER'],
 }

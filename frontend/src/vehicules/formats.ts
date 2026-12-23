@@ -1,5 +1,5 @@
 import { dateFr } from '../composants/outils.ts'
-import type { Echeance } from './types.ts'
+import { VALEURS_BONS, type Echeance } from './types.ts'
 
 // Espace insécable : l'unité reste sur la ligne du nombre.
 const INSECABLE = '\u00a0'
@@ -19,6 +19,10 @@ export const detailBons = (coupures: Record<string, number>) =>
     .sort(([a], [b]) => Number(b) - Number(a))
     .map(([valeur, n]) => `${n} × ${Number(valeur).toLocaleString('fr-FR')}`)
     .join(' + ')
+
+/** Montant des bons, en gourdes. */
+export const montantBons = (coupures: Record<string, number> = {}) =>
+  Object.entries(coupures).reduce((s, [valeur, n]) => s + Number(valeur) * n, 0)
 
 /** « 24/12/2026 à 08:00 », à l'heure d'Haïti. */
 export function dateHeure(iso: string | null | undefined): string {
@@ -45,6 +49,13 @@ export function moisFr(mois: string): string {
 export const texte = (v: string) => (v.trim() === '' ? null : v.trim())
 /** Nombre de champ vers le serveur ; la virgule décimale est acceptée. */
 export const nombre = (v: string) => (v.trim() === '' ? null : Number(v.trim().replace(',', '.')))
+
+/** Nombres saisis par valeur, vers le serveur. */
+export const enCoupures = (nombres: Record<string, string>): Record<string, number> =>
+  Object.fromEntries(VALEURS_BONS.map((valeur) => [valeur, nombre(nombres[valeur] ?? '') ?? 0]))
+/** Bons enregistrés, vers les champs de saisie. */
+export const enSaisie = (coupures: Record<string, number> = {}): Record<string, string> =>
+  Object.fromEntries(Object.entries(coupures).map(([valeur, n]) => [valeur, String(n)]))
 
 export function quand(e: Echeance): string {
   if (e.nature === 'RELEVE') return `à relever depuis le ${dateFr(e.date)}`

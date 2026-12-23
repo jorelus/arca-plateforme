@@ -113,7 +113,7 @@ public class TableauDeBordVehicules {
                 urgentes.stream().filter(e -> e.etat() == EcheanceVehicules.Etat.PROCHE).count(),
                 urgentes.stream().filter(e -> e.nature() == EcheanceVehicules.Nature.RELEVE).count(),
                 urgentes.stream().limit(LIGNES).toList(), missions.stream().limit(LIGNES).toList(),
-                dotations.findByMois(mois).stream().mapToInt(DotationCarburant::getNombreFiches).sum(),
+                dotations.findByMois(mois).stream().mapToInt(DotationCarburant::getNombreBons).sum(),
                 carburant(mois, b -> b.getBienId() != null), carburant(mois, b -> b.getVehiculeId() != null));
     }
 

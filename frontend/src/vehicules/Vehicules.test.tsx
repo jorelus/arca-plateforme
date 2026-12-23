@@ -135,6 +135,8 @@ test('les totaux des bons de génératrice laissent de côté les bons annulés'
     vehiculeId: null,
     kilometrage: null,
     coupures: {},
+    directionId: null,
+    direction: null,
     beneficiaire: 'ARCA-GEN-2026-0001 · Caterpillar',
     date: '2026-12-10',
     carburant: 'DIESEL',
@@ -221,5 +223,37 @@ test('le total des bons remis pour un véhicule se calcule par valeur', async ()
     carburant: 'DIESEL',
     coupures: { 250: 2, 500: 0, 5000: 3 },
     gallons: null,
+  })
+})
+
+test('le secrétariat donne au chauffeur des bons de son entité, dans la limite de ce qui reste', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_BONS_ENTITE']) }),
+    'GET /api/vehicules/mes-bons': () => ({
+      corps: {
+        entites: [{ id: 4, libelle: 'Direction des agréments', solde: { 500: 3, 1000: 1 } }],
+        vehicules: [{ id: 1, libelle: 'AA-1 Toyota Hilux', carburant: 'DIESEL', kilometrage: 42000, entites: [4] }],
+        recus: [],
+        donnes: [],
+        personnels: [],
+      },
+    }),
+    'POST /api/vehicules/bons': () => ({ statut: 201 }),
+  })
+  afficher('/vehicules/mes-bons')
+  expect(await screen.findByText(/2.500.HTG/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Donner des bons au chauffeur' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.type(within(dialogue).getByLabelText(/Chauffeur/), 'Jean')
+  const champ = within(dialogue).getByLabelText(/^500.HTG/)
+  expect(champ).toHaveAttribute('max', '3')
+  await userEvent.type(champ, '2')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({
+    vehiculeId: 1,
+    directionId: 4,
+    carburant: 'DIESEL',
+    retirePar: 'Jean',
+    coupures: { 500: 2, 1000: 0 },
   })
 })

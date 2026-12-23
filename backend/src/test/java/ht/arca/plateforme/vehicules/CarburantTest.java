@@ -6,13 +6,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Fiches de carburant par direction et service (D-33) ; bons des génératrices, en gallons et en gourdes. */
+/** Dotations en bons (D-33), bons donnés par le secrétariat, bons des véhicules et des génératrices. */
 class CarburantTest extends TestVehiculesBase {
 
     long generatrice;
@@ -24,29 +25,113 @@ class CarburantTest extends TestVehiculesBase {
     }
 
     @Test
-    void lesFichesSontDoteesPuisReconduitesLeMoisSuivant() throws Exception {
+    void lesBonsSontDotesPuisReconduitsLeMoisSuivant() throws Exception {
         String avant = aujourdhui().minusMonths(1).toString().substring(0, 7);
         String mois = aujourdhui().toString().substring(0, 7);
-        Map<String, Object> s = new HashMap<>(Map.of("mois", avant, "directionId", da.getId(), "nombreFiches", 12));
-        envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated());
+        String membre = "Membre " + da.getId();
+        long dossier = dossierDe(directeurDj);
+        Map<String, Object> s = dotation(avant, Map.of("500", 4, "1000", 2));
+        refuse(envoyer(parc, "/api/vehicules/dotations", s), "CHAMP_OBLIGATOIRE");
+        s.put("directionId", da.getId());
+        envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated()).andExpect(jsonPath("$.nombreBons").value(6));
         refuse(envoyer(parc, "/api/vehicules/dotations", s), "DEJA_DOTEE");
+        s.put("agentId", dossier);
+        refuse(envoyer(parc, "/api/vehicules/dotations", s), "CHAMP_OBLIGATOIRE");
+        s.remove("directionId");
+        envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated()).andExpect(jsonPath("$.solde").isEmpty());
+        s.remove("agentId");
+        s.put("membreConseil", membre);
+        envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated()).andExpect(jsonPath("$.beneficiaire").value(membre));
+        s.put("membreConseil", membre.toUpperCase());
+        refuse(envoyer(parc, "/api/vehicules/dotations", s), "DEJA_DOTEE");
+
+        s.remove("membreConseil");
         s.put("directionId", comptabilite.getId());
-        s.put("nombreFiches", 4);
         envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated());
         s.put("mois", mois);
-        s.put("nombreFiches", 6);
+        s.put("coupures", Map.of("2500", 1));
         long c = id(envoyer(parc, "/api/vehicules/dotations", s).andExpect(status().isCreated()), "$.id");
 
         envoyer(parc, "/api/vehicules/dotations/reconduction", Map.of("mois", mois)).andExpect(status().isOk());
         mvc.perform(get("/api/vehicules/dotations?mois=" + mois).with(en(directeurDa)))
-                .andExpect(jsonPath("$[?(@.directionId == " + da.getId() + ")].nombreFiches").value(12))
-                .andExpect(jsonPath("$[?(@.directionId == " + comptabilite.getId() + ")].nombreFiches").value(6));
-        s.put("nombreFiches", 8);
-        s.put("recuPar", "Jean Paul");
-        remplacer(parc, "/api/vehicules/dotations/" + c, s).andExpect(jsonPath("$.nombreFiches").value(8));
+                .andExpect(jsonPath("$[?(@.directionId == " + da.getId() + ")].coupures['500']").value(4))
+                .andExpect(jsonPath("$[?(@.agentId == " + dossier + ")].nombreBons").value(6))
+                .andExpect(jsonPath("$[?(@.membreConseil == '" + membre + "')].nombreBons").value(6))
+                .andExpect(jsonPath("$[?(@.directionId == " + comptabilite.getId() + ")].coupures['2500']").value(1));
+        s.put("coupures", Map.of("2500", 3));
+        remplacer(parc, "/api/vehicules/dotations/" + c, s).andExpect(jsonPath("$.nombreBons").value(3));
         supprimer(parc, "/api/vehicules/dotations/" + c).andExpect(status().isNoContent());
-        refuse(envoyer(parc, "/api/vehicules/dotations", Map.of("mois", "décembre", "directionId", da.getId(), "nombreFiches", 1)),
-                "MOIS_INVALIDE");
+        s.put("mois", "décembre");
+        refuse(envoyer(parc, "/api/vehicules/dotations", s), "MOIS_INVALIDE");
+    }
+
+    @Test
+    void leSecretariatDonneAuChauffeurDesBonsDeSonEntite() throws Exception {
+        String mois = aujourdhui().toString().substring(0, 7);
+        Utilisateur secretaire = avecRole("sec", "SECRETAIRE", autreDirection);
+        long v = creerVehicule(10_000);
+        Map<String, Object> d = dotation(mois, Map.of("500", 4, "1000", 2));
+        d.put("directionId", autreDirection.getId());
+        long dot = id(envoyer(parc, "/api/vehicules/dotations", d).andExpect(status().isCreated()), "$.id");
+        Map<String, Object> s = new HashMap<>(Map.of("vehiculeId", v, "directionId", autreDirection.getId(), "date",
+                aujourdhui().toString(), "carburant", "DIESEL", "coupures", Map.of("500", 3), "kilometrage", 10_200));
+
+        refuse(envoyer(secretaire, "/api/vehicules/bons", s), "VEHICULE_HORS_ENTITE");
+        envoyer(parc, "/api/vehicules/parc/" + v + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()))
+                .andExpect(status().is2xxSuccessful());
+        refuse(envoyer(secretaire, "/api/vehicules/bons", s), "CHAMP_OBLIGATOIRE");
+        s.put("retirePar", "Jean Chauffeur");
+        // Les bons préparés mais pas encore remis ne comptent pas.
+        refuse(envoyer(secretaire, "/api/vehicules/bons", s), "SOLDE_INSUFFISANT");
+        d.put("dateRemise", aujourdhui().toString());
+        remplacer(parc, "/api/vehicules/dotations/" + dot, d).andExpect(status().isOk());
+        assertThat(notifications(secretaire, "BONS_REMIS")).isEqualTo(1);
+
+        long b = id(envoyer(secretaire, "/api/vehicules/bons", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.directionId").value(autreDirection.getId())), "$.id");
+        refuse(envoyer(secretaire, "/api/vehicules/bons", s), "SOLDE_INSUFFISANT");
+        mvc.perform(get("/api/vehicules/mes-bons").with(en(secretaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.entites.length()").value(1))
+                .andExpect(jsonPath("$.entites[0].solde['500']").value(1)).andExpect(jsonPath("$.entites[0].solde['1000']").value(2))
+                .andExpect(jsonPath("$.vehicules[0].kilometrage").value(10_200))
+                .andExpect(jsonPath("$.vehicules[0].entites[0]").value(autreDirection.getId()))
+                .andExpect(jsonPath("$.recus.length()").value(1)).andExpect(jsonPath("$.donnes[0].retirePar").value("Jean Chauffeur"));
+
+        // La logistique ne peut plus reprendre des bons déjà donnés.
+        d.put("coupures", Map.of("500", 2));
+        refuse(remplacer(parc, "/api/vehicules/dotations/" + dot, d), "SOLDE_INSUFFISANT");
+        refuse(supprimer(parc, "/api/vehicules/dotations/" + dot), "SOLDE_INSUFFISANT");
+
+        s.put("coupures", Map.of("500", 5));
+        refuse(remplacer(secretaire, "/api/vehicules/bons/" + b, s), "SOLDE_INSUFFISANT");
+        s.put("coupures", Map.of("500", 4));
+        remplacer(secretaire, "/api/vehicules/bons/" + b, s).andExpect(jsonPath("$.montant").value(2000));
+        envoyer(directeurDa, "/api/vehicules/bons/" + b + "/annulation", Map.of("texte", "Non")).andExpect(status().isForbidden());
+        envoyer(secretaire, "/api/vehicules/bons/" + b + "/annulation", Map.of("texte", "Plein reporté")).andExpect(status().isOk());
+        mvc.perform(get("/api/vehicules/mes-bons").with(en(secretaire))).andExpect(jsonPath("$.entites[0].solde['500']").value(4));
+
+        // Ni les bons d'une autre entité, ni ceux de la logistique.
+        s.put("directionId", da.getId());
+        envoyer(secretaire, "/api/vehicules/bons", s).andExpect(status().isForbidden());
+        s.remove("directionId");
+        envoyer(secretaire, "/api/vehicules/bons", s).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void unAgentVoitSesBonsPersonnels() throws Exception {
+        long dossier = dossierDe(directeurDj);
+        Map<String, Object> d = dotation(aujourdhui().toString().substring(0, 7), Map.of("5000", 2));
+        d.put("agentId", dossier);
+        d.put("dateRemise", aujourdhui().toString());
+        envoyer(parc, "/api/vehicules/dotations", d).andExpect(status().isCreated());
+        assertThat(notifications(directeurDj, "BONS_REMIS")).isEqualTo(1);
+        mvc.perform(get("/api/vehicules/mes-bons").with(en(directeurDj)))
+                .andExpect(jsonPath("$.personnels[0].coupures['5000']").value(2)).andExpect(jsonPath("$.entites").isEmpty());
+        mvc.perform(get("/api/vehicules/mes-bons").with(en(parc))).andExpect(jsonPath("$.personnels").isEmpty());
+    }
+
+    private Map<String, Object> dotation(String mois, Map<String, Integer> coupures) {
+        return new HashMap<>(Map.of("mois", mois, "coupures", coupures));
     }
 
     @Test

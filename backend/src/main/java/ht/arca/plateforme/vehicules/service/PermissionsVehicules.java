@@ -9,6 +9,9 @@ public final class PermissionsVehicules {
     public static final String DEMANDE_OFFICE = "VEHICULES_DEMANDE_OFFICE";
     public static final String DEMANDE_VALIDER = "VEHICULES_DEMANDE_VALIDER";
 
+    /** Secrétariat, chef et directeur : les bons reçus par leur entité et ceux donnés au chauffeur. */
+    public static final String BONS_ENTITE = "VEHICULES_BONS_ENTITE";
+
     private PermissionsVehicules() {
     }
 }
