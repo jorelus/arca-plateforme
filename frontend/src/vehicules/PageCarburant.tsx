@@ -7,18 +7,21 @@ import { BonsGeneratrices, BonsVehicules } from './Bons.tsx'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import { useAccesVehicules } from './acces.ts'
-import { Champ, Texte } from './Champs.tsx'
+import { Champ, Choix, Texte } from './Champs.tsx'
+import ChampsBons from './ChampsBons.tsx'
+import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { moisFr, nombre, texte } from './formats.ts'
+import { enCoupures, enSaisie, htg, moisFr, montantBons, texte } from './formats.ts'
+import { BonsDotes, DetailSolde } from './PageMesBons.tsx'
 import type { Dotation } from './types.ts'
 
 const ONGLETS = [
-  { cle: 'fiches', libelle: 'Fiches des directions et services' },
+  { cle: 'fiches', libelle: 'Dotations en bons' },
   { cle: 'vehicules', libelle: 'Bons des véhicules' },
   { cle: 'bons', libelle: 'Bons des génératrices' },
 ]
 
-/** Carburant : fiches des directions et services, bons des véhicules et bons des génératrices. */
+/** Carburant : bons dotés aux entités et aux personnes, bons des véhicules et bons des génératrices. */
 export default function PageCarburant() {
   const [params, setParams] = useSearchParams()
   const onglet = ONGLETS.find((o) => o.cle === params.get('onglet'))?.cle ?? 'fiches'
@@ -84,17 +87,18 @@ function Dotations() {
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees?.length === 0 && (
         <div className="etat-vide">
-          <strong>Aucune fiche dotée en {moisFr(mois)}.</strong>
+          <strong>Aucun bon doté en {moisFr(mois)}.</strong>
         </div>
       )}
       {donnees && donnees.length > 0 && (
         <table className="tableau">
           <thead>
             <tr>
-              <th>Direction ou service</th>
-              <th>Fiches</th>
-              <th>Remises le</th>
-              <th>Reçues par</th>
+              <th>Bénéficiaire</th>
+              <th>Bons</th>
+              <th>Reste aujourd'hui</th>
+              <th>Remis le</th>
+              <th>Reçus par</th>
               <th>Observations</th>
               {gerer && <th />}
             </tr>
@@ -102,8 +106,15 @@ function Dotations() {
           <tbody>
             {donnees.map((d) => (
               <tr key={d.id}>
-                <td>{d.direction}</td>
-                <td>{d.nombreFiches}</td>
+                <td>
+                  {d.beneficiaire}
+                  {d.agentId != null && <div className="discret">Bons personnels</div>}
+                  {d.membreConseil && <div className="discret">Conseil d'administration</div>}
+                </td>
+                <td>
+                  <BonsDotes dotation={d} />
+                </td>
+                <td>{d.solde && <DetailSolde solde={d.solde} />}</td>
                 <td>{d.dateRemise ? dateFr(d.dateRemise) : <span className="pastille pastille-ambre">À remettre</span>}</td>
                 <td>{d.recuPar}</td>
                 <td>{d.observations}</td>
@@ -123,7 +134,10 @@ function Dotations() {
           <tfoot>
             <tr>
               <th scope="row">Total</th>
-              <th colSpan={gerer ? 5 : 4}>{donnees.reduce((s, d) => s + d.nombreFiches, 0)} fiches</th>
+              <th colSpan={gerer ? 6 : 5}>
+                {htg(donnees.reduce((s, d) => s + montantBons(d.coupures), 0))}
+                <div className="discret">{donnees.reduce((s, d) => s + d.nombreBons, 0)} bons</div>
+              </th>
             </tr>
           </tfoot>
         </table>
@@ -134,7 +148,7 @@ function Dotations() {
       {fenetre?.supprimer && fenetre.dotation && (
         <DialogueConfirmation
           titre="Confirmer la suppression"
-          message={`Supprimer la dotation de ${fenetre.dotation.direction} pour ${moisFr(mois)} ?`}
+          message={`Supprimer la dotation de ${fenetre.dotation.beneficiaire} pour ${moisFr(mois)} ?`}
           bouton="Supprimer"
           url={`/api/vehicules/dotations/${fenetre.dotation.id}`}
           suppression
@@ -146,25 +160,37 @@ function Dotations() {
   )
 }
 
+type Genre = 'ENTITE' | 'AGENT' | 'CONSEIL'
+const GENRES: Record<Genre, string> = {
+  ENTITE: 'Une direction ou un service',
+  AGENT: 'Un agent (DG, directeur, chef de service…)',
+  CONSEIL: "Un membre du Conseil d'administration",
+}
+
 function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: string; dotation?: Dotation; onFermer: () => void; onFait: () => void }) {
   const { donnees: entites } = useDonnees<EntiteVue[]>(d ? null : '/api/organigramme')
-  const [directionId, setDirectionId] = useState<number | null>(d?.directionId ?? null)
-  const [nombreFiches, setNombreFiches] = useState(d ? String(d.nombreFiches) : '')
+  const [genre, setGenre] = useState<Genre>('ENTITE')
+  const [directionId, setDirectionId] = useState<number | null>(null)
+  const [agentId, setAgentId] = useState<number | null>(null)
+  const [membre, setMembre] = useState('')
+  const [nombres, setNombres] = useState(() => enSaisie(d?.coupures))
   const [dateRemise, setDateRemise] = useState(d?.dateRemise ?? '')
   const [recuPar, setRecuPar] = useState(d?.recuPar ?? '')
   const [observations, setObservations] = useState(d?.observations ?? '')
   return (
     <FormulaireDialogue
-      titre={d ? `Dotation de ${d.direction}` : 'Nouvelle dotation'}
+      titre={d ? `Dotation de ${d.beneficiaire}` : 'Nouvelle dotation'}
       icone="carburant"
       teinte="ambre"
-      intro={`Fiches de carburant pour ${moisFr(mois)}.`}
+      intro={`Bons de carburant pour ${moisFr(mois)}. Ils comptent une fois la date de remise indiquée.`}
       onFermer={onFermer}
       envoyer={async () => {
         const corps = {
           mois,
-          directionId,
-          nombreFiches: nombre(nombreFiches),
+          directionId: genre === 'ENTITE' ? directionId : null,
+          agentId: genre === 'AGENT' ? agentId : null,
+          membreConseil: genre === 'CONSEIL' ? texte(membre) : null,
+          coupures: enCoupures(nombres),
           dateRemise: texte(dateRemise),
           recuPar: texte(recuPar),
           observations: texte(observations),
@@ -174,18 +200,21 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
         onFait()
       }}
     >
-      {!d && (
+      {!d && <Choix libelle="Bénéficiaire" valeur={genre} onChange={setGenre} libelles={GENRES} />}
+      {!d && genre === 'ENTITE' && (
         <ChoixEntite
           libelle="Direction ou service"
-          // Le Conseil d'administration ne reçoit pas de dotation (D-55).
+          // Le Conseil d'administration ne gère pas de véhicules (D-55) : ses membres sont dotés un par un.
           entites={(entites ?? []).filter((e) => e.type !== 'CONSEIL_ADMINISTRATION')}
           valeur={directionId}
           onChange={setDirectionId}
         />
       )}
-      <Champ libelle="Nombre de fiches" type="number" min={1} max={10000} required valeur={nombreFiches} onChange={setNombreFiches} />
-      <Champ libelle="Remises le" type="date" max={aujourdhuiIso()} valeur={dateRemise} onChange={setDateRemise} />
-      <Champ libelle="Reçues par" maxLength={150} valeur={recuPar} onChange={setRecuPar} />
+      {!d && genre === 'AGENT' && <ChoixAgent libelle="Agent" valeur={agentId} onChange={setAgentId} requis />}
+      {!d && genre === 'CONSEIL' && <Champ libelle="Nom du membre" required maxLength={150} valeur={membre} onChange={setMembre} />}
+      <ChampsBons legende="Bons dotés" nombres={nombres} onChange={setNombres} />
+      <Champ libelle="Remis le" type="date" max={aujourdhuiIso()} valeur={dateRemise} onChange={setDateRemise} />
+      <Champ libelle="Reçus par" maxLength={150} valeur={recuPar} onChange={setRecuPar} />
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />
     </FormulaireDialogue>
   )

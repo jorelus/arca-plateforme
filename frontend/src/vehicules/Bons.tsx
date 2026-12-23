@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client.ts'
-import { Requis } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
+import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { detailBons, gallons, htg, km, nombre, texte } from './formats.ts'
-import { LIBELLES_CARBURANT, VALEURS_BONS, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
+import { detailBons, enCoupures, enSaisie, gallons, htg, km, nombre, texte } from './formats.ts'
+import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
 const arrondi = (n: number) => Math.round(n * 100) / 100
@@ -164,7 +164,10 @@ function ListeBons({
                     </div>
                   )}
                 </td>
-                <td>{vehicule ? <Link to={`/vehicules/parc/${b.vehiculeId}`}>{b.beneficiaire}</Link> : b.beneficiaire}</td>
+                <td>
+                  {vehicule ? <Link to={`/vehicules/parc/${b.vehiculeId}`}>{b.beneficiaire}</Link> : b.beneficiaire}
+                  {b.direction && <div className="discret">Bons de : {b.direction}</div>}
+                </td>
                 <td>{dateFr(b.date)}</td>
                 <td>{LIBELLES_CARBURANT[b.carburant]}</td>
                 {vehicule && <td>{km(b.kilometrage)}</td>}
@@ -293,11 +296,8 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
   // Le carburant est celui du véhicule : la fiche le donne.
   const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId ? `/api/vehicules/parc/${vehiculeId}` : null)
   const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
-  const [nombres, setNombres] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(b?.coupures ?? {}).map(([valeur, n]) => [valeur, String(n)])),
-  )
+  const [nombres, setNombres] = useState(() => enSaisie(b?.coupures))
   const { f, champ } = useChampsBon(b)
-  const total = VALEURS_BONS.reduce((s, valeur) => s + valeur * (nombre(nombres[valeur] ?? '') ?? 0), 0)
   const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
   const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
   return (
@@ -313,7 +313,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
           kilometrage: nombre(kilometrage),
           date: f.date,
           carburant: b?.carburant ?? carburant,
-          coupures: Object.fromEntries(VALEURS_BONS.map((valeur) => [valeur, nombre(nombres[valeur] ?? '') ?? 0])),
+          coupures: enCoupures(nombres),
           gallons: nombre(f.gallons),
           station: texte(f.station),
           retirePar: texte(f.retirePar),
@@ -324,29 +324,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
     >
       {!b && <Choix libelle="Véhicule" vide="— Choisir —" valeur={vehiculeId} onChange={setVehiculeId} libelles={libelles} />}
       <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-      <fieldset className="liste-vehicules">
-        <legend>
-          Bons remis
-          <Requis />
-        </legend>
-        <div className="grille-bons">
-          {VALEURS_BONS.map((valeur) => (
-            <Champ
-              key={valeur}
-              libelle={htg(valeur)}
-              type="number"
-              min={0}
-              max={1000}
-              placeholder="0"
-              valeur={nombres[valeur] ?? ''}
-              onChange={(n) => setNombres({ ...nombres, [valeur]: n })}
-            />
-          ))}
-        </div>
-        <p role="status">
-          Total : <strong>{htg(total)}</strong>
-        </p>
-      </fieldset>
+      <ChampsBons legende="Bons remis" nombres={nombres} onChange={setNombres} />
       {!b && (
         <Champ
           libelle="Kilométrage au compteur"
@@ -359,7 +337,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
       )}
       <Champ libelle="Gallons" type="number" min={0.01} step="0.01" {...champ('gallons')} />
       <Champ libelle="Station" maxLength={150} {...champ('station')} />
-      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+      <Champ libelle="Retiré par" maxLength={150} required={b?.directionId != null} {...champ('retirePar')} />
       <Texte libelle="Observations" {...champ('observations')} />
     </FormulaireDialogue>
   )

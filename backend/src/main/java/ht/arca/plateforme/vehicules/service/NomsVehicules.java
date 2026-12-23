@@ -4,6 +4,7 @@ import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
+import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
 import ht.arca.plateforme.vehicules.domaine.TypeAffectataire;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,11 @@ public class NomsVehicules {
 
     public String compte(Long id) {
         return id == null ? null : utilisateurs.findById(id).map(u -> u.getNomComplet()).orElse("Compte");
+    }
+
+    public String beneficiaire(DotationCarburant d) {
+        return d.getDirectionId() != null ? direction(d.getDirectionId())
+                : d.getAgentId() != null ? agent(d.getAgentId()) : d.getMembreConseil();
     }
 
     public String affectataire(AffectationVehicule a) {

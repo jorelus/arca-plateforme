@@ -141,6 +141,7 @@ export default function Gabarit() {
   const vehicules = [
     { lien: '/vehicules', libelle: 'Tableau de bord', visible: parc.consulter },
     { lien: '/vehicules/mes-missions', libelle: 'Mes missions', visible: true },
+    { lien: '/vehicules/mes-bons', libelle: 'Bons de carburant', visible: uneDes(ACCES_VEHICULES.mesBons) },
     { lien: '/vehicules/demandes', libelle: 'Demandes de véhicule', visible: uneDes(ACCES_VEHICULES.demandes) },
     { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
     { lien: '/vehicules/carburant', libelle: 'Carburant', visible: parc.consulter },

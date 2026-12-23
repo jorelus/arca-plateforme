@@ -98,7 +98,8 @@ public class ComptesDemonstration {
             // Véhicules : la logistique gère le parc ; demo.chef et demo.adjoint demandent, demo.directeur voit tout.
             new CompteDemo("demo.parc", "Véhicules", "Gestionnaire du parc de véhicules", "DEMO-DA-LOG",
                     "GESTIONNAIRE_PARC", "DEMO-DA-LOG"),
-            new CompteDemo("demo.adjoint", "Véhicules", "Directeur adjoint", "DEMO-AGR", "DIRECTEUR_ADJOINT", "DEMO-AGR"));
+            new CompteDemo("demo.adjoint", "Véhicules", "Directeur adjoint", "DEMO-AGR", "DIRECTEUR_ADJOINT", "DEMO-AGR"),
+            new CompteDemo("demo.secretaire", "Véhicules", "Secrétaire", "DEMO-AGR", "SECRETAIRE", "DEMO-AGR"));
 
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;

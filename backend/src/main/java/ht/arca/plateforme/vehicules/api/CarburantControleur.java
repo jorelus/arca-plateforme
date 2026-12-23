@@ -8,6 +8,7 @@ import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
 import ht.arca.plateforme.vehicules.domaine.PieceEntretien;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
+import ht.arca.plateforme.vehicules.service.BonsEntiteService;
 import ht.arca.plateforme.vehicules.service.CarburantService;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import ht.arca.plateforme.vehicules.service.ParcService;
@@ -32,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Fiches de carburant (VEH-03), bons des véhicules et des génératrices, pièces du Stock pour les entretiens. */
+/** Dotations en bons de carburant (VEH-03), bons des véhicules et des génératrices, pièces du Stock pour les entretiens. */
 @RestController
 @RequestMapping("/api/vehicules")
 public class CarburantControleur {
@@ -40,37 +41,40 @@ public class CarburantControleur {
     private static final String MAGASINIER = "hasAuthority('STOCK_GERER')";
 
     private final CarburantService service;
+    private final BonsEntiteService entites;
     private final PieceEntretienService pieces;
     private final ParcService parc;
     private final ArticleDepot articles;
     private final NomsVehicules noms;
 
-    public CarburantControleur(CarburantService service, PieceEntretienService pieces, ParcService parc, ArticleDepot articles,
+    public CarburantControleur(CarburantService service, BonsEntiteService entites, PieceEntretienService pieces, ParcService parc, ArticleDepot articles,
                                NomsVehicules noms) {
         this.service = service;
+        this.entites = entites;
         this.pieces = pieces;
         this.parc = parc;
         this.articles = articles;
         this.noms = noms;
     }
 
-    // Fiches -------------------------------------------------------------------------------------
+    // Dotations -------------------------------------------------------------------------------------
 
     @GetMapping("/dotations")
     public List<DotationVue> dotations(@RequestParam String mois) {
-        return service.dotations(mois).stream().map(this::vue)
-                .sorted(java.util.Comparator.comparing(DotationVue::direction, String.CASE_INSENSITIVE_ORDER)).toList();
+        Map<Long, Map<Integer, Long>> soldes = entites.soldes();
+        return service.dotations(mois).stream().map(d -> vue(d, soldes))
+                .sorted(java.util.Comparator.comparing(DotationVue::beneficiaire, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
     @PostMapping("/dotations")
     @ResponseStatus(HttpStatus.CREATED)
     public DotationVue doter(@RequestBody CarburantService.SaisieDotation s) {
-        return vue(service.doter(s));
+        return vue(service.doter(s), entites.soldes());
     }
 
     @PutMapping("/dotations/{id}")
     public DotationVue modifierDotation(@PathVariable Long id, @RequestBody CarburantService.SaisieDotation s) {
-        return vue(service.modifierDotation(id, s));
+        return vue(service.modifierDotation(id, s), entites.soldes());
     }
 
     @DeleteMapping("/dotations/{id}")
@@ -85,6 +89,19 @@ public class CarburantControleur {
     }
 
     // Bons ----------------------------------------------------------------------
+
+    /** Ouvert à tous : chacun y trouve ses bons personnels, et ceux des entités qu'il suit. */
+    @GetMapping("/mes-bons")
+    public MesBonsVue mesBons() {
+        BonsEntiteService.MesBons m = entites.mesBons();
+        return new MesBonsVue(
+                m.soldes().entrySet().stream().map(e -> new SoldeEntite(e.getKey(), noms.direction(e.getKey()), e.getValue()))
+                        .sorted(java.util.Comparator.comparing(SoldeEntite::libelle, String.CASE_INSENSITIVE_ORDER)).toList(),
+                m.vehicules().stream().map(v -> new VehiculeEntite(v.vehicule().getId(), v.vehicule().getLibelle(),
+                        v.vehicule().getCarburant(), v.vehicule().getKilometrage(), v.entites())).toList(),
+                m.recus().stream().map(d -> vue(d, m.soldes())).toList(), vues(m.donnes()),
+                m.personnels().stream().map(d -> vue(d, Map.of())).toList());
+    }
 
     @GetMapping("/generatrices")
     public List<Generatrice> generatrices() {
@@ -160,9 +177,10 @@ public class CarburantControleur {
 
     // Vues ---------------------------------------------------------------------------------------
 
-    private DotationVue vue(DotationCarburant c) {
-        return new DotationVue(c.getId(), c.getDirectionId(), noms.direction(c.getDirectionId()), c.getNombreFiches(),
-                c.getDateRemise(), c.getRecuPar(), c.getObservations(), c.getVersion());
+    private DotationVue vue(DotationCarburant c, Map<Long, Map<Integer, Long>> soldes) {
+        return new DotationVue(c.getId(), c.getMois().toString().substring(0, 7), c.getDirectionId(), c.getAgentId(),
+                c.getMembreConseil(), noms.beneficiaire(c), c.getNombreBons(), c.getCoupures(),
+                c.getDirectionId() == null ? null : soldes.getOrDefault(c.getDirectionId(), Map.of()), c.getDateRemise(), c.getRecuPar(), c.getObservations(), c.getVersion());
     }
 
     private BonVue vue(BonCarburant b) {
@@ -177,8 +195,10 @@ public class CarburantControleur {
                         .orElse("Génératrice"))).toList();
     }
 
-    private static BonVue vue(BonCarburant b, String beneficiaire) {
-        return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(), b.getCoupures(), b.getStation(), b.getRetirePar(), b.getObservations(),
+    private BonVue vue(BonCarburant b, String beneficiaire) {
+        return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getDirectionId(),
+                noms.direction(b.getDirectionId()), b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(),
+                b.getCoupures(), b.getStation(), b.getRetirePar(), b.getObservations(),
                 b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
     }
 
@@ -204,14 +224,27 @@ public class CarburantControleur {
     public record Quantite(Integer quantite) {
     }
 
-    public record DotationVue(Long id, Long directionId, String direction, int nombreFiches, LocalDate dateRemise, String recuPar,
-                              String observations, int version) {
+    /** {@code solde} : bons qui restent aujourd'hui à l'entité, par valeur ; vide pour une personne. */
+    public record DotationVue(Long id, String mois, Long directionId, Long agentId, String membreConseil, String beneficiaire,
+                              int nombreBons, Map<Integer, Integer> coupures, Map<Integer, Long> solde, LocalDate dateRemise,
+                              String recuPar, String observations, int version) {
+    }
+
+    public record SoldeEntite(Long id, String libelle, Map<Integer, Long> solde) {
+    }
+
+    /** {@code entites} : entités suivies dont les bons peuvent servir pour ce véhicule. */
+    public record VehiculeEntite(Long id, String libelle, Carburant carburant, int kilometrage, List<Long> entites) {
+    }
+
+    public record MesBonsVue(List<SoldeEntite> entites, List<VehiculeEntite> vehicules, List<DotationVue> recus,
+                             List<BonVue> donnes, List<DotationVue> personnels) {
     }
 
     public record Generatrice(Long id, String numeroInventaire, String libelle, boolean reformee) {
     }
 
-    public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Integer kilometrage,
+    public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Long directionId, String direction, Integer kilometrage,
                          LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
                          Map<Integer, Integer> coupures, String station, String retirePar, String observations,
                          boolean annule, String motifAnnulation, int version) {

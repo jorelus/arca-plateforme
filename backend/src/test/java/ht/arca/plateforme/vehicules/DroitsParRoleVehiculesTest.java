@@ -30,7 +30,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
     static final String PARC = "GESTIONNAIRE_PARC";
 
     static final List<String> ROLES = List.of("ADMIN_PLATEFORME", "DIRECTION_GENERALE", "AUDITEUR_INTERNE", "CHEF_SERVICE",
-            DA, AUTRE, "DIRECTEUR_ADJOINT", "GESTIONNAIRE_STOCK", "DIRECTEUR_RH", "GESTIONNAIRE_PATRIMOINE", PARC);
+            DA, AUTRE, "DIRECTEUR_ADJOINT", "GESTIONNAIRE_STOCK", "DIRECTEUR_RH", "GESTIONNAIRE_PATRIMOINE", "SECRETAIRE", PARC);
 
     static final String LECTEURS = "DIRECTION_GENERALE AUDITEUR_INTERNE " + DA + " " + PARC;
 
@@ -40,7 +40,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir le parc", LECTEURS),
             ligne("ouvrir la fiche d'un véhicule", LECTEURS),
             ligne("voir les échéances", LECTEURS),
-            ligne("voir les fiches de carburant", LECTEURS),
+            ligne("voir les dotations de carburant", LECTEURS),
             ligne("voir les bons des génératrices", LECTEURS),
             ligne("voir les paramètres", LECTEURS),
             ligne("enregistrer un véhicule", PARC),
@@ -51,6 +51,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("doter une direction", PARC),
             ligne("faire un bon de génératrice", PARC),
             ligne("remettre des bons pour un véhicule", PARC),
+            ligne("voir ses bons", String.join(" ", ROLES)),
+            ligne("donner des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
             ligne("modifier les paramètres", PARC),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
@@ -90,7 +92,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
         Direction portee = switch (role) {
             case "CHEF_SERVICE", "GESTIONNAIRE_STOCK" -> comptabilite;
             case DA -> da;
-            case AUTRE, "DIRECTEUR_ADJOINT" -> autreDirection;
+            case AUTRE, "DIRECTEUR_ADJOINT", "SECRETAIRE" -> autreDirection;
             case PARC, "GESTIONNAIRE_PATRIMOINE" -> logistique;
             default -> null;
         };
@@ -110,7 +112,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "voir le parc" -> lire(u, "/api/vehicules/parc");
             case "ouvrir la fiche d'un véhicule" -> lire(u, fiche);
             case "voir les échéances" -> lire(u, "/api/vehicules/echeances");
-            case "voir les fiches de carburant" -> lire(u, "/api/vehicules/dotations?mois=2026-12");
+            case "voir les dotations de carburant" -> lire(u, "/api/vehicules/dotations?mois=2026-12");
             case "voir les bons des génératrices" -> lire(u, "/api/vehicules/bons?du=2026-12-01&au=2026-12-31");
             case "voir les paramètres" -> lire(u, "/api/vehicules/parametres");
             case "enregistrer un véhicule" -> envoyer(u, "/api/vehicules/parc", saisieVehicule(10));
@@ -119,11 +121,19 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "prévoir un entretien" -> envoyer(u, fiche + "/entretiens", Map.of("type", "VIDANGE", "travaux", "Vidange", "dateDebut", jour));
             case "ajouter un document" -> envoyer(u, fiche + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", jour));
             case "doter une direction" -> envoyer(u, "/api/vehicules/dotations",
-                    Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "nombreFiches", 3));
+                    Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "coupures", Map.of("500", 3)));
             case "faire un bon de génératrice" -> envoyer(u, "/api/vehicules/bons", Map.of("bienId", generatrice, "date", jour,
                     "carburant", "DIESEL", "gallons", 10, "montant", 6750));
             case "remettre des bons pour un véhicule" -> envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule,
                     "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2)));
+            case "voir ses bons" -> lire(u, "/api/vehicules/mes-bons");
+            case "donner des bons de son entité" -> {
+                envoyer(parc, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()));
+                envoyer(parc, "/api/vehicules/dotations", Map.of("mois", jour.substring(0, 7), "directionId", autreDirection.getId(),
+                        "coupures", Map.of("500", 3), "dateRemise", jour));
+                yield envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule, "directionId", autreDirection.getId(),
+                        "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2), "retirePar", "Chauffeur"));
+            }
             case "modifier les paramètres" -> remplacer(u, "/api/vehicules/parametres", Map.of("serviceGestionnaireId",
                     logistique.getId(), "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30));
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");

@@ -41,6 +41,10 @@ public class BonCarburant extends EntiteSuivie {
     @Column(name = "vehicule_id")
     private Long vehiculeId;
 
+    /** Entité dont les bons ont servi ; vide quand la logistique les remet elle-même. */
+    @Column(name = "direction_id")
+    private Long directionId;
+
     /** Compteur du véhicule au moment du plein. */
     private Integer kilometrage;
 
@@ -89,10 +93,11 @@ public class BonCarburant extends EntiteSuivie {
         return b;
     }
 
-    public static BonCarburant pourVehicule(String numero, Long vehiculeId, Integer kilometrage) {
+    public static BonCarburant pourVehicule(String numero, Long vehiculeId, Long directionId, Integer kilometrage) {
         BonCarburant b = new BonCarburant();
         b.numero = numero;
         b.vehiculeId = vehiculeId;
+        b.directionId = directionId;
         b.kilometrage = kilometrage;
         return b;
     }
@@ -107,6 +112,7 @@ public class BonCarburant extends EntiteSuivie {
     public Long getBienId() { return bienId; }
     public void setBienId(Long bienId) { this.bienId = bienId; }
     public Long getVehiculeId() { return vehiculeId; }
+    public Long getDirectionId() { return directionId; }
     public Integer getKilometrage() { return kilometrage; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }

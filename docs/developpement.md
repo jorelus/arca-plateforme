@@ -618,8 +618,16 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
 - **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans
   Stock › « Pièces de maintenance ».
-- **Carburant** : fiches dotées chaque mois par direction et par service (D-33),
-  `/api/vehicules/dotations`, avec reprise du mois précédent. **Bons** (Orelus, 22 déc.),
+- **Dotations en bons** (D-33, précisée par Orelus le 23 déc.), `/api/vehicules/dotations` : chaque mois, la
+  logistique remet des bons par valeur à une direction ou un service, à un agent (DG, directeur, chef de
+  service) ou à un membre du Conseil, désigné par son nom. Reprise du mois précédent. Une dotation compte à
+  partir de sa date de remise. Celles d'avant V4_03 n'ont qu'un nombre de bons, sans valeurs.
+- **Bons d'une entité** (`BonsEntiteService`, `GET /api/vehicules/mes-bons`) : le rôle `SECRETAIRE`, le chef de
+  service, le directeur et son adjoint (`VEHICULES_BONS_ENTITE`) saisissent les bons donnés au chauffeur, par
+  `POST /api/vehicules/bons` avec `directionId`. Le véhicule doit être affecté à l'entité, ou à une entité de la
+  même direction au-dessus ou au-dessous d'elle. Le solde se calcule par valeur (bons remis moins bons donnés),
+  se reporte d'un mois à l'autre et ne passe jamais sous zéro. Les bons personnels sont seulement affichés.
+- **Bons** (Orelus, 22 déc.),
   `/api/vehicules/bons`, numéro `BC-2026-0001` sans trou ; un bon s'annule avec un motif, il ne se
   supprime pas.
   - Véhicule (`vehiculeId`) : des bons de valeur fixe, 250, 500, 1 000, 2 500, 5 000 ou 10 000 gourdes

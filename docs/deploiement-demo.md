@@ -92,8 +92,9 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
 | `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
 | `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
-| `demo.parc` | Véhicules | Gestionnaire du parc de véhicules | Service logistique (démo) | véhicules, attribution aux missions, entretiens, fiches et bons de carburant |
+| `demo.parc` | Véhicules | Gestionnaire du parc de véhicules | Service logistique (démo) | véhicules, attribution aux missions, entretiens, dotations et bons de carburant |
 | `demo.adjoint` | Véhicules | Directeur adjoint | Direction des agréments (démo) | demande un véhicule, sans validation de sa direction |
+| `demo.secretaire` | Véhicules | Secrétaire | Direction des agréments (démo) | bons de carburant de sa direction, bons donnés au chauffeur |
 
 Les trois comptes Certificats apparaissent au premier démarrage qui suit l'arrivée du module en
 base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Service logistique

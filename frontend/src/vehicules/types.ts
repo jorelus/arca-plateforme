@@ -95,7 +95,7 @@ export const LIBELLES_ETAT: Record<EtatEcheance, string> = {
   A_VENIR: 'À venir',
 }
 
-/** Valeurs des bons de carburant des véhicules, en gourdes. */
+/** Valeurs des bons de carburant, en gourdes. */
 export const VALEURS_BONS = [250, 500, 1000, 2500, 5000, 10000]
 
 export interface LigneVehicule {
@@ -324,15 +324,40 @@ export interface MesVehicules {
   vehicules: { id: number; libelle: string; kilometrage: number; depuis: string; dernierReleve: string | null }[]
 }
 
+/** Bons remis pour un mois à une entité, à un agent ou à un membre du Conseil d'administration. */
 export interface Dotation {
   id: number
-  directionId: number
-  direction: string
-  nombreFiches: number
+  mois: string
+  directionId: number | null
+  agentId: number | null
+  membreConseil: string | null
+  beneficiaire: string
+  nombreBons: number
+  /** Vide pour les anciennes dotations, comptées sans valeurs. */
+  coupures: Record<string, number>
+  /** Bons qui restent aujourd'hui à l'entité ; absent pour une personne. */
+  solde: Record<string, number> | null
   dateRemise: string | null
   recuPar: string | null
   observations: string | null
   version: number
+}
+
+export interface VehiculeEntite {
+  id: number
+  libelle: string
+  carburant: Carburant
+  kilometrage: number
+  /** Entités dont les bons peuvent servir pour ce véhicule. */
+  entites: number[]
+}
+
+export interface MesBons {
+  entites: { id: number; libelle: string; solde: Record<string, number> }[]
+  vehicules: VehiculeEntite[]
+  recus: Dotation[]
+  donnes: Bon[]
+  personnels: Dotation[]
 }
 
 export interface Generatrice {
@@ -349,6 +374,9 @@ export interface Bon {
   bienId: number | null
   vehiculeId: number | null
   beneficiaire: string
+  /** Entité dont les bons ont servi ; absente quand la logistique les remet elle-même. */
+  directionId: number | null
+  direction: string | null
   kilometrage: number | null
   date: string
   carburant: Carburant
