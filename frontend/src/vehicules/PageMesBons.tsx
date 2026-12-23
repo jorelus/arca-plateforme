@@ -5,6 +5,7 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
 import { detailBons, enCoupures, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
 import type { Bon, Dotation, MesBons } from './types.ts'
@@ -37,6 +38,7 @@ export function DetailSolde({ solde }: { solde: Record<string, number> }) {
 export default function PageMesBons() {
   const { donnees: m, erreur, recharger } = useDonnees<MesBons>('/api/vehicules/mes-bons')
   const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
+  const [probleme, setProbleme] = useState(false)
   const suite = {
     onFermer: () => setFenetre(null),
     onFait: () => {
@@ -50,7 +52,14 @@ export default function PageMesBons() {
     <section>
       <div className="titre-page">
         <h1>Bons de carburant</h1>
-        {peutDonner && <button onClick={() => setFenetre({})}>Donner des bons au chauffeur</button>}
+        <div className="barre-actions">
+          {m && m.vehicules.length > 0 && (
+            <button className="secondaire" onClick={() => setProbleme(true)}>
+              Signaler un problème
+            </button>
+          )}
+          {peutDonner && <button onClick={() => setFenetre({})}>Donner des bons au chauffeur</button>}
+        </div>
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {m && !suit && m.personnels.length === 0 && (
@@ -99,6 +108,9 @@ export default function PageMesBons() {
           <h2>Mes bons personnels</h2>
           <Recus dotations={m.personnels} />
         </>
+      )}
+      {m && probleme && (
+        <DialogueSignalement vehicules={m.vehicules} onFermer={() => setProbleme(false)} onFait={() => setProbleme(false)} />
       )}
       {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
       {m && fenetre && !fenetre.annuler && !fenetre.retour && <DialogueDonner mesBons={m} bon={fenetre.bon} {...suite} />}

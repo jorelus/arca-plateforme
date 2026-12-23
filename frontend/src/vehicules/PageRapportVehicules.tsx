@@ -2,11 +2,12 @@ import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { Champ } from './Champs.tsx'
-import { gallons, htg, km, moisFr } from './formats.ts'
+import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
 import type { Conso, EtatService, RapportParc } from './types.ts'
 
 const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
   AU_GARAGE: { libelle: 'Au garage', teinte: 'pastille-bleue' },
+  SIGNALE: { libelle: 'Signalé', teinte: 'pastille-brique' },
   DEPASSE: { libelle: 'Dépassé', teinte: 'pastille-brique' },
   PROCHE: { libelle: 'Proche', teinte: 'pastille-ambre' },
   JAMAIS_FIXE: { libelle: 'À fixer', teinte: 'pastille-ambre' },
@@ -62,6 +63,7 @@ export default function PageRapportVehicules() {
 }
 
 function Contenu({ rapport: r }: { rapport: RapportParc }) {
+  const anormales = r.parVehicule.filter((v) => v.consommation?.anormale)
   const aFaire = new Set(r.services.map((s) => s.vehiculeId)).size
   return (
     <>
@@ -90,7 +92,7 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
             </td>
             <td>{s.besoin}</td>
             <td>
-              {s.etat === 'AU_GARAGE' ? `Entré le ${dateFr(s.date)}` : [dateFr(s.date), s.kilometrage != null && `à ${km(s.kilometrage)}`].filter(Boolean).join(' ou ')}
+              {s.etat === 'AU_GARAGE' ? `Entré le ${dateFr(s.date)}` : s.etat === 'SIGNALE' ? `Signalé le ${dateFr(s.date)}` : [dateFr(s.date), s.kilometrage != null && `à ${km(s.kilometrage)}`].filter(Boolean).join(' ou ')}
             </td>
             <td className="nombre">{km(s.kilometrageActuel)}</td>
             <td>
@@ -103,7 +105,7 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
 
       <Bloc
         titre="Par véhicule"
-        colonnes={['Véhicule', '#Missions', '#Distance', '#Bons', '#Gallons', '#Montant', '#Entretien et pièces']}
+        colonnes={['Véhicule', '#Missions', '#Distance', '#Bons', '#Gallons', '#Montant', '#Consommation', '#Entretien et pièces']}
         vide="Aucun véhicule."
       >
         {r.parVehicule.map((v) => (
@@ -115,10 +117,33 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
             <td className="nombre">{v.missions}</td>
             <td className="nombre">{km(v.kilometres)}</td>
             <Cellules conso={v.carburant} />
+            <td className="nombre">
+              {kmParGallon(v.kmParGallon)}
+              {v.consommation?.anormale && (
+                <div>
+                  <span className="pastille pastille-brique">Anormale</span>
+                </div>
+              )}
+            </td>
             <td className="nombre">{htg(v.entretien)}</td>
           </tr>
         ))}
       </Bloc>
+
+      {anormales.length > 0 && (
+        <Bloc titre="Consommation anormale" colonnes={['Véhicule', '#Habitude', '#Trois derniers pleins', '#Écart']} vide="">
+          {anormales.map((v) => (
+            <tr key={v.id}>
+              <td>
+                <Link to={`/vehicules/parc/${v.id}`}>{v.libelle}</Link>
+              </td>
+              <td className="nombre">{kmParGallon(v.consommation?.habituelle)}</td>
+              <td className="nombre">{kmParGallon(v.consommation?.recente)}</td>
+              <td className="nombre">{v.consommation?.ecart} %</td>
+            </tr>
+          ))}
+        </Bloc>
+      )}
 
       <Bloc
         titre="Pièces usagées changées"

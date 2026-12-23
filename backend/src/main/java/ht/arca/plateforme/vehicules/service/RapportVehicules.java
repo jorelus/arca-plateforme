@@ -65,6 +65,7 @@ public class RapportVehicules {
     private final PieceEntretienDepot pieces;
     private final ArticleDepot articles;
     private final EcheanceVehicules echeances;
+    private final ConsommationVehicules consommation;
     private final CarburantService carburant;
     private final BonsEntiteService entites;
     private final ParcService parc;
@@ -74,7 +75,7 @@ public class RapportVehicules {
     public RapportVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                             EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
                             ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
-                            PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances,
+                            PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation,
                             CarburantService carburant, BonsEntiteService entites, ParcService parc, NomsVehicules noms,
                             @Value("${arca.fuseau-affichage}") String fuseau) {
         this.vehicules = vehicules;
@@ -88,6 +89,7 @@ public class RapportVehicules {
         this.pieces = pieces;
         this.articles = articles;
         this.echeances = echeances;
+        this.consommation = consommation;
         this.carburant = carburant;
         this.entites = entites;
         this.parc = parc;
@@ -99,9 +101,12 @@ public class RapportVehicules {
     public record Conso(int bons, BigDecimal gallons, BigDecimal montant, int sansGallons) {
     }
 
-    /** {@code entretien} : entretiens terminés et pièces changées. */
+    /**
+     * {@code entretien} : entretiens terminés et pièces changées. {@code kmParGallon} : vide si un bon n'a pas ses gallons.
+     * {@code consommation} : derniers pleins comparés à l'habitude, vide s'il y en a trop peu.
+     */
     public record LigneVehicule(Long id, String libelle, String affectation, int missions, int kilometres, Conso carburant,
-                                BigDecimal entretien) {
+                                BigDecimal entretien, BigDecimal kmParGallon, ConsommationVehicules.Bilan consommation) {
     }
 
     /** {@code directionId} vide : bons remis par la logistique elle-même. {@code reste} : aujourd'hui, en gourdes. */
@@ -121,7 +126,7 @@ public class RapportVehicules {
                             BigDecimal gallons, BigDecimal montant, Integer kilometrage, String station, String retirePar) {
     }
 
-    public enum EtatService { AU_GARAGE, DEPASSE, PROCHE, JAMAIS_FIXE }
+    public enum EtatService { AU_GARAGE, SIGNALE, DEPASSE, PROCHE, JAMAIS_FIXE }
 
     /** Service attendu par un véhicule, à la date du jour et non à la fin de la période. */
     public record LigneService(Long vehiculeId, String vehicule, String besoin, LocalDate date, Integer kilometrage,
@@ -192,10 +197,16 @@ public class RapportVehicules {
                 .filter(v -> v.getStatut() != StatutVehicule.REFORME || parVehicule.containsKey(v.getId()) || missions.containsKey(v.getId())
                         || couts.containsKey(v.getId()) || kilometres.getOrDefault(v.getId(), 0) > 0)
                 .sorted(Comparator.comparing(Vehicule::getImmatriculation))
-                .map(v -> new LigneVehicule(v.getId(), v.getLibelle(),
-                        affectes.containsKey(v.getId()) ? noms.affectataire(affectes.get(v.getId())) : null,
-                        missions.getOrDefault(v.getId(), 0L).intValue(), kilometres.getOrDefault(v.getId(), 0),
-                        conso(parVehicule.getOrDefault(v.getId(), List.of())), couts.getOrDefault(v.getId(), BigDecimal.ZERO)))
+                .map(v -> {
+                    Conso c = conso(parVehicule.getOrDefault(v.getId(), List.of()));
+                    int km = kilometres.getOrDefault(v.getId(), 0);
+                    return new LigneVehicule(v.getId(), v.getLibelle(),
+                            affectes.containsKey(v.getId()) ? noms.affectataire(affectes.get(v.getId())) : null,
+                            missions.getOrDefault(v.getId(), 0L).intValue(), km, c, couts.getOrDefault(v.getId(), BigDecimal.ZERO),
+                            km == 0 || c.sansGallons() > 0 || c.gallons().signum() == 0 ? null
+                                    : ConsommationVehicules.arrondi(km / c.gallons().doubleValue()),
+                            consommation.bilan(v.getId()).orElse(null));
+                })
                 .toList();
     }
 
@@ -270,12 +281,14 @@ public class RapportVehicules {
             if (e.nature() == EcheanceVehicules.Nature.DOCUMENT || e.nature() == EcheanceVehicules.Nature.RELEVE) {
                 continue;
             }
-            if (e.nature() != EcheanceVehicules.Nature.REMPLACEMENT) {
+            if (Set.of(EcheanceVehicules.Nature.ENTRETIEN, EcheanceVehicules.Nature.ENTRETIEN_PREVU,
+                    EcheanceVehicules.Nature.VIDANGE_INITIALE).contains(e.nature())) {
                 suivis.add(e.vehiculeId());
             }
             if (e.etat() != EcheanceVehicules.Etat.A_VENIR) {
                 lignes.add(new LigneService(e.vehiculeId(), e.vehicule(), e.libelle(), e.date(), e.kilometrage(), e.kilometrageActuel(),
-                        e.etat() == EcheanceVehicules.Etat.DEPASSEE ? EtatService.DEPASSE : EtatService.PROCHE));
+                        e.nature() == EcheanceVehicules.Nature.SIGNALEMENT ? EtatService.SIGNALE
+                                : e.etat() == EcheanceVehicules.Etat.DEPASSEE ? EtatService.DEPASSE : EtatService.PROCHE));
             }
         }
         actifs.stream().filter(v -> !suivis.contains(v.getId())).forEach(v -> lignes.add(new LigneService(v.getId(), v.getLibelle(),

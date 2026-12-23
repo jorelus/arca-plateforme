@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -288,7 +288,7 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
         vehicules: conso(12, 9000, 2),
         generatrices: conso(40, 27000),
         total: conso(52, 36000, 2),
-        parVehicule: [{ id: 1, libelle: 'AA-1 · Toyota Hilux', affectation: null, missions: 2, kilometres: 300, carburant: conso(12, 9000, 2), entretien: 1500 }],
+        parVehicule: [{ id: 1, libelle: 'AA-1 · Toyota Hilux', affectation: null, missions: 2, kilometres: 300, carburant: conso(12, 9000, 2), entretien: 1500, kmParGallon: null, consommation: { habituelle: 20, recente: 12, ecart: -40, anormale: true } }],
         parEntite: [{ directionId: 4, libelle: 'Agréments', bonsRecus: 5, montantRecu: 5000, donnes: conso(3, 3000), reste: 2000 }],
         personnes: [],
         parGeneratrice: [],
@@ -303,5 +303,46 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
   expect(screen.getByText(/2 bons n'ont pas encore/)).toBeInTheDocument()
   expect(screen.getByText('Dépassé')).toBeInTheDocument()
   expect(screen.getByText('Filtre (à huile)')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Consommation anormale' })).toBeInTheDocument()
+  expect(screen.getByText('-40 %')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23')
+})
+
+test("le chauffeur signale un problème sur le véhicule qui lui est confié", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/mes-vehicules': () => ({
+      corps: { missions: [], vehicules: [{ id: 3, libelle: 'AA-3 · Nissan Patrol', kilometrage: 100, depuis: '2026-12-01', dernierReleve: null }] },
+    }),
+    'POST /api/vehicules/parc/3/signalements': () => ({ statut: 201 }),
+  })
+  afficher('/vehicules/mes-missions')
+  await userEvent.click(await screen.findByRole('button', { name: 'Signaler un problème' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.selectOptions(within(dialogue).getByLabelText(/^Problème/), 'VOYANT')
+  await userEvent.type(within(dialogue).getByLabelText(/remarqué/), "Voyant d'huile")
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Prévenir la logistique' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/parc/3/signalements')?.corps).toEqual({ type: 'VOYANT', description: "Voyant d'huile" })
+})
+
+test('la logistique règle la fréquence des entretiens en kilomètres et en mois', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/organigramme': () => ({ corps: [] }),
+    'GET /api/vehicules/parametres': () => ({ corps: { serviceGestionnaireId: null, serviceGestionnaire: null, rappelKm: 500, rappelJours: 15, echeanceJours: 30, ecartConsommation: 25, version: 0 } }),
+    'GET /api/vehicules/intervalles': () => ({ corps: [{ operation: 'VIDANGE', kilometres: 5000, mois: 6, propre: false }] }),
+    'PUT /api/vehicules/intervalles': () => ({ corps: [] }),
+  })
+  afficher('/vehicules/parametres')
+  const champ = await screen.findByLabelText('Vidange : tous les (km)')
+  expect(champ).toHaveValue(5000)
+  await waitFor(() => expect(champ).toBeEnabled())
+  await userEvent.clear(champ)
+  await userEvent.type(champ, '4000')
+  await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les fréquences' }))
+  expect(await screen.findByText('Fréquences enregistrées.')).toBeInTheDocument()
+  const corps = appels.find((a) => a.cle === 'PUT /api/vehicules/intervalles')?.corps as unknown[]
+  expect(corps[0]).toMatchObject({ operation: 'VIDANGE', kilometres: 4000, mois: 6 })
+  expect(corps).toHaveLength(4)
 })

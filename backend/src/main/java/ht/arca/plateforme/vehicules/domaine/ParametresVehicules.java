@@ -28,6 +28,10 @@ public class ParametresVehicules extends EntiteSuivie {
     @Column(name = "echeance_jours", nullable = false)
     private int echeanceJours;
 
+    /** Écart de consommation toléré, en pour cent. */
+    @Column(name = "ecart_consommation", nullable = false)
+    private int ecartConsommation;
+
     protected ParametresVehicules() {
     }
 
@@ -37,6 +41,8 @@ public class ParametresVehicules extends EntiteSuivie {
     public void setRappelKm(int rappelKm) { this.rappelKm = rappelKm; }
     public int getRappelJours() { return rappelJours; }
     public void setRappelJours(int rappelJours) { this.rappelJours = rappelJours; }
+    public int getEcartConsommation() { return ecartConsommation; }
+    public void setEcartConsommation(int ecartConsommation) { this.ecartConsommation = ecartConsommation; }
     public int getEcheanceJours() { return echeanceJours; }
     public void setEcheanceJours(int echeanceJours) { this.echeanceJours = echeanceJours; }
 }

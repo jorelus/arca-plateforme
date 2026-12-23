@@ -49,9 +49,10 @@ final class ClasseurRapport {
     private void remplir(Rapport r) {
         feuille("Résumé", colonnes(new String[] {"Du " + Saisies.dateFr(r.du()) + " au " + Saisies.dateFr(r.au())}, CONSO), List.of(
                 ligne("Véhicules", r.vehicules()), ligne("Génératrices", r.generatrices()), ligne("Total", r.total())));
-        feuille("Véhicules", colonnes(new String[] {"Véhicule", "Affecté à", "Missions", "Kilomètres"}, CONSO, "Entretien (HTG)"),
+        feuille("Véhicules", colonnes(new String[] {"Véhicule", "Affecté à", "Missions", "Kilomètres"}, CONSO, "Entretien (HTG)", "Km par gallon", "Consommation"),
                 r.parVehicule().stream().map(v -> valeurs(new Object[] {v.libelle(), v.affectation(), v.missions(), v.kilometres()},
-                        v.carburant(), v.entretien())).toList());
+                        v.carburant(), v.entretien(), v.kmParGallon(),
+                        v.consommation() != null && v.consommation().anormale() ? "Anormale : " + v.consommation().ecart() + " %" : null)).toList());
         feuille("Directions et services", colonnes(new String[] {"Direction ou service", "Bons reçus", "Montant reçu (HTG)"},
                         new String[] {"Remises au chauffeur", "Gallons", "Montant donné (HTG)", "Remises sans gallons"}, "Reste aujourd'hui (HTG)"),
                 r.parEntite().stream().map(e -> valeurs(new Object[] {e.libelle(), e.bonsRecus(), e.montantRecu()}, e.donnes(), new Object[] {e.reste()}))
@@ -82,6 +83,7 @@ final class ClasseurRapport {
     private static String etat(RapportVehicules.EtatService e) {
         return switch (e) {
             case AU_GARAGE -> "Au garage";
+            case SIGNALE -> "Signalé";
             case DEPASSE -> "Dépassé";
             case PROCHE -> "Proche";
             case JAMAIS_FIXE -> "À fixer";

@@ -12,6 +12,7 @@ import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
 import ht.arca.plateforme.vehicules.domaine.PositionPneu;
 import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
+import ht.arca.plateforme.vehicules.domaine.SignalementVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
@@ -19,12 +20,15 @@ import ht.arca.plateforme.vehicules.domaine.TypeAffectataire;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
 import ht.arca.plateforme.vehicules.domaine.TypeRemplacement;
+import ht.arca.plateforme.vehicules.domaine.TypeSignalement;
 import ht.arca.plateforme.vehicules.domaine.TypeVehicule;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import ht.arca.plateforme.vehicules.service.EcheanceVehicules;
 import ht.arca.plateforme.vehicules.service.EntretienVehiculeService;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
+import ht.arca.plateforme.vehicules.service.IntervallesEntretien;
 import ht.arca.plateforme.vehicules.service.ParcService;
+import ht.arca.plateforme.vehicules.service.SignalementService;
 import ht.arca.plateforme.vehicules.service.VehiculeService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -58,6 +62,8 @@ public class VehiculeControleur {
     private final VehiculeService service;
     private final EntretienVehiculeService suivi;
     private final EcheanceVehicules echeances;
+    private final IntervallesEntretien intervalles;
+    private final SignalementService signalements;
     private final ParcService parc;
     private final AffectationVehiculeDepot affectations;
     private final DemandeVehiculeDepot demandes;
@@ -65,11 +71,13 @@ public class VehiculeControleur {
     private final Clock horloge;
 
     public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, EcheanceVehicules echeances,
-                              ParcService parc, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
+                              IntervallesEntretien intervalles, SignalementService signalements, ParcService parc, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                               NomsVehicules noms, Clock horloge) {
         this.service = service;
         this.suivi = suivi;
         this.echeances = echeances;
+        this.intervalles = intervalles;
+        this.signalements = signalements;
         this.parc = parc;
         this.affectations = affectations;
         this.demandes = demandes;
@@ -238,6 +246,35 @@ public class VehiculeControleur {
         suivi.supprimerDocument(id);
     }
 
+    /** Fréquence des entretiens pour tout le parc. */
+    @GetMapping("/intervalles")
+    public List<IntervallesEntretien.Intervalle> intervalles() {
+        return intervalles.intervalles(null);
+    }
+
+    @PutMapping("/intervalles")
+    public List<IntervallesEntretien.Intervalle> reglerIntervalles(@RequestBody List<IntervallesEntretien.Saisie> s) {
+        return intervalles.regler(null, s);
+    }
+
+    /** Fréquence propre à un véhicule ; une opération non propre reprend la valeur du parc. */
+    @PutMapping("/parc/{id}/intervalles")
+    public List<IntervallesEntretien.Intervalle> reglerIntervalles(@PathVariable Long id, @RequestBody List<IntervallesEntretien.Saisie> s) {
+        return intervalles.regler(id, s);
+    }
+
+    /** Ouvert à ceux qui utilisent le véhicule : agent, chauffeur en mission, secrétariat de l'entité. */
+    @PostMapping("/parc/{id}/signalements")
+    @ResponseStatus(HttpStatus.CREATED)
+    public SignalementVue signaler(@PathVariable Long id, @RequestBody SaisieSignalement s) {
+        return vue(signalements.signaler(id, s.type(), s.description()));
+    }
+
+    @PostMapping("/signalements/{id}/traitement")
+    public SignalementVue traiterSignalement(@PathVariable Long id, @RequestBody SaisieSuite s) {
+        return vue(signalements.traiter(id, s.suite()));
+    }
+
     @GetMapping("/echeances")
     public List<EcheanceVehicules.Echeance> echeances() {
         return echeances.toutes();
@@ -262,12 +299,18 @@ public class VehiculeControleur {
                 suivi.entretiens(v.getId()).stream().map(VehiculeControleur::vue).toList(),
                 suivi.remplacements(v.getId()).stream().map(VehiculeControleur::vue).toList(),
                 suivi.documents(v.getId()).stream().map(VehiculeControleur::vue).toList(),
-                service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v));
+                service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v),
+                intervalles.intervalles(v.getId()), signalements.duVehicule(v.getId()).stream().map(this::vue).toList());
     }
 
     private ParametresVue vue(ParametresVehicules p) {
         return new ParametresVue(p.getServiceGestionnaireId(), noms.direction(p.getServiceGestionnaireId()), p.getRappelKm(),
-                p.getRappelJours(), p.getEcheanceJours(), p.getVersion());
+                p.getRappelJours(), p.getEcheanceJours(), p.getEcartConsommation(), p.getVersion());
+    }
+
+    private SignalementVue vue(SignalementVehicule s) {
+        return new SignalementVue(s.getId(), s.getType(), s.getDescription(), s.getDate(), noms.compte(s.getCreePar()), s.getSuite(),
+                s.getTraiteLe());
     }
 
     private ReleveVue vue(ReleveKilometrage r) {
@@ -290,6 +333,16 @@ public class VehiculeControleur {
                 d.getMontant(), d.getObservations(), d.getVersion());
     }
 
+    public record SaisieSignalement(TypeSignalement type, String description) {
+    }
+
+    public record SaisieSuite(String suite) {
+    }
+
+    public record SignalementVue(Long id, TypeSignalement type, String description, LocalDate date, String auteur, String suite,
+                                 LocalDate traiteLe) {
+    }
+
     public record SaisieStatut(StatutVehicule statut) {
     }
 
@@ -303,7 +356,7 @@ public class VehiculeControleur {
     }
 
     public record ParametresVue(Long serviceGestionnaireId, String serviceGestionnaire, int rappelKm, int rappelJours,
-                                int echeanceJours, int version) {
+                                int echeanceJours, int ecartConsommation, int version) {
     }
 
     public record AgentChoix(Long id, String matricule, String nomComplet, String direction) {
@@ -347,6 +400,7 @@ public class VehiculeControleur {
                                 String motifReforme, int version, boolean modifiable, AffectationVue affectation,
                                 List<AffectationVue> affectations, List<MissionVue> missions, List<EntretienVue> entretiens,
                                 List<RemplacementVue> remplacements, List<DocumentVue> documents, List<ReleveVue> releves,
-                                List<EcheanceVehicules.Echeance> echeances) {
+                                List<EcheanceVehicules.Echeance> echeances,
+                                List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements) {
     }
 }

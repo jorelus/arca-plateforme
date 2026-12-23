@@ -201,7 +201,17 @@ export interface Releve {
 }
 
 export interface Echeance {
-  nature: 'ENTRETIEN_PREVU' | 'ENTRETIEN' | 'REMPLACEMENT' | 'DOCUMENT' | 'RELEVE'
+  nature:
+    | 'SIGNALEMENT'
+    | 'ENTRETIEN_PREVU'
+    | 'ENTRETIEN'
+    | 'VIDANGE_INITIALE'
+    | 'FREINS'
+    | 'PNEUS'
+    | 'BATTERIE'
+    | 'REMPLACEMENT'
+    | 'DOCUMENT'
+    | 'RELEVE'
   objetId: number
   vehiculeId: number
   vehicule: string
@@ -210,6 +220,48 @@ export interface Echeance {
   kilometrage: number | null
   kilometrageActuel: number
   etat: EtatEcheance
+}
+
+export type Operation = 'VIDANGE' | 'FREINS' | 'PNEUS' | 'BATTERIE'
+export const LIBELLES_OPERATION: Record<Operation, string> = {
+  VIDANGE: 'Vidange',
+  FREINS: 'Freins',
+  PNEUS: 'Pneus',
+  BATTERIE: 'Batterie',
+}
+/** Fréquence d'un entretien : la première échéance atteinte compte. */
+export interface Intervalle {
+  operation: Operation
+  kilometres: number | null
+  mois: number | null
+  /** Réglé pour ce véhicule, et non repris du parc. */
+  propre: boolean
+}
+
+export type TypeSignalement = 'BRUIT' | 'VOYANT' | 'FUITE' | 'FREINS' | 'AUTRE'
+export const LIBELLES_SIGNALEMENT: Record<TypeSignalement, string> = {
+  VOYANT: 'Voyant allumé',
+  BRUIT: 'Bruit anormal',
+  FUITE: 'Fuite',
+  FREINS: 'Freins',
+  AUTRE: 'Autre problème',
+}
+export interface Signalement {
+  id: number
+  type: TypeSignalement
+  description: string
+  date: string
+  auteur: string | null
+  suite: string | null
+  traiteLe: string | null
+}
+
+/** En km par gallon ; écart en pour cent, négatif quand le véhicule consomme plus que d'habitude. */
+export interface Consommation {
+  habituelle: number
+  recente: number
+  ecart: number
+  anormale: boolean
 }
 
 export interface FicheVehicule {
@@ -243,6 +295,9 @@ export interface FicheVehicule {
   documents: DocumentVehicule[]
   releves: Releve[]
   echeances: Echeance[]
+  /** Absents tant que le serveur n'est pas à jour. */
+  intervalles?: Intervalle[]
+  signalements?: Signalement[]
 }
 
 export interface LigneDemande {
@@ -332,7 +387,7 @@ export interface TableauVehicules {
 }
 
 export interface MesVehicules {
-  missions: { demande: LigneDemande; retour: boolean; kilometrage: number }[]
+  missions: { demande: LigneDemande; retour: boolean; kilometrage: number; vehiculeId?: number }[]
   vehicules: { id: number; libelle: string; kilometrage: number; depuis: string; dernierReleve: string | null }[]
 }
 
@@ -425,6 +480,7 @@ export interface ParametresParc {
   rappelKm: number
   rappelJours: number
   echeanceJours: number
+  ecartConsommation?: number
   version: number
 }
 
@@ -436,7 +492,7 @@ export interface Conso {
   sansGallons: number
 }
 
-export type EtatService = 'AU_GARAGE' | 'DEPASSE' | 'PROCHE' | 'JAMAIS_FIXE'
+export type EtatService = 'AU_GARAGE' | 'SIGNALE' | 'DEPASSE' | 'PROCHE' | 'JAMAIS_FIXE'
 
 export interface RapportParc {
   du: string
@@ -444,7 +500,7 @@ export interface RapportParc {
   vehicules: Conso
   generatrices: Conso
   total: Conso
-  parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number }[]
+  parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number; kmParGallon: number | null; consommation: Consommation | null }[]
   /** directionId vide : bons remis par la logistique elle-même. */
   parEntite: { directionId: number | null; libelle: string; bonsRecus: number; montantRecu: number; donnes: Conso; reste: number | null }[]
   personnes: { nom: string; bonsRecus: number; montantRecu: number }[]

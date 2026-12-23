@@ -77,7 +77,7 @@ class RapportVehiculesTest extends TestVehiculesBase {
         String jour = aujourdhui().toString();
         String fiche = "/api/vehicules/parc/" + v;
         String service = "$.services[?(@.vehiculeId == " + v + ")]";
-        assertThat(texte(lire(), service + ".etat")).containsExactly("JAMAIS_FIXE");
+        assertThat(texte(lire(), service + ".etat")).isEmpty();
 
         refuse(envoyer(parc, fiche + "/remplacements", Map.of("type", "AUTRE", "date", jour)), "CHAMP_OBLIGATOIRE");
         envoyer(parc, fiche + "/remplacements", Map.of("type", "FILTRE", "designation", "à huile", "date", jour, "cout", 1500,

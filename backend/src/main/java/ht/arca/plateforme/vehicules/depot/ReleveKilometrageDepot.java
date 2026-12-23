@@ -12,5 +12,8 @@ public interface ReleveKilometrageDepot extends JpaRepository<ReleveKilometrage,
 
     List<ReleveKilometrage> findTop50ByVehiculeIdOrderByDateDescIdDesc(Long vehiculeId);
 
+    /** Compteur à l'entrée au parc. */
+    Optional<ReleveKilometrage> findFirstByVehiculeIdOrderByDateAscIdAsc(Long vehiculeId);
+
     Optional<ReleveKilometrage> findFirstByVehiculeIdOrderByDateDescIdDesc(Long vehiculeId);
 }

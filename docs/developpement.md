@@ -614,8 +614,18 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   retour et l'agent y relève le compteur du véhicule qui lui est confié.
 - **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, inspection) : chacun
   peut porter une prochaine échéance. `EcheanceVehicules` prévient chaque matin
-  (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 2 semaines (D-49), 30 jours pour les
+  (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 15 jours (réglable), 30 jours pour les
   documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
+- **Fréquence des entretiens** (Orelus, 23 déc.), `/api/vehicules/intervalles` et `.../parc/{id}/intervalles` : vidange,
+  freins, pneus et batterie, en kilomètres et en mois. La première échéance atteinte compte. Le compte part de la
+  dernière opération, ou de l'entrée au parc si elle n'a jamais été faite dans SIGA. Un véhicule peut avoir sa propre
+  fréquence. Ce que le garage a fixé (D-45) passe avant. Les valeurs de V4_05 sont des valeurs de départ.
+- **Signalements**, `POST .../parc/{id}/signalements` : l'agent à qui le véhicule est confié, le chauffeur en mission ou
+  le secrétariat de l'entité signale un bruit, un voyant ou une fuite. Le véhicule passe aussitôt dans la liste à
+  entretenir, jusqu'à ce que la logistique dise ce qu'elle a fait. Un problème noté au retour d'une mission crée aussi
+  un signalement.
+- **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
+  sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou
   autre pièce (nom obligatoire), avec quantité, coût et prochaine échéance facultative.
 - **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans

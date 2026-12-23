@@ -49,7 +49,7 @@ public class ParcService {
     }
 
     public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
-                                   Integer echeanceJours, Integer version) {
+                                   Integer echeanceJours, Integer ecartConsommation, Integer version) {
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +137,9 @@ public class ParcService {
         p.setRappelKm(Saisies.entre(Saisies.present(s.rappelKm(), "Rappel en kilomètres"), 0, 10000, "Rappel en kilomètres"));
         p.setRappelJours(Saisies.entre(Saisies.present(s.rappelJours(), "Rappel en jours"), 0, 180, "Rappel en jours"));
         p.setEcheanceJours(Saisies.entre(Saisies.present(s.echeanceJours(), "Alerte des documents"), 0, 180, "Alerte des documents"));
+        if (s.ecartConsommation() != null) {
+            p.setEcartConsommation(Saisies.entre(s.ecartConsommation(), 5, 90, "Écart de consommation"));
+        }
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Paramètres du parc de véhicules")
                 .entite("parametres_vehicules", 1L).avant(avant).apres(etat(p)).construire());
         return depot.saveAndFlush(p);
@@ -148,6 +151,7 @@ public class ParcService {
         m.put("rappel_km", p.getRappelKm());
         m.put("rappel_jours", p.getRappelJours());
         m.put("echeance_jours", p.getEcheanceJours());
+        m.put("ecart_consommation", p.getEcartConsommation());
         return m;
     }
 
