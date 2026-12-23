@@ -45,6 +45,7 @@ public class EntretienVehiculeService {
     private final PieceEntretienDepot pieces;
     private final RemplacementPieceDepot remplacements;
     private final DocumentVehiculeDepot documents;
+    private final ScanDocumentService scans;
     private final DemandeVehiculeDepot demandes;
     private final VehiculeService vehicules;
     private final ParcService parc;
@@ -55,6 +56,7 @@ public class EntretienVehiculeService {
 
     public EntretienVehiculeService(EntretienVehiculeDepot entretiens, PieceEntretienDepot pieces,
                                     RemplacementPieceDepot remplacements, DocumentVehiculeDepot documents,
+                                    ScanDocumentService scans,
                                     DemandeVehiculeDepot demandes, VehiculeService vehicules, ParcService parc,
                                     DroitsService droits, JournalAudit audit, Clock horloge,
                                     @Value("${arca.fuseau-affichage}") String fuseau) {
@@ -62,6 +64,7 @@ public class EntretienVehiculeService {
         this.pieces = pieces;
         this.remplacements = remplacements;
         this.documents = documents;
+        this.scans = scans;
         this.demandes = demandes;
         this.vehicules = vehicules;
         this.parc = parc;
@@ -345,6 +348,7 @@ public class EntretienVehiculeService {
     @Transactional
     public void supprimerDocument(Long id) {
         DocumentVehicule d = document(id);
+        scans.retirerTous(id);
         documents.delete(d);
         tracer(ActionAudit.ANNULATION, "Suppression du document de véhicule : " + d.getType(), "document_vehicule", id);
     }

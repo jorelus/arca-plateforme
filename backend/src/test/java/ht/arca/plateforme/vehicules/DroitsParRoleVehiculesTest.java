@@ -2,7 +2,9 @@ package ht.arca.plateforme.vehicules;
 
 import static ht.arca.plateforme.socle.MatriceDroits.ligne;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import ht.arca.plateforme.socle.MatriceDroits;
 import ht.arca.plateforme.socle.domaine.Direction;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -61,6 +64,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("relever un compteur", PARC),
             ligne("prévoir un entretien", PARC),
             ligne("ajouter un document", PARC),
+            ligne("scanner un papier", PARC),
+            ligne("changer la photo d'un véhicule", PARC),
             ligne("doter une direction", PARC),
             ligne("faire un bon de génératrice", PARC),
             ligne("remettre des bons pour un véhicule", PARC),
@@ -143,6 +148,9 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "relever un compteur" -> envoyer(u, fiche + "/releves", Map.of("kilometrage", 1100));
             case "prévoir un entretien" -> envoyer(u, fiche + "/entretiens", Map.of("type", "VIDANGE", "travaux", "Vidange", "dateDebut", jour));
             case "ajouter un document" -> envoyer(u, fiche + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", jour));
+            case "scanner un papier" -> joindre(u, "/api/vehicules/documents/" + id(envoyer(parc, fiche + "/documents",
+                    Map.of("type", "ASSURANCE", "dateEcheance", jour)), "$.id") + "/scans");
+            case "changer la photo d'un véhicule" -> joindre(u, fiche + "/photo");
             case "doter une direction" -> envoyer(u, "/api/vehicules/dotations",
                     Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "coupures", Map.of("500", 3)));
             case "faire un bon de génératrice" -> envoyer(u, "/api/vehicules/bons", Map.of("bienId", generatrice, "date", jour,
@@ -168,6 +176,10 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "valider en dernier" -> envoyer(u, "/api/vehicules/demandes/" + demander(directeurDj, j1, j2) + "/validation", Map.of());
             default -> throw new IllegalArgumentException(action);
         };
+    }
+
+    private ResultActions joindre(Utilisateur u, String url) throws Exception {
+        return mvc.perform(multipart(url).file(new MockMultipartFile("fichier", "photo.png", "image/png", new byte[] {1})).with(en(u)).with(csrf()));
     }
 
     private ResultActions lire(Utilisateur u, String url) throws Exception {

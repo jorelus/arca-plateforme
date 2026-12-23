@@ -6,6 +6,8 @@ import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
+import { envoyerFichiers } from './envoiFichiers.ts'
+import { ChoixFichiers } from './FichiersJoints.tsx'
 import { km, nombre, texte } from './formats.ts'
 import {
   LIBELLES_DOCUMENT,
@@ -329,6 +331,9 @@ export function DialogueDocument({
   onFait,
 }: { vehicule: FicheVehicule; document?: DocumentVehicule } & Suite) {
   const [type, setType] = useState<TypeDocument>(d?.type ?? 'ASSURANCE')
+  const [scans, setScans] = useState<File[]>([])
+  // Si un scan ne passe pas, un nouvel envoi reprend le papier déjà créé.
+  const [cree, setCree] = useState<{ id: number; envoyes: Set<File> } | null>(null)
   const [f, setF] = useState({
     numero: s(d?.numero),
     organisme: s(d?.organisme),
@@ -343,8 +348,9 @@ export function DialogueDocument({
       titre={d ? 'Modifier le papier' : `Papier de ${v.immatriculation}`}
       icone="document"
       teinte="bleu"
+      libelleEnvoi={cree ? 'Envoyer les scans' : undefined}
       intro="Pour un renouvellement, ajoutez un nouveau papier : l'ancien reste dans l'historique."
-      onFermer={onFermer}
+      onFermer={cree ? onFait : onFermer}
       envoyer={async () => {
         const corps = {
           type,
@@ -356,17 +362,37 @@ export function DialogueDocument({
           observations: texte(f.observations),
           version: d?.version,
         }
-        await (d ? api.put(`/api/vehicules/documents/${d.id}`, corps) : api.post(`/api/vehicules/parc/${v.id}/documents`, corps))
+        if (d) {
+          await api.put(`/api/vehicules/documents/${d.id}`, corps)
+        } else {
+          let papier = cree
+          if (!papier) {
+            const { id } = await api.post<DocumentVehicule>(`/api/vehicules/parc/${v.id}/documents`, corps)
+            papier = { id, envoyes: new Set() }
+            if (scans.length > 0) setCree(papier)
+          }
+          await envoyerFichiers(`/api/vehicules/documents/${papier.id}/scans`, scans, papier.envoyes)
+        }
         onFait()
       }}
     >
-      <Choix libelle="Papier" valeur={type} onChange={setType} libelles={LIBELLES_DOCUMENT} />
-      <Champ libelle="Numéro" maxLength={100} {...champ('numero')} />
-      <Champ libelle={type === 'ASSURANCE' ? 'Assureur' : 'Organisme'} maxLength={150} {...champ('organisme')} />
-      <Champ libelle="Valable du" type="date" {...champ('dateDebut')} />
-      <Champ libelle="Expire le" type="date" required min={f.dateDebut || undefined} {...champ('dateEcheance')} />
-      <Champ libelle="Montant (HTG)" type="number" min={0} step="0.01" {...champ('montant')} />
-      <Texte libelle="Observations" {...champ('observations')} />
+      {cree ? (
+        <>
+          <p className="alerte alerte-info">Le papier est enregistré. Il reste à envoyer les scans.</p>
+          <ChoixFichiers libelle="Scan ou photo du papier" onChange={setScans} />
+        </>
+      ) : (
+        <>
+          <Choix libelle="Papier" valeur={type} onChange={setType} libelles={LIBELLES_DOCUMENT} />
+          <Champ libelle="Numéro" maxLength={100} {...champ('numero')} />
+          <Champ libelle={type === 'ASSURANCE' ? 'Assureur' : 'Organisme'} maxLength={150} {...champ('organisme')} />
+          <Champ libelle="Valable du" type="date" {...champ('dateDebut')} />
+          <Champ libelle="Expire le" type="date" required min={f.dateDebut || undefined} {...champ('dateEcheance')} />
+          <Champ libelle="Montant (HTG)" type="number" min={0} step="0.01" {...champ('montant')} />
+          <Texte libelle="Observations" {...champ('observations')} />
+          {!d && v.photo !== undefined && <ChoixFichiers libelle="Scan ou photo du papier" onChange={setScans} />}
+        </>
+      )}
     </FormulaireDialogue>
   )
 }

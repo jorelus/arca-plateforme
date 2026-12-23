@@ -31,8 +31,6 @@ import java.util.Set;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Accidents et pannes (Orelus, 23 déc. 2026). Celui qui utilise le véhicule les déclare avec ses photos ; la
@@ -42,11 +40,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class IncidentService {
 
     static final int PHOTOS_MAX = 20;
-    private static final Set<String> TYPES_ACCEPTES = Set.of("image/jpeg", "image/png", "application/pdf");
 
     private final IncidentVehiculeDepot depot;
     private final PhotoIncidentDepot photos;
-    private final StockageFichiers stockage;
+    private final FichiersJoints fichiers;
     private final VehiculeService vehicules;
     private final SignalementService signalements;
     private final EntretienVehiculeService entretiens;
@@ -56,12 +53,12 @@ public class IncidentService {
     private final NotificationService notifications;
     private final JournalAudit audit;
 
-    public IncidentService(IncidentVehiculeDepot depot, PhotoIncidentDepot photos, StockageFichiers stockage, VehiculeService vehicules,
+    public IncidentService(IncidentVehiculeDepot depot, PhotoIncidentDepot photos, FichiersJoints fichiers, VehiculeService vehicules,
                            SignalementService signalements, EntretienVehiculeService entretiens, AgentDepot agents, ParcService parc,
                            DroitsService droits, NotificationService notifications, JournalAudit audit) {
         this.depot = depot;
         this.photos = photos;
-        this.stockage = stockage;
+        this.fichiers = fichiers;
         this.vehicules = vehicules;
         this.signalements = signalements;
         this.entretiens = entretiens;
@@ -212,7 +209,7 @@ public class IncidentService {
         photos.deleteAll(jointes);
         photos.flush();
         depot.delete(i);
-        apresValidation(() -> jointes.forEach(p -> stockage.supprimer(p.getChemin())));
+        fichiers.supprimer(jointes);
         tracer(ActionAudit.ANNULATION, "Suppression : " + libelle(i), i);
     }
 
@@ -225,25 +222,11 @@ public class IncidentService {
             throw ErreurMetier.interdit("Seul le gestionnaire du parc peut faire cette action.");
         }
         exigerOuvert(i);
-        if (typeMime == null || !TYPES_ACCEPTES.contains(typeMime)) {
-            throw new ErreurMetier("TYPE_REFUSE", "Format accepté : photo JPEG ou PNG, ou PDF.");
-        }
         if (photos.countByIncidentId(id) >= PHOTOS_MAX) {
             throw new ErreurMetier("TROP_DE_PHOTOS", PHOTOS_MAX + " photos au plus par dossier.");
         }
-        StockageFichiers.Ecrit e = stockage.ecrire("vehicules/" + i.getVehiculeId(), contenu);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int statut) {
-                if (statut != STATUS_COMMITTED) {
-                    stockage.supprimer(e.chemin());
-                }
-            }
-        });
-        if (e.taille() == 0) {
-            throw new ErreurMetier("FICHIER_VIDE", "Le fichier est vide.");
-        }
-        PhotoIncident p = photos.save(new PhotoIncident(id, nettoyer(nom), typeMime, e.taille(), e.empreinte(), e.chemin()));
+        StockageFichiers.Ecrit e = fichiers.ecrire(i.getVehiculeId(), typeMime, contenu);
+        PhotoIncident p = photos.save(new PhotoIncident(id, FichiersJoints.nettoyer(nom, "photo"), typeMime, e.taille(), e.empreinte(), e.chemin()));
         tracer(ActionAudit.MODIFICATION, "Photo ajoutée : " + libelle(i), i);
         return p;
     }
@@ -252,7 +235,7 @@ public class IncidentService {
     public Fichier ouvrir(Long id, Long photoId) {
         lisible(id);
         PhotoIncident p = photo(id, photoId);
-        return new Fichier(p, stockage.lire(p.getChemin()));
+        return new Fichier(p, fichiers.lire(p));
     }
 
     @Transactional
@@ -260,7 +243,7 @@ public class IncidentService {
         IncidentVehicule i = ouvert(id);
         PhotoIncident p = photo(id, photoId);
         photos.delete(p);
-        apresValidation(() -> stockage.supprimer(p.getChemin()));
+        fichiers.supprimer(List.of(p));
         tracer(ActionAudit.MODIFICATION, "Photo retirée : " + libelle(i), i);
     }
 
@@ -324,21 +307,6 @@ public class IncidentService {
 
     private static Long moi() {
         return CloisonnementService.utilisateurCourant().id();
-    }
-
-    private static String nettoyer(String nom) {
-        String n = nom == null ? "" : nom.replaceAll("[\\\\/]", "_").replaceAll("[\\p{Cntrl}\"]", "").trim();
-        return n.isEmpty() ? "photo" : n.length() > 255 ? n.substring(n.length() - 255) : n;
-    }
-
-    /** Un fichier ne s'efface qu'une fois la suppression validée en base. */
-    private static void apresValidation(Runnable action) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                action.run();
-            }
-        });
     }
 
     private String libelle(IncidentVehicule i) {

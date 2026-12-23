@@ -7,6 +7,8 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { envoyerFichiers } from './envoiFichiers.ts'
+import { ChoixFichiers, FichiersJoints } from './FichiersJoints.tsx'
 import { htg, nombre, texte } from './formats.ts'
 import {
   LIBELLES_ASSURANCE,
@@ -25,24 +27,6 @@ interface Suite {
 interface VehiculeChoisi {
   id: number
   libelle: string
-}
-
-const envoyerPhotos = async (id: number, photos: File[], envoyees: Set<File>) => {
-  for (const p of photos) {
-    if (envoyees.has(p)) continue
-    await api.televerser(`/api/vehicules/incidents/${id}/photos`, p)
-    envoyees.add(p)
-  }
-}
-
-function ChoixPhotos({ onChange }: { onChange: (f: File[]) => void }) {
-  return (
-    <label className="pleine-largeur">
-      <span>Photos des dégâts, constat</span>
-      <input type="file" multiple accept="image/jpeg,image/png,application/pdf" onChange={(e) => onChange([...(e.target.files ?? [])])} />
-      <span className="aide">JPEG, PNG ou PDF, 10 Mo au plus par fichier.</span>
-    </label>
-  )
 }
 
 /** Déclaration d'un accident ou d'une panne, par celui qui conduit ou par la logistique, qui peut aussi la corriger. */
@@ -98,7 +82,7 @@ export function DialogueIncident({
             dossier = { id, envoyees: new Set() }
             if (photos.length > 0) setCree(dossier)
           }
-          await envoyerPhotos(dossier.id, photos, dossier.envoyees)
+          await envoyerFichiers(`/api/vehicules/incidents/${dossier.id}/photos`, photos, dossier.envoyees)
         }
         onFait()
       }}
@@ -106,7 +90,7 @@ export function DialogueIncident({
       {cree ? (
         <>
           <p className="alerte alerte-info">La déclaration est enregistrée. Il reste à envoyer les photos.</p>
-          <ChoixPhotos onChange={setPhotos} />
+          <ChoixFichiers libelle="Photos des dégâts, constat" onChange={setPhotos} />
         </>
       ) : (
         <>
@@ -139,7 +123,7 @@ export function DialogueIncident({
                 <input type="checkbox" checked={immobilise} onChange={(e) => setImmobilise(e.target.checked)} />
                 Le véhicule ne peut plus rouler
               </label>
-              <ChoixPhotos onChange={setPhotos} />
+              <ChoixFichiers libelle="Photos des dégâts, constat" onChange={setPhotos} />
             </>
           )}
         </>
@@ -241,66 +225,6 @@ function DialogueCloture({ incident: i, onFermer, onFait }: { incident: Incident
     >
       <Texte libelle="Ce qui a été fait" requis max={1000} valeur={suite} onChange={setSuite} />
     </FormulaireDialogue>
-  )
-}
-
-function Photos({ incident: i, gerer, onFait }: { incident: Incident; gerer: boolean; onFait: () => void }) {
-  const [erreur, setErreur] = useState<string | null>(null)
-  const [envoi, setEnvoi] = useState(false)
-  const agir = async (action: () => Promise<unknown>) => {
-    setErreur(null)
-    setEnvoi(true)
-    try {
-      await action()
-    } catch (ex) {
-      setErreur(messageErreur(ex))
-    } finally {
-      setEnvoi(false)
-      onFait()
-    }
-  }
-  return (
-    <CarteFiche titre="Photos et constat" icone="document" teinte="violet" libre className="pleine">
-      {i.photos.length === 0 && <p className="discret">Aucune photo.</p>}
-      <ul className="photos-incident">
-        {i.photos.map((p) => {
-          const url = `/api/vehicules/incidents/${i.id}/photos/${p.id}`
-          return (
-            <li key={p.id}>
-              <a href={url} target="_blank" rel="noreferrer">
-                {p.typeMime === 'application/pdf' ? p.nom : <img src={url} alt={p.nom} loading="lazy" />}
-              </a>
-              {gerer && (
-                <button type="button" className="lien" disabled={envoi} onClick={() => agir(() => api.supprimer(url))}>
-                  Retirer
-                </button>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-      {!i.closLe && (
-        <label>
-          <span>Ajouter des photos</span>
-          <input
-            type="file"
-            multiple
-            disabled={envoi}
-            accept="image/jpeg,image/png,application/pdf"
-            onChange={(e) => {
-              const fichiers = [...(e.target.files ?? [])]
-              e.target.value = ''
-              if (fichiers.length > 0) agir(() => envoyerPhotos(i.id, fichiers, new Set()))
-            }}
-          />
-        </label>
-      )}
-      {erreur && (
-        <p className="alerte alerte-erreur" role="alert">
-          {erreur}
-        </p>
-      )}
-    </CarteFiche>
   )
 }
 
@@ -425,7 +349,16 @@ function Dossier({ incident: i, gerer, onFermer, onChange }: { incident: Inciden
           <Ligne libelle="Autres frais">{htg(i.cout)}</Ligne>
           <Ligne libelle="Coût total">{i.coutTotal != null && <strong>{htg(i.coutTotal)}</strong>}</Ligne>
         </CarteFiche>
-        <Photos incident={i} gerer={gerer && !i.closLe} onFait={onChange} />
+        <CarteFiche titre="Photos et constat" icone="document" teinte="violet" libre className="pleine">
+          <FichiersJoints
+            url={`/api/vehicules/incidents/${i.id}/photos`}
+            fichiers={i.photos}
+            vide="Aucune photo."
+            ajouter={i.closLe ? undefined : 'Ajouter des photos'}
+            retirer={gerer && !i.closLe}
+            onChange={onChange}
+          />
+        </CarteFiche>
       </div>
     </Dialogue>
   )

@@ -1,5 +1,6 @@
 package ht.arca.plateforme.vehicules.api;
 
+import ht.arca.plateforme.vehicules.api.ReponseFichier.FichierVue;
 import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.DemandeVehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
@@ -15,6 +16,7 @@ import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
 import ht.arca.plateforme.vehicules.domaine.SignalementVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
+import ht.arca.plateforme.vehicules.domaine.ScanDocument;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeAffectataire;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
@@ -29,7 +31,11 @@ import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import ht.arca.plateforme.vehicules.service.IntervallesEntretien;
 import ht.arca.plateforme.vehicules.service.ParcService;
 import ht.arca.plateforme.vehicules.service.SignalementService;
+import ht.arca.plateforme.vehicules.service.PhotoVehiculeService;
+import ht.arca.plateforme.vehicules.service.ScanDocumentService;
 import ht.arca.plateforme.vehicules.service.VehiculeService;
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,8 +44,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -48,8 +57,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Parc, fiche d'un véhicule et son suivi (VEH-01, 02, 04 à 08). Les droits dépendent du service qui gère
@@ -61,6 +72,8 @@ public class VehiculeControleur {
 
     private final VehiculeService service;
     private final EntretienVehiculeService suivi;
+    private final ScanDocumentService scans;
+    private final PhotoVehiculeService photos;
     private final EcheanceVehicules echeances;
     private final IntervallesEntretien intervalles;
     private final SignalementService signalements;
@@ -70,11 +83,13 @@ public class VehiculeControleur {
     private final NomsVehicules noms;
     private final Clock horloge;
 
-    public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, EcheanceVehicules echeances,
+    public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, ScanDocumentService scans, PhotoVehiculeService photos, EcheanceVehicules echeances,
                               IntervallesEntretien intervalles, SignalementService signalements, ParcService parc, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                               NomsVehicules noms, Clock horloge) {
         this.service = service;
         this.suivi = suivi;
+        this.scans = scans;
+        this.photos = photos;
         this.echeances = echeances;
         this.intervalles = intervalles;
         this.signalements = signalements;
@@ -232,18 +247,58 @@ public class VehiculeControleur {
     @PostMapping("/parc/{id}/documents")
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentVue ajouterDocument(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieDocument s) {
-        return vue(suivi.ajouterDocument(id, s));
+        return documents(List.of(suivi.ajouterDocument(id, s))).getFirst();
     }
 
     @PutMapping("/documents/{id}")
     public DocumentVue modifierDocument(@PathVariable Long id, @RequestBody EntretienVehiculeService.SaisieDocument s) {
-        return vue(suivi.modifierDocument(id, s));
+        return documents(List.of(suivi.modifierDocument(id, s))).getFirst();
     }
 
     @DeleteMapping("/documents/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void supprimerDocument(@PathVariable Long id) {
         suivi.supprimerDocument(id);
+    }
+
+    @PostMapping(path = "/parc/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public FichierVue changerPhoto(@PathVariable Long id, @RequestPart("fichier") MultipartFile fichier) throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return FichierVue.de(photos.changer(id, fichier.getOriginalFilename(), fichier.getContentType(), in));
+        }
+    }
+
+    @GetMapping("/parc/{id}/photo")
+    public ResponseEntity<Resource> ouvrirPhoto(@PathVariable Long id) {
+        PhotoVehiculeService.Fichier f = photos.ouvrir(id);
+        return ReponseFichier.de(f.infos(), f.contenu());
+    }
+
+    @DeleteMapping("/parc/{id}/photo")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerPhoto(@PathVariable Long id) {
+        photos.retirer(id);
+    }
+
+    @PostMapping(path = "/documents/{id}/scans", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public FichierVue joindreScan(@PathVariable Long id, @RequestPart("fichier") MultipartFile fichier) throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return FichierVue.de(scans.joindre(id, fichier.getOriginalFilename(), fichier.getContentType(), in));
+        }
+    }
+
+    @GetMapping("/documents/{id}/scans/{scanId}")
+    public ResponseEntity<Resource> ouvrirScan(@PathVariable Long id, @PathVariable Long scanId) {
+        ScanDocumentService.Fichier f = scans.ouvrir(id, scanId);
+        return ReponseFichier.de(f.infos(), f.contenu());
+    }
+
+    @DeleteMapping("/documents/{id}/scans/{scanId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerScan(@PathVariable Long id, @PathVariable Long scanId) {
+        scans.retirer(id, scanId);
     }
 
     /** Fréquence des entretiens pour tout le parc. */
@@ -298,9 +353,10 @@ public class VehiculeControleur {
                 historique.stream().filter(a -> a.dateFin() == null).findFirst().orElse(null), historique, missions,
                 suivi.entretiens(v.getId()).stream().map(VehiculeControleur::vue).toList(),
                 suivi.remplacements(v.getId()).stream().map(VehiculeControleur::vue).toList(),
-                suivi.documents(v.getId()).stream().map(VehiculeControleur::vue).toList(),
+                documents(suivi.documents(v.getId())),
                 service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v),
-                intervalles.intervalles(v.getId()), signalements.duVehicule(v.getId()).stream().map(this::vue).toList());
+                intervalles.intervalles(v.getId()), signalements.duVehicule(v.getId()).stream().map(this::vue).toList(),
+                photos.photo(v.getId()).map(FichierVue::de).orElse(null));
     }
 
     private ParametresVue vue(ParametresVehicules p) {
@@ -328,9 +384,12 @@ public class VehiculeControleur {
                 r.getFournisseur(), r.getCout(), r.getProchainKilometrage(), r.getProchaineDate(), r.getVersion());
     }
 
-    private static DocumentVue vue(DocumentVehicule d) {
-        return new DocumentVue(d.getId(), d.getType(), d.getNumero(), d.getOrganisme(), d.getDateDebut(), d.getDateEcheance(),
-                d.getMontant(), d.getObservations(), d.getVersion());
+    private List<DocumentVue> documents(List<DocumentVehicule> liste) {
+        Map<Long, List<FichierVue>> parDocument = scans.lister(liste.stream().map(DocumentVehicule::getId).toList()).stream()
+                .collect(Collectors.groupingBy(ScanDocument::getDocumentId, Collectors.mapping(FichierVue::de, Collectors.toList())));
+        return liste.stream().map(d -> new DocumentVue(d.getId(), d.getType(), d.getNumero(), d.getOrganisme(), d.getDateDebut(),
+                d.getDateEcheance(), d.getMontant(), d.getObservations(), parDocument.getOrDefault(d.getId(), List.of()),
+                d.getVersion())).toList();
     }
 
     public record SaisieSignalement(TypeSignalement type, String description) {
@@ -387,7 +446,8 @@ public class VehiculeControleur {
     }
 
     public record DocumentVue(Long id, TypeDocument type, String numero, String organisme, LocalDate dateDebut,
-                              LocalDate dateEcheance, BigDecimal montant, String observations, int version) {
+                              LocalDate dateEcheance, BigDecimal montant, String observations, List<FichierVue> scans,
+                              int version) {
     }
 
     public record ReleveVue(Long id, LocalDate date, int kilometrage, OrigineReleve origine, String motif, String auteur) {
@@ -401,6 +461,6 @@ public class VehiculeControleur {
                                 List<AffectationVue> affectations, List<MissionVue> missions, List<EntretienVue> entretiens,
                                 List<RemplacementVue> remplacements, List<DocumentVue> documents, List<ReleveVue> releves,
                                 List<EcheanceVehicules.Echeance> echeances,
-                                List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements) {
+                                List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements, FichierVue photo) {
     }
 }

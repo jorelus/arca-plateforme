@@ -1,7 +1,11 @@
 package ht.arca.plateforme.vehicules;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,6 +25,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** Fiche d'un véhicule : affectations, compteur, entretiens et pièces, batteries et pneus, documents, échéances. */
 class ParcVehiculesTest extends TestVehiculesBase {
@@ -186,6 +192,52 @@ class ParcVehiculesTest extends TestVehiculesBase {
         supprimer(directeurDa, "/api/vehicules/documents/" + a).andExpect(status().isForbidden());
         supprimer(parc, "/api/vehicules/documents/" + a).andExpect(status().isNoContent());
         supprimer(parc, "/api/vehicules/remplacements/" + r).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void unPapierSeScanneSeConsulteEtSeRemplace() throws Exception {
+        String papier = "/api/vehicules/documents/" + id(envoyer(parc, url + "/documents", Map.of("type", "VITRES_TEINTEES",
+                "dateEcheance", aujourdhui().plusYears(1).toString())).andExpect(status().isCreated()), "$.id");
+        refuse(scanner(parc, papier, "text/html"), "TYPE_REFUSE");
+        scanner(directeurDa, papier, "application/pdf").andExpect(status().isForbidden());
+        String scan = papier + "/scans/" + id(scanner(parc, papier, "application/pdf").andExpect(status().isCreated()), "$.id");
+        scanner(parc, papier, "image/jpeg").andExpect(status().isCreated());
+        mvc.perform(get(url).with(en(directeurDa))).andExpect(jsonPath("$.documents[0].scans.length()").value(2));
+
+        mvc.perform(get(scan).with(en(directeurDa))).andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+                .andExpect(content().bytes(new byte[] {1, 2, 3})).andExpect(header().string("X-Content-Type-Options", "nosniff"));
+        mvc.perform(get(scan).with(en(agent("sansdroit", logistique)))).andExpect(status().isForbidden());
+
+        supprimer(directeurDa, scan).andExpect(status().isForbidden());
+        supprimer(parc, scan).andExpect(status().isNoContent());
+        mvc.perform(get(scan).with(en(parc))).andExpect(status().isNotFound());
+        // Le papier emporte les scans qui restent.
+        supprimer(parc, papier).andExpect(status().isNoContent());
+        mvc.perform(get(url).with(en(parc))).andExpect(jsonPath("$.documents").isEmpty());
+    }
+
+    @Test
+    void leVehiculeAUneSeulePhoto() throws Exception {
+        String photo = url + "/photo";
+        mvc.perform(get(photo).with(en(parc))).andExpect(status().isNotFound());
+        refuse(envoyerFichier(parc, photo, "application/pdf"), "TYPE_REFUSE");
+        long premiere = id(envoyerFichier(parc, photo, "image/png").andExpect(status().isCreated()), "$.id");
+        long seconde = id(envoyerFichier(parc, photo, "image/jpeg").andExpect(status().isCreated()), "$.id");
+        assertThat(seconde).isNotEqualTo(premiere);
+        mvc.perform(get(url).with(en(directeurDa))).andExpect(jsonPath("$.photo.id").value(seconde));
+        mvc.perform(get(photo).with(en(directeurDa))).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"));
+        supprimer(directeurDa, photo).andExpect(status().isForbidden());
+        supprimer(parc, photo).andExpect(status().isNoContent());
+        mvc.perform(get(url).with(en(parc))).andExpect(jsonPath("$.photo").isEmpty());
+    }
+
+    private ResultActions scanner(Utilisateur u, String papier, String type) throws Exception {
+        return envoyerFichier(u, papier + "/scans", type);
+    }
+
+    private ResultActions envoyerFichier(Utilisateur u, String adresse, String type) throws Exception {
+        return mvc.perform(multipart(adresse).file(new MockMultipartFile("fichier", "assurance.pdf", type, new byte[] {1, 2, 3}))
+                .with(en(u)).with(csrf()));
     }
 
     @Test

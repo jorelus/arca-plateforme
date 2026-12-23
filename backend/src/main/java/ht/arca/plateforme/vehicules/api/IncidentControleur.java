@@ -1,5 +1,6 @@
 package ht.arca.plateforme.vehicules.api;
 
+import ht.arca.plateforme.vehicules.api.ReponseFichier.FichierVue;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.AssuranceIncident;
@@ -14,7 +15,6 @@ import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +22,6 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -107,20 +105,16 @@ public class IncidentControleur {
 
     @PostMapping(path = "/incidents/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public PhotoVue joindre(@PathVariable Long id, @RequestPart("fichier") MultipartFile fichier) throws IOException {
+    public FichierVue joindre(@PathVariable Long id, @RequestPart("fichier") MultipartFile fichier) throws IOException {
         try (InputStream in = fichier.getInputStream()) {
-            return vue(service.joindre(id, fichier.getOriginalFilename(), fichier.getContentType(), in));
+            return FichierVue.de(service.joindre(id, fichier.getOriginalFilename(), fichier.getContentType(), in));
         }
     }
 
-    /** Affichée dans la page : seuls JPEG, PNG et PDF sont acceptés, et le type n'est pas deviné. */
     @GetMapping("/incidents/{id}/photos/{photoId}")
     public ResponseEntity<Resource> ouvrir(@PathVariable Long id, @PathVariable Long photoId) {
         IncidentService.Fichier f = service.ouvrir(id, photoId);
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(f.photo().getTypeMime())).contentLength(f.photo().getTaille())
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                        .filename(f.photo().getNom(), StandardCharsets.UTF_8).build().toString())
-                .header("X-Content-Type-Options", "nosniff").body(f.contenu());
+        return ReponseFichier.de(f.photo(), f.contenu());
     }
 
     @DeleteMapping("/incidents/{id}/photos/{photoId}")
@@ -139,8 +133,8 @@ public class IncidentControleur {
         Map<Long, EntretienVehicule> reparations = entretiens.findAllById(
                         liste.stream().map(IncidentVehicule::getEntretienId).filter(Objects::nonNull).toList()).stream()
                 .collect(Collectors.toMap(EntretienVehicule::getId, Function.identity()));
-        Map<Long, List<PhotoVue>> photos = service.photos(liste.stream().map(IncidentVehicule::getId).toList()).stream()
-                .collect(Collectors.groupingBy(PhotoIncident::getIncidentId, Collectors.mapping(IncidentControleur::vue, Collectors.toList())));
+        Map<Long, List<FichierVue>> photos = service.photos(liste.stream().map(IncidentVehicule::getId).toList()).stream()
+                .collect(Collectors.groupingBy(PhotoIncident::getIncidentId, Collectors.mapping(FichierVue::de, Collectors.toList())));
         return liste.stream().map(i -> {
             EntretienVehicule r = i.getEntretienId() == null ? null : reparations.get(i.getEntretienId());
             BigDecimal cout = r == null || r.getCout() == null ? i.getCout()
@@ -154,13 +148,6 @@ public class IncidentControleur {
         }).toList();
     }
 
-    private static PhotoVue vue(PhotoIncident p) {
-        return new PhotoVue(p.getId(), p.getNom(), p.getTypeMime(), p.getTaille());
-    }
-
-    public record PhotoVue(Long id, String nom, String typeMime, long taille) {
-    }
-
     public record ReparationVue(Long id, StatutEntretien statut, LocalDate dateDebut, LocalDate dateFin, String garage, String travaux,
                                 BigDecimal cout) {
     }
@@ -170,6 +157,6 @@ public class IncidentControleur {
                               Long conducteurId, String conducteurNom, String conducteur, String circonstances, String degats, String tiers,
                               AssuranceIncident assurance, LocalDate declareeLe, String referenceAssurance, BigDecimal indemnite,
                               BigDecimal cout, ReparationVue reparation, BigDecimal coutTotal, String suite, LocalDate closLe,
-                              String auteur, List<PhotoVue> photos, int version) {
+                              String auteur, List<FichierVue> photos, int version) {
     }
 }

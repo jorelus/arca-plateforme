@@ -181,6 +181,13 @@ export interface Remplacement {
   version: number
 }
 
+export interface FichierJoint {
+  id: number
+  nom: string
+  typeMime: string
+  taille: number
+}
+
 export interface DocumentVehicule {
   id: number
   type: TypeDocument
@@ -190,6 +197,8 @@ export interface DocumentVehicule {
   dateEcheance: string
   montant: number | null
   observations: string | null
+  /** Absent tant que le serveur n'est pas à jour. */
+  scans?: FichierJoint[]
   version: number
 }
 
@@ -319,7 +328,7 @@ export interface Incident {
   suite: string | null
   closLe: string | null
   auteur: string | null
-  photos: { id: number; nom: string; typeMime: string; taille: number }[]
+  photos: FichierJoint[]
   version: number
 }
 
@@ -365,6 +374,7 @@ export interface FicheVehicule {
   /** Absents tant que le serveur n'est pas à jour. */
   intervalles?: Intervalle[]
   signalements?: Signalement[]
+  photo?: FichierJoint | null
 }
 
 export interface LigneDemande {
