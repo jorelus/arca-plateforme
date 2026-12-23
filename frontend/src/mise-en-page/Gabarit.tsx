@@ -146,6 +146,7 @@ export default function Gabarit() {
     { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
     { lien: '/vehicules/carburant', libelle: 'Carburant', visible: parc.consulter },
     { lien: '/vehicules/echeances', libelle: 'Échéances des véhicules', visible: parc.consulter },
+    { lien: '/vehicules/rapport', libelle: 'Rapport des véhicules', visible: parc.consulter },
     { lien: '/vehicules/parametres', libelle: 'Paramètres des véhicules', visible: parc.gerer },
   ].filter((e) => e.visible)
   return (

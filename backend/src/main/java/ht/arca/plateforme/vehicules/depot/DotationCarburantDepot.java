@@ -10,6 +10,9 @@ public interface DotationCarburantDepot extends JpaRepository<DotationCarburant,
 
     List<DotationCarburant> findByMois(LocalDate mois);
 
+    /** Dotations remises pendant la période ; celles qui restent à remettre ne comptent pas. */
+    List<DotationCarburant> findByDateRemiseBetween(LocalDate du, LocalDate au);
+
     List<DotationCarburant> findByMoisGreaterThanEqualAndDirectionIdIsNotNullOrderByMoisDescIdDesc(LocalDate mois);
 
     List<DotationCarburant> findByMoisGreaterThanEqualAndAgentIdOrderByMoisDesc(LocalDate mois, Long agentId);

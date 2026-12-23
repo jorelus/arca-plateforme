@@ -7,7 +7,8 @@ import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { detailBons, enCoupures, enSaisie, gallons, htg, km, nombre, texte } from './formats.ts'
+import DialogueRetourBon from './DialogueRetourBon.tsx'
+import { detailBons, enCoupures, enSaisie, gallons, htg, km, nombre, retourAttendu, texte } from './formats.ts'
 import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
@@ -111,7 +112,7 @@ function ListeBons({
   const [du, setDu] = useState(debutDuMois)
   const [au, setAu] = useState(aujourdhuiIso)
   const { donnees, erreur, recharger } = useDonnees<Bon[]>(du && au ? `/api/vehicules/bons?du=${du}&au=${au}${filtre}` : null)
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
   const vehicule = genre === 'vehicule'
   const bons = donnees?.filter((b) => (b.vehiculeId != null) === vehicule)
   const valables = bons?.filter((b) => !b.annule) ?? []
@@ -158,6 +159,11 @@ function ListeBons({
               <tr key={b.id} className={b.annule ? 'ligne-annulee' : undefined}>
                 <td>
                   {b.numero}
+                  {retourAttendu(b) && (
+                    <div>
+                      <span className="pastille pastille-ambre">Retour à saisir</span>
+                    </div>
+                  )}
                   {b.annule && (
                     <div>
                       <span className="pastille pastille-brique">Annulé</span> <span className="discret">{b.motifAnnulation}</span>
@@ -184,6 +190,11 @@ function ListeBons({
                   <td>
                     {!b.annule && (
                       <>
+                        {retourAttendu(b) && (
+                          <button className="lien" onClick={() => setFenetre({ bon: b, retour: true })}>
+                            Saisir le retour
+                          </button>
+                        )}
                         <button className="lien" onClick={() => setFenetre({ bon: b })}>
                           Modifier
                         </button>
@@ -208,7 +219,8 @@ function ListeBons({
           </tfoot>
         </table>
       )}
-      {fenetre && !fenetre.annuler && formulaire({ bon: fenetre.bon, ...suite })}
+      {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
+      {fenetre && !fenetre.annuler && !fenetre.retour && formulaire({ bon: fenetre.bon, ...suite })}
       {fenetre?.annuler && fenetre.bon && (
         <DialogueConfirmation
           titre={`Annuler ${fenetre.bon.numero}`}
@@ -332,10 +344,18 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
           min={0}
           valeur={kilometrage}
           onChange={setKilometrage}
-          aide={v ? `Dernier relevé : ${km(v.kilometrage)}.` : undefined}
+          aide={v ? `Dernier relevé : ${km(v.kilometrage)}. À laisser vide si le plein n'est pas encore fait.` : undefined}
         />
       )}
-      <Champ libelle="Gallons" type="number" min={0.01} step="0.01" {...champ('gallons')} />
+      <Champ
+        libelle="Gallons"
+        type="number"
+        min={0.01}
+        step="0.01"
+        required={b?.gallons != null}
+        aide={b ? undefined : 'Obligatoires au plus tard au retour du chauffeur.'}
+        {...champ('gallons')}
+      />
       <Champ libelle="Station" maxLength={150} {...champ('station')} />
       <Champ libelle="Retiré par" maxLength={150} required={b?.directionId != null} {...champ('retirePar')} />
       <Texte libelle="Observations" {...champ('observations')} />

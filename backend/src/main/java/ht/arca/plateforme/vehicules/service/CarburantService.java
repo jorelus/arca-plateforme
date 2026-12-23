@@ -98,6 +98,10 @@ public class CarburantService {
                             Integer version) {
     }
 
+    /** Retour du chauffeur : {@code date} est celle du plein ; gallons et kilométrage sont obligatoires. */
+    public record SaisieRetour(LocalDate date, Integer kilometrage, BigDecimal gallons, String station, Integer version) {
+    }
+
     // Dotations ------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
@@ -296,6 +300,7 @@ public class CarburantService {
                 Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
             }
             verifierCarburant(v, s.carburant());
+            exigerRetours(v);
             if (s.kilometrage() != null) {
                 compteurs.compteurDuPlein(v, s.kilometrage(), date);
             }
@@ -337,6 +342,9 @@ public class CarburantService {
             b.setBienId(generatrice(s.bienId()).getId());
         }
         Map<String, Object> avant = etat(b);
+        if (b.getGallons() != null) {
+            Saisies.present(s.gallons(), "Gallons");
+        }
         remplir(b, s, date);
         if (b.getDirectionId() != null) {
             Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
@@ -346,6 +354,45 @@ public class CarburantService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Bon de carburant " + b.getNumero())
                 .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
         return b;
+    }
+
+    /**
+     * Le chauffeur revient : ses gallons et le compteur sont obligatoires (Orelus, 23 déc. 2026). Le compteur
+     * avance, ce qui déclenche le rappel du prochain entretien.
+     */
+    @Transactional
+    public BonCarburant enregistrerRetour(Long id, SaisieRetour s) {
+        BonCarburant b = bon(id);
+        Saisies.verifierVersion(BonCarburant.class, b.getVersion(), s.version());
+        if (!b.isRetourAttendu()) {
+            throw new ErreurMetier("RETOUR_DEJA_SAISI", "Le retour de ce bon est déjà enregistré.");
+        }
+        Integer km = Saisies.present(s.kilometrage(), "Kilométrage");
+        BigDecimal gallons = positif(s.gallons(), "Gallons", new BigDecimal("999999"));
+        LocalDate date = Saisies.pasFuture(s.date() == null ? droits.aujourdhui() : s.date(), droits.aujourdhui(), "Date du plein");
+        if (date.isBefore(b.getDate())) {
+            throw new ErreurMetier("DATES_INVALIDES", "Le plein ne peut pas précéder la remise du bon, le " + Saisies.dateFr(b.getDate()) + ".");
+        }
+        if (!km.equals(b.getKilometrage())) {
+            compteurs.compteurDuPlein(vehicules.findById(b.getVehiculeId()).orElseThrow(), km, date);
+        }
+        Map<String, Object> avant = etat(b);
+        b.completer(km, gallons);
+        if (s.station() != null && !s.station().isBlank()) {
+            b.setStation(Saisies.texte(s.station(), 150, "Station"));
+        }
+        b = bons.saveAndFlush(b);
+        audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Retour du bon de carburant " + b.getNumero())
+                .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
+        return b;
+    }
+
+    /** Sans cela les gallons et le kilométrage ne seraient pas vraiment obligatoires. */
+    private void exigerRetours(Vehicule v) {
+        bons.retoursAttendus(v.getId()).stream().findFirst().ifPresent(b -> {
+            throw new ErreurMetier("RETOUR_A_SAISIR", "Enregistrez d'abord le retour du bon " + b.getNumero()
+                    + " de ce véhicule : gallons et kilométrage.");
+        });
     }
 
     /** Un bon ne se supprime pas : son numéro reste, avec le motif, et il ne compte plus dans les totaux. */
@@ -451,6 +498,7 @@ public class CarburantService {
         m.put("date", b.getDate().toString());
         m.put("gallons", b.getGallons());
         m.put("montant", b.getMontant());
+        m.put("kilometrage", b.getKilometrage());
         if (b.getVehiculeId() != null) {
             m.put("bons", b.getCoupures().toString());
         }

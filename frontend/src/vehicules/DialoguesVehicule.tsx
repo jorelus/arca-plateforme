@@ -248,7 +248,7 @@ export function DialogueFinEntretien({ vehicule: v, entretien: e, onFermer, onFa
   )
 }
 
-/** Batterie ou pneu remplacé (D-46). */
+/** Pièce usagée changée : batterie, pneu (D-46) ou autre. */
 export function DialogueRemplacement({
   vehicule: v,
   remplacement: r,
@@ -259,6 +259,8 @@ export function DialogueRemplacement({
   const [position, setPosition] = useState<PositionPneu>(r?.position ?? 'AVANT_GAUCHE')
   const [date, setDate] = useState(r?.date ?? aujourdhuiIso())
   const [f, setF] = useState({
+    designation: s(r?.designation),
+    quantite: s(r?.quantite ?? 1),
     kilometrage: r ? s(r.kilometrage) : s(v.kilometrage),
     reference: s(r?.reference),
     fournisseur: s(r?.fournisseur),
@@ -267,9 +269,10 @@ export function DialogueRemplacement({
     prochaineDate: s(r?.prochaineDate),
   })
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
+  const precise = type !== 'BATTERIE' && type !== 'PNEU'
   return (
     <FormulaireDialogue
-      titre={r ? 'Modifier le remplacement' : `Batterie ou pneu de ${v.immatriculation}`}
+      titre={r ? 'Modifier la pièce changée' : `Pièce changée sur ${v.immatriculation}`}
       icone="outil"
       teinte="violet"
       intro="Indiquez quand remplacer de nouveau la pièce pour être prévenu à temps."
@@ -278,6 +281,8 @@ export function DialogueRemplacement({
         const corps = {
           type,
           position: type === 'PNEU' ? position : null,
+          designation: precise ? texte(f.designation) : null,
+          quantite: type === 'PNEU' ? 1 : nombre(f.quantite),
           date,
           kilometrage: nombre(f.kilometrage),
           reference: texte(f.reference),
@@ -295,7 +300,17 @@ export function DialogueRemplacement({
     >
       <Choix libelle="Pièce" valeur={type} onChange={setType} libelles={LIBELLES_REMPLACEMENT} />
       {type === 'PNEU' && <Choix libelle="Position" valeur={position} onChange={setPosition} libelles={LIBELLES_POSITION} />}
-      <Champ libelle="Remplacé le" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
+      {precise && (
+        <Champ
+          libelle={type === 'AUTRE' ? 'Nom de la pièce' : 'Précision'}
+          aide={type === 'AUTRE' ? undefined : 'Exemple : à huile, avant'}
+          required={type === 'AUTRE'}
+          maxLength={100}
+          {...champ('designation')}
+        />
+      )}
+      {type !== 'PNEU' && <Champ libelle="Quantité" type="number" required min={1} max={100} {...champ('quantite')} />}
+      <Champ libelle="Changée le" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
       <Champ libelle="Kilométrage ce jour-là" type="number" min={0} {...champ('kilometrage')} />
       <Champ libelle="Marque et référence" maxLength={100} {...champ('reference')} />
       <Champ libelle="Fournisseur" maxLength={150} {...champ('fournisseur')} />

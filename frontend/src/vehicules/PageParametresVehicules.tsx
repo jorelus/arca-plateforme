@@ -58,8 +58,8 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
           <ChoixEntite libelle="Service qui gère le parc" entites={entites ?? []} valeur={service} onChange={setService} />
         </Section>
         <Section titre="Rappels" icone="horloge" teinte="ambre" description="Combien de temps avant l'échéance prévenir la logistique.">
-          <Champ libelle="Entretien, batterie, pneus : à moins de (km)" type="number" min={0} max={10000} required valeur={rappelKm} onChange={setRappelKm} />
-          <Champ libelle="Entretien, batterie, pneus : à moins de (jours)" type="number" min={0} max={180} required valeur={rappelJours} onChange={setRappelJours} />
+          <Champ libelle="Entretien et pièces : à moins de (km)" type="number" min={0} max={10000} required valeur={rappelKm} onChange={setRappelKm} />
+          <Champ libelle="Entretien et pièces : à moins de (jours)" type="number" min={0} max={180} required valeur={rappelJours} onChange={setRappelJours} />
           <Champ libelle="Assurance et documents : à moins de (jours)" type="number" min={0} max={180} required valeur={echeanceJours} onChange={setEcheanceJours} />
         </Section>
         {message && (

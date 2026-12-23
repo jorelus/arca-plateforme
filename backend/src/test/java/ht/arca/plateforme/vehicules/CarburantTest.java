@@ -74,7 +74,7 @@ class CarburantTest extends TestVehiculesBase {
         d.put("directionId", autreDirection.getId());
         long dot = id(envoyer(parc, "/api/vehicules/dotations", d).andExpect(status().isCreated()), "$.id");
         Map<String, Object> s = new HashMap<>(Map.of("vehiculeId", v, "directionId", autreDirection.getId(), "date",
-                aujourdhui().toString(), "carburant", "DIESEL", "coupures", Map.of("500", 3), "kilometrage", 10_200));
+                aujourdhui().toString(), "carburant", "DIESEL", "coupures", Map.of("500", 3), "kilometrage", 10_200, "gallons", 2));
 
         refuse(envoyer(secretaire, "/api/vehicules/bons", s), "VEHICULE_HORS_ENTITE");
         envoyer(parc, "/api/vehicules/parc/" + v + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()))
@@ -195,6 +195,7 @@ class CarburantTest extends TestVehiculesBase {
         s.put("carburant", "GAZOLINE");
         refuse(envoyer(parc, "/api/vehicules/bons", s), "CARBURANT_INVALIDE");
         s.put("carburant", "DIESEL");
+        s.put("gallons", 21);
         double avant = montantVehicules(aujourdhui().toString().substring(0, 7));
         long b = id(envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.vehiculeId").value(v)).andExpect(jsonPath("$.kilometrage").value(10_350))
@@ -225,6 +226,32 @@ class CarburantTest extends TestVehiculesBase {
         envoyer(parc, url + "/reforme", Map.of("date", aujourdhui().toString(), "decision", "Note 2")).andExpect(status().isOk());
         s.remove("bienId");
         refuse(envoyer(parc, "/api/vehicules/bons", s), "VEHICULE_REFORME");
+    }
+
+    @Test
+    void auRetourDuChauffeurLesGallonsEtLeKilometrageSontObligatoires() throws Exception {
+        long v = creerVehicule(10_000);
+        Map<String, Object> s = saisieBon();
+        s.keySet().removeAll(java.util.List.of("bienId", "gallons", "montant"));
+        s.putAll(Map.of("vehiculeId", v, "coupures", Map.of("1000", 2)));
+        long b = id(envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated()), "$.id");
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "RETOUR_A_SAISIR");
+
+        String retour = "/api/vehicules/bons/" + b + "/retour";
+        refuse(envoyer(parc, retour, Map.of("gallons", 3)), "CHAMP_OBLIGATOIRE");
+        refuse(envoyer(parc, retour, Map.of("kilometrage", 10_100)), "CHAMP_OBLIGATOIRE");
+        refuse(envoyer(parc, retour, Map.of("kilometrage", 9_000, "gallons", 3)), "COMPTEUR_RECULE");
+        refuse(envoyer(parc, retour, Map.of("kilometrage", 10_100, "gallons", 3, "date", aujourdhui().minusDays(1).toString())), "DATES_INVALIDES");
+        envoyer(directeurDa, retour, Map.of("kilometrage", 10_100, "gallons", 3)).andExpect(status().isForbidden());
+        envoyer(parc, retour, Map.of("kilometrage", 10_100, "gallons", 3)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.gallons").value(3)).andExpect(jsonPath("$.kilometrage").value(10_100));
+        mvc.perform(get("/api/vehicules/parc/" + v).with(en(parc))).andExpect(jsonPath("$.kilometrage").value(10_100));
+        refuse(envoyer(parc, retour, Map.of("kilometrage", 10_200, "gallons", 3)), "RETOUR_DEJA_SAISI");
+
+        // Une fois connus, les gallons ne s'effacent plus.
+        s.put("kilometrage", 10_100);
+        refuse(remplacer(parc, "/api/vehicules/bons/" + b, s), "CHAMP_OBLIGATOIRE");
+        envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated());
     }
 
     private double montantVehicules(String mois) throws Exception {

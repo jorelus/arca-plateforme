@@ -127,6 +127,12 @@ public class CarburantControleur {
         return vue(service.modifierBon(id, s));
     }
 
+    /** Retour du chauffeur : gallons et kilométrage. */
+    @PostMapping("/bons/{id}/retour")
+    public BonVue retour(@PathVariable Long id, @RequestBody CarburantService.SaisieRetour s) {
+        return vue(service.enregistrerRetour(id, s));
+    }
+
     @PostMapping("/bons/{id}/annulation")
     public BonVue annuler(@PathVariable Long id, @RequestBody Texte s) {
         return vue(service.annuler(id, s.texte()));

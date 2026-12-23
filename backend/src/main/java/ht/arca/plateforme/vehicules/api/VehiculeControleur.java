@@ -281,7 +281,7 @@ public class VehiculeControleur {
     }
 
     private static RemplacementVue vue(RemplacementPiece r) {
-        return new RemplacementVue(r.getId(), r.getType(), r.getPosition(), r.getDate(), r.getKilometrage(), r.getReference(),
+        return new RemplacementVue(r.getId(), r.getType(), r.getPosition(), r.getDesignation(), r.getQuantite(), r.getLibelle(), r.getDate(), r.getKilometrage(), r.getReference(),
                 r.getFournisseur(), r.getCout(), r.getProchainKilometrage(), r.getProchaineDate(), r.getVersion());
     }
 
@@ -328,7 +328,7 @@ public class VehiculeControleur {
                                BigDecimal cout, Integer prochainKilometrage, LocalDate prochaineDate, int version) {
     }
 
-    public record RemplacementVue(Long id, TypeRemplacement type, PositionPneu position, LocalDate date, Integer kilometrage,
+    public record RemplacementVue(Long id, TypeRemplacement type, PositionPneu position, String designation, int quantite, String libelle, LocalDate date, Integer kilometrage,
                                   String reference, String fournisseur, BigDecimal cout, Integer prochainKilometrage,
                                   LocalDate prochaineDate, int version) {
     }

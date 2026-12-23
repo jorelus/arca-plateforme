@@ -35,7 +35,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Suivi technique d'un véhicule : entretiens et réparations (VEH-04, D-45), batteries et pneus (VEH-07,
+ * Suivi technique d'un véhicule : entretiens et réparations (VEH-04, D-45), pièces changées (VEH-07,
  * D-46), assurance et autres documents (VEH-05).
  */
 @Service
@@ -83,7 +83,7 @@ public class EntretienVehiculeService {
 
     public record SaisieRemplacement(TypeRemplacement type, PositionPneu position, LocalDate date, Integer kilometrage,
                                      String reference, String fournisseur, BigDecimal cout, Integer prochainKilometrage,
-                                     LocalDate prochaineDate, Integer version) {
+                                     LocalDate prochaineDate, Integer version, String designation, Integer quantite) {
     }
 
     public record SaisieDocument(TypeDocument type, String numero, String organisme, LocalDate dateDebut,
@@ -251,7 +251,7 @@ public class EntretienVehiculeService {
         return prochaine;
     }
 
-    // Batteries et pneus -------------------------------------------------------------------------
+    // Pièces changées ----------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
     public List<RemplacementPiece> remplacements(Long vehiculeId) {
@@ -295,6 +295,13 @@ public class EntretienVehiculeService {
     private void remplir(RemplacementPiece r, SaisieRemplacement s) {
         r.setType(Saisies.present(s.type(), "Pièce remplacée"));
         r.setPosition(s.type() == TypeRemplacement.PNEU ? Saisies.present(s.position(), "Position du pneu") : null);
+        r.setDesignation(switch (s.type()) {
+            case BATTERIE, PNEU -> null;
+            case AUTRE -> Saisies.obligatoire(s.designation(), 100, "Nom de la pièce");
+            default -> Saisies.texte(s.designation(), 100, "Précision");
+        });
+        Saisies.entre(s.quantite(), 1, 100, "Quantité");
+        r.setQuantite(s.quantite() == null || s.type() == TypeRemplacement.PNEU ? 1 : s.quantite());
         r.setDate(Saisies.pasFuture(Saisies.present(s.date(), "Date"), droits.aujourdhui(), "Date"));
         r.setKilometrage(Saisies.entre(s.kilometrage(), 0, VehiculeService.KM_MAX, "Kilométrage"));
         r.setReference(Saisies.texte(s.reference(), 100, "Référence"));
@@ -305,7 +312,7 @@ public class EntretienVehiculeService {
     }
 
     private static String libelle(RemplacementPiece r) {
-        return (r.getType() == TypeRemplacement.BATTERIE ? "Batterie" : "Pneu") + " du " + Saisies.dateFr(r.getDate());
+        return r.getLibelle() + " du " + Saisies.dateFr(r.getDate());
     }
 
     // Documents ----------------------------------------------------------------------------------

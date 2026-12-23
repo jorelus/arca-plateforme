@@ -25,8 +25,6 @@ import {
   LIBELLES_DOCUMENT,
   LIBELLES_ENTRETIEN,
   LIBELLES_ORIGINE,
-  LIBELLES_POSITION,
-  LIBELLES_REMPLACEMENT,
   LIBELLES_STATUT,
   LIBELLES_STATUT_ENTRETIEN,
   LIBELLES_TYPE,
@@ -106,7 +104,7 @@ export default function PageVehicule() {
     { cle: 'missions', libelle: 'Missions', icone: 'lieu', teinte: 'violet', compte: aVenir },
     { cle: 'affectations', libelle: 'Affectations', icone: 'personne', teinte: 'bleu' },
     { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length },
-    { cle: 'pieces', libelle: 'Batterie et pneus', icone: 'reglages', teinte: 'violet' },
+    { cle: 'pieces', libelle: 'Pièces changées', icone: 'reglages', teinte: 'violet' },
     { cle: 'documents', libelle: 'Assurance et documents', icone: 'document', teinte: 'bleu' },
     { cle: 'carburant', libelle: 'Carburant', icone: 'carburant', teinte: 'ambre' },
     { cle: 'compteur', libelle: 'Compteur', icone: 'horloge', teinte: 'sarcelle' },
@@ -357,13 +355,13 @@ export default function PageVehicule() {
 
         {onglet === 'pieces' && (
           <>
-            <div className="barre-onglet">{ajouter('Noter un remplacement', { nom: 'remplacement' })}</div>
-            <Tableau colonnes={['Pièce', 'Remplacée le', 'Référence', 'Fournisseur', 'Coût', 'Prochain', '']} vide="Aucun remplacement noté.">
+            <div className="barre-onglet">{ajouter('Noter une pièce changée', { nom: 'remplacement' })}</div>
+            <Tableau colonnes={['Pièce', 'Changée le', 'Référence', 'Fournisseur', 'Coût', 'Prochain', '']} vide="Aucune pièce changée.">
               {v.remplacements.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    {LIBELLES_REMPLACEMENT[r.type]}
-                    {r.position && ` ${LIBELLES_POSITION[r.position].toLowerCase()}`}
+                    {r.libelle}
+                    {r.quantite > 1 && ` × ${r.quantite}`}
                   </td>
                   <td>
                     {dateFr(r.date)}

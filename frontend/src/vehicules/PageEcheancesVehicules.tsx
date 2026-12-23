@@ -5,7 +5,7 @@ import { quand } from './formats.ts'
 import { PastilleEtat } from './Pastilles.tsx'
 import type { Echeance } from './types.ts'
 
-/** Entretiens, batteries, pneus, documents et compteurs à surveiller, les plus urgents d'abord. */
+/** Entretiens, pièces, documents et compteurs à surveiller, les plus urgents d'abord. */
 export default function PageEcheancesVehicules() {
   const { donnees, erreur } = useDonnees<Echeance[]>('/api/vehicules/echeances')
   const [toutes, setToutes] = useState(false)

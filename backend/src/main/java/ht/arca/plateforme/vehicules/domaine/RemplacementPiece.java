@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Remplacement d'une batterie ou d'un pneu (VEH-07, D-46). */
+/** Pièce usagée changée : batterie, pneu (VEH-07, D-46) ou toute autre pièce. */
 @Entity
 @Table(name = "remplacement_piece", schema = "vehicules")
 public class RemplacementPiece extends EntiteSuivie {
@@ -31,6 +31,13 @@ public class RemplacementPiece extends EntiteSuivie {
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private PositionPneu position;
+
+    /** Ce qui précise la pièce (« filtre à huile ») ; obligatoire pour une autre pièce. */
+    @Column(length = 100)
+    private String designation;
+
+    @Column(nullable = false)
+    private int quantite = 1;
 
     @Column(name = "date_remplacement", nullable = false)
     private LocalDate date;
@@ -64,6 +71,10 @@ public class RemplacementPiece extends EntiteSuivie {
     public void setType(TypeRemplacement type) { this.type = type; }
     public PositionPneu getPosition() { return position; }
     public void setPosition(PositionPneu position) { this.position = position; }
+    public String getDesignation() { return designation; }
+    public void setDesignation(String designation) { this.designation = designation; }
+    public int getQuantite() { return quantite; }
+    public void setQuantite(int quantite) { this.quantite = quantite; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
     public Integer getKilometrage() { return kilometrage; }
@@ -78,4 +89,13 @@ public class RemplacementPiece extends EntiteSuivie {
     public void setProchainKilometrage(Integer prochainKilometrage) { this.prochainKilometrage = prochainKilometrage; }
     public LocalDate getProchaineDate() { return prochaineDate; }
     public void setProchaineDate(LocalDate prochaineDate) { this.prochaineDate = prochaineDate; }
+
+    /** « Pneu avant gauche », « Filtre (à huile) », « Rétroviseur ». */
+    public String getLibelle() {
+        if (type == TypeRemplacement.AUTRE) {
+            return designation;
+        }
+        return type.getLibelle() + (position == null ? "" : " " + position.getLibelle())
+                + (designation == null ? "" : " (" + designation + ")");
+    }
 }

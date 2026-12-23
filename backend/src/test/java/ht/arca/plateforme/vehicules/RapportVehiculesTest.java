@@ -1,0 +1,140 @@
+package ht.arca.plateforme.vehicules;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayInputStream;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Rapport du parc : gallons et montant par véhicule, par entité et par génératrice, sur une période. */
+class RapportVehiculesTest extends TestVehiculesBase {
+
+    String url;
+
+    @BeforeEach
+    void preparer() {
+        organigrammeVehicules();
+        url = "/api/vehicules/rapport?du=" + aujourdhui() + "&au=" + aujourdhui();
+    }
+
+    @Test
+    void leRapportAdditionneGallonsEtMontantsEtSignaleLesBonsSansGallons() throws Exception {
+        String avant = lire();
+        long v = creerVehicule(10_000);
+        long g = creerBien(patrimoine, "GEN");
+        String jour = aujourdhui().toString();
+        envoyer(parc, "/api/vehicules/parc/" + v + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()));
+        envoyer(parc, "/api/vehicules/dotations", Map.of("mois", jour.substring(0, 7), "directionId", autreDirection.getId(),
+                "coupures", Map.of("1000", 5), "dateRemise", jour)).andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/dotations", Map.of("mois", jour.substring(0, 7), "membreConseil", "Membre " + v,
+                "coupures", Map.of("5000", 2), "dateRemise", jour)).andExpect(status().isCreated());
+
+        Map<String, Object> s = new HashMap<>(Map.of("vehiculeId", v, "directionId", autreDirection.getId(), "date", jour,
+                "carburant", "DIESEL", "coupures", Map.of("1000", 2), "gallons", 3.5, "kilometrage", 10_120, "retirePar", "Jean"));
+        envoyer(directeurDj, "/api/vehicules/bons", s).andExpect(status().isCreated());
+        s.remove("gallons");
+        s.put("kilometrage", 10_300);
+        s.put("coupures", Map.of("1000", 1));
+        long annule = id(envoyer(directeurDj, "/api/vehicules/bons", s).andExpect(status().isCreated()), "$.id");
+        envoyer(directeurDj, "/api/vehicules/bons/" + annule + "/annulation", Map.of("texte", "Doublon")).andExpect(status().isOk());
+        envoyer(directeurDj, "/api/vehicules/bons", s).andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/bons", Map.of("bienId", g, "date", jour, "carburant", "DIESEL", "gallons", 20, "montant", 13_500))
+                .andExpect(status().isCreated());
+        // Une correction du compteur n'est pas un trajet.
+        envoyer(parc, "/api/vehicules/parc/" + v + "/correction-compteur", Map.of("kilometrage", 15_000, "motif", "Compteur changé"))
+                .andExpect(status().is2xxSuccessful());
+
+        String r = lire();
+        String ligne = "$.parVehicule[?(@.id == " + v + ")]";
+        assertThat(nombre(r, ligne + ".kilometres")).isEqualTo(300);
+        assertThat(nombre(r, ligne + ".carburant.bons")).isEqualTo(2);
+        assertThat(nombre(r, ligne + ".carburant.gallons")).isEqualTo(3.5);
+        assertThat(nombre(r, ligne + ".carburant.montant")).isEqualTo(3000);
+        assertThat(nombre(r, ligne + ".carburant.sansGallons")).isEqualTo(1);
+        String entite = "$.parEntite[?(@.directionId == " + autreDirection.getId() + ")]";
+        assertThat(nombre(r, entite + ".montantRecu")).isEqualTo(5000);
+        assertThat(nombre(r, entite + ".donnes.montant")).isEqualTo(3000);
+        assertThat(nombre(r, entite + ".reste")).isEqualTo(2000);
+        assertThat(nombre(r, "$.personnes[?(@.nom == 'Membre " + v + "')].montantRecu")).isEqualTo(10_000);
+        assertThat(nombre(r, "$.parGeneratrice[?(@.id == " + g + ")].carburant.gallons")).isEqualTo(20);
+        assertThat(total(r, "montant") - total(avant, "montant")).isEqualTo(16_500);
+        assertThat(total(r, "gallons") - total(avant, "gallons")).isEqualTo(23.5);
+        assertThat(nombre(r, "$.parMois[*].total.montant")).isEqualTo(total(r, "montant"));
+    }
+
+    @Test
+    void leRapportMontreLesVehiculesAEntretenirEtLesPiecesChangees() throws Exception {
+        long v = creerVehicule(10_000);
+        String jour = aujourdhui().toString();
+        String fiche = "/api/vehicules/parc/" + v;
+        String service = "$.services[?(@.vehiculeId == " + v + ")]";
+        assertThat(texte(lire(), service + ".etat")).containsExactly("JAMAIS_FIXE");
+
+        refuse(envoyer(parc, fiche + "/remplacements", Map.of("type", "AUTRE", "date", jour)), "CHAMP_OBLIGATOIRE");
+        envoyer(parc, fiche + "/remplacements", Map.of("type", "FILTRE", "designation", "à huile", "date", jour, "cout", 1500,
+                "kilometrage", 9_000, "prochainKilometrage", 10_000)).andExpect(status().isCreated());
+        envoyer(parc, fiche + "/remplacements", Map.of("type", "BOUGIE", "quantite", 4, "date", jour, "cout", 2000))
+                .andExpect(status().isCreated());
+        long e = id(envoyer(parc, fiche + "/entretiens", Map.of("type", "REPARATION", "dateDebut", jour, "travaux", "Changer les freins",
+                "enCours", true)).andExpect(status().isCreated()), "$.id");
+
+        String r = lire();
+        assertThat(texte(r, service + ".besoin")).containsExactly("Changer les freins", "Filtre (à huile) : à remplacer");
+        assertThat(texte(r, service + ".etat")).containsExactly("AU_GARAGE", "DEPASSE");
+        String piece = "$.pieces[?(@.vehiculeId == " + v + ")]";
+        assertThat(texte(r, piece + ".piece")).containsExactlyInAnyOrder("Filtre (à huile)", "Bougie");
+        assertThat(nombre(r, "$.pieces[?(@.vehiculeId == " + v + " && @.piece == 'Bougie')].quantite")).isEqualTo(4);
+
+        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 10_010, "cout", 5000,
+                "prochainKilometrage", 10_200)).andExpect(status().isOk());
+        r = lire();
+        assertThat(texte(r, service + ".etat")).containsExactlyInAnyOrder("DEPASSE", "PROCHE");
+        assertThat(nombre(r, "$.parVehicule[?(@.id == " + v + ")].entretien")).isEqualTo(8500);
+    }
+
+    @Test
+    void leFichierExcelReprendChaqueTableau() throws Exception {
+        creerVehicule(500);
+        byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(directeurDa))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
+            assertThat(wb.getNumberOfSheets()).isEqualTo(9);
+            assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
+            assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
+        }
+    }
+
+    @Test
+    void laPeriodeEtLesDroitsSontControles() throws Exception {
+        refuse(mvc.perform(get("/api/vehicules/rapport?du=2026-12-31&au=2026-12-01").with(en(parc))), "DATES_INVALIDES");
+        refuse(mvc.perform(get("/api/vehicules/rapport?du=2020-01-01&au=2026-12-01").with(en(parc))), "PERIODE_TROP_LONGUE");
+        mvc.perform(get(url).with(en(directeurDj))).andExpect(status().isForbidden());
+        mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(chef))).andExpect(status().isForbidden());
+        mvc.perform(get(url).with(en(directeurDa))).andExpect(jsonPath("$.parMois.length()").value(1));
+    }
+
+    private String lire() throws Exception {
+        return mvc.perform(get(url).with(en(parc))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static double total(String r, String champ) {
+        return ((Number) JsonPath.read(r, "$.total." + champ)).doubleValue();
+    }
+
+    private static List<String> texte(String r, String chemin) {
+        return JsonPath.read(r, chemin);
+    }
+
+    private static double nombre(String r, String chemin) {
+        return ((List<Number>) JsonPath.read(r, chemin)).getFirst().doubleValue();
+    }
+}

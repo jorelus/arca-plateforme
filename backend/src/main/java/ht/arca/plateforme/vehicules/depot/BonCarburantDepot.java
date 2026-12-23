@@ -15,6 +15,14 @@ public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
             """)
     List<BonCarburant> entre(LocalDate du, LocalDate au, Long bienId, Long vehiculeId);
 
+    /** Bons d'un véhicule dont le chauffeur n'a pas encore rapporté les gallons et le kilométrage. */
+    @Query("""
+            select b from BonCarburant b
+            where b.vehiculeId = ?1 and b.statut = 'EMIS' and (b.gallons is null or b.kilometrage is null)
+            order by b.date, b.id
+            """)
+    List<BonCarburant> retoursAttendus(Long vehiculeId);
+
     /** Bons que les entités ont donnés pour leurs véhicules, bons annulés exclus, toutes périodes confondues. */
     @Query("""
             select new ht.arca.plateforme.vehicules.depot.TotalBons(b.directionId, key(c), sum(value(c)))

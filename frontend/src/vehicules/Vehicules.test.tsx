@@ -257,3 +257,51 @@ test('le secrétariat donne au chauffeur des bons de son entité, dans la limite
     coupures: { 500: 2, 1000: 0 },
   })
 })
+
+test('au retour du chauffeur, les gallons et le kilométrage sont demandés', async () => {
+  const bon = { id: 9, numero: 'BC-2026-0009', vehiculeId: 1, bienId: null, beneficiaire: 'AA-1 · Toyota Hilux', directionId: null, direction: null, date: '2026-12-01', carburant: 'DIESEL', montant: 2000, coupures: { 1000: 2 }, gallons: null, kilometrage: null, station: null, retirePar: 'Jean', annule: false, version: 0 }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_BONS_ENTITE']) }),
+    'GET /api/vehicules/mes-bons': () => ({ corps: { entites: [], vehicules: [{ id: 1, libelle: 'AA-1', carburant: 'DIESEL', kilometrage: 1, entites: [] }], recus: [], donnes: [bon], personnels: [] } }),
+    'POST /api/vehicules/bons/9/retour': () => ({ corps: bon }),
+  })
+  afficher('/vehicules/mes-bons')
+  expect(await screen.findByText('Retour à saisir')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Saisir le retour' }))
+  const dialogue = screen.getByRole('dialog')
+  expect(within(dialogue).getByLabelText(/Gallons/)).toBeRequired()
+  await userEvent.type(within(dialogue).getByLabelText(/Gallons/), '3.5')
+  await userEvent.type(within(dialogue).getByLabelText(/Kilométrage/), '10200')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le retour' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons/9/retour')?.corps).toMatchObject({ gallons: 3.5, kilometrage: 10200, version: 0 })
+})
+
+test('le rapport donne gallons et montant, et signale les bons sans gallons', async () => {
+  const conso = (gallons: number, montant: number, sansGallons = 0) => ({ bons: 3, gallons, montant, sansGallons })
+  serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_CONSULTER']) }),
+    ...acces(false, true),
+    'GET /api/vehicules/rapport?du=2026-12-01&au=2026-12-23': () => ({
+      corps: {
+        du: '2026-12-01',
+        au: '2026-12-23',
+        vehicules: conso(12, 9000, 2),
+        generatrices: conso(40, 27000),
+        total: conso(52, 36000, 2),
+        parVehicule: [{ id: 1, libelle: 'AA-1 · Toyota Hilux', affectation: null, missions: 2, kilometres: 300, carburant: conso(12, 9000, 2), entretien: 1500 }],
+        parEntite: [{ directionId: 4, libelle: 'Agréments', bonsRecus: 5, montantRecu: 5000, donnes: conso(3, 3000), reste: 2000 }],
+        personnes: [],
+        parGeneratrice: [],
+        parMois: [],
+        services: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', besoin: 'Prochain entretien', date: null, kilometrage: 10000, kilometrageActuel: 10200, etat: 'DEPASSE' }],
+        pieces: [{ date: '2026-12-10', vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', piece: 'Filtre (à huile)', quantite: 1, kilometrage: null, reference: null, fournisseur: null, duStock: true, cout: null }],
+      },
+    }),
+  })
+  afficher('/vehicules/rapport?du=2026-12-01&au=2026-12-23')
+  expect(await screen.findByText(/52.gal/)).toBeInTheDocument()
+  expect(screen.getByText(/2 bons n'ont pas encore/)).toBeInTheDocument()
+  expect(screen.getByText('Dépassé')).toBeInTheDocument()
+  expect(screen.getByText('Filtre (à huile)')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23')
+})

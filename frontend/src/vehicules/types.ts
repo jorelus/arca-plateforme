@@ -4,7 +4,7 @@ export type Carburant = 'GAZOLINE' | 'DIESEL' | 'HYBRIDE' | 'ELECTRIQUE'
 export type TypeEntretien = 'VIDANGE' | 'REVISION' | 'REPARATION' | 'AUTRE'
 export type StatutEntretien = 'PLANIFIE' | 'EN_COURS' | 'TERMINE'
 export type TypeDocument = 'ASSURANCE' | 'IMMATRICULATION' | 'INSPECTION' | 'AUTRE'
-export type TypeRemplacement = 'BATTERIE' | 'PNEU'
+export type TypeRemplacement = 'BATTERIE' | 'PNEU' | 'FILTRE' | 'FREINS' | 'COURROIE' | 'BOUGIE' | 'AMORTISSEUR' | 'AUTRE'
 export type PositionPneu = 'AVANT_GAUCHE' | 'AVANT_DROIT' | 'ARRIERE_GAUCHE' | 'ARRIERE_DROIT' | 'SECOURS'
 export type StatutDemande =
   | 'SOUMISE'
@@ -54,7 +54,16 @@ export const LIBELLES_DOCUMENT: Record<TypeDocument, string> = {
   INSPECTION: 'Inspection',
   AUTRE: 'Autre document',
 }
-export const LIBELLES_REMPLACEMENT: Record<TypeRemplacement, string> = { BATTERIE: 'Batterie', PNEU: 'Pneu' }
+export const LIBELLES_REMPLACEMENT: Record<TypeRemplacement, string> = {
+  BATTERIE: 'Batterie',
+  PNEU: 'Pneu',
+  FILTRE: 'Filtre',
+  FREINS: 'Freins',
+  COURROIE: 'Courroie',
+  BOUGIE: 'Bougie',
+  AMORTISSEUR: 'Amortisseur',
+  AUTRE: 'Autre pièce',
+}
 export const LIBELLES_POSITION: Record<PositionPneu, string> = {
   AVANT_GAUCHE: 'Avant gauche',
   AVANT_DROIT: 'Avant droit',
@@ -157,6 +166,9 @@ export interface Remplacement {
   id: number
   type: TypeRemplacement
   position: PositionPneu | null
+  designation: string | null
+  quantite: number
+  libelle: string
   date: string
   kilometrage: number | null
   reference: string | null
@@ -414,4 +426,49 @@ export interface ParametresParc {
   rappelJours: number
   echeanceJours: number
   version: number
+}
+
+export interface Conso {
+  bons: number
+  gallons: number
+  montant: number
+  /** Bons dont les gallons manquent : le total en gallons ne les compte pas. */
+  sansGallons: number
+}
+
+export type EtatService = 'AU_GARAGE' | 'DEPASSE' | 'PROCHE' | 'JAMAIS_FIXE'
+
+export interface RapportParc {
+  du: string
+  au: string
+  vehicules: Conso
+  generatrices: Conso
+  total: Conso
+  parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number }[]
+  /** directionId vide : bons remis par la logistique elle-même. */
+  parEntite: { directionId: number | null; libelle: string; bonsRecus: number; montantRecu: number; donnes: Conso; reste: number | null }[]
+  personnes: { nom: string; bonsRecus: number; montantRecu: number }[]
+  parGeneratrice: { id: number; libelle: string; carburant: Conso }[]
+  parMois: { mois: string; vehicules: Conso; generatrices: Conso; total: Conso }[]
+  services: {
+    vehiculeId: number
+    vehicule: string
+    besoin: string
+    date: string | null
+    kilometrage: number | null
+    kilometrageActuel: number
+    etat: EtatService
+  }[]
+  pieces: {
+    date: string
+    vehiculeId: number
+    vehicule: string
+    piece: string
+    quantite: number
+    kilometrage: number | null
+    reference: string | null
+    fournisseur: string | null
+    duStock: boolean
+    cout: number | null
+  }[]
 }

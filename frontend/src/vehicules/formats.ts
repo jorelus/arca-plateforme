@@ -1,5 +1,5 @@
 import { dateFr } from '../composants/outils.ts'
-import { VALEURS_BONS, type Echeance } from './types.ts'
+import { VALEURS_BONS, type Bon, type Echeance } from './types.ts'
 
 // Espace insécable : l'unité reste sur la ligne du nombre.
 const INSECABLE = '\u00a0'
@@ -12,6 +12,9 @@ export const htg = (n: number | null | undefined) =>
   n == null ? '' : `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}${INSECABLE}HTG`
 
 export const gallons = (n: number | null) => n == null ? '' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${INSECABLE}gal`
+
+/** Le chauffeur n'a pas encore rapporté les gallons ou le kilométrage. */
+export const retourAttendu = (b: Bon) => b.vehiculeId != null && !b.annule && (b.gallons == null || b.kilometrage == null)
 
 /** « 3 × 5 000 + 2 × 250 » : bons remis, du plus grand au plus petit. */
 export const detailBons = (coupures: Record<string, number>) =>
