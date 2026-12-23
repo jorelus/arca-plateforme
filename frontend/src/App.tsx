@@ -76,6 +76,8 @@ import PageParametresVehicules from './vehicules/PageParametresVehicules.tsx'
 import PageParc from './vehicules/PageParc.tsx'
 import PagePermis from './vehicules/PagePermis.tsx'
 import PageRapportVehicules from './vehicules/PageRapportVehicules.tsx'
+import PageReparation from './vehicules/PageReparation.tsx'
+import PageReparations from './vehicules/PageReparations.tsx'
 import PageTableauDeBordVehicules from './vehicules/PageTableauDeBordVehicules.tsx'
 import PageVehicule from './vehicules/PageVehicule.tsx'
 
@@ -173,6 +175,8 @@ export default function App() {
           <Route path="patrimoine/parametres" element={<Reserve permission={ACCES_PATRIMOINE.gerer}><PageParametresPatrimoine /></Reserve>} />
           <Route path="vehicules" element={<Reserve permission={ACCES_VEHICULES.parc}><PageTableauDeBordVehicules /></Reserve>} />
           <Route path="vehicules/mes-missions" element={<PageMesMissions />} />
+          <Route path="vehicules/reparations" element={<PageReparations />} />
+          <Route path="vehicules/reparations/:id" element={<PageReparation />} />
           {/* Ouvert à tous : le serveur ne donne que les bons de l'agent et de ses entités. */}
           <Route path="vehicules/mes-bons" element={<PageMesBons />} />
           <Route path="vehicules/demandes" element={<Reserve permission={ACCES_VEHICULES.demandes}><PageDemandesVehicule /></Reserve>} />

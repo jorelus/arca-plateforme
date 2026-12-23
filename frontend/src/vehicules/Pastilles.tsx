@@ -1,4 +1,13 @@
-import { LIBELLES_DEMANDE, LIBELLES_ETAT, LIBELLES_STATUT, type EtatEcheance, type StatutDemande, type StatutVehicule } from './types.ts'
+import {
+  LIBELLES_DEMANDE,
+  LIBELLES_ETAT,
+  LIBELLES_REPARATION,
+  LIBELLES_STATUT,
+  type EtatEcheance,
+  type StatutDemande,
+  type StatutReparation,
+  type StatutVehicule,
+} from './types.ts'
 
 const COULEUR_VEHICULE: Record<StatutVehicule, string> = {
   EN_SERVICE: 'verte',
@@ -15,6 +24,16 @@ const COULEUR_DEMANDE: Record<StatutDemande, string> = {
   REFUSEE: 'brique',
   ANNULEE: 'grise',
 }
+const COULEUR_REPARATION: Record<StatutReparation, string> = {
+  DEMANDEE: 'ambre',
+  A_VALIDER_DAB: 'ambre',
+  A_VALIDER_DG: 'ambre',
+  VALIDEE: 'bleue',
+  EN_REPARATION: 'bleue',
+  TERMINEE: 'verte',
+  REFUSEE: 'brique',
+  ANNULEE: 'grise',
+}
 const COULEUR_ETAT: Record<EtatEcheance, string> = { DEPASSEE: 'brique', PROCHE: 'ambre', A_VENIR: 'grise' }
 
 export const PastilleVehicule = ({ statut }: { statut: StatutVehicule }) => (
@@ -22,6 +41,9 @@ export const PastilleVehicule = ({ statut }: { statut: StatutVehicule }) => (
 )
 export const PastilleDemande = ({ statut }: { statut: StatutDemande }) => (
   <span className={`pastille pastille-${COULEUR_DEMANDE[statut]}`}>{LIBELLES_DEMANDE[statut]}</span>
+)
+export const PastilleReparation = ({ statut }: { statut: StatutReparation }) => (
+  <span className={`pastille pastille-${COULEUR_REPARATION[statut]}`}>{LIBELLES_REPARATION[statut]}</span>
 )
 export const PastilleEtat = ({ etat }: { etat: EtatEcheance }) => (
   <span className={`pastille pastille-${COULEUR_ETAT[etat]}`}>{LIBELLES_ETAT[etat]}</span>

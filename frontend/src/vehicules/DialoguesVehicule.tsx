@@ -156,7 +156,10 @@ export function DialogueReforme({ vehicule: v, onFermer, onFait }: { vehicule: F
   )
 }
 
-/** Prévoir un entretien, ou noter l'entrée au garage tout de suite (panne). */
+/** Une réparation passe par une demande. */
+const { REPARATION: _, ...SANS_REPARATION } = LIBELLES_ENTRETIEN
+
+/** Prévoir un entretien, ou noter l'entrée au garage tout de suite (vidange, révision). */
 export function DialogueEntretien({
   vehicule: v,
   entretien: e,
@@ -182,7 +185,7 @@ export function DialogueEntretien({
         onFait()
       }}
     >
-      <Choix libelle="Type" valeur={type} onChange={setType} libelles={LIBELLES_ENTRETIEN} />
+      <Choix libelle="Type" valeur={type} onChange={setType} libelles={e?.type === 'REPARATION' ? LIBELLES_ENTRETIEN : SANS_REPARATION} />
       {!e && (
         <label className="case">
           <input type="checkbox" checked={enCours} onChange={(x) => setEnCours(x.target.checked)} />

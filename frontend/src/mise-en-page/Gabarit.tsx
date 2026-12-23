@@ -141,6 +141,7 @@ export default function Gabarit() {
   const vehicules = [
     { lien: '/vehicules', libelle: 'Tableau de bord', visible: parc.consulter || parc.serviceDuParc != null },
     { lien: '/vehicules/mes-missions', libelle: 'Mes missions', visible: true },
+    { lien: '/vehicules/reparations', libelle: 'Réparations', visible: true },
     { lien: '/vehicules/mes-bons', libelle: 'Bons de carburant', visible: uneDes(ACCES_VEHICULES.mesBons) },
     { lien: '/vehicules/demandes', libelle: 'Demandes de véhicule', visible: uneDes(ACCES_VEHICULES.demandes) },
     { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
@@ -149,7 +150,7 @@ export default function Gabarit() {
     { lien: '/vehicules/incidents', libelle: 'Accidents et pannes', visible: parc.consulter },
     { lien: '/vehicules/permis', libelle: 'Permis des chauffeurs', visible: parc.consulter },
     { lien: '/vehicules/rapport', libelle: 'Rapport des véhicules', visible: parc.consulter },
-    { lien: '/vehicules/parametres', libelle: 'Paramètres des véhicules', visible: parc.gerer },
+    { lien: '/vehicules/parametres', libelle: 'Paramètres des véhicules', visible: parc.gerer || parc.diriger === true },
   ].filter((e) => e.visible)
   return (
     <div

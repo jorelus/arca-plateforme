@@ -6,6 +6,7 @@ import type { EntiteVue } from '../rh/types.ts'
 import { Champ } from './Champs.tsx'
 import { NoteCouts, TableauCouts } from './Couts.tsx'
 import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
+import { PastilleReparation } from './Pastilles.tsx'
 import { LIBELLES_CARBURANT, LIBELLES_TYPE, type Conso, type EtatService, type LigneVehicule, type PapierVehicule, type RapportParc } from './types.ts'
 
 const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
@@ -282,6 +283,33 @@ function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionI
               <td className="nombre">{kmParGallon(v.consommation?.habituelle)}</td>
               <td className="nombre">{kmParGallon(v.consommation?.recente)}</td>
               <td className="nombre">{v.consommation?.ecart} %</td>
+            </tr>
+          ))}
+        </Bloc>
+      )}
+
+      {r.reparations && (
+        <Bloc
+          titre="Demandes de réparation"
+          colonnes={['Demandée le', 'Véhicule', 'Problème', 'Garage', '#Devis', '#Coût réel', 'État']}
+          vide="Aucune demande de réparation sur cette période."
+        >
+          {r.reparations.map((d) => (
+            <tr key={d.id}>
+              <td>
+                {dateFr(d.date)}
+                <div className="discret">{d.demandeur}</div>
+              </td>
+              <td>
+                <Link to={`/vehicules/reparations/${d.id}`}>{d.vehicule}</Link>
+              </td>
+              <td>{d.probleme}</td>
+              <td>{d.garage}</td>
+              <td className="nombre">{htg(d.devis)}</td>
+              <td className="nombre">{htg(d.cout)}</td>
+              <td>
+                <PastilleReparation statut={d.statut} />
+              </td>
             </tr>
           ))}
         </Bloc>

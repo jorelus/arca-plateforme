@@ -162,6 +162,8 @@ export interface Entretien {
   prochainKilometrage: number | null
   prochaineDate: string | null
   version: number
+  /** Demande de réparation qui suit cet entretien. */
+  reparationId?: number | null
 }
 
 export interface Remplacement {
@@ -329,6 +331,8 @@ export interface Incident {
   closLe: string | null
   auteur: string | null
   photos: FichierJoint[]
+  /** Dernière demande de réparation liée. */
+  demande?: { id: number; statut: StatutReparation } | null
   version: number
 }
 
@@ -465,6 +469,8 @@ export interface TableauVehicules {
   generatrices: MoisCarburant[]
   carburantVehicules?: MoisCarburant[]
   permisARenouveler?: number
+  reparations?: number
+  reparationsADecider?: number
 }
 
 export interface MesVehicules {
@@ -598,6 +604,10 @@ export interface ParametresParc {
   rappelJours: number
   echeanceJours: number
   ecartConsommation?: number
+  /** Absents tant que le serveur n'est pas à jour ; un montant vide veut dire « pas de limite fixée ». */
+  limiteLogistique?: number | null
+  limiteDab?: number | null
+  regleLimites?: boolean
   version: number
 }
 
@@ -629,6 +639,19 @@ export interface CoutVehicule {
 }
 
 export interface RapportParc {
+  /** Absentes tant que le serveur n'est pas à jour. */
+  reparations?: {
+    id: number
+    date: string
+    vehiculeId: number
+    vehicule: string
+    probleme: string
+    demandeur: string
+    statut: StatutReparation
+    garage: string | null
+    devis: number | null
+    cout: number | null
+  }[]
   /** Absents tant que le serveur n'est pas à jour. */
   papiers?: {
     vehiculeId: number
@@ -674,4 +697,104 @@ export interface RapportParc {
     duStock: boolean
     cout: number | null
   }[]
+}
+
+export type StatutReparation =
+  | 'DEMANDEE'
+  | 'A_VALIDER_DAB'
+  | 'A_VALIDER_DG'
+  | 'VALIDEE'
+  | 'EN_REPARATION'
+  | 'TERMINEE'
+  | 'REFUSEE'
+  | 'ANNULEE'
+export const LIBELLES_REPARATION: Record<StatutReparation, string> = {
+  DEMANDEE: 'À examiner par la logistique',
+  A_VALIDER_DAB: 'À valider par le directeur administratif',
+  A_VALIDER_DG: 'À valider par la Direction générale',
+  VALIDEE: 'Accordée',
+  EN_REPARATION: 'Au garage',
+  TERMINEE: 'Terminée',
+  REFUSEE: 'Refusée',
+  ANNULEE: 'Annulée',
+}
+export const REPARATION_FINIE: StatutReparation[] = ['TERMINEE', 'REFUSEE', 'ANNULEE']
+
+export type EtapeReparation =
+  | 'DEMANDE'
+  | 'MODIFICATION'
+  | 'DEVIS'
+  | 'ACCORD_LOGISTIQUE'
+  | 'ACCORD_DAB'
+  | 'ACCORD_DG'
+  | 'RESERVE'
+  | 'FIN_RESERVE'
+  | 'REVISION'
+  | 'REFUS'
+  | 'ENTREE_GARAGE'
+  | 'RETOUR'
+  | 'ANNULATION'
+export const LIBELLES_ETAPE_REPARATION: Record<EtapeReparation, string> = {
+  DEMANDE: 'Demandée',
+  MODIFICATION: 'Modifiée',
+  DEVIS: 'Devis enregistré',
+  ACCORD_LOGISTIQUE: 'Accordée par la logistique',
+  ACCORD_DAB: 'Accordée par le directeur administratif',
+  ACCORD_DG: 'Accordée par la Direction générale',
+  RESERVE: 'Décision réservée au DG',
+  FIN_RESERVE: 'Décision rendue au DG et au DGA',
+  REVISION: 'Décision du DGA revue',
+  REFUS: 'Refusée',
+  ENTREE_GARAGE: 'Entrée au garage',
+  RETOUR: 'Retour du garage',
+  ANNULATION: 'Annulée',
+}
+
+export interface LigneReparation {
+  id: number
+  vehicule: string
+  date: string
+  probleme: string
+  demandeur: string
+  statut: StatutReparation
+  devis: number | null
+  /** Attend une action de l'agent connecté. */
+  aDecider: boolean
+}
+
+export interface FicheReparation {
+  id: number
+  vehiculeId: number
+  vehicule: string
+  statutVehicule: StatutVehicule
+  kilometrage: number
+  date: string
+  probleme: string
+  immobilise: boolean
+  demandeur: string
+  statut: StatutReparation
+  garage: string | null
+  travaux: string | null
+  devis: number | null
+  /** Le DG s'est réservé la décision. */
+  reservee: boolean
+  auGarage: { entree: string; sortiePrevue: string | null; sortie: string | null; travaux: string; cout: number | null } | null
+  photos: FichierJoint[]
+  scansDevis: FichierJoint[]
+  factures: FichierJoint[]
+  etapes: { nature: EtapeReparation; auteur: string; date: string; commentaire: string | null }[]
+  actions: {
+    modifier: boolean
+    annuler: boolean
+    chiffrer: boolean
+    valider: boolean
+    refuser: boolean
+    reserver: boolean
+    leverReserve: boolean
+    reviser: boolean
+    demarrer: boolean
+    terminer: boolean
+    joindre: ('PHOTO' | 'DEVIS' | 'FACTURE')[]
+  }
+  version: number
 }

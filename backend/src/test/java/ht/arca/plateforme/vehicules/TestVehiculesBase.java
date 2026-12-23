@@ -64,7 +64,8 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         // Le parc est unique et la base de test est gardée : les demandes des tests précédents rempliraient les listes.
         jdbc.sql("UPDATE vehicules.demande_vehicule SET statut = 'ANNULEE' WHERE statut NOT IN ('CLOTUREE', 'REFUSEE', 'ANNULEE')")
                 .update();
-        jdbc.sql("UPDATE vehicules.parametres SET service_gestionnaire_id = ?, rappel_km = 500, rappel_jours = 14, echeance_jours = 30")
+        jdbc.sql("UPDATE vehicules.parametres SET service_gestionnaire_id = ?, rappel_km = 500, rappel_jours = 14, echeance_jours = 30, "
+                        + "reparation_limite_logistique = NULL, reparation_limite_dab = NULL")
                 .params(service).update();
     }
 
@@ -122,6 +123,16 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         m.put("vehiculeId", vehicule);
         m.put("conducteurId", conducteur);
         return envoyer(parc, "/api/vehicules/demandes/" + demande + "/attribution", m);
+    }
+
+    /** Réparation demandée par la logistique, accordée par le directeur administratif et commencée. */
+    protected String auGarage(long vehicule, Map<String, Object> demande, String travaux) throws Exception {
+        String d = "/api/vehicules/reparations/" + id(envoyer(parc, "/api/vehicules/parc/" + vehicule + "/reparations", demande)
+                .andExpect(status().isCreated()), "$.id");
+        remplacer(parc, d + "/devis", Map.of("garage", "Garage Central", "travaux", travaux, "devis", 50_000)).andExpect(status().isOk());
+        envoyer(directeurDa, d + "/validation", Map.of()).andExpect(status().isOk());
+        envoyer(parc, d + "/garage", Map.of()).andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("EN_REPARATION"));
+        return d;
     }
 
     /** Dossier RH relié à un compte : un chauffeur qui peut se connecter. */

@@ -4,6 +4,7 @@ import { dateFr, useDonnees } from '../composants/outils.ts'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
 import { DialogueIncident, TableauIncidents } from './Incidents.tsx'
+import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
 import { DialogueReleve } from './DialoguesVehicule.tsx'
 import { dateHeure, km } from './formats.ts'
 import { PastillePermis } from './Pastilles.tsx'
@@ -16,6 +17,7 @@ export default function PageMesMissions() {
   const [releve, setReleve] = useState<MesVehicules['vehicules'][number] | null>(null)
   const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
   const [incident, setIncident] = useState<{ id: number; libelle: string } | null>(null)
+  const [reparation, setReparation] = useState<{ id: number; libelle: string } | null>(null)
   const { donnees: declares, recharger: rechargerDeclares } = useDonnees<Incident[]>('/api/vehicules/mes-incidents')
   const { donnees: permis } = useDonnees<Permis[]>('/api/vehicules/mon-permis')
   const fait = () => {
@@ -67,6 +69,9 @@ export default function PageMesMissions() {
                       </button>{' '}
                       <button className="secondaire" onClick={() => setIncident({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
                         Accident ou panne
+                      </button>{' '}
+                      <button className="secondaire" onClick={() => setReparation({ id: m.vehiculeId!, libelle: m.demande.vehicule ?? '' })}>
+                        Demander une réparation
                       </button>
                     </>
                   )}
@@ -104,6 +109,9 @@ export default function PageMesMissions() {
                   </button>{' '}
                   <button className="secondaire" onClick={() => setIncident(v)}>
                     Accident ou panne
+                  </button>{' '}
+                  <button className="secondaire" onClick={() => setReparation(v)}>
+                    Demander une réparation
                   </button>
                 </td>
               </tr>
@@ -117,6 +125,7 @@ export default function PageMesMissions() {
           <TableauIncidents incidents={declares} gerer={false} onChange={rechargerDeclares} />
         </>
       )}
+      {reparation && <DialogueDemandeReparation vehicules={[reparation]} onFermer={() => setReparation(null)} />}
       {incident && <DialogueIncident vehicules={[incident]} onFermer={() => setIncident(null)} onFait={fait} />}
       {retour && (
         <DialogueRetour

@@ -18,6 +18,7 @@ export function ChoixFichiers({ libelle, onChange }: { libelle: string; onChange
 /** Fichiers d'un dossier ou d'un papier : aperçu, téléchargement, ajout et retrait. `url` : adresse de la liste. */
 export function FichiersJoints({
   url,
+  urlAjout = url,
   fichiers,
   vide,
   ajouter,
@@ -25,6 +26,8 @@ export function FichiersJoints({
   onChange,
 }: {
   url: string
+  /** Adresse d'envoi, si elle diffère de celle de la liste. */
+  urlAjout?: string
   fichiers: FichierJoint[]
   vide: string
   /** Libellé du champ d'ajout ; absent quand on ne peut pas ajouter. */
@@ -80,7 +83,7 @@ export function FichiersJoints({
             onChange={(e) => {
               const choisis = [...(e.target.files ?? [])]
               e.target.value = ''
-              if (choisis.length > 0) agir(() => envoyerFichiers(url, choisis))
+              if (choisis.length > 0) agir(() => envoyerFichiers(urlAjout, choisis))
             }}
           />
           <span className="aide">{envoi ? 'Envoi en cours…' : 'JPEG, PNG ou PDF, 10 Mo au plus par fichier.'}</span>
