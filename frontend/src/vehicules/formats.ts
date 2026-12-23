@@ -1,5 +1,5 @@
 import { dateFr } from '../composants/outils.ts'
-import { VALEURS_BONS, type Bon, type Echeance } from './types.ts'
+import { VALEURS_BONS, type Bon, type Echeance, type PlageBons } from './types.ts'
 
 // Espace insécable : l'unité reste sur la ligne du nombre.
 const INSECABLE = '\u00a0'
@@ -59,6 +59,16 @@ export const nombre = (v: string) => (v.trim() === '' ? null : Number(v.trim().r
 /** Nombres saisis par valeur, vers le serveur. */
 export const enCoupures = (nombres: Record<string, string>): Record<string, number> =>
   Object.fromEntries(VALEURS_BONS.map((valeur) => [valeur, nombre(nombres[valeur] ?? '') ?? 0]))
+/** « 001201 à 001250 ». */
+export const enPlage = (p: PlageBons) => (p.nombre === 1 ? p.premier : `${p.premier} à ${p.dernier}`)
+/** Nombre de bons du premier au dernier numéro ; vide si les deux ne vont pas ensemble. */
+export function nombreDeBons(premier: string, dernier: string): number | null {
+  const [a, z] = [premier, dernier].map((n) => /^(.*?)(\d+)$/.exec(n.trim().toUpperCase()))
+  const n = a && z && a[1] === z[1] ? Number(z[2]) - Number(a[2]) + 1 : 0
+  return n > 0 ? n : null
+}
+/** Numéros choisis par valeur ; vides, SIGA prend les suivants. */
+export const enNumeros = (saisis: Record<string, string>) => Object.fromEntries(Object.entries(saisis).filter(([, n]) => n.trim() !== ''))
 /** Bons enregistrés, vers les champs de saisie. */
 export const enSaisie = (coupures: Record<string, number> = {}): Record<string, string> =>
   Object.fromEntries(Object.entries(coupures).map(([valeur, n]) => [valeur, String(n)]))

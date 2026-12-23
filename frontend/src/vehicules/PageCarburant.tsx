@@ -11,14 +11,17 @@ import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { enCoupures, enSaisie, htg, moisFr, montantBons, texte } from './formats.ts'
+import { enCoupures, enNumeros, enSaisie, htg, moisFr, montantBons, texte } from './formats.ts'
 import { BonsDotes, DetailSolde } from './PageMesBons.tsx'
+import StockBons, { NumerosDeBons } from './StockBons.tsx'
+import { useStockDisponible } from './stock.ts'
 import type { Dotation } from './types.ts'
 
 const ONGLETS = [
   { cle: 'fiches', libelle: 'Distribution des bons' },
   { cle: 'vehicules', libelle: 'Bons des véhicules' },
   { cle: 'bons', libelle: 'Bons des génératrices' },
+  { cle: 'stock', libelle: 'Stock de bons' },
 ]
 
 /** Carburant : bons dotés aux entités et aux personnes, bons des véhicules et bons des génératrices. */
@@ -44,6 +47,7 @@ export default function PageCarburant() {
       {onglet === 'fiches' && <Dotations />}
       {onglet === 'vehicules' && <BonsVehicules />}
       {onglet === 'bons' && <BonsGeneratrices />}
+      {onglet === 'stock' && <StockBons />}
     </section>
   )
 }
@@ -113,6 +117,7 @@ function Dotations() {
                 </td>
                 <td>
                   <BonsDotes dotation={d} />
+                  <NumerosDeBons plages={d.numeros} />
                 </td>
                 <td>{d.solde && <DetailSolde solde={d.solde} />}</td>
                 <td>{d.dateRemise ? dateFr(d.dateRemise) : <span className="pastille pastille-ambre">À remettre</span>}</td>
@@ -174,7 +179,9 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
   const [agentId, setAgentId] = useState<number | null>(null)
   const [membre, setMembre] = useState('')
   const [nombres, setNombres] = useState(() => enSaisie(d?.coupures))
-  const [dateRemise, setDateRemise] = useState(d?.dateRemise ?? '')
+  const [numeros, setNumeros] = useState<Record<string, string>>({})
+  const [dateRemise, setDateRemise] = useState(d ? (d.dateRemise ?? '') : aujourdhuiIso())
+  const stock = useStockDisponible(d?.dateRemise ? d.coupures : undefined)
   const [recuPar, setRecuPar] = useState(d?.recuPar ?? '')
   const [observations, setObservations] = useState(d?.observations ?? '')
   return (
@@ -182,7 +189,7 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
       titre={d ? `Dotation de ${d.beneficiaire}` : 'Distribuer des bons'}
       icone="carburant"
       teinte="ambre"
-      intro={`Bons de carburant pour ${moisFr(mois)}. Ils comptent une fois la date de remise indiquée.`}
+      intro={`Bons de carburant pour ${moisFr(mois)}. Sans date de remise, ils sont seulement prévus et ne sortent pas du stock.`}
       onFermer={onFermer}
       envoyer={async () => {
         const corps = {
@@ -191,6 +198,7 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
           agentId: genre === 'AGENT' ? agentId : null,
           membreConseil: genre === 'CONSEIL' ? texte(membre) : null,
           coupures: enCoupures(nombres),
+          numeros: enNumeros(numeros),
           dateRemise: texte(dateRemise),
           recuPar: texte(recuPar),
           observations: texte(observations),
@@ -212,7 +220,15 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
       )}
       {!d && genre === 'AGENT' && <ChoixAgent libelle="Agent" valeur={agentId} onChange={setAgentId} requis />}
       {!d && genre === 'CONSEIL' && <Champ libelle="Nom du membre" required maxLength={150} valeur={membre} onChange={setMembre} />}
-      <ChampsBons legende="Bons dotés" nombres={nombres} onChange={setNombres} />
+      <ChampsBons
+        legende="Bons dotés"
+        nombres={nombres}
+        onChange={setNombres}
+        // Tant que les bons ne sont pas remis, la dotation ne prend rien au stock.
+        stock={dateRemise ? stock : undefined}
+        numeros={numeros}
+        onNumeros={dateRemise && stock ? setNumeros : undefined}
+      />
       <Champ libelle="Remis le" type="date" max={aujourdhuiIso()} valeur={dateRemise} onChange={setDateRemise} />
       <Champ libelle="Reçus par" maxLength={150} valeur={recuPar} onChange={setRecuPar} />
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />

@@ -404,6 +404,8 @@ export interface Dotation {
   nombreBons: number
   /** Vide pour les anciennes dotations, comptées sans valeurs. */
   coupures: Record<string, number>
+  /** Numéros de série remis ; absents tant que le serveur n'est pas à jour. */
+  numeros?: PlageBons[]
   /** Bons qui restent aujourd'hui à l'entité ; absent pour une personne. */
   solde: Record<string, number> | null
   dateRemise: string | null
@@ -436,6 +438,38 @@ export interface Generatrice {
   reformee: boolean
 }
 
+/** Numéros de série qui se suivent, pour des bons d'une même valeur. */
+export interface PlageBons {
+  valeur: number
+  premier: string
+  dernier: string
+  nombre: number
+}
+
+export interface BonSitue {
+  id: number
+  valeur: number
+  numero: string
+  etat: 'AU_STOCK' | 'REMIS' | 'DONNE' | 'PERDU'
+  lieu: string
+}
+
+/** Stock de bons de la logistique ; seules les valeurs déjà achetées y figurent. */
+export interface SituationBons {
+  totaux: { valeur: number; achetes: number; auStock: number; remis: number; donnes: number; perdus: number }[]
+  auStock: PlageBons[]
+  detenteurs: { nom: string; plages: PlageBons[] }[]
+  lots: (PlageBons & { id: number; dateAchat: string; fournisseur: string | null; facture: string | null; observations: string | null; auStock: number })[]
+  perdus: BonSitue[]
+}
+
+export interface ControleBons {
+  presents: number
+  manquants: BonSitue[]
+  inattendus: BonSitue[]
+  inconnus: string[]
+}
+
 export interface Bon {
   id: number
   numero: string
@@ -453,6 +487,8 @@ export interface Bon {
   montant: number
   /** Bons remis pour un véhicule : nombre par valeur en gourdes. */
   coupures: Record<string, number>
+  /** Absents tant que le serveur n'est pas à jour. */
+  numeros?: PlageBons[]
   station: string | null
   retirePar: string | null
   observations: string | null

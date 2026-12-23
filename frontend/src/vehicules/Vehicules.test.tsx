@@ -362,3 +362,41 @@ test("un gestionnaire dont le rôle porte sur une autre entité apprend pourquoi
   expect(await screen.findByText(/Le parc est géré par : Service logistique/)).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Distribuer des bons' })).not.toBeInTheDocument()
 })
+
+test('la logistique enregistre un achat de bons, puis contrôle son coffre', async () => {
+  const bon = { id: 7, valeur: 500, numero: '0102', etat: 'AU_STOCK', lieu: 'Au stock de la logistique.' }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/stock-bons': () => ({
+      corps: {
+        totaux: [{ valeur: 500, achetes: 10, auStock: 6, remis: 2, donnes: 1, perdus: 1 }],
+        auStock: [{ valeur: 500, premier: '0102', dernier: '0107', nombre: 6 }],
+        detenteurs: [{ nom: 'Direction des agréments', plages: [{ valeur: 500, premier: '0100', dernier: '0101', nombre: 2 }] }],
+        lots: [{ id: 1, valeur: 500, premier: '0098', dernier: '0107', nombre: 10, dateAchat: '2026-12-01', fournisseur: null, facture: null, observations: null, auStock: 6 }],
+        perdus: [],
+      },
+    }),
+    'POST /api/vehicules/stock-bons/achats': () => ({ statut: 201, corps: { id: 2 } }),
+    'POST /api/vehicules/stock-bons/controle': () => ({ corps: { presents: 5, manquants: [bon], inattendus: [], inconnus: [] } }),
+    'POST /api/vehicules/stock-bons/numeros/7/perte': () => ({ corps: { ...bon, etat: 'PERDU' } }),
+  })
+  afficher('/vehicules/carburant?onglet=stock')
+  expect(await screen.findByText('0102 à 0107')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer un achat de bons' }))
+  let dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Valeur/), '1000')
+  await userEvent.type(dialogue.getByLabelText(/^Premier/), 'A001')
+  await userEvent.type(dialogue.getByLabelText(/^Dernier/), 'A050')
+  expect(dialogue.getByText('50 bons')).toBeInTheDocument()
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/stock-bons/achats')?.corps).toMatchObject({ valeur: 1000, premier: 'A001', dernier: 'A050' })
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Contrôler le coffre' }))
+  dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Valeur/), '500')
+  await userEvent.type(dialogue.getByLabelText(/^Numéros/), '0103 à 0107')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Comparer' }))
+  await userEvent.click(await dialogue.findByRole('button', { name: 'Déclarer ce bon perdu' }))
+  expect(appels.some((a) => a.cle === 'POST /api/vehicules/stock-bons/numeros/7/perte')).toBe(true)
+})
