@@ -204,6 +204,29 @@ export function DialogueEntretien({
   )
 }
 
+/** Le véhicule reste dans le parc, sans mission ni bon, jusqu'à sa remise en service. */
+export function DialogueHorsService({ vehicule: v, onFermer, onFait }: { vehicule: FicheVehicule } & Suite) {
+  const [date, setDate] = useState(aujourdhuiIso())
+  const [motif, setMotif] = useState('')
+  return (
+    <FormulaireDialogue
+      titre={`Mettre ${v.immatriculation} hors service`}
+      libelleEnvoi="Mettre hors service"
+      icone="alerte"
+      teinte="brique"
+      intro="Le véhicule ne pourra plus partir en mission ni recevoir de bons, jusqu'à sa remise en service."
+      onFermer={onFermer}
+      envoyer={async () => {
+        await api.post(`/api/vehicules/parc/${v.id}/statut`, { statut: 'HORS_SERVICE', motif, date })
+        onFait()
+      }}
+    >
+      <Champ libelle="Depuis le" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
+      <Texte libelle="Motif" requis valeur={motif} onChange={setMotif} />
+    </FormulaireDialogue>
+  )
+}
+
 /** Sortie du garage : travaux faits, coût et prochaine échéance fixée par le garage (D-45). */
 export function DialogueFinEntretien({ vehicule: v, entretien: e, onFermer, onFait }: { vehicule: FicheVehicule; entretien: Entretien } & Suite) {
   const [dateFin, setDateFin] = useState(aujourdhuiIso())

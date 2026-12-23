@@ -19,6 +19,7 @@ import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
+import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -318,6 +319,7 @@ public class CarburantService {
                 Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
             }
             verifierCarburant(v, s.carburant());
+            exigerEnService(v, date);
             exigerRetours(v);
             if (s.kilometrage() != null) {
                 compteurs.compteurDuPlein(v, s.kilometrage(), date);
@@ -417,6 +419,13 @@ public class CarburantService {
     }
 
     /** Sans cela les gallons et le kilométrage ne seraient pas vraiment obligatoires. */
+    /** Un plein fait avant la mise hors service peut encore être saisi. */
+    private static void exigerEnService(Vehicule v, LocalDate date) {
+        if (v.getStatut() == StatutVehicule.HORS_SERVICE && (v.getHorsServiceLe() == null || !date.isBefore(v.getHorsServiceLe()))) {
+            throw new ErreurMetier("VEHICULE_HORS_SERVICE", "Ce véhicule est hors service : il ne peut pas recevoir de bons.");
+        }
+    }
+
     private void exigerRetours(Vehicule v) {
         bons.retoursAttendus(v.getId()).stream().findFirst().ifPresent(b -> {
             throw new ErreurMetier("RETOUR_A_SAISIR", "Enregistrez d'abord le retour du bon " + b.getNumero()

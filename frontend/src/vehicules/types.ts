@@ -341,6 +341,9 @@ export interface Consommation {
 }
 
 export interface FicheVehicule {
+  /** Absents tant que le serveur n'est pas à jour. */
+  horsService?: { date: string; motif: string; parLeDirecteur: boolean } | null
+  changeStatut?: boolean
   id: number
   immatriculation: string
   type: TypeVehicule

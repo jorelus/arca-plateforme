@@ -120,7 +120,8 @@ public class IncidentService {
         i = depot.save(i);
         boolean arrete = Boolean.TRUE.equals(s.immobilise());
         if (arrete && v.getStatut() == StatutVehicule.EN_SERVICE) {
-            v.setStatut(StatutVehicule.HORS_SERVICE);
+            v.mettreHorsService(i.getDate(), (i.getType() == TypeIncident.ACCIDENT ? "Accident du " : "Panne du ") + Saisies.dateFr(i.getDate()),
+                    false);
         }
         tracer(ActionAudit.CREATION, libelle(i, v), i);
         Set<Long> comptes = new LinkedHashSet<>(parc.gestionnaires());

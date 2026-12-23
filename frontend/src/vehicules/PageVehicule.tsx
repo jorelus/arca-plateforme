@@ -14,6 +14,7 @@ import {
   DialogueAffectation,
   DialogueDocument,
   DialogueEntretien,
+  DialogueHorsService,
   DialogueFinEntretien,
   DialogueReforme,
   DialogueReleve,
@@ -46,7 +47,7 @@ import {
 
 type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'incidents' | 'pieces' | 'documents' | 'carburant' | 'cout' | 'compteur'
 type Fenetre =
-  | { nom: 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' | 'frequences' | 'signaler' }
+  | { nom: 'horsService' | 'enService' | 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' | 'frequences' | 'signaler' }
   | { nom: 'traiter'; objet: Signalement }
   | { nom: 'entretien'; objet?: Entretien }
   | { nom: 'fin' | 'piecesStock'; objet: Entretien }
@@ -141,6 +142,13 @@ export default function PageVehicule() {
       </>
     )
 
+  const horsService = v.statut === 'HORS_SERVICE'
+  // Le directeur dont dépend la logistique décide aussi ; un ancien serveur ne le dit pas.
+  const statut = (v.changeStatut ?? gerer) && (v.statut === 'EN_SERVICE' || horsService) && (
+    <button className="secondaire" onClick={() => setFenetre({ nom: horsService ? 'enService' : 'horsService' })}>
+      {horsService ? 'Remettre en service' : 'Mettre hors service'}
+    </button>
+  )
   return (
     <section>
       <nav className="fil-entite fil-fiche" aria-label="Fil d'Ariane">
@@ -163,7 +171,9 @@ export default function PageVehicule() {
           </>
         }
         actions={
-          gerer && (
+          !gerer ? (
+            statut
+          ) : (
             <>
               <button className="secondaire" onClick={() => setFenetre({ nom: 'modifier' })}>
                 Modifier
@@ -183,16 +193,7 @@ export default function PageVehicule() {
                   Affecter
                 </button>
               )}
-              {v.statut === 'EN_SERVICE' && (
-                <button className="secondaire" onClick={() => agir(`/api/vehicules/parc/${v.id}/statut`, { statut: 'HORS_SERVICE' })}>
-                  Mettre hors service
-                </button>
-              )}
-              {v.statut === 'HORS_SERVICE' && (
-                <button className="secondaire" onClick={() => agir(`/api/vehicules/parc/${v.id}/statut`, { statut: 'EN_SERVICE' })}>
-                  Remettre en service
-                </button>
-              )}
+              {statut}
               <button className="secondaire" onClick={() => setFenetre({ nom: 'reformer' })}>
                 Réformer
               </button>
@@ -223,6 +224,13 @@ export default function PageVehicule() {
       {erreurAction && (
         <p className="alerte alerte-erreur" role="alert">
           {erreurAction}
+        </p>
+      )}
+
+      {v.horsService && (
+        <p className="alerte alerte-info">
+          Hors service depuis le {dateFr(v.horsService.date)}
+          {v.horsService.parLeDirecteur && ', décidé par le directeur'}. Motif : {v.horsService.motif}
         </p>
       )}
 
@@ -537,6 +545,17 @@ export default function PageVehicule() {
           libelle={v.immatriculation}
           kilometrage={v.kilometrage}
           correction={fenetre.nom === 'correction'}
+          {...suite}
+        />
+      )}
+      {fenetre?.nom === 'horsService' && <DialogueHorsService vehicule={v} {...suite} />}
+      {fenetre?.nom === 'enService' && (
+        <DialogueConfirmation
+          titre="Remettre en service"
+          message={`${v.immatriculation} pourra de nouveau partir en mission et recevoir des bons.`}
+          bouton="Remettre en service"
+          url={`/api/vehicules/parc/${v.id}/statut`}
+          corps={{ statut: 'EN_SERVICE' }}
           {...suite}
         />
       )}
