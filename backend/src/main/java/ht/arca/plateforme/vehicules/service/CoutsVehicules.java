@@ -5,6 +5,7 @@ import ht.arca.plateforme.vehicules.depot.DocumentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.IncidentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.RemplacementPieceDepot;
+import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
@@ -14,7 +15,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -51,9 +51,14 @@ public class CoutsVehicules {
         this.fuseau = ZoneId.of(fuseau);
     }
 
-    private enum Poste { CARBURANT, ENTRETIEN, PIECES, ASSURANCE, PAPIERS, ACCIDENTS, REMBOURSE }
+    enum Poste { CARBURANT, ENTRETIEN, PIECES, ASSURANCE, PAPIERS, ACCIDENTS, REMBOURSE }
 
-    private record Depense(Long vehiculeId, LocalDate date, Poste poste, BigDecimal montant) {
+    /** {@code bon} : seulement pour le carburant. */
+    record Depense(Long vehiculeId, LocalDate date, Poste poste, BigDecimal montant, BonCarburant bon) {
+
+        Depense(Long vehiculeId, LocalDate date, Poste poste, BigDecimal montant) {
+            this(vehiculeId, date, poste, montant, null);
+        }
     }
 
     /** {@code accidents} : frais autres que la réparation, qui compte dans l'entretien. {@code rembourse} : non déduit du total. */
@@ -64,12 +69,9 @@ public class CoutsVehicules {
     public record Annee(int annee, Cout cout) {
     }
 
-    /** Véhicules qui ont coûté pendant la période. */
-    @Transactional(readOnly = true)
-    public Map<Long, Cout> entre(LocalDate du, LocalDate au) {
-        parc.exigerConsultation();
-        return depenses(du, au, null).stream().collect(Collectors.groupingBy(Depense::vehiculeId,
-                Collectors.collectingAndThen(Collectors.toList(), CoutsVehicules::somme)));
+    /** Dépenses de tout le parc pendant la période, une par une, pour que le rapport les répartisse. */
+    List<Depense> entre(LocalDate du, LocalDate au) {
+        return depenses(du, au, null);
     }
 
     /** Coût d'un véhicule, année par année, de la plus récente à la plus ancienne. */
@@ -83,7 +85,7 @@ public class CoutsVehicules {
     private List<Depense> depenses(LocalDate du, LocalDate au, Long vehiculeId) {
         List<Depense> liste = new ArrayList<>();
         bons.entre(du, au, null, vehiculeId).stream().filter(b -> !b.isAnnule())
-                .forEach(b -> liste.add(new Depense(b.getVehiculeId(), b.getDate(), Poste.CARBURANT, b.getMontant())));
+                .forEach(b -> liste.add(new Depense(b.getVehiculeId(), b.getDate(), Poste.CARBURANT, b.getMontant(), b)));
         entretiens.findByDateFinBetween(du, au).stream().filter(e -> e.getStatut() == StatutEntretien.TERMINE)
                 .forEach(e -> liste.add(new Depense(e.getVehiculeId(), e.getDateFin(), Poste.ENTRETIEN, e.getCout())));
         remplacements.findByDateBetween(du, au)
@@ -104,11 +106,7 @@ public class CoutsVehicules {
         return d.getDateDebut() != null ? d.getDateDebut() : d.getCreeLe().atZone(fuseau).toLocalDate();
     }
 
-    static Cout aucun() {
-        return somme(List.of());
-    }
-
-    private static Cout somme(List<Depense> liste) {
+    static Cout somme(List<Depense> liste) {
         return new Cout(poste(liste, Poste.CARBURANT), poste(liste, Poste.ENTRETIEN), poste(liste, Poste.PIECES), poste(liste, Poste.ASSURANCE),
                 poste(liste, Poste.PAPIERS), poste(liste, Poste.ACCIDENTS),
                 liste.stream().filter(d -> d.poste() != Poste.REMBOURSE).map(Depense::montant).reduce(BigDecimal.ZERO, BigDecimal::add),

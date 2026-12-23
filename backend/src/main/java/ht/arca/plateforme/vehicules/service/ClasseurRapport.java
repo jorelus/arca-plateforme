@@ -47,8 +47,16 @@ final class ClasseurRapport {
     }
 
     private void remplir(Rapport r) {
-        feuille("Résumé", colonnes(new String[] {"Du " + Saisies.dateFr(r.du()) + " au " + Saisies.dateFr(r.au())}, CONSO), List.of(
-                ligne("Véhicules", r.vehicules()), ligne("Génératrices", r.generatrices()), ligne("Total", r.total())));
+        List<Object[]> resume = new ArrayList<>(List.of(ligne("Véhicules", r.vehicules()), ligne("Génératrices", r.generatrices()),
+                ligne("Total", r.total())));
+        if (!r.filtres().isEmpty()) {
+            resume.add(new Object[0]);
+            r.filtres().forEach(c -> resume.add(new Object[] {c.nom(), c.valeur()}));
+        }
+        feuille("Résumé", colonnes(new String[] {"Du " + Saisies.dateFr(r.du()) + " au " + Saisies.dateFr(r.au())}, CONSO), resume);
+        feuille("Par direction", colonnes(new String[] {"Direction", "Véhicules", "Missions"}, CONSO, "Entretien et pièces (HTG)", "Coût total (HTG)"),
+                r.parDirection().stream().map(d -> valeurs(new Object[] {d.libelle(), d.vehicules(), d.missions()}, d.carburant(),
+                        d.cout().entretien().add(d.cout().pieces()), d.cout().total())).toList());
         feuille("Véhicules", colonnes(new String[] {"Véhicule", "Affecté à", "Missions", "Kilomètres"}, CONSO, "Entretien (HTG)", "Km par gallon", "Consommation"),
                 r.parVehicule().stream().map(v -> valeurs(new Object[] {v.libelle(), v.affectation(), v.missions(), v.kilometres()},
                         v.carburant(), v.entretien(), v.kmParGallon(),
