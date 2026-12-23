@@ -619,10 +619,15 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
 - **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans
   Stock › « Pièces de maintenance ».
 - **Carburant** : fiches dotées chaque mois par direction et par service (D-33),
-  `/api/vehicules/dotations`, avec reprise du mois précédent. **Bons des génératrices** (Orelus,
-  22 déc.), `/api/vehicules/bons` : gallons et montant en gourdes obligatoires, numéro `BC-2026-0001`
-  sans trou ; un bon s'annule avec un motif, il ne se supprime pas. Une génératrice est un **bien du
-  Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
+  `/api/vehicules/dotations`, avec reprise du mois précédent. **Bons** (Orelus, 22 déc.),
+  `/api/vehicules/bons`, numéro `BC-2026-0001` sans trou ; un bon s'annule avec un motif, il ne se
+  supprime pas.
+  - Véhicule (`vehiculeId`) : des bons de valeur fixe, 250, 500, 1 000, 2 500, 5 000 ou 10 000 gourdes
+    (`CarburantService.VALEURS` et `VALEURS_BONS` dans l'interface). `coupures` donne le nombre remis par
+    valeur, le serveur calcule le montant. Gallons et kilométrage facultatifs ; le kilométrage fait avancer
+    le compteur et ne se modifie plus ensuite. Le carburant doit être celui du véhicule.
+  - Génératrice (`bienId`) : montant libre et gallons obligatoires. Une génératrice est un **bien du
+    Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
 - **Écrans** : `frontend/src/vehicules`, menu « Véhicules ».
 
 ## Module Évaluation du personnel

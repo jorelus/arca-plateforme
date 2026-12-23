@@ -11,7 +11,14 @@ export const km = (n: number | null | undefined) => (n == null ? '' : `${n.toLoc
 export const htg = (n: number | null | undefined) =>
   n == null ? '' : `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}${INSECABLE}HTG`
 
-export const gallons = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${INSECABLE}gal`
+export const gallons = (n: number | null) => n == null ? '' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${INSECABLE}gal`
+
+/** « 3 × 5 000 + 2 × 250 » : bons remis, du plus grand au plus petit. */
+export const detailBons = (coupures: Record<string, number>) =>
+  Object.entries(coupures)
+    .sort(([a], [b]) => Number(b) - Number(a))
+    .map(([valeur, n]) => `${n} × ${Number(valeur).toLocaleString('fr-FR')}`)
+    .join(' + ')
 
 /** « 24/12/2026 à 08:00 », à l'heure d'Haïti. */
 export function dateHeure(iso: string | null | undefined): string {

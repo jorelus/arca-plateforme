@@ -50,6 +50,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("ajouter un document", PARC),
             ligne("doter une direction", PARC),
             ligne("faire un bon de génératrice", PARC),
+            ligne("remettre des bons pour un véhicule", PARC),
             ligne("modifier les paramètres", PARC),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
@@ -121,6 +122,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
                     Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "nombreFiches", 3));
             case "faire un bon de génératrice" -> envoyer(u, "/api/vehicules/bons", Map.of("bienId", generatrice, "date", jour,
                     "carburant", "DIESEL", "gallons", 10, "montant", 6750));
+            case "remettre des bons pour un véhicule" -> envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule,
+                    "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2)));
             case "modifier les paramètres" -> remplacer(u, "/api/vehicules/parametres", Map.of("serviceGestionnaireId",
                     logistique.getId(), "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30));
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");

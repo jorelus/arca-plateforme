@@ -132,7 +132,10 @@ test('les totaux des bons de génératrice laissent de côté les bons annulés'
     id: 1,
     numero: 'BC-2026-0001',
     bienId: 9,
-    generatrice: 'ARCA-GEN-2026-0001 · Caterpillar',
+    vehiculeId: null,
+    kilometrage: null,
+    coupures: {},
+    beneficiaire: 'ARCA-GEN-2026-0001 · Caterpillar',
     date: '2026-12-10',
     carburant: 'DIESEL',
     gallons: 40,
@@ -144,7 +147,8 @@ test('les totaux des bons de génératrice laissent de côté les bons annulés'
     motifAnnulation: null,
     version: 0,
   }
-  const bons = [bon, { ...bon, id: 2, numero: 'BC-2026-0002', gallons: 15, montant: 9000, annule: true, motifAnnulation: 'Doublon' }]
+  const bonVehicule = { ...bon, id: 3, numero: 'BC-2026-0003', bienId: null, vehiculeId: 1, gallons: 7, coupures: { '500': 1 }, montant: 500 }
+  const bons = [bonVehicule, bon, { ...bon, id: 2, numero: 'BC-2026-0002', gallons: 15, montant: 9000, annule: true, motifAnnulation: 'Doublon' }]
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
     ...acces(true, true),
@@ -162,6 +166,7 @@ test('les totaux des bons de génératrice laissent de côté les bons annulés'
   const total = (await screen.findByText(/Total, hors bons annulés/)).closest('tr')!
   expect(total).toHaveTextContent('40')
   expect(total).not.toHaveTextContent('55')
+  expect(screen.queryByText('BC-2026-0003')).not.toBeInTheDocument()
 
   await userEvent.click(await screen.findByRole('button', { name: 'Nouveau bon' }))
   const dialogue = screen.getByRole('dialog')
@@ -190,4 +195,31 @@ test('le chauffeur enregistre le kilométrage au retour de sa mission', async ()
   await userEvent.type(within(dialogue).getByLabelText(/Kilométrage au retour/), '42310')
   await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le retour' }))
   expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/retour')?.corps).toMatchObject({ kilometrage: 42310, probleme: null })
+})
+
+test('le total des bons remis pour un véhicule se calcule par valeur', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/parc': () => ({ corps: [{ id: 1, immatriculation: 'AA-1', libelle: 'Toyota Hilux', statut: 'EN_SERVICE' }] }),
+    'GET /api/vehicules/parc/1': () => ({ corps: { id: 1, carburant: 'DIESEL', kilometrage: 42000 } }),
+    'POST /api/vehicules/bons': () => ({ statut: 201 }),
+  })
+  afficher('/vehicules/carburant?onglet=vehicules')
+  await userEvent.click(await screen.findByRole('button', { name: 'Remettre des bons' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.selectOptions(within(dialogue).getByLabelText(/Véhicule/), '1')
+  await within(dialogue).findByText(/42.000.km/)
+  const bons = within(within(dialogue).getByRole('group', { name: /Bons remis/ }))
+  await userEvent.type(bons.getByLabelText(/^5.000.HTG$/), '3')
+  await userEvent.type(bons.getByLabelText(/^250.HTG$/), '2')
+  expect(bons.getByText(/15.500.HTG/)).toBeInTheDocument()
+  expect(within(dialogue).getByLabelText(/Gallons/)).not.toBeRequired()
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({
+    vehiculeId: 1,
+    carburant: 'DIESEL',
+    coupures: { 250: 2, 500: 0, 5000: 3 },
+    gallons: null,
+  })
 })

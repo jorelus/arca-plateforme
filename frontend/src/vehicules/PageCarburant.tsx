@@ -1,32 +1,46 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
+import { BonsGeneratrices, BonsVehicules } from './Bons.tsx'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import { useAccesVehicules } from './acces.ts'
-import { Champ, Choix, Texte } from './Champs.tsx'
+import { Champ, Texte } from './Champs.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { gallons, htg, moisFr, nombre, texte } from './formats.ts'
-import { LIBELLES_CARBURANT, type Bon, type Dotation, type Generatrice } from './types.ts'
+import { moisFr, nombre, texte } from './formats.ts'
+import type { Dotation } from './types.ts'
 
-/** Carburant : fiches des directions et services, et bons des génératrices (gallons et montant). */
+const ONGLETS = [
+  { cle: 'fiches', libelle: 'Fiches des directions et services' },
+  { cle: 'vehicules', libelle: 'Bons des véhicules' },
+  { cle: 'bons', libelle: 'Bons des génératrices' },
+]
+
+/** Carburant : fiches des directions et services, bons des véhicules et bons des génératrices. */
 export default function PageCarburant() {
   const [params, setParams] = useSearchParams()
-  const bons = params.get('onglet') === 'bons'
+  const onglet = ONGLETS.find((o) => o.cle === params.get('onglet'))?.cle ?? 'fiches'
   return (
     <section>
       <h1>Carburant</h1>
       <div className="barre-actions" role="tablist">
-        <button role="tab" aria-selected={!bons} className={bons ? 'secondaire' : ''} onClick={() => setParams({})}>
-          Fiches des directions et services
-        </button>
-        <button role="tab" aria-selected={bons} className={bons ? '' : 'secondaire'} onClick={() => setParams({ onglet: 'bons' })}>
-          Bons des génératrices
-        </button>
+        {ONGLETS.map((o) => (
+          <button
+            key={o.cle}
+            role="tab"
+            aria-selected={o.cle === onglet}
+            className={o.cle === onglet ? '' : 'secondaire'}
+            onClick={() => setParams({ onglet: o.cle })}
+          >
+            {o.libelle}
+          </button>
+        ))}
       </div>
-      {bons ? <Bons /> : <Dotations />}
+      {onglet === 'fiches' && <Dotations />}
+      {onglet === 'vehicules' && <BonsVehicules />}
+      {onglet === 'bons' && <BonsGeneratrices />}
     </section>
   )
 }
@@ -173,194 +187,6 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
       <Champ libelle="Remises le" type="date" max={aujourdhuiIso()} valeur={dateRemise} onChange={setDateRemise} />
       <Champ libelle="Reçues par" maxLength={150} valeur={recuPar} onChange={setRecuPar} />
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />
-    </FormulaireDialogue>
-  )
-}
-
-function Bons() {
-  const { gerer } = useAccesVehicules()
-  const [du, setDu] = useState(`${aujourdhuiIso().slice(0, 7)}-01`)
-  const [au, setAu] = useState(aujourdhuiIso())
-  const [bienId, setBienId] = useState('')
-  const { donnees: generatrices } = useDonnees<Generatrice[]>('/api/vehicules/generatrices')
-  const { donnees, erreur, recharger } = useDonnees<Bon[]>(
-    du && au ? `/api/vehicules/bons?du=${du}&au=${au}${bienId && `&bienId=${bienId}`}` : null,
-  )
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean } | null>(null)
-  const enService = generatrices?.filter((g) => !g.reformee) ?? []
-  const valables = donnees?.filter((b) => !b.annule) ?? []
-  const fait = () => {
-    setFenetre(null)
-    recharger()
-  }
-  return (
-    <>
-      {generatrices && enService.length === 0 && (
-        <p className="alerte alerte-info">
-          Aucune génératrice en service. Elle s'enregistre une seule fois, dans <Link to="/patrimoine/biens">Patrimoine, Biens</Link>,
-          avec la catégorie « Groupe électrogène ».
-        </p>
-      )}
-      <div className="titre-page">
-        <div className="filtres">
-          <Champ libelle="Du" type="date" max={au} valeur={du} onChange={setDu} />
-          <Champ libelle="Au" type="date" min={du} valeur={au} onChange={setAu} />
-          <label>
-            Génératrice
-            <select value={bienId} onChange={(e) => setBienId(e.target.value)}>
-              <option value="">Toutes</option>
-              {generatrices?.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.numeroInventaire} · {g.libelle}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {gerer && enService.length > 0 && <button onClick={() => setFenetre({})}>Nouveau bon</button>}
-      </div>
-      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {donnees?.length === 0 && (
-        <div className="etat-vide">
-          <strong>Aucun bon sur cette période.</strong>
-        </div>
-      )}
-      {donnees && donnees.length > 0 && (
-        <table className="tableau">
-          <thead>
-            <tr>
-              <th>Bon</th>
-              <th>Génératrice</th>
-              <th>Date</th>
-              <th>Carburant</th>
-              <th>Gallons</th>
-              <th>Montant</th>
-              <th>Station</th>
-              {gerer && <th />}
-            </tr>
-          </thead>
-          <tbody>
-            {donnees.map((b) => (
-              <tr key={b.id} className={b.annule ? 'ligne-annulee' : undefined}>
-                <td>
-                  {b.numero}
-                  {b.annule && (
-                    <div>
-                      <span className="pastille pastille-brique">Annulé</span> <span className="discret">{b.motifAnnulation}</span>
-                    </div>
-                  )}
-                </td>
-                <td>{b.generatrice}</td>
-                <td>{dateFr(b.date)}</td>
-                <td>{LIBELLES_CARBURANT[b.carburant]}</td>
-                <td>{gallons(b.gallons)}</td>
-                <td>{htg(b.montant)}</td>
-                <td>
-                  {b.station}
-                  {b.retirePar && <div className="discret">Retiré par {b.retirePar}</div>}
-                </td>
-                {gerer && (
-                  <td>
-                    {!b.annule && (
-                      <>
-                        <button className="lien" onClick={() => setFenetre({ bon: b })}>
-                          Modifier
-                        </button>
-                        <button className="lien" onClick={() => setFenetre({ bon: b, annuler: true })}>
-                          Annuler
-                        </button>
-                      </>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row" colSpan={4}>
-                Total, hors bons annulés
-              </th>
-              <th>{gallons(valables.reduce((s, b) => s + b.gallons, 0))}</th>
-              <th colSpan={gerer ? 3 : 2}>{htg(Math.round(valables.reduce((s, b) => s + b.montant, 0) * 100) / 100)}</th>
-            </tr>
-          </tfoot>
-        </table>
-      )}
-      {fenetre && !fenetre.annuler && (
-        <DialogueBon generatrices={enService} bon={fenetre.bon} onFermer={() => setFenetre(null)} onFait={fait} />
-      )}
-      {fenetre?.annuler && fenetre.bon && (
-        <DialogueConfirmation
-          titre={`Annuler le bon ${fenetre.bon.numero}`}
-          message="Le bon garde son numéro et ne compte plus dans les totaux."
-          bouton="Annuler le bon"
-          url={`/api/vehicules/bons/${fenetre.bon.id}/annulation`}
-          motif="obligatoire"
-          onFermer={() => setFenetre(null)}
-          onFait={fait}
-        />
-      )}
-    </>
-  )
-}
-
-function DialogueBon({
-  generatrices,
-  bon: b,
-  onFermer,
-  onFait,
-}: {
-  generatrices: Generatrice[]
-  bon?: Bon
-  onFermer: () => void
-  onFait: () => void
-}) {
-  const [bienId, setBienId] = useState(String(b?.bienId ?? (generatrices.length === 1 ? generatrices[0].id : '')))
-  const [carburant, setCarburant] = useState<'DIESEL' | 'GAZOLINE'>(b?.carburant === 'GAZOLINE' ? 'GAZOLINE' : 'DIESEL')
-  const [f, setF] = useState({
-    date: b?.date ?? aujourdhuiIso(),
-    gallons: b ? String(b.gallons) : '',
-    montant: b ? String(b.montant) : '',
-    station: b?.station ?? '',
-    retirePar: b?.retirePar ?? '',
-    observations: b?.observations ?? '',
-  })
-  const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
-  const libelles = Object.fromEntries(generatrices.map((g) => [String(g.id), `${g.numeroInventaire} · ${g.libelle}`]))
-  // Un ancien bon peut concerner une génératrice réformée depuis.
-  if (b && !libelles[b.bienId]) libelles[b.bienId] = b.generatrice
-  return (
-    <FormulaireDialogue
-      titre={b ? `Modifier le bon ${b.numero}` : 'Nouveau bon de carburant'}
-      icone="carburant"
-      teinte="ambre"
-      intro={b ? 'Le numéro du bon ne change pas.' : 'Le numéro du bon est donné automatiquement.'}
-      onFermer={onFermer}
-      envoyer={async () => {
-        const corps = {
-          bienId: nombre(bienId),
-          date: f.date,
-          carburant,
-          gallons: nombre(f.gallons),
-          montant: nombre(f.montant),
-          station: texte(f.station),
-          retirePar: texte(f.retirePar),
-          observations: texte(f.observations),
-          version: b?.version,
-        }
-        await (b ? api.put(`/api/vehicules/bons/${b.id}`, corps) : api.post('/api/vehicules/bons', corps))
-        onFait()
-      }}
-    >
-      <Choix libelle="Génératrice" vide="— Choisir —" valeur={bienId} onChange={setBienId} libelles={libelles} />
-      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-      <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={{ DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }} />
-      <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
-      <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
-      <Champ libelle="Station" maxLength={150} {...champ('station')} />
-      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
-      <Texte libelle="Observations" {...champ('observations')} />
     </FormulaireDialogue>
   )
 }

@@ -956,3 +956,4 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .liste-vehicules { border: 1px solid var(--bordure-champ); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
 .liste-vehicules .pastille { margin-left: 6px; white-space: normal; }
 fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
+.grille-bons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0 12px; }

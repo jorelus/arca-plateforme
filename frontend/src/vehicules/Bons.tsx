@@ -1,0 +1,406 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api/client.ts'
+import { Requis } from '../composants/Formulaire.tsx'
+import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
+import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
+import { useAccesVehicules } from './acces.ts'
+import { Champ, Choix, Texte } from './Champs.tsx'
+import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { detailBons, gallons, htg, km, nombre, texte } from './formats.ts'
+import { LIBELLES_CARBURANT, VALEURS_BONS, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
+
+const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
+const arrondi = (n: number) => Math.round(n * 100) / 100
+/** Vide quand aucun bon ne porte ses gallons : zéro serait faux. */
+const totalGallons = (bons: Bon[]) => gallons(arrondi(bons.reduce((s, b) => s + (b.gallons ?? 0), 0)) || null)
+
+/** Bons remis pour les véhicules : des bons de valeur fixe, dont le montant est le total. */
+export function BonsVehicules() {
+  const { gerer } = useAccesVehicules()
+  const { donnees: parc } = useDonnees<LigneVehicule[]>('/api/vehicules/parc')
+  const [vehiculeId, setVehiculeId] = useState('')
+  const enService = parc?.filter((v) => v.statut !== 'REFORME') ?? []
+  return (
+    <>
+      {parc && enService.length === 0 && (
+        <p className="alerte alerte-info">
+          Aucun véhicule dans le parc. <Link to="/vehicules/parc">Enregistrez d'abord le véhicule</Link>.
+        </p>
+      )}
+      <ListeBons
+        genre="vehicule"
+        filtre={vehiculeId ? `&vehiculeId=${vehiculeId}` : ''}
+        choix={
+          <label>
+            Véhicule
+            <select value={vehiculeId} onChange={(e) => setVehiculeId(e.target.value)}>
+              <option value="">Tous</option>
+              {parc?.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.immatriculation} · {v.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+        creer={gerer && enService.length > 0}
+        formulaire={(suite) => <DialogueBonVehicule vehicules={enService} {...suite} />}
+      />
+    </>
+  )
+}
+
+/** Bons des génératrices : montant libre et gallons obligatoires. */
+export function BonsGeneratrices() {
+  const { gerer } = useAccesVehicules()
+  const { donnees: generatrices } = useDonnees<Generatrice[]>('/api/vehicules/generatrices')
+  const [bienId, setBienId] = useState('')
+  const enService = generatrices?.filter((g) => !g.reformee) ?? []
+  return (
+    <>
+      {generatrices && enService.length === 0 && (
+        <p className="alerte alerte-info">
+          Aucune génératrice en service. Elle s'enregistre une seule fois, dans <Link to="/patrimoine/biens">Patrimoine, Biens</Link>,
+          avec la catégorie « Groupe électrogène ».
+        </p>
+      )}
+      <ListeBons
+        genre="generatrice"
+        filtre={bienId ? `&bienId=${bienId}` : ''}
+        choix={
+          <label>
+            Génératrice
+            <select value={bienId} onChange={(e) => setBienId(e.target.value)}>
+              <option value="">Toutes</option>
+              {generatrices?.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.numeroInventaire} · {g.libelle}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+        creer={gerer && enService.length > 0}
+        formulaire={(suite) => <DialogueBonGeneratrice generatrices={enService} {...suite} />}
+      />
+    </>
+  )
+}
+
+interface Suite {
+  bon?: Bon
+  onFermer: () => void
+  onFait: () => void
+}
+
+function ListeBons({
+  genre,
+  filtre,
+  choix,
+  creer,
+  formulaire,
+}: {
+  genre: 'vehicule' | 'generatrice'
+  filtre: string
+  choix: React.ReactNode
+  creer: boolean
+  formulaire: (suite: Suite) => React.ReactNode
+}) {
+  const { gerer } = useAccesVehicules()
+  const [du, setDu] = useState(debutDuMois)
+  const [au, setAu] = useState(aujourdhuiIso)
+  const { donnees, erreur, recharger } = useDonnees<Bon[]>(du && au ? `/api/vehicules/bons?du=${du}&au=${au}${filtre}` : null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean } | null>(null)
+  const vehicule = genre === 'vehicule'
+  const bons = donnees?.filter((b) => (b.vehiculeId != null) === vehicule)
+  const valables = bons?.filter((b) => !b.annule) ?? []
+  const suite = {
+    onFermer: () => setFenetre(null),
+    onFait: () => {
+      setFenetre(null)
+      recharger()
+    },
+  }
+  return (
+    <>
+      <div className="titre-page">
+        <div className="filtres">
+          <Champ libelle="Du" type="date" max={au} valeur={du} onChange={setDu} />
+          <Champ libelle="Au" type="date" min={du} valeur={au} onChange={setAu} />
+          {choix}
+        </div>
+        {creer && <button onClick={() => setFenetre({})}>{vehicule ? 'Remettre des bons' : 'Nouveau bon'}</button>}
+      </div>
+      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {bons?.length === 0 && (
+        <div className="etat-vide">
+          <strong>Aucun bon sur cette période.</strong>
+        </div>
+      )}
+      {bons && bons.length > 0 && (
+        <table className="tableau">
+          <thead>
+            <tr>
+              <th>Numéro</th>
+              <th>{vehicule ? 'Véhicule' : 'Génératrice'}</th>
+              <th>Date</th>
+              <th>Carburant</th>
+              {vehicule && <th>Compteur</th>}
+              <th>Gallons</th>
+              <th>Montant</th>
+              <th>Station</th>
+              {gerer && <th />}
+            </tr>
+          </thead>
+          <tbody>
+            {bons.map((b) => (
+              <tr key={b.id} className={b.annule ? 'ligne-annulee' : undefined}>
+                <td>
+                  {b.numero}
+                  {b.annule && (
+                    <div>
+                      <span className="pastille pastille-brique">Annulé</span> <span className="discret">{b.motifAnnulation}</span>
+                    </div>
+                  )}
+                </td>
+                <td>{vehicule ? <Link to={`/vehicules/parc/${b.vehiculeId}`}>{b.beneficiaire}</Link> : b.beneficiaire}</td>
+                <td>{dateFr(b.date)}</td>
+                <td>{LIBELLES_CARBURANT[b.carburant]}</td>
+                {vehicule && <td>{km(b.kilometrage)}</td>}
+                <td>{gallons(b.gallons)}</td>
+                <td>
+                  {htg(b.montant)}
+                  {vehicule && <div className="discret">{detailBons(b.coupures)}</div>}
+                </td>
+                <td>
+                  {b.station}
+                  {b.retirePar && <div className="discret">Retiré par {b.retirePar}</div>}
+                </td>
+                {gerer && (
+                  <td>
+                    {!b.annule && (
+                      <>
+                        <button className="lien" onClick={() => setFenetre({ bon: b })}>
+                          Modifier
+                        </button>
+                        <button className="lien" onClick={() => setFenetre({ bon: b, annuler: true })}>
+                          Annuler
+                        </button>
+                      </>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={vehicule ? 5 : 4}>
+                Total, hors bons annulés
+              </th>
+              <th>{totalGallons(valables)}</th>
+              <th colSpan={gerer ? 3 : 2}>{htg(arrondi(valables.reduce((s, b) => s + b.montant, 0)))}</th>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+      {fenetre && !fenetre.annuler && formulaire({ bon: fenetre.bon, ...suite })}
+      {fenetre?.annuler && fenetre.bon && (
+        <DialogueConfirmation
+          titre={`Annuler ${fenetre.bon.numero}`}
+          message="Le numéro est gardé et ne compte plus dans les totaux."
+          bouton="Annuler le bon"
+          url={`/api/vehicules/bons/${fenetre.bon.id}/annulation`}
+          motif="obligatoire"
+          {...suite}
+        />
+      )}
+    </>
+  )
+}
+
+/** Onglet « Carburant » d'un véhicule : ses bons des douze derniers mois. */
+export function BonsDuVehicule({ vehiculeId }: { vehiculeId: number }) {
+  const au = aujourdhuiIso()
+  const du = `${Number(au.slice(0, 4)) - 1}${au.slice(4, 7)}-01`
+  const { donnees, erreur } = useDonnees<Bon[]>(`/api/vehicules/bons?du=${du}&au=${au}&vehiculeId=${vehiculeId}`)
+  const valables = donnees?.filter((b) => !b.annule) ?? []
+  return (
+    <>
+      <p className="aide">
+        Bons remis depuis le {dateFr(du)}. <Link to="/vehicules/carburant?onglet=vehicules">Remettre des bons</Link>
+      </p>
+      {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {donnees && valables.length === 0 && <p className="discret">Aucun bon.</p>}
+      {valables.length > 0 && (
+        <table className="tableau">
+          <thead>
+            <tr>
+              <th>Numéro</th>
+              <th>Date</th>
+              <th>Compteur</th>
+              <th>Gallons</th>
+              <th>Montant</th>
+            </tr>
+          </thead>
+          <tbody>
+            {valables.map((b) => (
+              <tr key={b.id}>
+                <td>{b.numero}</td>
+                <td>{dateFr(b.date)}</td>
+                <td>{km(b.kilometrage)}</td>
+                <td>{gallons(b.gallons)}</td>
+                <td>
+                  {htg(b.montant)}
+                  <div className="discret">{detailBons(b.coupures)}</div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={3}>
+                Total
+              </th>
+              <th>{totalGallons(valables)}</th>
+              <th>{htg(arrondi(valables.reduce((s, b) => s + b.montant, 0)))}</th>
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </>
+  )
+}
+
+function useChampsBon(b?: Bon) {
+  const [f, setF] = useState({
+    date: b?.date ?? aujourdhuiIso(),
+    gallons: b?.gallons != null ? String(b.gallons) : '',
+    montant: b ? String(b.montant) : '',
+    station: b?.station ?? '',
+    retirePar: b?.retirePar ?? '',
+    observations: b?.observations ?? '',
+  })
+  return { f, champ: (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) }) }
+}
+
+const envoyerBon = (b: Bon | undefined, corps: Record<string, unknown>) =>
+  b ? api.put(`/api/vehicules/bons/${b.id}`, { ...corps, version: b.version }) : api.post('/api/vehicules/bons', corps)
+
+function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicules: LigneVehicule[] } & Suite) {
+  const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? ''))
+  // Le carburant est celui du véhicule : la fiche le donne.
+  const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId ? `/api/vehicules/parc/${vehiculeId}` : null)
+  const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
+  const [nombres, setNombres] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(b?.coupures ?? {}).map(([valeur, n]) => [valeur, String(n)])),
+  )
+  const { f, champ } = useChampsBon(b)
+  const total = VALEURS_BONS.reduce((s, valeur) => s + valeur * (nombre(nombres[valeur] ?? '') ?? 0), 0)
+  const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
+  const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
+  return (
+    <FormulaireDialogue
+      titre={b ? `Modifier ${b.numero}` : 'Remettre des bons'}
+      icone="carburant"
+      teinte="ambre"
+      intro={b ? `${b.beneficiaire}. Le véhicule et le kilométrage ne changent pas.` : 'Indiquez combien de bons de chaque valeur sont remis.'}
+      onFermer={onFermer}
+      envoyer={async () => {
+        await envoyerBon(b, {
+          vehiculeId: nombre(vehiculeId),
+          kilometrage: nombre(kilometrage),
+          date: f.date,
+          carburant: b?.carburant ?? carburant,
+          coupures: Object.fromEntries(VALEURS_BONS.map((valeur) => [valeur, nombre(nombres[valeur] ?? '') ?? 0])),
+          gallons: nombre(f.gallons),
+          station: texte(f.station),
+          retirePar: texte(f.retirePar),
+          observations: texte(f.observations),
+        })
+        onFait()
+      }}
+    >
+      {!b && <Choix libelle="Véhicule" vide="— Choisir —" valeur={vehiculeId} onChange={setVehiculeId} libelles={libelles} />}
+      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+      <fieldset className="liste-vehicules">
+        <legend>
+          Bons remis
+          <Requis />
+        </legend>
+        <div className="grille-bons">
+          {VALEURS_BONS.map((valeur) => (
+            <Champ
+              key={valeur}
+              libelle={htg(valeur)}
+              type="number"
+              min={0}
+              max={1000}
+              placeholder="0"
+              valeur={nombres[valeur] ?? ''}
+              onChange={(n) => setNombres({ ...nombres, [valeur]: n })}
+            />
+          ))}
+        </div>
+        <p role="status">
+          Total : <strong>{htg(total)}</strong>
+        </p>
+      </fieldset>
+      {!b && (
+        <Champ
+          libelle="Kilométrage au compteur"
+          type="number"
+          min={0}
+          valeur={kilometrage}
+          onChange={setKilometrage}
+          aide={v ? `Dernier relevé : ${km(v.kilometrage)}.` : undefined}
+        />
+      )}
+      <Champ libelle="Gallons" type="number" min={0.01} step="0.01" {...champ('gallons')} />
+      <Champ libelle="Station" maxLength={150} {...champ('station')} />
+      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+      <Texte libelle="Observations" {...champ('observations')} />
+    </FormulaireDialogue>
+  )
+}
+
+function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { generatrices: Generatrice[] } & Suite) {
+  const [bienId, setBienId] = useState(String(b?.bienId ?? (generatrices.length === 1 ? generatrices[0].id : '')))
+  const [carburant, setCarburant] = useState<'DIESEL' | 'GAZOLINE'>(b?.carburant === 'GAZOLINE' ? 'GAZOLINE' : 'DIESEL')
+  const { f, champ } = useChampsBon(b)
+  const libelles = Object.fromEntries(generatrices.map((g) => [String(g.id), `${g.numeroInventaire} · ${g.libelle}`]))
+  // Un ancien bon peut concerner une génératrice réformée depuis.
+  if (b?.bienId && !libelles[b.bienId]) libelles[b.bienId] = b.beneficiaire
+  return (
+    <FormulaireDialogue
+      titre={b ? `Modifier le bon ${b.numero}` : 'Nouveau bon de carburant'}
+      icone="carburant"
+      teinte="ambre"
+      intro={b ? 'Le numéro du bon ne change pas.' : 'Le numéro du bon est donné automatiquement.'}
+      onFermer={onFermer}
+      envoyer={async () => {
+        await envoyerBon(b, {
+          bienId: nombre(bienId),
+          date: f.date,
+          carburant,
+          gallons: nombre(f.gallons),
+          montant: nombre(f.montant),
+          station: texte(f.station),
+          retirePar: texte(f.retirePar),
+          observations: texte(f.observations),
+        })
+        onFait()
+      }}
+    >
+      <Choix libelle="Génératrice" vide="— Choisir —" valeur={bienId} onChange={setBienId} libelles={libelles} />
+      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+      <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={{ DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }} />
+      <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
+      <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
+      <Champ libelle="Station" maxLength={150} {...champ('station')} />
+      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+      <Texte libelle="Observations" {...champ('observations')} />
+    </FormulaireDialogue>
+  )
+}

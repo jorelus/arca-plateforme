@@ -1,18 +1,25 @@
 package ht.arca.plateforme.vehicules.domaine;
 
 import ht.arca.plateforme.socle.domaine.EntiteSuivie;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.TreeMap;
 
-/** Bon de carburant d'une génératrice : gallons et montant (Orelus, 22 déc. 2026). */
+/** Bon de carburant d'un véhicule ou d'une génératrice : gallons et montant (Orelus, 22 déc. 2026). */
 @Entity
 @Table(name = "bon_carburant", schema = "vehicules")
 public class BonCarburant extends EntiteSuivie {
@@ -27,8 +34,15 @@ public class BonCarburant extends EntiteSuivie {
     @Column(nullable = false, length = 20)
     private String numero;
 
-    @Column(name = "bien_id", nullable = false)
+    /** Génératrice du Patrimoine ; vide pour un véhicule. */
+    @Column(name = "bien_id")
     private Long bienId;
+
+    @Column(name = "vehicule_id")
+    private Long vehiculeId;
+
+    /** Compteur du véhicule au moment du plein. */
+    private Integer kilometrage;
 
     @Column(name = "date_bon", nullable = false)
     private LocalDate date;
@@ -37,11 +51,18 @@ public class BonCarburant extends EntiteSuivie {
     @Column(nullable = false, length = 20)
     private Carburant carburant;
 
-    @Column(nullable = false)
+    /** Obligatoires pour une génératrice, facultatifs pour un véhicule. */
     private BigDecimal gallons;
 
     @Column(nullable = false)
     private BigDecimal montant;
+
+    /** Nombre de bons remis par valeur, en gourdes ; vide quand le montant est saisi librement. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "bon_coupure", schema = "vehicules", joinColumns = @JoinColumn(name = "bon_id"))
+    @MapKeyColumn(name = "valeur")
+    @Column(name = "nombre", nullable = false)
+    private Map<Integer, Integer> coupures = new TreeMap<>();
 
     @Column(length = 150)
     private String station;
@@ -61,8 +82,19 @@ public class BonCarburant extends EntiteSuivie {
     protected BonCarburant() {
     }
 
-    public BonCarburant(String numero) {
-        this.numero = numero;
+    public static BonCarburant pourGeneratrice(String numero, Long bienId) {
+        BonCarburant b = new BonCarburant();
+        b.numero = numero;
+        b.bienId = bienId;
+        return b;
+    }
+
+    public static BonCarburant pourVehicule(String numero, Long vehiculeId, Integer kilometrage) {
+        BonCarburant b = new BonCarburant();
+        b.numero = numero;
+        b.vehiculeId = vehiculeId;
+        b.kilometrage = kilometrage;
+        return b;
     }
 
     public void annuler(String motif) {
@@ -74,6 +106,8 @@ public class BonCarburant extends EntiteSuivie {
     public String getNumero() { return numero; }
     public Long getBienId() { return bienId; }
     public void setBienId(Long bienId) { this.bienId = bienId; }
+    public Long getVehiculeId() { return vehiculeId; }
+    public Integer getKilometrage() { return kilometrage; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
     public Carburant getCarburant() { return carburant; }
@@ -82,6 +116,11 @@ public class BonCarburant extends EntiteSuivie {
     public void setGallons(BigDecimal gallons) { this.gallons = gallons; }
     public BigDecimal getMontant() { return montant; }
     public void setMontant(BigDecimal montant) { this.montant = montant; }
+    public Map<Integer, Integer> getCoupures() { return coupures; }
+    public void setCoupures(Map<Integer, Integer> nouvelles) {
+        coupures.clear();
+        coupures.putAll(nouvelles);
+    }
     public String getStation() { return station; }
     public void setStation(String station) { this.station = station; }
     public String getRetirePar() { return retirePar; }

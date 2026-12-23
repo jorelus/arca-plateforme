@@ -86,6 +86,7 @@ export const LIBELLES_ORIGINE: Record<string, string> = {
   RELEVE: 'Relevé',
   MISSION: 'Retour de mission',
   ENTRETIEN: 'Sortie du garage',
+  CARBURANT: 'Bon de carburant',
   CORRECTION: 'Correction',
 }
 export const LIBELLES_ETAT: Record<EtatEcheance, string> = {
@@ -93,6 +94,9 @@ export const LIBELLES_ETAT: Record<EtatEcheance, string> = {
   PROCHE: 'Proche',
   A_VENIR: 'À venir',
 }
+
+/** Valeurs des bons de carburant des véhicules, en gourdes. */
+export const VALEURS_BONS = [250, 500, 1000, 2500, 5000, 10000]
 
 export interface LigneVehicule {
   id: number
@@ -289,6 +293,12 @@ export interface MissionAccueil {
   aReattribuer: boolean
 }
 
+export interface MoisCarburant {
+  mois: string
+  gallons: number
+  montant: number
+}
+
 export interface TableauVehicules {
   vehicules: number
   disponibles: number
@@ -305,7 +315,8 @@ export interface TableauVehicules {
   echeances: Echeance[]
   missions: MissionAccueil[]
   fichesDuMois: number
-  generatrices: { mois: string; gallons: number; montant: number }[]
+  generatrices: MoisCarburant[]
+  carburantVehicules?: MoisCarburant[]
 }
 
 export interface MesVehicules {
@@ -334,12 +345,17 @@ export interface Generatrice {
 export interface Bon {
   id: number
   numero: string
-  bienId: number
-  generatrice: string
+  /** Génératrice du Patrimoine, ou véhicule du parc. */
+  bienId: number | null
+  vehiculeId: number | null
+  beneficiaire: string
+  kilometrage: number | null
   date: string
   carburant: Carburant
-  gallons: number
+  gallons: number | null
   montant: number
+  /** Bons remis pour un véhicule : nombre par valeur en gourdes. */
+  coupures: Record<string, number>
   station: string | null
   retirePar: string | null
   observations: string | null

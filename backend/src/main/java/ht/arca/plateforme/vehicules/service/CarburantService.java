@@ -14,47 +14,59 @@ import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.DotationCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.RegistreVehicules;
+import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
+import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Carburant. Les véhicules roulent avec des fiches dotées chaque mois à chaque direction et service
- * (VEH-03, D-33). Les génératrices reçoivent des bons, avec les gallons et le montant (Orelus, 22 déc.
- * 2026) ; elles viennent du Patrimoine, catégorie {@value #CATEGORIE_GENERATRICES}.
+ * Carburant. Des fiches sont dotées chaque mois à chaque direction et service (VEH-03, D-33). Les
+ * véhicules et les génératrices reçoivent des bons, avec les gallons et le montant (Orelus, 22 déc.
+ * 2026) ; les génératrices viennent du Patrimoine, catégorie {@value #CATEGORIE_GENERATRICES}.
  */
 @Service
 public class CarburantService {
 
     public static final String CATEGORIE_GENERATRICES = "GEN";
+    /** Valeurs des bons remis pour les véhicules, en gourdes (Orelus, 22 déc. 2026). */
+    static final Set<Integer> VALEURS = Set.of(250, 500, 1000, 2500, 5000, 10000);
 
     private final DotationCarburantDepot dotations;
     private final BonCarburantDepot bons;
     private final RegistreVehicules registre;
     private final BienDepot biens;
     private final DirectionDepot directions;
+    private final VehiculeDepot vehicules;
+    private final VehiculeService compteurs;
     private final ParcService parc;
     private final NomsVehicules noms;
     private final DroitsService droits;
     private final JournalAudit audit;
 
     public CarburantService(DotationCarburantDepot dotations, BonCarburantDepot bons, RegistreVehicules registre,
-                            BienDepot biens, DirectionDepot directions, ParcService parc, NomsVehicules noms,
-                            DroitsService droits, JournalAudit audit) {
+                            BienDepot biens, DirectionDepot directions, VehiculeDepot vehicules,
+                            VehiculeService compteurs, ParcService parc, NomsVehicules noms, DroitsService droits, JournalAudit audit) {
         this.dotations = dotations;
         this.bons = bons;
         this.registre = registre;
         this.biens = biens;
         this.directions = directions;
+        this.vehicules = vehicules;
+        this.compteurs = compteurs;
         this.parc = parc;
         this.noms = noms;
         this.droits = droits;
@@ -65,8 +77,13 @@ public class CarburantService {
                                  String observations, Integer version) {
     }
 
-    public record SaisieBon(Long bienId, LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
-                            String station, String retirePar, String observations, Integer version) {
+    /**
+     * {@code bienId} pour une génératrice, avec gallons et montant ; {@code vehiculeId} pour un véhicule, avec le
+     * nombre de bons remis par valeur ({@code coupures}), dont le montant est le total.
+     */
+    public record SaisieBon(Long bienId, Long vehiculeId, Integer kilometrage, LocalDate date, Carburant carburant,
+                            BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, String station, String retirePar, String observations,
+                            Integer version) {
     }
 
     // Dotations de fiches ------------------------------------------------------------------------
@@ -161,7 +178,7 @@ public class CarburantService {
         }
     }
 
-    // Bons des génératrices ----------------------------------------------------------------------
+    // Bons ----------------------------------------------------------------------
 
     /** Génératrices du Patrimoine, réformées comprises (leurs anciens bons restent lisibles). */
     @Transactional(readOnly = true)
@@ -171,27 +188,49 @@ public class CarburantService {
     }
 
     @Transactional(readOnly = true)
-    public List<BonCarburant> bons(LocalDate du, LocalDate au, Long bienId) {
+    public List<BonCarburant> bons(LocalDate du, LocalDate au, Long bienId, Long vehiculeId) {
         parc.exigerConsultation();
-        return bons.entre(du, au, bienId);
+        return bons.entre(du, au, bienId, vehiculeId);
     }
 
     @Transactional(readOnly = true)
     public Map<Long, Bien> biensDes(List<BonCarburant> liste) {
-        return biens.findAllById(liste.stream().map(BonCarburant::getBienId).distinct().toList()).stream()
+        return biens.findAllById(liste.stream().map(BonCarburant::getBienId).filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(Bien::getId, Function.identity()));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, Vehicule> vehiculesDes(List<BonCarburant> liste) {
+        return vehicules.findAllById(liste.stream().map(BonCarburant::getVehiculeId).filter(Objects::nonNull).distinct().toList())
+                .stream().collect(Collectors.toMap(Vehicule::getId, Function.identity()));
     }
 
     @Transactional
     public BonCarburant emettre(SaisieBon s) {
         parc.exigerGestion();
         LocalDate date = date(s);
-        Bien g = generatrice(s.bienId());
-        BonCarburant b = new BonCarburant("BC-%d-%04d".formatted(date.getYear(), registre.numeroDeBon(date.getYear())));
+        if ((s.bienId() == null) == (s.vehiculeId() == null)) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Choisissez un véhicule ou une génératrice.");
+        }
+        BonCarburant b;
+        String pour;
+        if (s.vehiculeId() != null) {
+            Vehicule v = compteurs.modifiable(s.vehiculeId());
+            verifierCarburant(v, s.carburant());
+            if (s.kilometrage() != null) {
+                compteurs.compteurDuPlein(v, s.kilometrage(), date);
+            }
+            b = BonCarburant.pourVehicule(numero(date), v.getId(), s.kilometrage());
+            pour = "le véhicule " + v.getLibelle();
+        } else {
+            Bien g = generatrice(s.bienId());
+            b = BonCarburant.pourGeneratrice(numero(date), g.getId());
+            pour = "la génératrice " + g.getNumeroInventaire();
+        }
         remplir(b, s, date);
         b = bons.save(b);
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION,
-                        "Bon de carburant " + b.getNumero() + " pour la génératrice " + g.getNumeroInventaire())
+                        "Bon de carburant " + b.getNumero() + " pour " + pour)
                 .entite("bon_carburant", b.getId()).apres(etat(b)).construire());
         return b;
     }
@@ -205,8 +244,16 @@ public class CarburantService {
             throw new ErreurMetier("ANNEE_DU_BON", "Le numéro du bon porte l'année " + b.getDate().getYear()
                     + " : annulez-le et faites-en un autre.");
         }
-        if (!b.getBienId().equals(s.bienId())) {
-            generatrice(s.bienId());
+        if (b.getVehiculeId() != null) {
+            // Le kilométrage a fait avancer le compteur : il se corrige sur la fiche du véhicule.
+            if (!b.getVehiculeId().equals(s.vehiculeId()) || !Objects.equals(b.getKilometrage(), s.kilometrage())) {
+                throw new ErreurMetier("BON_FIGE", "Le véhicule et le kilométrage d'un bon ne changent pas : annulez-le et faites-en un autre.");
+            }
+            vehicules.findById(b.getVehiculeId()).ifPresent(v -> verifierCarburant(v, s.carburant()));
+        } else if (s.vehiculeId() != null) {
+            throw new ErreurMetier("BON_FIGE", "Ce bon est celui d'une génératrice : annulez-le et faites-en un autre.");
+        } else if (!b.getBienId().equals(s.bienId())) {
+            b.setBienId(generatrice(s.bienId()).getId());
         }
         Map<String, Object> avant = etat(b);
         remplir(b, s, date);
@@ -239,23 +286,59 @@ public class CarburantService {
                 .orElseThrow(() -> new ErreurMetier("GENERATRICE_INCONNUE", "Choisissez une génératrice en service du Patrimoine."));
     }
 
+    private String numero(LocalDate date) {
+        return "BC-%d-%04d".formatted(date.getYear(), registre.numeroDeBon(date.getYear()));
+    }
+
+    /** Un moteur diesel ne prend que du diesel ; gazoline et hybride prennent de la gazoline. */
+    private static void verifierCarburant(Vehicule v, Carburant demande) {
+        if (v.getCarburant() == Carburant.ELECTRIQUE) {
+            throw new ErreurMetier("CARBURANT_INVALIDE", "Ce véhicule est électrique : il ne prend pas de carburant.");
+        }
+        Carburant attendu = v.getCarburant() == Carburant.DIESEL ? Carburant.DIESEL : Carburant.GAZOLINE;
+        if (Saisies.present(demande, "Carburant") != attendu) {
+            throw new ErreurMetier("CARBURANT_INVALIDE", "Ce véhicule roule " + (attendu == Carburant.DIESEL ? "au diesel." : "à la gazoline."));
+        }
+    }
+
     private LocalDate date(SaisieBon s) {
         return Saisies.pasFuture(Saisies.present(s.date(), "Date"), droits.aujourdhui(), "Date");
     }
 
     private static void remplir(BonCarburant b, SaisieBon s, LocalDate date) {
-        b.setBienId(s.bienId());
         b.setDate(date);
         Carburant c = Saisies.present(s.carburant(), "Carburant");
         if (c != Carburant.DIESEL && c != Carburant.GAZOLINE) {
             throw new ErreurMetier("CARBURANT_INVALIDE", "Choisissez diesel ou gazoline.");
         }
         b.setCarburant(c);
-        b.setGallons(positif(s.gallons(), "Gallons", new BigDecimal("999999")));
-        b.setMontant(positif(s.montant(), "Montant", new BigDecimal("999999999999")));
+        boolean vehicule = b.getVehiculeId() != null;
+        b.setGallons(vehicule && s.gallons() == null ? null : positif(s.gallons(), "Gallons", new BigDecimal("999999")));
+        if (vehicule) {
+            b.setCoupures(coupures(s.coupures()));
+            b.setMontant(BigDecimal.valueOf(b.getCoupures().entrySet().stream().mapToLong(e -> (long) e.getKey() * e.getValue()).sum()));
+        } else {
+            b.setMontant(positif(s.montant(), "Montant", new BigDecimal("999999999999")));
+        }
         b.setStation(Saisies.texte(s.station(), 150, "Station"));
         b.setRetirePar(Saisies.texte(s.retirePar(), 150, "Retiré par"));
         b.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
+    }
+
+    private static Map<Integer, Integer> coupures(Map<Integer, Integer> saisie) {
+        Map<Integer, Integer> retenues = new TreeMap<>();
+        (saisie == null ? Map.<Integer, Integer>of() : saisie).forEach((valeur, nombre) -> {
+            if (!VALEURS.contains(valeur)) {
+                throw new ErreurMetier("VALEUR_DE_BON", "Il n'existe pas de bon de " + valeur + " gourdes.");
+            }
+            if (nombre != null && nombre != 0) {
+                retenues.put(valeur, Saisies.entre(nombre, 1, 1000, "Nombre de bons de " + valeur + " gourdes"));
+            }
+        });
+        if (retenues.isEmpty()) {
+            throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Indiquez au moins un bon.");
+        }
+        return retenues;
     }
 
     private static BigDecimal positif(BigDecimal n, String champ, BigDecimal max) {
@@ -267,7 +350,16 @@ public class CarburantService {
     }
 
     private static Map<String, Object> etat(BonCarburant b) {
-        return Map.of("bien_id", b.getBienId(), "date", b.getDate().toString(), "gallons", b.getGallons(), "montant", b.getMontant());
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bien_id", b.getBienId());
+        m.put("vehicule_id", b.getVehiculeId());
+        m.put("date", b.getDate().toString());
+        m.put("gallons", b.getGallons());
+        m.put("montant", b.getMontant());
+        if (b.getVehiculeId() != null) {
+            m.put("bons", b.getCoupures().toString());
+        }
+        return m;
     }
 
     private void tracer(ActionAudit action, String resume, String type, Long id) {

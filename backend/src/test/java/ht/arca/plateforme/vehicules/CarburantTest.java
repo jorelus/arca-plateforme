@@ -91,10 +91,69 @@ class CarburantTest extends TestVehiculesBase {
                 .andExpect(jsonPath("$[?(@.id == " + generatrice + ")].reformee").value(true));
     }
 
+    @Test
+    void leBonDUnVehiculeFaitAvancerSonCompteur() throws Exception {
+        long v = creerVehicule(10_000);
+        String url = "/api/vehicules/parc/" + v;
+        Map<String, Object> s = saisieBon();
+        s.keySet().removeAll(java.util.List.of("bienId", "gallons", "montant"));
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "CHAMP_OBLIGATOIRE");
+        s.put("vehiculeId", v);
+        s.put("kilometrage", 10_350);
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "CHAMP_OBLIGATOIRE");
+        s.put("coupures", Map.of("300", 1));
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "VALEUR_DE_BON");
+        s.put("coupures", Map.of("5000", 3, "250", 2, "1000", 0));
+        s.put("kilometrage", 9_000);
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "COMPTEUR_RECULE");
+        s.put("kilometrage", 10_350);
+        s.put("carburant", "GAZOLINE");
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "CARBURANT_INVALIDE");
+        s.put("carburant", "DIESEL");
+        double avant = montantVehicules(aujourdhui().toString().substring(0, 7));
+        long b = id(envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.vehiculeId").value(v)).andExpect(jsonPath("$.kilometrage").value(10_350))
+                .andExpect(jsonPath("$.montant").value(15_500)).andExpect(jsonPath("$.coupures['5000']").value(3))
+                .andExpect(jsonPath("$.coupures.length()").value(2)), "$.id");
+        mvc.perform(get(url).with(en(directeurDa))).andExpect(jsonPath("$.kilometrage").value(10_350))
+                .andExpect(jsonPath("$.releves[0].origine").value("CARBURANT"));
+
+        String mois = aujourdhui().toString().substring(0, 7);
+        assertThat(montantVehicules(mois) - avant).isEqualTo(15_500);
+
+        // Un bon de la veille, saisi en retard, ne touche pas au compteur.
+        s.put("date", aujourdhui().minusDays(1).toString());
+        s.put("kilometrage", 10_100);
+        envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated());
+        mvc.perform(get(url).with(en(parc))).andExpect(jsonPath("$.kilometrage").value(10_350));
+
+        s.put("date", aujourdhui().toString());
+        s.put("coupures", Map.of("10000", 1, "2500", 2));
+        s.put("gallons", 20);
+        refuse(remplacer(parc, "/api/vehicules/bons/" + b, s), "BON_FIGE");
+        s.put("kilometrage", 10_350);
+        remplacer(parc, "/api/vehicules/bons/" + b, s).andExpect(jsonPath("$.montant").value(15_000));
+        mvc.perform(get("/api/vehicules/bons?du=" + aujourdhui().minusDays(1) + "&au=" + aujourdhui() + "&vehiculeId=" + v).with(en(directeurDa)))
+                .andExpect(jsonPath("$.length()").value(2));
+        s.put("bienId", generatrice);
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "CHAMP_OBLIGATOIRE");
+        envoyer(parc, url + "/reforme", Map.of("date", aujourdhui().toString(), "decision", "Note 2")).andExpect(status().isOk());
+        s.remove("bienId");
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "VEHICULE_REFORME");
+    }
+
+    private double montantVehicules(String mois) throws Exception {
+        return duMois(mois, "carburantVehicules", "montant");
+    }
+
     private double gallonsDuMois(String mois) throws Exception {
+        return duMois(mois, "generatrices", "gallons");
+    }
+
+    private double duMois(String mois, String liste, String champ) throws Exception {
         String r = mvc.perform(get("/api/vehicules/tableau-de-bord").with(en(directeurDa))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        return ((java.util.List<Number>) JsonPath.read(r, "$.generatrices[?(@.mois == '" + mois + "')].gallons")).getFirst().doubleValue();
+        return ((java.util.List<Number>) JsonPath.read(r, "$." + liste + "[?(@.mois == '" + mois + "')]." + champ)).getFirst().doubleValue();
     }
 
     private Map<String, Object> saisieBon() {

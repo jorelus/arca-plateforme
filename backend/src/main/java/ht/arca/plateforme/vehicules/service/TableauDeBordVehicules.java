@@ -21,8 +21,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -62,7 +64,7 @@ public class TableauDeBordVehicules {
         this.horloge = horloge;
     }
 
-    /** Carburant des génératrices pour un mois, bons annulés exclus. */
+    /** Carburant donné par bon pour un mois, bons annulés exclus. */
     public record MoisCarburant(String mois, BigDecimal gallons, BigDecimal montant) {
     }
 
@@ -73,7 +75,7 @@ public class TableauDeBordVehicules {
     public record Tableau(int vehicules, long disponibles, long affectes, long enMission, long enEntretien, long horsService,
                           long aValider, long aAttribuer, long aReattribuer, long echeancesDepassees, long echeancesProches,
                           long compteursARelever, List<EcheanceVehicules.Echeance> echeances, List<Mission> missions,
-                          int fichesDuMois, List<MoisCarburant> generatrices) {
+                          int fichesDuMois, List<MoisCarburant> generatrices, List<MoisCarburant> carburantVehicules) {
     }
 
     @Transactional(readOnly = true)
@@ -112,18 +114,18 @@ public class TableauDeBordVehicules {
                 urgentes.stream().filter(e -> e.nature() == EcheanceVehicules.Nature.RELEVE).count(),
                 urgentes.stream().limit(LIGNES).toList(), missions.stream().limit(LIGNES).toList(),
                 dotations.findByMois(mois).stream().mapToInt(DotationCarburant::getNombreFiches).sum(),
-                generatrices(mois));
+                carburant(mois, b -> b.getBienId() != null), carburant(mois, b -> b.getVehiculeId() != null));
     }
 
-    private List<MoisCarburant> generatrices(LocalDate mois) {
+    private List<MoisCarburant> carburant(LocalDate mois, Predicate<BonCarburant> beneficiaire) {
         LocalDate debut = mois.minusMonths(MOIS - 1L);
-        Map<LocalDate, List<BonCarburant>> parMois = bons.entre(debut, mois.plusMonths(1).minusDays(1), null).stream()
-                .filter(b -> !b.isAnnule()).collect(Collectors.groupingBy(b -> b.getDate().withDayOfMonth(1)));
+        Map<LocalDate, List<BonCarburant>> parMois = bons.entre(debut, mois.plusMonths(1).minusDays(1), null, null).stream()
+                .filter(b -> !b.isAnnule()).filter(beneficiaire).collect(Collectors.groupingBy(b -> b.getDate().withDayOfMonth(1)));
         List<MoisCarburant> liste = new ArrayList<>();
         for (LocalDate m = debut; !m.isAfter(mois); m = m.plusMonths(1)) {
             List<BonCarburant> duMois = parMois.getOrDefault(m, List.of());
             liste.add(new MoisCarburant(m.toString().substring(0, 7),
-                    duMois.stream().map(BonCarburant::getGallons).reduce(BigDecimal.ZERO, BigDecimal::add),
+                    duMois.stream().map(BonCarburant::getGallons).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add),
                     duMois.stream().map(BonCarburant::getMontant).reduce(BigDecimal.ZERO, BigDecimal::add)));
         }
         return liste;

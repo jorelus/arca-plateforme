@@ -11,6 +11,8 @@ export default function PageTableauDeBordVehicules() {
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!t) return <p className="chargement">Chargement…</p>
   const mois = t.generatrices.at(-1)
+  // L'interface est parfois en ligne avant le serveur : ce champ peut manquer.
+  const bonsVehicules = t.carburantVehicules ?? []
   return (
     <section>
       <div className="titre-page">
@@ -92,6 +94,12 @@ export default function PageTableauDeBordVehicules() {
             <Link to="/vehicules/echeances">Toutes les échéances</Link>
           </p>
         </section>
+        <Barres
+          titre="Bons des véhicules, en gourdes, 6 derniers mois"
+          vide="Aucun bon."
+          total={bonsVehicules.reduce((s, m) => s + m.montant, 0)}
+          lignes={bonsVehicules.filter((m) => m.montant > 0).map((m) => ({ cle: m.mois, libelle: moisFr(m.mois), nombre: m.montant }))}
+        />
         <Barres
           titre="Gallons des génératrices, 6 derniers mois"
           vide="Aucun bon."

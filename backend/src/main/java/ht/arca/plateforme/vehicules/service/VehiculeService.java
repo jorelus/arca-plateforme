@@ -286,6 +286,20 @@ public class VehiculeService {
         return r;
     }
 
+    /**
+     * Compteur lu au moment d'un plein. Un bon saisi en retard, après un relevé plus récent, garde son
+     * kilométrage sans toucher au compteur.
+     */
+    void compteurDuPlein(Vehicule v, Integer kilometrage, LocalDate jour) {
+        boolean ancien = kilometrage != null && kilometrage <= v.getKilometrage()
+                && releves.findFirstByVehiculeIdOrderByDateDescIdDesc(v.getId()).filter(r -> jour.isBefore(r.getDate())).isPresent();
+        if (ancien) {
+            Saisies.entre(kilometrage, 0, KM_MAX, "Kilométrage");
+        } else {
+            avancer(v, kilometrage, jour, OrigineReleve.CARBURANT);
+        }
+    }
+
     // Agents -------------------------------------------------------------------------------------
 
     /** Agents en activité, pour choisir un chauffeur ou un bénéficiaire. */
