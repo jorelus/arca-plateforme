@@ -16,7 +16,7 @@ import { BonsDotes, DetailSolde } from './PageMesBons.tsx'
 import type { Dotation } from './types.ts'
 
 const ONGLETS = [
-  { cle: 'fiches', libelle: 'Dotations en bons' },
+  { cle: 'fiches', libelle: 'Distribution des bons' },
   { cle: 'vehicules', libelle: 'Bons des véhicules' },
   { cle: 'bons', libelle: 'Bons des génératrices' },
 ]
@@ -27,7 +27,7 @@ export default function PageCarburant() {
   const onglet = ONGLETS.find((o) => o.cle === params.get('onglet'))?.cle ?? 'fiches'
   return (
     <section>
-      <h1>Carburant</h1>
+      <h1>Bons et carburant</h1>
       <div className="barre-actions" role="tablist">
         {ONGLETS.map((o) => (
           <button
@@ -79,7 +79,7 @@ function Dotations() {
             <button className="secondaire" onClick={reconduire}>
               Reprendre le mois précédent
             </button>
-            <button onClick={() => setFenetre({})}>Nouvelle dotation</button>
+            <button onClick={() => setFenetre({})}>Distribuer des bons</button>
           </div>
         )}
       </div>
@@ -179,7 +179,7 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
   const [observations, setObservations] = useState(d?.observations ?? '')
   return (
     <FormulaireDialogue
-      titre={d ? `Dotation de ${d.beneficiaire}` : 'Nouvelle dotation'}
+      titre={d ? `Dotation de ${d.beneficiaire}` : 'Distribuer des bons'}
       icone="carburant"
       teinte="ambre"
       intro={`Bons de carburant pour ${moisFr(mois)}. Ils comptent une fois la date de remise indiquée.`}

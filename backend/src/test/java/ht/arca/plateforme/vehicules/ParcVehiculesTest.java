@@ -48,6 +48,10 @@ class ParcVehiculesTest extends TestVehiculesBase {
                 .andExpect(jsonPath("$.serviceGestionnaireId").value(logistique.getId()));
         Utilisateur autre = avecRole("autre", "GESTIONNAIRE_PARC", comptabilite);
         mvc.perform(get("/api/vehicules/parc").with(en(autre))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/vehicules/acces").with(en(autre))).andExpect(jsonPath("$.gerer").value(false))
+                .andExpect(jsonPath("$.serviceDuParc").value(logistique.getLibelle()));
+        mvc.perform(get("/api/vehicules/acces").with(en(parc))).andExpect(jsonPath("$.gerer").value(true))
+                .andExpect(jsonPath("$.serviceDuParc").isEmpty());
         refuse(remplacer(parc, "/api/vehicules/parametres", Map.of("serviceGestionnaireId", comptabilite.getId(),
                 "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30)), "HORS_PERIMETRE");
         remplacer(parc, "/api/vehicules/parametres", Map.of("serviceGestionnaireId", logistique.getId(),
