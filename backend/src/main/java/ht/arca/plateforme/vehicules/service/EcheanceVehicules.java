@@ -277,7 +277,9 @@ public class EcheanceVehicules {
     private static String libelle(DocumentVehicule d) {
         return switch (d.getType()) {
             case ASSURANCE -> "Assurance à renouveler";
-            case IMMATRICULATION -> "Immatriculation à renouveler";
+            case VIGNETTE -> "Vignette à renouveler";
+            case IMMATRICULATION -> "Plaque d'immatriculation à renouveler";
+            case VITRES_TEINTEES -> "Autorisation de vitres teintées à renouveler";
             case INSPECTION -> "Inspection à refaire";
             case AUTRE -> "Document à renouveler" + (d.getOrganisme() == null ? "" : " (" + d.getOrganisme() + ")");
         };

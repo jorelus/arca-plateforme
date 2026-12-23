@@ -3,7 +3,7 @@ export type TypeVehicule = 'VOITURE' | 'TOUT_TERRAIN' | 'PICK_UP' | 'MINIBUS' | 
 export type Carburant = 'GAZOLINE' | 'DIESEL' | 'HYBRIDE' | 'ELECTRIQUE'
 export type TypeEntretien = 'VIDANGE' | 'REVISION' | 'REPARATION' | 'AUTRE'
 export type StatutEntretien = 'PLANIFIE' | 'EN_COURS' | 'TERMINE'
-export type TypeDocument = 'ASSURANCE' | 'IMMATRICULATION' | 'INSPECTION' | 'AUTRE'
+export type TypeDocument = 'ASSURANCE' | 'VIGNETTE' | 'IMMATRICULATION' | 'VITRES_TEINTEES' | 'INSPECTION' | 'AUTRE'
 export type TypeRemplacement = 'BATTERIE' | 'PNEU' | 'FILTRE' | 'FREINS' | 'COURROIE' | 'BOUGIE' | 'AMORTISSEUR' | 'AUTRE'
 export type PositionPneu = 'AVANT_GAUCHE' | 'AVANT_DROIT' | 'ARRIERE_GAUCHE' | 'ARRIERE_DROIT' | 'SECOURS'
 export type StatutDemande =
@@ -49,8 +49,10 @@ export const LIBELLES_STATUT_ENTRETIEN: Record<StatutEntretien, string> = {
   TERMINE: 'Terminé',
 }
 export const LIBELLES_DOCUMENT: Record<TypeDocument, string> = {
-  ASSURANCE: 'Assurance',
-  IMMATRICULATION: 'Immatriculation',
+  ASSURANCE: 'Assurance auto',
+  VIGNETTE: 'Vignette',
+  IMMATRICULATION: "Plaque d'immatriculation",
+  VITRES_TEINTEES: 'Autorisation de vitres teintées',
   INSPECTION: 'Inspection',
   AUTRE: 'Autre document',
 }
@@ -494,7 +496,21 @@ export interface Conso {
 
 export type EtatService = 'AU_GARAGE' | 'SIGNALE' | 'DEPASSE' | 'PROCHE' | 'JAMAIS_FIXE'
 
+export interface PapierVehicule {
+  expiration: string
+  etat: EtatEcheance
+}
+
 export interface RapportParc {
+  /** Absents tant que le serveur n'est pas à jour. */
+  papiers?: {
+    vehiculeId: number
+    vehicule: string
+    assurance: PapierVehicule | null
+    vignette: PapierVehicule | null
+    plaque: PapierVehicule | null
+    vitresTeintees: PapierVehicule | null
+  }[]
   du: string
   au: string
   vehicules: Conso

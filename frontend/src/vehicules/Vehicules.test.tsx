@@ -292,6 +292,7 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
         parEntite: [{ directionId: 4, libelle: 'Agréments', bonsRecus: 5, montantRecu: 5000, donnes: conso(3, 3000), reste: 2000 }],
         personnes: [],
         parGeneratrice: [],
+        papiers: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', assurance: { expiration: '2026-12-10', etat: 'DEPASSEE' }, vignette: { expiration: '2027-01-05', etat: 'PROCHE' }, plaque: null, vitresTeintees: null }],
         parMois: [],
         services: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', besoin: 'Prochain entretien', date: null, kilometrage: 10000, kilometrageActuel: 10200, etat: 'DEPASSE' }],
         pieces: [{ date: '2026-12-10', vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', piece: 'Filtre (à huile)', quantite: 1, kilometrage: null, reference: null, fournisseur: null, duStock: true, cout: null }],
@@ -305,6 +306,10 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
   expect(screen.getByText('Filtre (à huile)')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Consommation anormale' })).toBeInTheDocument()
   expect(screen.getByText('-40 %')).toBeInTheDocument()
+  const papiers = within(screen.getByRole('heading', { name: 'Papiers des véhicules' }).nextElementSibling as HTMLElement)
+  expect(papiers.getByText('Expirée')).toBeInTheDocument()
+  expect(papiers.getByText('Proche')).toBeInTheDocument()
+  expect(papiers.getAllByText('Non enregistrée')).toHaveLength(1)
   expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23')
 })
 

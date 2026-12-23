@@ -66,7 +66,7 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
         <Section titre="Rappels" icone="horloge" teinte="ambre" description="Combien de temps avant l'échéance prévenir la logistique.">
           <Champ libelle="Entretien et pièces : à moins de (km)" type="number" min={0} max={10000} required valeur={rappelKm} onChange={setRappelKm} />
           <Champ libelle="Entretien et pièces : à moins de (jours)" type="number" min={0} max={180} required valeur={rappelJours} onChange={setRappelJours} />
-          <Champ libelle="Assurance et documents : à moins de (jours)" type="number" min={0} max={180} required valeur={echeanceJours} onChange={setEcheanceJours} />
+          <Champ libelle="Papiers et assurance : à moins de (jours)" type="number" min={0} max={180} required valeur={echeanceJours} onChange={setEcheanceJours} />
         </Section>
         <Section
           titre="Consommation"

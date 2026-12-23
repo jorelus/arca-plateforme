@@ -7,6 +7,7 @@ import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.DemandeVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.DotationCarburantDepot;
+import ht.arca.plateforme.vehicules.depot.DocumentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.PieceEntretienDepot;
 import ht.arca.plateforme.vehicules.depot.ReleveKilometrageDepot;
@@ -23,6 +24,7 @@ import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
+import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -59,6 +61,7 @@ public class RapportVehicules {
     private final DemandeVehiculeDepot demandes;
     private final EntretienVehiculeDepot entretiens;
     private final RemplacementPieceDepot remplacements;
+    private final DocumentVehiculeDepot documents;
     private final ReleveKilometrageDepot releves;
     private final BonCarburantDepot bons;
     private final DotationCarburantDepot dotations;
@@ -74,7 +77,7 @@ public class RapportVehicules {
 
     public RapportVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                             EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
-                            ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
+                            DocumentVehiculeDepot documents, ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
                             PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation,
                             CarburantService carburant, BonsEntiteService entites, ParcService parc, NomsVehicules noms,
                             @Value("${arca.fuseau-affichage}") String fuseau) {
@@ -83,6 +86,7 @@ public class RapportVehicules {
         this.demandes = demandes;
         this.entretiens = entretiens;
         this.remplacements = remplacements;
+        this.documents = documents;
         this.releves = releves;
         this.bons = bons;
         this.dotations = dotations;
@@ -133,6 +137,14 @@ public class RapportVehicules {
                                int kilometrageActuel, EtatService etat) {
     }
 
+    /** Papiers en vigueur aujourd'hui ; un papier jamais enregistré est vide. */
+    public record LignePapiers(Long vehiculeId, String vehicule, Papier assurance, Papier vignette, Papier plaque,
+                               Papier vitresTeintees) {
+    }
+
+    public record Papier(LocalDate expiration, EcheanceVehicules.Etat etat) {
+    }
+
     /** {@code duStock} : pièce servie par le magasin pour un entretien, sans coût connu. */
     public record LignePiece(LocalDate date, Long vehiculeId, String vehicule, String piece, int quantite, Integer kilometrage,
                              String reference, String fournisseur, boolean duStock, BigDecimal cout) {
@@ -141,7 +153,7 @@ public class RapportVehicules {
     public record Rapport(LocalDate du, LocalDate au, Conso vehicules, Conso generatrices, Conso total,
                           List<LigneVehicule> parVehicule, List<LigneEntite> parEntite, List<LignePersonne> personnes,
                           List<LigneGeneratrice> parGeneratrice, List<LigneMois> parMois, List<LigneService> services,
-                          List<LignePiece> pieces, List<DetailBon> bons) {
+                          List<LignePiece> pieces, List<LignePapiers> papiers, List<DetailBon> bons) {
     }
 
     @Transactional(readOnly = true)
@@ -160,12 +172,14 @@ public class RapportVehicules {
         Map<Long, String> generatrices = carburant.biensDes(valables).values().stream()
                 .collect(Collectors.toMap(Bien::getId, g -> g.getNumeroInventaire() + " · " + g.getLibelle()));
         List<DotationCarburant> remises = dotations.findByDateRemiseBetween(du, au);
+        List<EcheanceVehicules.Echeance> aVenir = echeances.toutes();
         return new Rapport(du, au, conso(duParc), conso(desGeneratrices), conso(valables),
                 parVehicule(du, au, duParc, parId), parEntite(duParc, remises), personnes(remises),
                 grouper(desGeneratrices, BonCarburant::getBienId).entrySet().stream()
                         .map(e -> new LigneGeneratrice(e.getKey(), generatrices.getOrDefault(e.getKey(), "Génératrice"), conso(e.getValue())))
                         .sorted(Comparator.comparing(LigneGeneratrice::libelle)).toList(),
-                parMois(du, au, duParc, desGeneratrices), services(parId.values()), pieces(du, au, parId),
+                parMois(du, au, duParc, desGeneratrices), services(parId.values(), aVenir), pieces(du, au, parId),
+                papiers(parId.values(), aVenir),
                 valables.stream().map(b -> new DetailBon(b.getNumero(), b.getDate(),
                         b.getVehiculeId() != null ? parId.get(b.getVehiculeId()).getLibelle()
                                 : generatrices.getOrDefault(b.getBienId(), "Génératrice"),
@@ -265,7 +279,7 @@ public class RapportVehicules {
     }
 
     /** Au garage, échéance dépassée ou proche, puis véhicules dont personne n'a fixé le prochain entretien. */
-    private List<LigneService> services(Collection<Vehicule> parc) {
+    private List<LigneService> services(Collection<Vehicule> parc, List<EcheanceVehicules.Echeance> aVenir) {
         List<Vehicule> actifs = parc.stream().filter(v -> v.getStatut() != StatutVehicule.REFORME)
                 .sorted(Comparator.comparing(Vehicule::getImmatriculation)).toList();
         Map<Long, Vehicule> parId = actifs.stream().collect(Collectors.toMap(Vehicule::getId, Function.identity()));
@@ -277,7 +291,7 @@ public class RapportVehicules {
             lignes.add(new LigneService(v.getId(), v.getLibelle(), e.getTravaux(), e.getDateDebut(), null, v.getKilometrage(),
                     EtatService.AU_GARAGE));
         });
-        for (EcheanceVehicules.Echeance e : echeances.toutes()) {
+        for (EcheanceVehicules.Echeance e : aVenir) {
             if (e.nature() == EcheanceVehicules.Nature.DOCUMENT || e.nature() == EcheanceVehicules.Nature.RELEVE) {
                 continue;
             }
@@ -294,6 +308,20 @@ public class RapportVehicules {
         actifs.stream().filter(v -> !suivis.contains(v.getId())).forEach(v -> lignes.add(new LigneService(v.getId(), v.getLibelle(),
                 "Prochain entretien à fixer", null, null, v.getKilometrage(), EtatService.JAMAIS_FIXE)));
         return lignes;
+    }
+
+    private List<LignePapiers> papiers(Collection<Vehicule> parc, List<EcheanceVehicules.Echeance> aVenir) {
+        Map<Long, EcheanceVehicules.Etat> etats = aVenir.stream().filter(e -> e.nature() == EcheanceVehicules.Nature.DOCUMENT)
+                .collect(Collectors.toMap(EcheanceVehicules.Echeance::objetId, EcheanceVehicules.Echeance::etat));
+        Map<Long, Map<TypeDocument, Papier>> enVigueur = new HashMap<>();
+        documents.findAllById(etats.keySet()).forEach(d -> enVigueur.computeIfAbsent(d.getVehiculeId(), id -> new HashMap<>())
+                .put(d.getType(), new Papier(d.getDateEcheance(), etats.get(d.getId()))));
+        return parc.stream().filter(v -> v.getStatut() != StatutVehicule.REFORME)
+                .sorted(Comparator.comparing(Vehicule::getImmatriculation)).map(v -> {
+                    Map<TypeDocument, Papier> p = enVigueur.getOrDefault(v.getId(), Map.of());
+                    return new LignePapiers(v.getId(), v.getLibelle(), p.get(TypeDocument.ASSURANCE), p.get(TypeDocument.VIGNETTE),
+                            p.get(TypeDocument.IMMATRICULATION), p.get(TypeDocument.VITRES_TEINTEES));
+                }).toList();
     }
 
     /** Pièces notées au suivi du véhicule et pièces servies par le Stock, de la plus récente à la plus ancienne. */

@@ -111,7 +111,7 @@ export default function PageVehicule() {
     { cle: 'affectations', libelle: 'Affectations', icone: 'personne', teinte: 'bleu' },
     { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length + (v.signalements ?? []).filter((s) => !s.traiteLe).length },
     { cle: 'pieces', libelle: 'Pièces changées', icone: 'reglages', teinte: 'violet' },
-    { cle: 'documents', libelle: 'Assurance et documents', icone: 'document', teinte: 'bleu' },
+    { cle: 'documents', libelle: 'Papiers', icone: 'document', teinte: 'bleu' },
     { cle: 'carburant', libelle: 'Carburant', icone: 'carburant', teinte: 'ambre' },
     { cle: 'compteur', libelle: 'Compteur', icone: 'horloge', teinte: 'sarcelle' },
   ]
@@ -449,8 +449,9 @@ export default function PageVehicule() {
 
         {onglet === 'documents' && (
           <>
-            <div className="barre-onglet">{ajouter('Ajouter un document', { nom: 'document' })}</div>
-            <Tableau colonnes={['Document', 'Numéro', 'Organisme', 'Du', "Jusqu'au", 'Montant', '']} vide="Aucun document.">
+            <div className="barre-onglet">{ajouter('Ajouter un papier', { nom: 'document' })}</div>
+            <TuilesPapiers vehicule={v} />
+            <Tableau colonnes={['Papier', 'Numéro', 'Organisme', 'Du', "Jusqu'au", 'Montant', '']} vide="Aucun papier enregistré.">
               {v.documents.map((d) => (
                 <tr key={d.id}>
                   <td>
@@ -462,7 +463,7 @@ export default function PageVehicule() {
                   <td>{dateFr(d.dateDebut)}</td>
                   <td>{dateFr(d.dateEcheance)}</td>
                   <td>{htg(d.montant)}</td>
-                  <td>{modifierSupprimer({ nom: 'document', objet: d }, `/api/vehicules/documents/${d.id}`, 'ce document')}</td>
+                  <td>{modifierSupprimer({ nom: 'document', objet: d }, `/api/vehicules/documents/${d.id}`, 'ce papier')}</td>
                 </tr>
               ))}
             </Tableau>
@@ -534,5 +535,31 @@ export default function PageVehicule() {
         />
       )}
     </section>
+  )
+}
+
+/** Les quatre papiers suivis, avec la date d'expiration de celui qui est en vigueur. */
+function TuilesPapiers({ vehicule: v }: { vehicule: FicheVehicule }) {
+  return (
+    <dl className="tuiles-conge">
+      {(['ASSURANCE', 'VIGNETTE', 'IMMATRICULATION', 'VITRES_TEINTEES'] as const).map((type) => {
+        const echeance = v.echeances.find((e) => e.nature === 'DOCUMENT' && v.documents.some((d) => d.id === e.objetId && d.type === type))
+        const facultatif = type === 'VITRES_TEINTEES'
+        return (
+          <Tuile
+            key={type}
+            libelle={LIBELLES_DOCUMENT[type]}
+            icone={type === 'ASSURANCE' ? 'bouclier' : 'document'}
+            teinte={echeance ? (echeance.etat === 'A_VENIR' ? 'vert' : echeance.etat === 'PROCHE' ? 'ambre' : 'brique') : facultatif ? 'bleu' : 'brique'}
+          >
+            {!echeance ? (
+              <span className="non-renseigne">{facultatif ? 'Si vitres teintées' : 'Non enregistrée'}</span>
+            ) : (
+              `${echeance.etat === 'DEPASSEE' ? 'Expirée le' : "Jusqu'au"} ${dateFr(echeance.date)}`
+            )}
+          </Tuile>
+        )
+      })}
+    </dl>
   )
 }
