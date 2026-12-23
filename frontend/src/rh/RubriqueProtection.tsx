@@ -4,6 +4,7 @@ import { CarteFiche, Ligne } from '../composants/Fiche.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
+import { FormulaireProche } from './RubriqueFamille.tsx'
 import type { FicheProtection, ProtectionVue } from './disciplineProtection.ts'
 import { LIBELLES_LIEN, type DroitsDossier, type ProcheVue } from './familleCarriere.ts'
 
@@ -19,9 +20,11 @@ export default function RubriqueProtection({
 }) {
   const url = `/api/rh/agents/${agentId}/protection`
   const { donnees: p, erreur, recharger } = useDonnees<ProtectionVue>(url)
-  const { donnees: proches } = useDonnees<ProcheVue[]>(`/api/rh/agents/${agentId}/proches`)
+  const { donnees: proches, recharger: rechargerProches } = useDonnees<ProcheVue[]>(`/api/rh/agents/${agentId}/proches`)
   const beneficiaires = proches?.filter((x) => x.beneficiairePension) ?? []
   const [ouvert, setOuvert] = useState(false)
+  const [beneficiaire, setBeneficiaire] = useState<ProcheVue | 'nouveau' | null>(null)
+  const changer = droits?.modifier || droits?.proposer
   const f = p?.fiche
   const prevue = f?.dateRetraitePrevue ?? p?.retraiteNormaleLe
   const libelleBouton = !f
@@ -85,14 +88,37 @@ export default function RubriqueProtection({
             icone="utilisateurs"
             teinte="violet"
             sousTitre="En cas de décès de l'agent"
+            actions={
+              proches &&
+              droits?.gerer && (
+                <button
+                  className="secondaire"
+                  aria-label="Ajouter un bénéficiaire"
+                  onClick={() => setBeneficiaire('nouveau')}
+                >
+                  Ajouter
+                </button>
+              )
+            }
           >
             {beneficiaires.map((x) => (
               <Ligne key={x.id} libelle={LIBELLES_LIEN[x.lien]}>
-                {x.prenom} {x.nom}
+                {x.prenom} {x.nom}{' '}
+                {changer && (
+                  <button
+                    className="lien"
+                    aria-label={`${droits?.modifier ? 'Modifier' : 'Demander une modification'} : ${x.prenom} ${x.nom}`}
+                    onClick={() => setBeneficiaire(x)}
+                  >
+                    {droits?.modifier ? 'Modifier' : 'Demander une modification'}
+                  </button>
+                )}
               </Ligne>
             ))}
             {proches && beneficiaires.length === 0 && (
-              <Ligne libelle="Aucun">À cocher sur un proche, dans « Identité et famille »</Ligne>
+              <Ligne libelle="Aucun">
+                {droits?.gerer ? 'Personne n’est encore désigné' : 'La direction des ressources humaines peut les ajouter'}
+              </Ligne>
             )}
           </CarteFiche>
           {f?.observations && (
@@ -109,6 +135,20 @@ export default function RubriqueProtection({
           rente baisse de 1 % par année manquante (art. 19).
         </p>
       )}
+      {beneficiaire && (
+        <FormulaireBeneficiaire
+          url={`/api/rh/agents/${agentId}/proches`}
+          beneficiaire={beneficiaire === 'nouveau' ? undefined : beneficiaire}
+          candidats={changer ? (proches?.filter((x) => !x.beneficiairePension) ?? []) : []}
+          demande={!droits?.modifier}
+          onFermer={() => setBeneficiaire(null)}
+          onFait={(demandee) => {
+            setBeneficiaire(null)
+            if (demandee) onDemande()
+            else rechargerProches()
+          }}
+        />
+      )}
       {ouvert && p && (
         <FormulaireProtection
           url={url}
@@ -124,6 +164,55 @@ export default function RubriqueProtection({
         />
       )}
     </section>
+  )
+}
+
+/** Désigne un proche déjà au dossier, ou enregistre une nouvelle personne : jamais deux saisies du même proche. */
+function FormulaireBeneficiaire({
+  url,
+  beneficiaire,
+  candidats,
+  demande,
+  onFermer,
+  onFait,
+}: {
+  url: string
+  beneficiaire?: ProcheVue
+  candidats: ProcheVue[]
+  demande: boolean
+  onFermer: () => void
+  onFait: (demandee: boolean) => void
+}) {
+  const [choisi, setChoisi] = useState(candidats.length > 0 ? String(candidats[0].id) : '')
+  const proche = beneficiaire ?? candidats.find((x) => String(x.id) === choisi)
+  return (
+    <FormulaireProche
+      // Une autre personne choisie : le formulaire repart de ses informations.
+      key={proche?.id ?? 'nouveau'}
+      url={url}
+      proche={proche}
+      demande={!!proche && demande}
+      beneficiaire
+      titre={beneficiaire ? 'Modifier le bénéficiaire' : 'Ajouter un bénéficiaire de la pension'}
+      choix={
+        !beneficiaire &&
+        candidats.length > 0 && (
+          <label>
+            Personne
+            <select value={choisi} onChange={(e) => setChoisi(e.target.value)}>
+              {candidats.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.prenom} {x.nom} ({LIBELLES_LIEN[x.lien].toLowerCase()})
+                </option>
+              ))}
+              <option value="">Une autre personne…</option>
+            </select>
+          </label>
+        )
+      }
+      onFermer={onFermer}
+      onFait={onFait}
+    />
   )
 }
 
