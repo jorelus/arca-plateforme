@@ -1,6 +1,9 @@
 package ht.arca.plateforme.vehicules.api;
 
+import ht.arca.plateforme.vehicules.domaine.Carburant;
+import ht.arca.plateforme.vehicules.domaine.TypeVehicule;
 import ht.arca.plateforme.vehicules.service.CoutsVehicules;
+import ht.arca.plateforme.vehicules.service.FiltreRapport;
 import ht.arca.plateforme.vehicules.service.RapportVehicules;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,16 +38,29 @@ public class RapportVehiculesControleur {
         return couts.parAnnee(id);
     }
 
+    /** Filtres facultatifs, lus dans l'adresse. */
+    public record FiltreDemande(Long vehicule, TypeVehicule type, Long direction, Long chauffeur, Carburant carburant) {
+
+        FiltreRapport filtre() {
+            return new FiltreRapport(vehicule, type, direction, chauffeur, carburant);
+        }
+    }
+
+    @GetMapping("/rapport/chauffeurs")
+    public List<RapportVehicules.Chauffeur> chauffeurs() {
+        return service.chauffeurs();
+    }
+
     @GetMapping("/rapport")
-    public RapportVehicules.Rapport rapport(@RequestParam LocalDate du, @RequestParam LocalDate au) {
-        return service.rapport(du, au);
+    public RapportVehicules.Rapport rapport(@RequestParam LocalDate du, @RequestParam LocalDate au, FiltreDemande filtre) {
+        return service.rapport(du, au, filtre.filtre());
     }
 
     @GetMapping("/rapport/excel")
-    public ResponseEntity<byte[]> excel(@RequestParam LocalDate du, @RequestParam LocalDate au) {
+    public ResponseEntity<byte[]> excel(@RequestParam LocalDate du, @RequestParam LocalDate au, FiltreDemande filtre) {
         return ResponseEntity.ok().contentType(XLSX)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename("rapport-vehicules-" + du + "-" + au + ".xlsx").build().toString())
-                .body(service.classeur(du, au));
+                .body(service.classeur(du, au, filtre.filtre()));
     }
 }

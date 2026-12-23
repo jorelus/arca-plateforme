@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
+import ChoixEntite from '../rh/ChoixEntite.tsx'
+import type { EntiteVue } from '../rh/types.ts'
 import { Champ } from './Champs.tsx'
 import { NoteCouts, TableauCouts } from './Couts.tsx'
 import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
-import type { Conso, EtatService, PapierVehicule, RapportParc } from './types.ts'
+import { LIBELLES_CARBURANT, LIBELLES_TYPE, type Conso, type EtatService, type LigneVehicule, type PapierVehicule, type RapportParc } from './types.ts'
 
 const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
   AU_GARAGE: { libelle: 'Au garage', teinte: 'pastille-bleue' },
@@ -12,6 +14,55 @@ const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
   DEPASSE: { libelle: 'Dépassé', teinte: 'pastille-brique' },
   PROCHE: { libelle: 'Proche', teinte: 'pastille-ambre' },
   JAMAIS_FIXE: { libelle: 'À fixer', teinte: 'pastille-ambre' },
+}
+
+const FILTRES = ['direction', 'type', 'vehicule', 'chauffeur', 'carburant'] as const
+
+/** Filtres du rapport, gardés dans l'adresse : l'impression et le fichier Excel les suivent. */
+function Filtres({ params, changer }: { params: URLSearchParams; changer: (valeurs: Record<string, string>) => void }) {
+  const { donnees: entites } = useDonnees<EntiteVue[]>('/api/organigramme')
+  const { donnees: vehicules } = useDonnees<LigneVehicule[]>('/api/vehicules/parc')
+  const { donnees: chauffeurs } = useDonnees<{ id: number; nom: string }[]>('/api/vehicules/rapport/chauffeurs')
+  const type = params.get('type') ?? ''
+  const liste = (cle: (typeof FILTRES)[number], libelle: string, vide: string, options: [string | number, string][]) => (
+    <label>
+      {libelle}
+      <select value={params.get(cle) ?? ''} onChange={(e) => changer({ [cle]: e.target.value })}>
+        <option value="">{vide}</option>
+        {options.map(([valeur, texte]) => (
+          <option key={valeur} value={valeur}>
+            {texte}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+  return (
+    <div className="filtres masque-impression">
+      <ChoixEntite
+        entites={entites?.filter((e) => e.type !== 'CONSEIL_ADMINISTRATION') ?? []}
+        valeur={Number(params.get('direction')) || null}
+        onChange={(id) => changer({ direction: id ? String(id) : '' })}
+        libelle="Direction ou service"
+        videAutorise
+        libelleVide="Toutes"
+      />
+      <label>
+        Type de véhicule
+        <select value={type} onChange={(e) => changer({ type: e.target.value, vehicule: '' })}>
+          <option value="">Tous</option>
+          {Object.entries(LIBELLES_TYPE).map(([valeur, texte]) => (
+            <option key={valeur} value={valeur}>
+              {texte}
+            </option>
+          ))}
+        </select>
+      </label>
+      {liste('vehicule', 'Véhicule', 'Tous', (vehicules ?? []).filter((v) => !type || v.type === type).map((v) => [v.id, v.libelle]))}
+      {liste('chauffeur', 'Chauffeur', 'Tous', (chauffeurs ?? []).map((c) => [c.id, c.nom]))}
+      {liste('carburant', 'Carburant', 'Tous', Object.entries(LIBELLES_CARBURANT))}
+    </div>
+  )
 }
 
 /** Premier et dernier jour du mois précédent. */
@@ -27,8 +78,17 @@ export default function PageRapportVehicules() {
   const jour = aujourdhuiIso()
   const du = params.get('du') ?? `${jour.slice(0, 7)}-01`
   const au = params.get('au') ?? jour
-  const choisir = (debut: string, fin: string) => setParams({ du: debut, au: fin }, { replace: true })
-  const periode = `du=${du}&au=${au}`
+  const changer = (valeurs: Record<string, string>) =>
+    setParams(
+      (p) => {
+        Object.entries(valeurs).forEach(([cle, v]) => (v ? p.set(cle, v) : p.delete(cle)))
+        return p
+      },
+      { replace: true },
+    )
+  const choisir = (debut: string, fin: string) => changer({ du: debut, au: fin })
+  const actifs = FILTRES.filter((cle) => params.get(cle))
+  const periode = [`du=${du}`, `au=${au}`, ...actifs.map((cle) => `${cle}=${encodeURIComponent(params.get(cle) ?? '')}`)].join('&')
   const { donnees: r, erreur } = useDonnees<RapportParc>(du && au ? `/api/vehicules/rapport?${periode}` : null)
   return (
     <section>
@@ -56,27 +116,52 @@ export default function PageRapportVehicules() {
           Cette année
         </button>
       </div>
+      <Filtres params={params} changer={changer} />
+      {actifs.length > 0 && (
+        <p className="masque-impression">
+          <button className="lien" onClick={() => changer(Object.fromEntries(FILTRES.map((cle) => [cle, ''])))}>
+            Retirer les filtres
+          </button>
+        </p>
+      )}
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {!r && !erreur && <p className="chargement">Chargement…</p>}
-      {r && <Contenu rapport={r} />}
+      {r && <Contenu rapport={r} lien={(directionId) => `/vehicules/rapport?du=${du}&au=${au}&direction=${directionId}`} />}
     </section>
   )
 }
 
-function Contenu({ rapport: r }: { rapport: RapportParc }) {
+function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionId: number) => string }) {
   const anormales = r.parVehicule.filter((v) => v.consommation?.anormale)
   const aFaire = new Set(r.services.map((s) => s.vehiculeId)).size
   const couts = r.parVehicule.flatMap((v) => (v.cout && v.cout.total > 0 ? [{ ...v, cout: v.cout }] : []))
+  const filtre = (nom: string) => r.filtres?.some((f) => f.nom === nom)
+  // Une direction ou un chauffeur n'a pas de génératrice.
+  const generatrices = !r.filtres?.length || r.generatrices.bons > 0
   return (
     <>
       <p>
         Période du {dateFr(r.du)} au {dateFr(r.au)}. Les bons annulés ne comptent pas.
       </p>
+      {r.filtres && r.filtres.length > 0 && (
+        <p className="filtres">
+          {r.filtres.map((f) => (
+            <span key={f.nom} className="pastille pastille-bleue">
+              {f.nom} : {f.valeur}
+            </span>
+          ))}
+        </p>
+      )}
+      {filtre('Chauffeur') && (
+        <p className="aide">
+          Ce rapport compte les véhicules confiés au chauffeur, les missions qu'il a conduites et les bons retirés à son nom.
+        </p>
+      )}
       <div className="tdb-chiffres">
         <Tuile valeur={gallons(r.total.gallons)} libelle="Carburant au total" />
         <Tuile valeur={htg(r.total.montant)} libelle={`Montant de ${r.total.bons} bons`} />
         <Tuile valeur={gallons(r.vehicules.gallons)} libelle={`Véhicules, pour ${htg(r.vehicules.montant)}`} />
-        <Tuile valeur={gallons(r.generatrices.gallons)} libelle={`Génératrices, pour ${htg(r.generatrices.montant)}`} />
+        {generatrices && <Tuile valeur={gallons(r.generatrices.gallons)} libelle={`Génératrices, pour ${htg(r.generatrices.montant)}`} />}
         <Tuile valeur={String(aFaire)} libelle="Véhicules qui demandent un service" alerte={aFaire > 0} />
       </div>
       {r.total.sansGallons > 0 && (
@@ -119,6 +204,28 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
             </tr>
           ))}
         </Bloc>
+      )}
+
+      {!filtre('Direction ou service') && r.parDirection && r.parDirection.length > 0 && (
+        <>
+          <Bloc
+            titre="Par direction"
+            colonnes={['Direction', '#Véhicules', '#Missions', '#Bons', '#Gallons', '#Montant', '#Entretien et pièces', '#Coût total']}
+            vide=""
+          >
+            {r.parDirection.map((d) => (
+              <tr key={d.directionId ?? 'aucune'}>
+                <td>{d.directionId != null ? <Link to={lien(d.directionId)}>{d.libelle}</Link> : d.libelle}</td>
+                <td className="nombre">{d.vehicules}</td>
+                <td className="nombre">{d.missions}</td>
+                <Cellules conso={d.carburant} />
+                <td className="nombre">{htg(d.cout.entretien + d.cout.pieces)}</td>
+                <td className="nombre">{htg(d.cout.total)}</td>
+              </tr>
+            ))}
+          </Bloc>
+          <p className="aide">Chaque direction compte ses services. Cliquez sur son nom pour ouvrir son rapport.</p>
+        </>
       )}
 
       <Bloc
@@ -230,14 +337,16 @@ function Contenu({ rapport: r }: { rapport: RapportParc }) {
         </Bloc>
       )}
 
-      <Bloc titre="Par génératrice" colonnes={['Génératrice', '#Bons', '#Gallons', '#Montant']} vide="Aucun bon sur cette période.">
-        {r.parGeneratrice.map((g) => (
-          <tr key={g.id}>
-            <td>{g.libelle}</td>
-            <Cellules conso={g.carburant} />
-          </tr>
-        ))}
-      </Bloc>
+      {generatrices && (
+        <Bloc titre="Par génératrice" colonnes={['Génératrice', '#Bons', '#Gallons', '#Montant']} vide="Aucun bon sur cette période.">
+          {r.parGeneratrice.map((g) => (
+            <tr key={g.id}>
+              <td>{g.libelle}</td>
+              <Cellules conso={g.carburant} />
+            </tr>
+          ))}
+        </Bloc>
+      )}
 
       <Bloc
         titre="Par mois"

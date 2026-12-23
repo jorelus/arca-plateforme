@@ -646,6 +646,12 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   `parc/{id}/photo` (une seule, la nouvelle remplace l'ancienne). La logistique ajoute et retire, ceux qui voient le parc
   consultent. `FichiersJoints` écrit sur le volume des pièces, aussi pour les photos d'accident. L'écran allège les
   photos de plus de 2 Mo avant l'envoi.
+- **Filtres et directions du rapport** (Orelus, 23 déc.) : `FiltreRapport` (véhicule, type, direction ou service,
+  chauffeur, carburant), dans l'adresse de la page, donc aussi à l'impression et dans Excel. `SelectionVehicules` dit à
+  qui revient chaque bon, mission ou dépense **à sa date** : l'entité qui a donné le bon, sinon celle à qui le véhicule
+  était affecté. Le tableau « Par direction » s'additionne donc sans doublon. Un véhicule confié à un agent compte pour
+  l'entité de cet agent. Un chauffeur a ses véhicules, ses missions et les bons retirés à son nom (texte libre comparé
+  mot à mot). Les génératrices ne relèvent d'aucune direction.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
   sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou

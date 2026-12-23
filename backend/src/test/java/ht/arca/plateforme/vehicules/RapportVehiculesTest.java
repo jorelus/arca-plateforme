@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import ht.arca.plateforme.socle.domaine.Direction;
+import ht.arca.plateforme.socle.domaine.TypeDirection;
 import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.List;
@@ -164,12 +166,77 @@ class RapportVehiculesTest extends TestVehiculesBase {
     }
 
     @Test
+    void lesFiltresNeGardentQueCeQuiRevientALaSelection() throws Exception {
+        String jour = aujourdhui().toString();
+        Direction voisine = creerDirection("VOI", TypeDirection.DIRECTION, dg());
+        long v = creerVehicule(10_000);
+        envoyer(parc, "/api/vehicules/parc/" + v + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()))
+                .andExpect(status().is2xxSuccessful());
+        long chauffeur = creerDossier(rh, voisine);
+        String nomChauffeur = jdbc.sql("SELECT prenom || ' ' || upper(nom) FROM rh.agent WHERE id = ?").params(chauffeur).query(String.class).single();
+        long moto = id(envoyer(parc, "/api/vehicules/parc", avec(saisieVehicule(500), "type", "MOTO")).andExpect(status().isCreated()), "$.id");
+        envoyer(parc, "/api/vehicules/parc/" + moto + "/affectation", Map.of("type", "AGENT", "agentId", chauffeur))
+                .andExpect(status().is2xxSuccessful());
+        long g = creerBien(patrimoine, "GEN");
+        envoyer(parc, "/api/vehicules/bons", Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "coupures", Map.of("1000", 2),
+                "gallons", 3, "kilometrage", 10_100)).andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/bons", Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 1),
+                "gallons", 1, "kilometrage", 10_150, "retirePar", nomChauffeur)).andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/bons", Map.of("vehiculeId", moto, "date", jour, "carburant", "DIESEL", "coupures", Map.of("250", 1)))
+                .andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/bons", Map.of("bienId", g, "date", jour, "carburant", "DIESEL", "gallons", 20, "montant", 13_500))
+                .andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/parc/" + v + "/remplacements", Map.of("type", "FILTRE", "date", jour, "cout", 1500))
+                .andExpect(status().isCreated());
+
+        String direction = lire("&direction=" + autreDirection.getId());
+        assertThat(total(direction, "montant")).isEqualTo(2500);
+        assertThat(texte(direction, "$.parVehicule[*].libelle")).hasSize(1);
+        assertThat(nombre(direction, "$.parVehicule[*].kilometres")).isEqualTo(150);
+        assertThat(texte(direction, "$.filtres[*].valeur")).containsExactly(autreDirection.getLibelle());
+        assertThat(texte(direction, "$.parGeneratrice[*].libelle")).isEmpty();
+        assertThat(nombre(direction, "$.parDirection[*].cout.total")).isEqualTo(4000);
+        assertThat(texte(direction, "$.pieces[*].piece")).containsExactly("Filtre");
+        // Un véhicule confié à un agent compte pour l'entité de l'agent.
+        String deLaVoisine = lire("&direction=" + voisine.getId());
+        assertThat(total(deLaVoisine, "montant")).isEqualTo(250);
+        // Le chauffeur a sa moto et le bon retiré à son nom pour un autre véhicule, sans les frais de celui-ci.
+        String duChauffeur = lire("&chauffeur=" + chauffeur);
+        assertThat(total(duChauffeur, "montant")).isEqualTo(750);
+        assertThat(texte(duChauffeur, "$.pieces[*].piece")).isEmpty();
+        assertThat(texte(lire("&type=MOTO&vehicule=" + v), "$.parVehicule[*].libelle")).isEmpty();
+        assertThat(total(lire("&vehicule=" + v), "montant")).isEqualTo(2500);
+
+        // Les directions s'additionnent sans doublon.
+        String tout = lire();
+        List<Number> montants = JsonPath.read(tout, "$.parDirection[*].carburant.montant");
+        assertThat(montants.stream().mapToDouble(Number::doubleValue).sum())
+                .isEqualTo(((Number) JsonPath.read(tout, "$.vehicules.montant")).doubleValue());
+        mvc.perform(get("/api/vehicules/rapport/chauffeurs").with(en(directeurDa))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + chauffeur + ")]").isNotEmpty());
+        mvc.perform(get("/api/vehicules/rapport/chauffeurs").with(en(chef))).andExpect(status().isForbidden());
+        refuse(mvc.perform(get(url + "&vehicule=-1").with(en(parc))), "VEHICULE_INCONNU");
+
+        byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?") + "&vehicule=" + v).with(en(parc)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
+            assertThat(wb.getSheet("Résumé").getRow(5).getCell(0).getStringCellValue()).isEqualTo("Véhicule");
+            assertThat(wb.getSheet("Véhicules").getLastRowNum()).isEqualTo(1);
+        }
+    }
+
+    private static Map<String, Object> avec(Map<String, Object> saisie, String cle, Object valeur) {
+        saisie.put(cle, valeur);
+        return saisie;
+    }
+
+    @Test
     void leFichierExcelReprendChaqueTableau() throws Exception {
         creerVehicule(500);
         byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(directeurDa))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
-            assertThat(wb.getNumberOfSheets()).isEqualTo(11);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(12);
             assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
             assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
         }
@@ -185,7 +252,11 @@ class RapportVehiculesTest extends TestVehiculesBase {
     }
 
     private String lire() throws Exception {
-        return mvc.perform(get(url).with(en(parc))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return lire("");
+    }
+
+    private String lire(String filtres) throws Exception {
+        return mvc.perform(get(url + filtres).with(en(parc))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
     private static double total(String r, String champ) {
