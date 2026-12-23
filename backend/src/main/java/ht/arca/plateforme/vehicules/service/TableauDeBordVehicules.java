@@ -44,13 +44,14 @@ public class TableauDeBordVehicules {
     private final DotationCarburantDepot dotations;
     private final DemandeVehiculeService service;
     private final EcheanceVehicules echeances;
+    private final PermisService permis;
     private final ParcService parc;
     private final DroitsService droits;
     private final Clock horloge;
 
     public TableauDeBordVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations,
                                   DemandeVehiculeDepot demandes, BonCarburantDepot bons, DotationCarburantDepot dotations,
-                                  DemandeVehiculeService service, EcheanceVehicules echeances, ParcService parc,
+                                  DemandeVehiculeService service, EcheanceVehicules echeances, PermisService permis, ParcService parc,
                                   DroitsService droits, Clock horloge) {
         this.vehicules = vehicules;
         this.affectations = affectations;
@@ -59,6 +60,7 @@ public class TableauDeBordVehicules {
         this.dotations = dotations;
         this.service = service;
         this.echeances = echeances;
+        this.permis = permis;
         this.parc = parc;
         this.droits = droits;
         this.horloge = horloge;
@@ -75,7 +77,8 @@ public class TableauDeBordVehicules {
     public record Tableau(int vehicules, long disponibles, long affectes, long enMission, long enEntretien, long horsService,
                           long aValider, long aAttribuer, long aReattribuer, long echeancesDepassees, long echeancesProches,
                           long compteursARelever, List<EcheanceVehicules.Echeance> echeances, List<Mission> missions,
-                          int fichesDuMois, List<MoisCarburant> generatrices, List<MoisCarburant> carburantVehicules) {
+                          int fichesDuMois, List<MoisCarburant> generatrices, List<MoisCarburant> carburantVehicules,
+                          long permisARenouveler) {
     }
 
     @Transactional(readOnly = true)
@@ -114,7 +117,8 @@ public class TableauDeBordVehicules {
                 urgentes.stream().filter(e -> e.nature() == EcheanceVehicules.Nature.RELEVE).count(),
                 urgentes.stream().limit(LIGNES).toList(), missions.stream().limit(LIGNES).toList(),
                 dotations.findByMois(mois).stream().mapToInt(DotationCarburant::getNombreBons).sum(),
-                carburant(mois, b -> b.getBienId() != null), carburant(mois, b -> b.getVehiculeId() != null));
+                carburant(mois, b -> b.getBienId() != null), carburant(mois, b -> b.getVehiculeId() != null),
+                permis.lister().stream().filter(p -> p.etat() != EcheanceVehicules.Etat.A_VENIR).count());
     }
 
     private List<MoisCarburant> carburant(LocalDate mois, Predicate<BonCarburant> beneficiaire) {

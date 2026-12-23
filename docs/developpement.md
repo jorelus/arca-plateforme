@@ -625,6 +625,9 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation est un entretien lié :
   son coût reste là, et `cout` ne porte que les autres frais. Un accident non déclaré ou une panne sans réparation
   apparaît dans les échéances. Un dossier clos ne change plus, sauf s'il est rouvert.
+- **Permis des chauffeurs** (Orelus, 23 déc., V4_09), `/api/vehicules/permis` : un permis par agent. La logistique et
+  le chauffeur sont prévenus une fois avant l'expiration (délai des papiers) et une fois après. À l'attribution d'une
+  mission, un permis absent ou expiré avant le retour est signalé sans bloquer.
 - **Fréquence des entretiens** (Orelus, 23 déc.), `/api/vehicules/intervalles` et `.../parc/{id}/intervalles` : vidange,
   freins, pneus et batterie, en kilomètres et en mois. La première échéance atteinte compte. Le compte part de la
   dernière opération, ou de l'entrée au parc si elle n'a jamais été faite dans SIGA. Un véhicule peut avoir sa propre

@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
-import { useDonnees } from '../composants/outils.ts'
+import { dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
-import { dateHeure } from './formats.ts'
-import type { FicheDemande, VehiculeChoix } from './types.ts'
+import { dateHeure, pourChamp } from './formats.ts'
+import type { FicheDemande, PermisDuParc, VehiculeChoix } from './types.ts'
 
 /** Le gestionnaire du parc choisit un véhicule libre sur toute la période, et le chauffeur (RG-29). */
 export default function DialogueAttribution({ demande: d, onFermer, onFait }: { demande: FicheDemande; onFermer: () => void; onFait: () => void }) {
   const { donnees: vehicules, erreur } = useDonnees<VehiculeChoix[]>(`/api/vehicules/demandes/${d.demande.id}/vehicules`)
   const [vehiculeId, setVehiculeId] = useState<number | null>(d.vehiculeId)
   const [conducteurId, setConducteurId] = useState<number | null>(null)
+  const { donnees: parc } = useDonnees<PermisDuParc>('/api/vehicules/permis')
+  const permis = parc?.permis.find((p) => p.agentId === conducteurId)
   const libres = vehicules?.filter((v) => !v.empechement) ?? []
   const occupes = vehicules?.filter((v) => v.empechement) ?? []
   return (
@@ -59,6 +61,10 @@ export default function DialogueAttribution({ demande: d, onFermer, onFait }: { 
         onChange={setConducteurId}
         requis={d.avecChauffeur}
       />
+      {parc && conducteurId != null && !permis && <p className="alerte alerte-info">Aucun permis de conduire n'est enregistré pour ce chauffeur.</p>}
+      {permis && permis.dateExpiration < pourChamp(d.demande.retour).slice(0, 10) && (
+        <p className="alerte alerte-erreur">Son permis de conduire expire le {dateFr(permis.dateExpiration)}, avant le retour de la mission.</p>
+      )}
       {d.demande.conducteur && <p className="aide">Chauffeur actuel : {d.demande.conducteur}. Choisissez-le de nouveau pour le garder.</p>}
     </FormulaireDialogue>
   )

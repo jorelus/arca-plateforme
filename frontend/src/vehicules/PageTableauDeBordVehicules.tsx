@@ -62,6 +62,7 @@ export default function PageTableauDeBordVehicules() {
         <Chiffre valeur={t.aAttribuer} libelle="Véhicules à attribuer" lien="/vehicules/demandes?vue=TOUTES&statut=VALIDEE" alerte />
         <Chiffre valeur={t.echeancesDepassees} libelle="Échéances dépassées" lien="/vehicules/echeances" alerte />
         <Chiffre valeur={t.compteursARelever} libelle="Compteurs non relevés depuis un mois" lien="/vehicules/echeances" alerte />
+        <Chiffre valeur={t.permisARenouveler ?? 0} libelle="Permis expirés ou à renouveler" lien="/vehicules/permis" alerte />
         <Chiffre valeur={t.fichesDuMois} libelle="Bons de carburant dotés ce mois-ci" lien="/vehicules/carburant" />
         <Chiffre
           valeur={mois?.gallons ?? 0}

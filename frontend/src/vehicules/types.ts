@@ -259,6 +259,25 @@ export interface Signalement {
   traiteLe: string | null
 }
 
+/** Permis de conduire d'un chauffeur. */
+export interface Permis {
+  id: number
+  agentId: number
+  agent: string
+  numero: string
+  categorie: string | null
+  dateDelivrance: string | null
+  dateExpiration: string
+  observations: string | null
+  etat: EtatEcheance
+  version: number
+}
+export interface PermisDuParc {
+  permis: Permis[]
+  /** Conduisent ou ont un véhicule, sans permis enregistré. */
+  manquants: { agentId: number; agent: string }[]
+}
+
 export type TypeIncident = 'ACCIDENT' | 'PANNE'
 export const LIBELLES_INCIDENT: Record<TypeIncident, string> = { ACCIDENT: 'Accident', PANNE: 'Panne' }
 export type AssuranceIncident = 'A_DECLARER' | 'DECLAREE' | 'SANS_OBJET'
@@ -432,6 +451,7 @@ export interface TableauVehicules {
   fichesDuMois: number
   generatrices: MoisCarburant[]
   carburantVehicules?: MoisCarburant[]
+  permisARenouveler?: number
 }
 
 export interface MesVehicules {
