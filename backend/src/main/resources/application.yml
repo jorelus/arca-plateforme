@@ -105,6 +105,9 @@ arca:
     ouverture-conges: ${ARCA_RH_OUVERTURE_CONGES:ANNIVERSAIRE}
     # Une arrivée pointée après cette heure compte comme un retard.
     heure-limite-arrivee: ${ARCA_RH_HEURE_LIMITE_ARRIVEE:08:15}
+    # Rattrapage des demandes de congé bloquées à une étape qui ne les concerne plus (étape désactivée,
+    # rôle de directeur attribué après le dépôt…), en plus du démarrage du serveur.
+    rattrapage-conges: ${ARCA_RH_RATTRAPAGE_CONGES:0 */15 * * * *}
   evaluation:
     # Résultat « négatif » (décret du 17 mai 2005, art. 75) : note moyenne sur 5 inférieure à ce seuil.
     seuil-negatif: ${ARCA_EVALUATION_SEUIL_NEGATIF:2.5}
