@@ -7,7 +7,8 @@ import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
-import { detailBons, enCoupures, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
+import { detailBons, enCoupures, enNumeros, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
+import { NumerosDeBons } from './StockBons.tsx'
 import type { Bon, Dotation, MesBons } from './types.ts'
 
 /** Montant et détail d'une dotation ; les anciennes n'ont qu'un nombre. */
@@ -168,6 +169,7 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
             <td>
               {htg(b.montant)}
               <div className="discret">{detailBons(b.coupures)}</div>
+              <NumerosDeBons plages={b.numeros} />
             </td>
             <td>{enGallons(b.gallons)}</td>
             <td>{km(b.kilometrage)}</td>
@@ -214,6 +216,7 @@ function Recus({ dotations }: { dotations: Dotation[] }) {
             <td>{d.beneficiaire}</td>
             <td>
               <BonsDotes dotation={d} />
+              <NumerosDeBons plages={d.numeros} />
             </td>
             <td>{d.dateRemise ? dateFr(d.dateRemise) : <span className="pastille pastille-ambre">Pas encore remis</span>}</td>
             <td>{d.recuPar}</td>
@@ -232,6 +235,8 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
   const sources = m.entites.filter((e) => vehicule?.entites.includes(e.id))
   const directionId = b?.directionId ?? (sources.length === 1 ? sources[0].id : (sources.find((e) => e.id === Number(source))?.id ?? null))
   const [nombres, setNombres] = useState(() => enSaisie(b?.coupures))
+  const [numeros, setNumeros] = useState<Record<string, string>>({})
+  const numerotes = m.recus.some((d) => (d.numeros?.length ?? 0) > 0)
   const [date, setDate] = useState(b?.date ?? aujourdhuiIso())
   const [chauffeur, setChauffeur] = useState(b?.retirePar ?? '')
   const [kilometrage, setKilometrage] = useState('')
@@ -256,6 +261,7 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
           date,
           carburant: b?.carburant ?? (vehicule?.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE'),
           coupures: enCoupures(nombres),
+          numeros: enNumeros(numeros),
           gallons: nombre(gallons),
           station: texte(station),
           retirePar: texte(chauffeur),
@@ -286,7 +292,7 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
       )}
       <Champ libelle="Chauffeur" required maxLength={150} valeur={chauffeur} onChange={setChauffeur} />
       <Champ libelle="Date" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
-      <ChampsBons legende="Bons donnés" nombres={nombres} onChange={setNombres} solde={solde} />
+      <ChampsBons legende="Bons donnés" nombres={nombres} onChange={setNombres} solde={solde} numeros={numeros} onNumeros={numerotes ? setNumeros : undefined} />
       {!b && (
         <Champ
           libelle="Kilométrage au compteur"

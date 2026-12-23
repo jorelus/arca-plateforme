@@ -616,6 +616,10 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   peut porter une prochaine échéance. `EcheanceVehicules` prévient chaque matin
   (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 15 jours (réglable), 30 jours pour les
   documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
+- **Stock de bons** (Orelus, 23 déc., V4_07), `/api/vehicules/stock-bons` : chaque achat est un paquet de numéros qui se
+  suivent, et `bon_numerote` garde une ligne par bon : au stock, remis (dotation), donné (bon du chauffeur) ou perdu.
+  Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
+  plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
 - **Fréquence des entretiens** (Orelus, 23 déc.), `/api/vehicules/intervalles` et `.../parc/{id}/intervalles` : vidange,
   freins, pneus et batterie, en kilomètres et en mois. La première échéance atteinte compte. Le compte part de la
   dernière opération, ou de l'entrée au parc si elle n'a jamais été faite dans SIGA. Un véhicule peut avoir sa propre

@@ -29,12 +29,14 @@ export function Texte({
   onChange,
   requis,
   max = 500,
+  aide,
 }: {
   libelle: string
   valeur: string
   onChange: (v: string) => void
   requis?: boolean
   max?: number
+  aide?: string
 }) {
   return (
     <label className="pleine-largeur">
@@ -43,6 +45,7 @@ export function Texte({
         {requis && <Requis />}
       </span>
       <textarea rows={3} value={valeur} required={requis} maxLength={max} onChange={(e) => onChange(e.target.value)} />
+      {aide && <span className="aide">{aide}</span>}
     </label>
   )
 }

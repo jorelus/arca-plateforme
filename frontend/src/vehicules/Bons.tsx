@@ -8,7 +8,9 @@ import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
-import { detailBons, enCoupures, enSaisie, gallons, htg, km, nombre, retourAttendu, texte } from './formats.ts'
+import { detailBons, enCoupures, enNumeros, enSaisie, gallons, htg, km, nombre, retourAttendu, texte } from './formats.ts'
+import { useStockDisponible } from './stock.ts'
+import { NumerosDeBons } from './StockBons.tsx'
 import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
@@ -181,6 +183,7 @@ function ListeBons({
                 <td>
                   {htg(b.montant)}
                   {vehicule && <div className="discret">{detailBons(b.coupures)}</div>}
+                  <NumerosDeBons plages={b.numeros} />
                 </td>
                 <td>
                   {b.station}
@@ -309,6 +312,10 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
   const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId ? `/api/vehicules/parc/${vehiculeId}` : null)
   const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
   const [nombres, setNombres] = useState(() => enSaisie(b?.coupures))
+  const [numeros, setNumeros] = useState<Record<string, string>>({})
+  const duStock = useStockDisponible(b?.coupures)
+  // Un bon d'entité ne sort pas du stock : ses bons ont déjà été remis.
+  const stock = b?.directionId == null ? duStock : undefined
   const { f, champ } = useChampsBon(b)
   const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
   const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
@@ -326,6 +333,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
           date: f.date,
           carburant: b?.carburant ?? carburant,
           coupures: enCoupures(nombres),
+          numeros: enNumeros(numeros),
           gallons: nombre(f.gallons),
           station: texte(f.station),
           retirePar: texte(f.retirePar),
@@ -336,7 +344,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
     >
       {!b && <Choix libelle="Véhicule" vide="— Choisir —" valeur={vehiculeId} onChange={setVehiculeId} libelles={libelles} />}
       <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-      <ChampsBons legende="Bons remis" nombres={nombres} onChange={setNombres} />
+      <ChampsBons legende="Bons remis" nombres={nombres} onChange={setNombres} stock={stock} numeros={numeros} onNumeros={stock ? setNumeros : undefined} />
       {!b && (
         <Champ
           libelle="Kilométrage au compteur"
