@@ -173,6 +173,8 @@ class RapportVehiculesTest extends TestVehiculesBase {
         envoyer(parc, "/api/vehicules/parc/" + v + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()))
                 .andExpect(status().is2xxSuccessful());
         long chauffeur = creerDossier(rh, voisine);
+        // La base de test est gardée : un nom propre à ce test, pour ne pas reprendre les bons d'un homonyme.
+        jdbc.sql("UPDATE rh.agent SET nom = ? WHERE id = ?").params("Chauffeur" + chauffeur, chauffeur).update();
         String nomChauffeur = jdbc.sql("SELECT prenom || ' ' || upper(nom) FROM rh.agent WHERE id = ?").params(chauffeur).query(String.class).single();
         long moto = id(envoyer(parc, "/api/vehicules/parc", avec(saisieVehicule(500), "type", "MOTO")).andExpect(status().isCreated()), "$.id");
         envoyer(parc, "/api/vehicules/parc/" + moto + "/affectation", Map.of("type", "AGENT", "agentId", chauffeur))
