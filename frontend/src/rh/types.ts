@@ -131,7 +131,7 @@ export const LIBELLES_HISTORIQUE: Record<string, string> = {
   ETAPE_PASSEE: 'Étape passée',
   ANNULATION: 'Annulation ou suppression',
   RESERVATION: 'Réserve du DG',
-  REVISION: 'Le DG revient sur la décision du DGA',
+  REVISION: 'Révision par la Direction générale',
 }
 
 export interface EntiteVue {
@@ -379,6 +379,7 @@ export interface DemandeDetail {
     reserver?: boolean
     leverReserve?: boolean
     reviser?: boolean
+    retablir?: boolean
   }
   /** Nom du DG qui s'est réservé la décision (file commune DG/DGA). */
   reserveePar?: string | null

@@ -148,6 +148,13 @@ public class CongeControleur {
         return detail(conges.reviser(id, s.motif(), s.derogation()));
     }
 
+    /** La Direction générale rétablit le congé annulé d'un directeur, motif écrit et signature. */
+    @PostMapping("/conges/{id}/retablissement")
+    public DemandeDetail retablir(@PathVariable Long id, @Valid @RequestBody SaisieRevision s) {
+        signer(s.signature());
+        return detail(conges.retablir(id, s.motif(), s.derogation()));
+    }
+
     public record Reservation(boolean reserver) {
     }
 

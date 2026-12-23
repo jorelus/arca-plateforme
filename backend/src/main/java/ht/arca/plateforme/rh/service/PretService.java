@@ -96,6 +96,13 @@ public class PretService {
         Agent a = dossiers.gerable(agentId);
         Pret p = duDossier(a.getId(), pretId);
         Textes.verifierVersion(Pret.class, p.getVersion(), version);
+        if (p.getDecideA() != null && (s.type() != p.getType()
+                || !memeMontant(s.montant(), p.getMontant()) || !memeMontant(s.mensualite(), p.getMensualite()))) {
+            // Le DRH ne change pas une décision de la Direction générale (Orelus, 23 déc. 2026) ; le suivi
+            // (dates, solde relevé, remboursement) reste tenu par la RH.
+            throw ErreurMetier.interdit("Type, montant et mensualité ont été décidés par la Direction générale : "
+                    + "la RH ne les change pas.");
+        }
         valider(s, p);
         appliquer(p, s);
         verifierRetenue(a, p);
@@ -108,6 +115,9 @@ public class PretService {
     public void supprimer(Long agentId, Long pretId) {
         Agent a = dossiers.gerable(agentId);
         Pret p = duDossier(a.getId(), pretId);
+        if (p.getDecideA() != null) {
+            throw ErreurMetier.interdit("Ce prêt a été décidé par la Direction générale : la RH ne le retire pas.");
+        }
         prets.delete(p);
         tracer(ActionAudit.ANNULATION, "Prêt retiré du dossier ", a, p);
     }
@@ -420,6 +430,10 @@ public class PretService {
         if (s.datePret() != null && s.rembourseLe() != null && s.rembourseLe().isBefore(s.datePret())) {
             throw new ErreurMetier("DATES_INCOHERENTES", "Le remboursement suit la date du prêt.");
         }
+    }
+
+    private static boolean memeMontant(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && DossierService.montant(a).compareTo(b) == 0;
     }
 
     private static void appliquer(Pret p, Saisie s) {

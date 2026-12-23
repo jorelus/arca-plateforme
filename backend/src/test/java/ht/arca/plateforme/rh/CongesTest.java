@@ -205,6 +205,37 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void la_drh_n_annule_ni_ne_corrige_le_conge_d_un_directeur_accorde_par_le_dg() throws Exception {
+        long dossierDirecteur = creerDossier(rh, da);
+        remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));
+        long id = id(demander(directeur, null, "2027-05-26", "2027-05-26"));
+        traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk());
+        // La DRH voit la demande et le solde, mais ne fait que contrôler les jours (Orelus, 23 déc. 2026).
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.solde.pris").value(1))
+                .andExpect(jsonPath("$.actions.annuler").value(false))
+                .andExpect(jsonPath("$.actions.corriger").value(false));
+        envoyer(rh, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Erreur")).andExpect(status().isForbidden());
+        remplacer(rh, "/api/rh/conges/" + id + "/correction", Map.of("typeId", annuel, "dateDebut", "2027-05-27",
+                "dateFin", "2027-05-27", "raison", "Erreur")).andExpect(status().isForbidden());
+        // Seule la Direction générale l'annule, avant son début, motif à l'appui.
+        mvc.perform(get("/api/rh/conges/" + id).with(en(dg))).andExpect(jsonPath("$.actions.annuler").value(true));
+        envoyer(dg, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Mission reportée")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ANNULEE"));
+        // Une annulation (comme celles faites par la DRH avant la correction) se rétablit par la DG.
+        mvc.perform(get("/api/rh/conges/" + id).with(en(rh))).andExpect(jsonPath("$.actions.retablir").value(false));
+        envoyer(rh, "/api/rh/conges/" + id + "/retablissement", Map.of("motif", "x", "signature", "MotDePasse-2026"))
+                .andExpect(status().isForbidden());
+        envoyer(dg, "/api/rh/conges/" + id + "/retablissement", Map.of("motif", "Annulation à tort",
+                "signature", "MotDePasse-2026")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE"))
+                .andExpect(jsonPath("$.historique[-1].nature").value("REVISION"))
+                .andExpect(jsonPath("$.solde.pris").value(1))
+                .andExpect(jsonPath("$.actions.retablir").value(false));
+        assertThat(notifications(directeur, "CONGE_RETABLI")).isEqualTo(1);
+    }
+
+    @Test
     void le_dg_motive_une_derogation_si_le_directeur_depasse_son_solde() throws Exception {
         long dossierDirecteur = creerDossier(rh, da);
         remplacer(rh, "/api/rh/agents/" + dossierDirecteur + "/compte", Map.of("utilisateurId", directeur.getId()));

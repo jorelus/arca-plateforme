@@ -139,7 +139,7 @@ public class CongeService {
 
     /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
     public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger,
-                          boolean reserver, boolean leverReserve, boolean reviser) {
+                          boolean reserver, boolean leverReserve, boolean reviser, boolean retablir) {
     }
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
@@ -354,7 +354,11 @@ public class CongeService {
             exigerVisible(d, moi);
             throw ErreurMetier.interdit(DossierService.estLuiMeme(a, moi)
                     ? "La DRH ne corrige pas sa propre demande : utilisez Modifier tant qu'aucun avis n'est rendu."
-                    : d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE
+                    : demandeDeDirecteur(d, a)
+                            ? "La demande d'un directeur relève de la Direction générale : la DRH ne la corrige pas."
+                    : d.getStatut() == StatutConge.ACCORDEE
+                            ? "Un congé accordé est une décision de la Direction générale : la DRH ne le corrige plus."
+                    : d.getStatut() == StatutConge.EN_COURS
                             ? "Seule la DRH corrige une demande de congé."
                             : "Une demande refusée ou annulée ne se corrige plus.");
         }
@@ -379,7 +383,13 @@ public class CongeService {
     }
 
     private boolean peutCorriger(DemandeConge d, Agent a, UtilisateurConnecte moi) {
-        return (d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE)
+        if (demandeDeDirecteur(d, a)) {
+            // Pour un directeur, la DRH contrôle seulement les jours pris : elle ne change pas la demande
+            // que le DG décide (Orelus, 23 déc. 2026).
+            return false;
+        }
+        // Avant la décision seulement : un congé accordé est une décision de la Direction générale.
+        return d.getStatut() == StatutConge.EN_COURS
                 && !DossierService.estLuiMeme(a, moi)
                 && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
     }
@@ -540,7 +550,7 @@ public class CongeService {
         if (!peutAnnuler(d, a, moi)) {
             exigerVisible(d, moi);
             throw ErreurMetier.interdit(d.getStatut() == StatutConge.ACCORDEE
-                    ? "Seule la DRH annule un congé accordé, avant son début."
+                    ? "Un congé accordé ne s'annule que par la Direction générale, avant son début."
                     : "Cette demande ne peut plus être annulée.");
         }
         String m = Textes.nettoyer(motif);
@@ -631,7 +641,7 @@ public class CongeService {
         return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi),
                 aDecider && fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar()),
                 aDecider && fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()),
-                peutReviser(d, a, moi));
+                peutReviser(d, a, moi), peutRetablir(d, a, moi));
     }
 
     @Transactional(readOnly = true)
@@ -732,6 +742,48 @@ public class CongeService {
                 "Le DG revient sur la décision du DGA : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au "
                         + d.getDateFin() + " désormais " + fin + ". Motif : " + m, lien(d));
         return charge(d);
+    }
+
+    /**
+     * La Direction générale rétablit le congé accordé d'un directeur qui a été annulé (par la DRH avant
+     * la correction du 23 déc. 2026, ou par erreur) : motif écrit, solde revérifié, demandeur prévenu.
+     */
+    @Transactional
+    public DemandeConge retablir(Long id, String motif, String derogation) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!peutRetablir(d, a, moi)) {
+            exigerVisible(d, moi);
+            throw ErreurMetier.interdit("Seule la Direction générale rétablit un congé annulé qu'elle avait accordé.");
+        }
+        String m = Textes.nettoyer(motif);
+        if (m == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif du rétablissement est obligatoire.");
+        }
+        verifierSolde(d, a, Textes.nettoyer(derogation));
+        d.reviser(StatutConge.ACCORDEE, horloge.instant());
+        fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
+        String etape = d.getHistorique().stream().filter(h -> h.getNature() == NatureHistorique.DECISION)
+                .reduce((x, y) -> y).map(HistoriqueConge::getEtapeCode).orElse(null);
+        String texte = "Congé rétabli après son annulation. " + m;
+        signer(d.tracer(etape, NatureHistorique.REVISION, Avis.FAVORABLE, moi.id(), horloge.instant(),
+                d.getDerogation() == null ? texte : join(texte, "Dérogation au solde : " + d.getDerogation())), d, moi);
+        tracer(d, "Demande de congé n° " + d.getId() + " rétablie (accordée) par la Direction générale");
+        if (a.getUtilisateurId() != null && !a.getUtilisateurId().equals(moi.id())) {
+            notifications.notifier(a.getUtilisateurId(), Module.RH, "CONGE_RETABLI",
+                    "Demande de congé n° " + d.getId() + " rétablie",
+                    d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
+                            + " de nouveau accordé par la Direction générale. Motif : " + m, lien(d));
+        }
+        return charge(d);
+    }
+
+    private boolean peutRetablir(DemandeConge d, Agent a, UtilisateurConnecte moi) {
+        return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi).isPresent()
+                && !DossierService.estLuiMeme(a, moi)
+                && d.getHistorique().stream().anyMatch(h -> h.getNature() == NatureHistorique.DECISION
+                        && h.getAvis() == Avis.FAVORABLE);
     }
 
     private boolean enAttenteDeDecision(DemandeConge d) {
@@ -838,8 +890,17 @@ public class CongeService {
             // Avant tout avis, le demandeur supprime sa demande ; ensuite, seule la DRH l'arrête (contrôle).
             return false;
         }
-        return d.getStatut() == StatutConge.ACCORDEE && d.getDateDebut().isAfter(droits.aujourdhui())
-                && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+        if (d.getStatut() != StatutConge.ACCORDEE || !d.getDateDebut().isAfter(droits.aujourdhui())) {
+            return false;
+        }
+        // Un congé accordé est une décision de la Direction générale : seule elle l'annule, avant son début.
+        // « En aucun cas la DRH n'annule une décision déjà accordée par le DG » (Orelus, 23 déc. 2026).
+        return fileDg.titre(moi).isPresent() && !DossierService.estLuiMeme(a, moi);
+    }
+
+    /** Demande d'un directeur (circuit sans contrôle de la DRH). */
+    private boolean demandeDeDirecteur(DemandeConge d, Agent a) {
+        return estDirecteur(a, d, new ArrayList<>(circuit.findByActifTrueOrderByOrdreAsc()));
     }
 
     /**
