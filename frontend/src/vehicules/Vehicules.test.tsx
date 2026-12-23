@@ -400,3 +400,54 @@ test('la logistique enregistre un achat de bons, puis contrôle son coffre', asy
   await userEvent.click(await dialogue.findByRole('button', { name: 'Déclarer ce bon perdu' }))
   expect(appels.some((a) => a.cle === 'POST /api/vehicules/stock-bons/numeros/7/perte')).toBe(true)
 })
+
+const incident = {
+  id: 9, vehiculeId: 3, vehicule: 'SE-01 Toyota', type: 'ACCIDENT', date: '2026-12-20', lieu: 'Delmas 33', conducteurId: 4, conducteurNom: null,
+  conducteur: 'Jean Louis', circonstances: 'Choc', degats: 'Pare-chocs', tiers: null, assurance: 'A_DECLARER', declareeLe: null, referenceAssurance: null,
+  indemnite: null, cout: null, reparation: null, coutTotal: null, suite: null, closLe: null, auteur: 'Jean Louis', photos: [], version: 0,
+}
+
+test("le chauffeur déclare un accident ; si une photo échoue, le dossier n'est pas créé deux fois", async () => {
+  let essais = 0
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/mes-vehicules': () => ({
+      corps: { missions: [], vehicules: [{ id: 3, libelle: 'SE-01 Toyota', depuis: '2026-01-01', kilometrage: 100, dernierReleve: '2026-12-01' }] },
+    }),
+    'GET /api/vehicules/mes-incidents': () => ({ corps: [] }),
+    'POST /api/vehicules/parc/3/incidents': () => ({ statut: 201, corps: incident }),
+    'POST /api/vehicules/incidents/9/photos': () => (++essais === 2 ? { statut: 422, corps: { detail: 'Fichier refusé' } } : { statut: 201, corps: { id: 1 } }),
+  })
+  afficher('/vehicules/mes-missions')
+  await userEvent.click(await screen.findByRole('button', { name: 'Accident ou panne' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/passé/), 'ACCIDENT')
+  await userEvent.type(dialogue.getByLabelText(/^Explication/), 'Choc')
+  await userEvent.type(dialogue.getByLabelText(/^Dégâts/), 'Pare-chocs')
+  const photo = (nom: string) => new File(['x'], nom, { type: 'image/png' })
+  await userEvent.upload(dialogue.getByLabelText(/^Photos/), [photo('a.png'), photo('b.png')])
+  await userEvent.click(dialogue.getByRole('button', { name: 'Déclarer' }))
+  expect(await dialogue.findByText('Fichier refusé')).toBeInTheDocument()
+  await userEvent.click(dialogue.getByRole('button', { name: 'Envoyer les photos' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(appels.filter((a) => a.cle === 'POST /api/vehicules/parc/3/incidents')).toHaveLength(1)
+  expect(essais).toBe(3)
+})
+
+test("la logistique déclare l'accident à l'assurance avant de pouvoir clore le dossier", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/incidents': () => ({ corps: [incident] }),
+    'PUT /api/vehicules/incidents/9/suivi': () => ({ corps: incident }),
+  })
+  afficher('/vehicules/incidents')
+  await userEvent.click(await screen.findByRole('button', { name: 'Accident du 20/12/2026' }))
+  expect(screen.queryByRole('button', { name: 'Clore le dossier' })).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Assurance et frais' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Déclaration/), 'DECLAREE')
+  await userEvent.type(dialogue.getByLabelText(/^Autres frais/), '1500')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'PUT /api/vehicules/incidents/9/suivi')?.corps).toMatchObject({ assurance: 'DECLAREE', cout: 1500 })
+})

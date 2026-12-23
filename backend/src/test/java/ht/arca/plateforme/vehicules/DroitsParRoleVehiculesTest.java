@@ -50,6 +50,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir le rapport", LECTEURS),
             ligne("voir le stock de bons", LECTEURS),
             ligne("contrôler le stock de bons", PARC),
+            ligne("voir les accidents et pannes", LECTEURS),
+            ligne("déclarer une panne", PARC),
             ligne("voir les paramètres", LECTEURS),
             ligne("enregistrer un véhicule", PARC),
             ligne("affecter un véhicule", PARC),
@@ -125,6 +127,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "voir les bons des génératrices" -> lire(u, "/api/vehicules/bons?du=2026-12-01&au=2026-12-31");
             case "voir le stock de bons" -> lire(u, "/api/vehicules/stock-bons");
             case "contrôler le stock de bons" -> envoyer(u, "/api/vehicules/stock-bons/controle", Map.of("valeur", 500));
+            case "voir les accidents et pannes" -> lire(u, "/api/vehicules/incidents");
+            case "déclarer une panne" -> envoyer(u, fiche + "/incidents", Map.of("type", "PANNE", "date", jour, "circonstances", "Panne"));
             case "voir le rapport" -> lire(u, "/api/vehicules/rapport?du=" + jour + "&au=" + jour);
             case "voir les paramètres" -> lire(u, "/api/vehicules/parametres");
             case "enregistrer un véhicule" -> envoyer(u, "/api/vehicules/parc", saisieVehicule(10));

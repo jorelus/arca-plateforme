@@ -8,11 +8,13 @@ import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.DocumentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
+import ht.arca.plateforme.vehicules.depot.IncidentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.RegistreVehicules;
 import ht.arca.plateforme.vehicules.depot.ReleveKilometrageDepot;
 import ht.arca.plateforme.vehicules.depot.RemplacementPieceDepot;
 import ht.arca.plateforme.vehicules.depot.SignalementVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
+import ht.arca.plateforme.vehicules.domaine.AssuranceIncident;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
@@ -25,6 +27,7 @@ import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
+import ht.arca.plateforme.vehicules.domaine.TypeIncident;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -59,6 +62,7 @@ public class EcheanceVehicules {
     private final AffectationVehiculeDepot affectations;
     private final AgentDepot agents;
     private final SignalementVehiculeDepot signalements;
+    private final IncidentVehiculeDepot incidents;
     private final IntervallesEntretien intervalles;
     private final RegistreVehicules registre;
     private final ParcService parc;
@@ -68,7 +72,7 @@ public class EcheanceVehicules {
     public EcheanceVehicules(VehiculeDepot vehicules, EntretienVehiculeDepot entretiens, RemplacementPieceDepot remplacements,
                              DocumentVehiculeDepot documents, ReleveKilometrageDepot releves,
                              AffectationVehiculeDepot affectations, AgentDepot agents,
-                             SignalementVehiculeDepot signalements, IntervallesEntretien intervalles, RegistreVehicules registre,
+                             SignalementVehiculeDepot signalements, IncidentVehiculeDepot incidents, IntervallesEntretien intervalles, RegistreVehicules registre,
                              ParcService parc, DroitsService droits, NotificationService notifications) {
         this.vehicules = vehicules;
         this.entretiens = entretiens;
@@ -78,6 +82,7 @@ public class EcheanceVehicules {
         this.affectations = affectations;
         this.agents = agents;
         this.signalements = signalements;
+        this.incidents = incidents;
         this.intervalles = intervalles;
         this.registre = registre;
         this.parc = parc;
@@ -86,11 +91,12 @@ public class EcheanceVehicules {
     }
 
     /**
-     * {@code SIGNALEMENT} : problème signalé et pas encore traité. {@code VIDANGE_INITIALE}, {@code FREINS}, {@code PNEUS} et
+     * {@code SIGNALEMENT} : problème signalé et pas encore traité. {@code INCIDENT} : accident à déclarer à l'assurance,
+     * ou panne sans réparation. {@code VIDANGE_INITIALE}, {@code FREINS}, {@code PNEUS} et
      * {@code BATTERIE} : jamais faits dans SIGA, donc comptés depuis l'entrée au parc ; leur objet est le véhicule.
      */
     public enum Nature {
-        SIGNALEMENT, ENTRETIEN_PREVU, ENTRETIEN, VIDANGE_INITIALE, FREINS, PNEUS, BATTERIE, REMPLACEMENT, DOCUMENT, RELEVE
+        SIGNALEMENT, INCIDENT, ENTRETIEN_PREVU, ENTRETIEN, VIDANGE_INITIALE, FREINS, PNEUS, BATTERIE, REMPLACEMENT, DOCUMENT, RELEVE
     }
 
     public enum Etat { DEPASSEE, PROCHE, A_VENIR }
@@ -118,8 +124,8 @@ public class EcheanceVehicules {
         LocalDate jour = droits.aujourdhui();
         Set<Long> gestionnaires = parc.gestionnaires();
         for (Echeance e : calculer()) {
-            // Un signalement a prévenu la logistique au moment où il a été fait.
-            if (e.etat() == Etat.A_VENIR || e.nature() == Nature.SIGNALEMENT) {
+            // Un signalement ou un incident a prévenu la logistique au moment où il a été déclaré.
+            if (e.etat() == Etat.A_VENIR || e.nature() == Nature.SIGNALEMENT || e.nature() == Nature.INCIDENT) {
                 continue;
             }
             String repere = e.nature() == Nature.RELEVE ? jour.toString().substring(0, 7)
@@ -178,6 +184,14 @@ public class EcheanceVehicules {
         signalements.findByVehiculeIdAndTraiteLeIsNullOrderByDateAscIdAsc(v.getId()).forEach(x -> liste.add(new Echeance(
                 Nature.SIGNALEMENT, x.getId(), v.getId(), v.getLibelle(), x.getType().getLibelle() + " : " + x.getDescription(),
                 x.getDate(), null, v.getKilometrage(), Etat.DEPASSEE)));
+        incidents.findByVehiculeIdAndClosLeIsNullOrderByDateAscIdAsc(v.getId()).forEach(i -> {
+            boolean panne = i.getType() == TypeIncident.PANNE;
+            if (panne ? i.getEntretienId() == null : i.getAssurance() == AssuranceIncident.A_DECLARER) {
+                liste.add(new Echeance(Nature.INCIDENT, i.getId(), v.getId(), v.getLibelle(), panne
+                        ? "Panne à réparer : " + i.getCirconstances() : "Accident à déclarer à l'assurance",
+                        i.getDate(), null, v.getKilometrage(), Etat.DEPASSEE));
+            }
+        });
 
         // Fréquences réglées (Orelus, 23 déc. 2026) ; ce que le garage a fixé passe avant (D-45).
         Map<OperationEntretien, IntervallesEntretien.Intervalle> frequences = intervalles.applicables(v.getId());

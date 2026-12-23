@@ -292,7 +292,7 @@ public class RapportVehicules {
                     EtatService.AU_GARAGE));
         });
         for (EcheanceVehicules.Echeance e : aVenir) {
-            if (e.nature() == EcheanceVehicules.Nature.DOCUMENT || e.nature() == EcheanceVehicules.Nature.RELEVE) {
+            if (Set.of(EcheanceVehicules.Nature.DOCUMENT, EcheanceVehicules.Nature.RELEVE, EcheanceVehicules.Nature.INCIDENT).contains(e.nature())) {
                 continue;
             }
             if (Set.of(EcheanceVehicules.Nature.ENTRETIEN, EcheanceVehicules.Nature.ENTRETIEN_PREVU,

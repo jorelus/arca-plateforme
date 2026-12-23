@@ -22,6 +22,7 @@ import { dateHeure, htg, km, quand } from './formats.ts'
 import FormulaireVehicule from './FormulaireVehicule.tsx'
 import { PastilleDemande, PastilleEtat } from './Pastilles.tsx'
 import PiecesEntretien from './PiecesEntretien.tsx'
+import { IncidentsDuVehicule } from './Incidents.tsx'
 import {
   LIBELLES_CARBURANT,
   LIBELLES_DOCUMENT,
@@ -39,7 +40,7 @@ import {
   type Signalement,
 } from './types.ts'
 
-type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'pieces' | 'documents' | 'carburant' | 'compteur'
+type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'incidents' | 'pieces' | 'documents' | 'carburant' | 'compteur'
 type Fenetre =
   | { nom: 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' | 'frequences' | 'signaler' }
   | { nom: 'traiter'; objet: Signalement }
@@ -110,6 +111,7 @@ export default function PageVehicule() {
     { cle: 'missions', libelle: 'Missions', icone: 'lieu', teinte: 'violet', compte: aVenir },
     { cle: 'affectations', libelle: 'Affectations', icone: 'personne', teinte: 'bleu' },
     { cle: 'entretiens', libelle: 'Entretiens', icone: 'outil', teinte: 'ambre', compte: v.entretiens.filter((e) => e.statut !== 'TERMINE').length + (v.signalements ?? []).filter((s) => !s.traiteLe).length },
+    { cle: 'incidents', libelle: 'Accidents et pannes', icone: 'alerte', teinte: 'brique', compte: v.echeances.filter((e) => e.nature === 'INCIDENT').length },
     { cle: 'pieces', libelle: 'Pièces changées', icone: 'reglages', teinte: 'violet' },
     { cle: 'documents', libelle: 'Papiers', icone: 'document', teinte: 'bleu' },
     { cle: 'carburant', libelle: 'Carburant', icone: 'carburant', teinte: 'ambre' },
@@ -420,6 +422,10 @@ export default function PageVehicule() {
               ))}
             </Tableau>
           </>
+        )}
+
+        {onglet === 'incidents' && (
+          <IncidentsDuVehicule vehicule={{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }} gerer={gerer} onChange={recharger} />
         )}
 
         {onglet === 'pieces' && (
