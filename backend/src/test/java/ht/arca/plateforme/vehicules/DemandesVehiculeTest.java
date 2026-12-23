@@ -110,7 +110,7 @@ class DemandesVehiculeTest extends TestVehiculesBase {
                 .andExpect(status().isOk());
         refuse(attribuer(d, affecte, null), "VEHICULE_INDISPONIBLE");
         long horsService = creerVehicule(10);
-        envoyer(parc, "/api/vehicules/parc/" + horsService + "/statut", Map.of("statut", "HORS_SERVICE")).andExpect(status().isOk());
+        envoyer(parc, "/api/vehicules/parc/" + horsService + "/statut", Map.of("statut", "HORS_SERVICE", "motif", "Panne")).andExpect(status().isOk());
         refuse(attribuer(d, horsService, null), "VEHICULE_INDISPONIBLE");
         long auGarage = creerVehicule(10);
         envoyer(parc, "/api/vehicules/parc/" + auGarage + "/entretiens", Map.of("type", "VIDANGE", "travaux", "Vidange",

@@ -652,6 +652,9 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   était affecté. Le tableau « Par direction » s'additionne donc sans doublon. Un véhicule confié à un agent compte pour
   l'entité de cet agent. Un chauffeur a ses véhicules, ses missions et les bons retirés à son nom (texte libre comparé
   mot à mot). Les génératrices ne relèvent d'aucune direction.
+- **Hors service** (Orelus, 23 déc., V4_11) : la logistique ou le directeur dont elle relève (DAB), avec motif et date. Le
+  véhicule n'a plus ni mission ni bon. Une décision du directeur (`hors_service_dab`) ne se lève que par lui, même après
+  une réparation.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
   sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou
