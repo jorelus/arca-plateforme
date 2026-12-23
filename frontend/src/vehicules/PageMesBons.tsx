@@ -5,7 +5,8 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
-import { detailBons, enCoupures, enSaisie, htg, km, moisFr, montantBons, nombre, texte } from './formats.ts'
+import DialogueRetourBon from './DialogueRetourBon.tsx'
+import { detailBons, enCoupures, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
 import type { Bon, Dotation, MesBons } from './types.ts'
 
 /** Montant et détail d'une dotation ; les anciennes n'ont qu'un nombre. */
@@ -35,7 +36,7 @@ export function DetailSolde({ solde }: { solde: Record<string, number> }) {
  */
 export default function PageMesBons() {
   const { donnees: m, erreur, recharger } = useDonnees<MesBons>('/api/vehicules/mes-bons')
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
   const suite = {
     onFermer: () => setFenetre(null),
     onFait: () => {
@@ -99,7 +100,8 @@ export default function PageMesBons() {
           <Recus dotations={m.personnels} />
         </>
       )}
-      {m && fenetre && !fenetre.annuler && <DialogueDonner mesBons={m} bon={fenetre.bon} {...suite} />}
+      {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
+      {m && fenetre && !fenetre.annuler && !fenetre.retour && <DialogueDonner mesBons={m} bon={fenetre.bon} {...suite} />}
       {fenetre?.annuler && fenetre.bon && (
         <DialogueConfirmation
           titre={`Annuler ${fenetre.bon.numero}`}
@@ -114,7 +116,7 @@ export default function PageMesBons() {
   )
 }
 
-function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler?: boolean }) => void }) {
+function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler?: boolean; retour?: boolean }) => void }) {
   return (
     <table className="tableau">
       <thead>
@@ -124,6 +126,7 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
           <th>Véhicule</th>
           <th>Chauffeur</th>
           <th>Bons</th>
+          <th>Gallons</th>
           <th>Compteur</th>
           <th />
         </tr>
@@ -133,6 +136,11 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
           <tr key={b.id} className={b.annule ? 'ligne-annulee' : undefined}>
             <td>
               {b.numero}
+              {retourAttendu(b) && (
+                <div>
+                  <span className="pastille pastille-ambre">Retour à saisir</span>
+                </div>
+              )}
               {b.annule && (
                 <div>
                   <span className="pastille pastille-brique">Annulé</span> <span className="discret">{b.motifAnnulation}</span>
@@ -149,10 +157,16 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
               {htg(b.montant)}
               <div className="discret">{detailBons(b.coupures)}</div>
             </td>
+            <td>{enGallons(b.gallons)}</td>
             <td>{km(b.kilometrage)}</td>
             <td>
               {!b.annule && (
                 <>
+                  {retourAttendu(b) && (
+                    <button className="lien" onClick={() => ouvrir({ bon: b, retour: true })}>
+                      Saisir le retour
+                    </button>
+                  )}
                   <button className="lien" onClick={() => ouvrir({ bon: b })}>
                     Modifier
                   </button>
@@ -268,10 +282,19 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
           min={0}
           valeur={kilometrage}
           onChange={setKilometrage}
-          aide={vehicule ? `Dernier relevé : ${km(vehicule.kilometrage)}.` : undefined}
+          aide={vehicule ? `Dernier relevé : ${km(vehicule.kilometrage)}. À laisser vide si le plein n'est pas encore fait.` : undefined}
         />
       )}
-      <Champ libelle="Gallons" type="number" min={0.01} step="0.01" valeur={gallons} onChange={setGallons} />
+      <Champ
+        libelle="Gallons"
+        type="number"
+        min={0.01}
+        step="0.01"
+        required={b?.gallons != null}
+        aide={b ? undefined : 'Obligatoires au plus tard au retour du chauffeur.'}
+        valeur={gallons}
+        onChange={setGallons}
+      />
       <Champ libelle="Station" maxLength={150} valeur={station} onChange={setStation} />
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />
     </FormulaireDialogue>

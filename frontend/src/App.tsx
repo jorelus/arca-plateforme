@@ -73,6 +73,7 @@ import PageMesBons from './vehicules/PageMesBons.tsx'
 import PageMesMissions from './vehicules/PageMesMissions.tsx'
 import PageParametresVehicules from './vehicules/PageParametresVehicules.tsx'
 import PageParc from './vehicules/PageParc.tsx'
+import PageRapportVehicules from './vehicules/PageRapportVehicules.tsx'
 import PageTableauDeBordVehicules from './vehicules/PageTableauDeBordVehicules.tsx'
 import PageVehicule from './vehicules/PageVehicule.tsx'
 
@@ -179,6 +180,7 @@ export default function App() {
           <Route path="vehicules/parc/:id" element={<Reserve permission={ACCES_VEHICULES.parc}><PageVehicule /></Reserve>} />
           <Route path="vehicules/carburant" element={<Reserve permission={ACCES_VEHICULES.parc}><PageCarburant /></Reserve>} />
           <Route path="vehicules/echeances" element={<Reserve permission={ACCES_VEHICULES.parc}><PageEcheancesVehicules /></Reserve>} />
+          <Route path="vehicules/rapport" element={<Reserve permission={ACCES_VEHICULES.parc}><PageRapportVehicules /></Reserve>} />
           <Route path="vehicules/parametres" element={<Reserve permission={ACCES_VEHICULES.parc}><PageParametresVehicules /></Reserve>} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />

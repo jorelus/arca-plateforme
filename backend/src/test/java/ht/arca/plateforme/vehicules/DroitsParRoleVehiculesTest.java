@@ -42,6 +42,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir les échéances", LECTEURS),
             ligne("voir les dotations de carburant", LECTEURS),
             ligne("voir les bons des génératrices", LECTEURS),
+            ligne("voir le rapport", LECTEURS),
             ligne("voir les paramètres", LECTEURS),
             ligne("enregistrer un véhicule", PARC),
             ligne("affecter un véhicule", PARC),
@@ -114,6 +115,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "voir les échéances" -> lire(u, "/api/vehicules/echeances");
             case "voir les dotations de carburant" -> lire(u, "/api/vehicules/dotations?mois=2026-12");
             case "voir les bons des génératrices" -> lire(u, "/api/vehicules/bons?du=2026-12-01&au=2026-12-31");
+            case "voir le rapport" -> lire(u, "/api/vehicules/rapport?du=" + jour + "&au=" + jour);
             case "voir les paramètres" -> lire(u, "/api/vehicules/parametres");
             case "enregistrer un véhicule" -> envoyer(u, "/api/vehicules/parc", saisieVehicule(10));
             case "affecter un véhicule" -> envoyer(u, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", da.getId()));

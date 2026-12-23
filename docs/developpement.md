@@ -612,10 +612,12 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   garage ou trop petit n'est pas proposé (`GET .../demandes/{id}/vehicules` donne la raison).
 - **Mes missions** : `GET /api/vehicules/mes-vehicules`, ouvert à tous ; le chauffeur y enregistre le
   retour et l'agent y relève le compteur du véhicule qui lui est confié.
-- **Entretiens** (D-45), **batterie et pneus** (D-46), **documents** (assurance, inspection) : chacun
+- **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, inspection) : chacun
   peut porter une prochaine échéance. `EcheanceVehicules` prévient chaque matin
   (`ARCA_VEHICULES_ALERTE_PLANIFICATION`) à moins de 500 km ou 2 semaines (D-49), 30 jours pour les
   documents, une fois quand l'échéance est proche et une fois quand elle est dépassée.
+- **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou
+  autre pièce (nom obligatoire), avec quantité, coût et prochaine échéance facultative.
 - **Pièces du Stock** : même circuit que pour les biens du Patrimoine, servies par le magasinier dans
   Stock › « Pièces de maintenance ».
 - **Dotations en bons** (D-33, précisée par Orelus le 23 déc.), `/api/vehicules/dotations` : chaque mois, la
@@ -632,10 +634,16 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   supprime pas.
   - Véhicule (`vehiculeId`) : des bons de valeur fixe, 250, 500, 1 000, 2 500, 5 000 ou 10 000 gourdes
     (`CarburantService.VALEURS` et `VALEURS_BONS` dans l'interface). `coupures` donne le nombre remis par
-    valeur, le serveur calcule le montant. Gallons et kilométrage facultatifs ; le kilométrage fait avancer
+    valeur, le serveur calcule le montant. Gallons et kilométrage sont **obligatoires au retour du
+    chauffeur** (Orelus, 23 déc.) : `POST .../bons/{id}/retour`, s'ils n'étaient pas connus à la remise. Tant
+    qu'ils manquent, le véhicule ne reçoit pas d'autre bon (`RETOUR_A_SAISIR`). Le kilométrage fait avancer
     le compteur et ne se modifie plus ensuite. Le carburant doit être celui du véhicule.
   - Génératrice (`bienId`) : montant libre et gallons obligatoires. Une génératrice est un **bien du
     Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
+- **Rapport** (Orelus, 23 déc.), `GET /api/vehicules/rapport?du=&au=` et `.../rapport/excel`, pour ceux qui
+  consultent le parc, sur 3 ans au plus : par véhicule, entité, personne, génératrice et mois, en gallons et en
+  montant ; véhicules qui demandent un service (situation du jour) ; pièces changées, celles du Stock comprises.
+  Les bons annulés ne comptent pas et chaque total dit combien de bons n'ont pas leurs gallons.
 - **Écrans** : `frontend/src/vehicules`, menu « Véhicules ».
 
 ## Module Évaluation du personnel

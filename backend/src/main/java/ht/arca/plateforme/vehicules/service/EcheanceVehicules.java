@@ -15,14 +15,12 @@ import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
 import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
-import ht.arca.plateforme.vehicules.domaine.PositionPneu;
 import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
-import ht.arca.plateforme.vehicules.domaine.TypeRemplacement;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -38,8 +36,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Échéances du parc (VEH-06, VEH-07, D-45, D-48, D-49) : prochain entretien fixé par le garage, batteries
- * et pneus, assurance et documents, compteur non relevé depuis un mois. Un élément plus récent du même
+ * Échéances du parc (VEH-06, VEH-07, D-45, D-48, D-49) : prochain entretien fixé par le garage, pièces à
+ * changer, assurance et documents, compteur non relevé depuis un mois. Un élément plus récent du même
  * genre remplace l'ancien. Chaque matin, les échéances proches ou dépassées sont signalées une fois.
  */
 @Service
@@ -168,9 +166,9 @@ public class EcheanceVehicules {
                 .filter(e -> e.getProchainKilometrage() != null || e.getProchaineDate() != null)
                 .ifPresent(e -> liste.add(echeance(Nature.ENTRETIEN, e.getId(), v, "Prochain entretien",
                         e.getProchaineDate(), e.getProchainKilometrage(), p.getRappelJours(), p.getRappelKm(), jour)));
-        premiers(remplacements.findByVehiculeIdOrderByDateDescIdDesc(v.getId()), r -> r.getType() + "/" + r.getPosition())
+        premiers(remplacements.findByVehiculeIdOrderByDateDescIdDesc(v.getId()), r -> r.getLibelle().toLowerCase(Locale.ROOT))
                 .filter(r -> r.getProchainKilometrage() != null || r.getProchaineDate() != null)
-                .forEach(r -> liste.add(echeance(Nature.REMPLACEMENT, r.getId(), v, libelle(r),
+                .forEach(r -> liste.add(echeance(Nature.REMPLACEMENT, r.getId(), v, r.getLibelle() + " : à remplacer",
                         r.getProchaineDate(), r.getProchainKilometrage(), p.getRappelJours(), p.getRappelKm(), jour)));
         premiers(documents.findByVehiculeIdOrderByDateEcheanceDescIdDesc(v.getId()), d -> d.getType() == TypeDocument.AUTRE
                 ? "AUTRE/" + String.valueOf(d.getOrganisme()).toLowerCase(Locale.ROOT) : d.getType().name())
@@ -205,20 +203,6 @@ public class EcheanceVehicules {
             case REVISION -> "Révision";
             case REPARATION -> "Réparation";
             case AUTRE -> "Entretien";
-        };
-    }
-
-    private static String libelle(RemplacementPiece r) {
-        return r.getType() == TypeRemplacement.BATTERIE ? "Batterie à remplacer" : "Pneu " + libelle(r.getPosition()) + " à remplacer";
-    }
-
-    private static String libelle(PositionPneu p) {
-        return switch (p) {
-            case AVANT_GAUCHE -> "avant gauche";
-            case AVANT_DROIT -> "avant droit";
-            case ARRIERE_GAUCHE -> "arrière gauche";
-            case ARRIERE_DROIT -> "arrière droit";
-            case SECOURS -> "de secours";
         };
     }
 

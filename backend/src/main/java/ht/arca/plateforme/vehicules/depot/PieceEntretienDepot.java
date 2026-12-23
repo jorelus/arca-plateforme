@@ -2,6 +2,7 @@ package ht.arca.plateforme.vehicules.depot;
 
 import ht.arca.plateforme.vehicules.domaine.PieceEntretien;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,9 @@ public interface PieceEntretienDepot extends JpaRepository<PieceEntretien, Long>
     List<PieceEntretien> findByEntretienIdOrderById(Long entretienId);
 
     List<PieceEntretien> findByStatutOrderById(String statut);
+
+    /** Pièces servies par le Stock pendant la période, début compris, fin exclue. */
+    List<PieceEntretien> findByStatutAndTraiteeLeGreaterThanEqualAndTraiteeLeLessThan(String statut, Instant du, Instant au);
 
     boolean existsByEntretienId(Long entretienId);
 

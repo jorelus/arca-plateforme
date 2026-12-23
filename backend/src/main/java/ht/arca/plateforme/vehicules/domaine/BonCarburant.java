@@ -55,7 +55,7 @@ public class BonCarburant extends EntiteSuivie {
     @Column(nullable = false, length = 20)
     private Carburant carburant;
 
-    /** Obligatoires pour une génératrice, facultatifs pour un véhicule. */
+    /** Obligatoires pour une génératrice ; pour un véhicule, saisis au plus tard au retour du chauffeur. */
     private BigDecimal gallons;
 
     @Column(nullable = false)
@@ -101,6 +101,15 @@ public class BonCarburant extends EntiteSuivie {
         b.kilometrage = kilometrage;
         return b;
     }
+
+    /** Le chauffeur est revenu : ce qu'il a pris et ce qu'indiquait le compteur. */
+    public void completer(Integer kilometrage, BigDecimal gallons) {
+        this.kilometrage = kilometrage;
+        this.gallons = gallons;
+    }
+
+    /** Bon d'un véhicule dont les gallons ou le kilométrage ne sont pas encore connus. */
+    public boolean isRetourAttendu() { return vehiculeId != null && !isAnnule() && (gallons == null || kilometrage == null); }
 
     public void annuler(String motif) {
         this.statut = ANNULE;

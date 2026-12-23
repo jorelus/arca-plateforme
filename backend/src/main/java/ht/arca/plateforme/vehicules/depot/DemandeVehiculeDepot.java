@@ -74,5 +74,9 @@ public interface DemandeVehiculeDepot extends JpaRepository<DemandeVehicule, Lon
             """)
     List<DemandeVehicule> missionsDuVehicule(Long vehiculeId, Pageable page);
 
+    /** Missions terminées pendant la période, début compris, fin exclue. */
+    List<DemandeVehicule> findByStatutAndRetourEffectifGreaterThanEqualAndRetourEffectifLessThan(StatutDemandeVehicule statut,
+                                                                                                Instant du, Instant au);
+
     List<DemandeVehicule> findByConducteurIdAndStatutOrderByDepart(Long conducteurId, StatutDemandeVehicule statut);
 }

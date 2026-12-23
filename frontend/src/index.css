@@ -957,3 +957,13 @@ button.puce.puce-active { background: var(--teinte, var(--arca-bleu)); color: #f
 .liste-vehicules .pastille { margin-left: 6px; white-space: normal; }
 fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 .grille-bons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0 12px; }
+
+/* Rapport du parc : nombres alignés, filtres masqués à l'impression. */
+.tableau-rapport th.nombre, .tableau-rapport td.nombre { text-align: right; font-variant-numeric: tabular-nums; }
+@media print {
+  .masque-impression, .titre-page a.bouton { display: none !important; }
+  /* Le menu est masqué : sa colonne ne garde pas une marge vide. */
+  .gabarit { grid-template-columns: 0 1fr; }
+  .tableau-rapport, .tableau-rapport .discret { font-size: 9pt; }
+  .tableau-rapport tr { break-inside: avoid; }
+}
