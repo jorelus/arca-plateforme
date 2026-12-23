@@ -325,6 +325,11 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 .tdb-raccourcis { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .tdb-liste .pastille { margin-left: 6px; }
 
+/* Rôles du compte connecté, sur l'accueil. */
+.mes-roles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 20px; font-size: 0.9rem; }
+.mes-roles ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mes-roles li { padding: 5px 12px; border-radius: 14px; background: #fff; border: 1px solid var(--bordure-champ); color: var(--arca-bleu); }
+
 /* Téléphone : pays (indicatif) puis numéro sur une ligne. */
 .champ-telephone { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .champ-telephone legend { width: 100%; }

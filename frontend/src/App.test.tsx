@@ -69,6 +69,35 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Demander un congé' })).toHaveAttribute('href', '/rh/conges?nouvelle=1')
   })
 
+  it("affiche sur l'accueil les rôles du compte avec leur direction ou service", async () => {
+    const role = { roleId: 1, roleCode: 'X', inclutSousDirections: true, dateFin: null, motif: null, retiree: false }
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: CONNECTE }),
+      'GET /api/profil': () => ({
+        corps: {
+          roles: [
+            { ...role, id: 1, roleLibelle: 'Gestionnaire du parc', directionId: 3, directionLibelle: 'Service logistique', dateDebut: '2026-01-01' },
+            { ...role, id: 2, roleLibelle: 'Auditeur interne', directionId: null, directionLibelle: null, dateDebut: '2999-01-15' },
+          ],
+        },
+      }),
+    })
+    afficher()
+    const liste = await screen.findByRole('list', { name: 'Vos rôles' })
+    expect(liste.children[0]).toHaveTextContent('Gestionnaire du parc – Service logistique')
+    expect(liste.children[0]).not.toHaveTextContent('à partir du')
+    expect(liste.children[1]).toHaveTextContent("Auditeur interne – Toute l'ARCA (à partir du 15/01/2999)")
+  })
+
+  it("indique sur l'accueil qu'un compte n'a aucun rôle", async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: CONNECTE }),
+      'GET /api/profil': () => ({ corps: { roles: [] } }),
+    })
+    afficher()
+    expect(await screen.findByText(/Aucun rôle n'est attribué/)).toBeInTheDocument()
+  })
+
   it("signale sur l'accueil un compte non relié à un dossier du personnel", async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: CONNECTE }),
