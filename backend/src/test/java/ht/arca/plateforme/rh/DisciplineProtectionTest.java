@@ -277,6 +277,11 @@ class DisciplineProtectionTest extends TestRhBase {
         mvc.perform(get(url).with(en(dg))).andExpect(status().isNotFound());
         envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
         refuse(envoyer(dg, decision, Map.of("accorder", true)), "DEJA_TRANCHEE");
+        // La décision du DG s'impose à la DRH : ni retrait, ni changement du montant (Orelus, 23 déc. 2026).
+        mvc.perform(delete(url + "/" + id).with(en(drhTitulaire)).with(csrf())).andExpect(status().isForbidden());
+        Map<String, Object> autreMontant = new java.util.HashMap<>(d);
+        autreMontant.put("montant", 1000);
+        remplacer(drhTitulaire, url + "/" + id, autreMontant).andExpect(status().isForbidden());
         mvc.perform(get(url).with(en(lui))).andExpect(jsonPath("$.retenue.retenue").value(5000.0))
                 .andExpect(jsonPath("$.retenue.net").value(35000.0)).andExpect(jsonPath("$.prets[0].etat").value("ACCORDE"))
                 .andExpect(jsonPath("$.prets[0].soldeRestant").value(60000.0));

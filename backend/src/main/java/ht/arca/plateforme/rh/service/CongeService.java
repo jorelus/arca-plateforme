@@ -356,7 +356,9 @@ public class CongeService {
                     ? "La DRH ne corrige pas sa propre demande : utilisez Modifier tant qu'aucun avis n'est rendu."
                     : demandeDeDirecteur(d, a)
                             ? "La demande d'un directeur relève de la Direction générale : la DRH ne la corrige pas."
-                    : d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE
+                    : d.getStatut() == StatutConge.ACCORDEE
+                            ? "Un congé accordé est une décision de la Direction générale : la DRH ne le corrige plus."
+                    : d.getStatut() == StatutConge.EN_COURS
                             ? "Seule la DRH corrige une demande de congé."
                             : "Une demande refusée ou annulée ne se corrige plus.");
         }
@@ -386,7 +388,8 @@ public class CongeService {
             // que le DG décide (Orelus, 23 déc. 2026).
             return false;
         }
-        return (d.getStatut() == StatutConge.EN_COURS || d.getStatut() == StatutConge.ACCORDEE)
+        // Avant la décision seulement : un congé accordé est une décision de la Direction générale.
+        return d.getStatut() == StatutConge.EN_COURS
                 && !DossierService.estLuiMeme(a, moi)
                 && cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
     }
@@ -547,9 +550,7 @@ public class CongeService {
         if (!peutAnnuler(d, a, moi)) {
             exigerVisible(d, moi);
             throw ErreurMetier.interdit(d.getStatut() == StatutConge.ACCORDEE
-                    ? (demandeDeDirecteur(d, a)
-                            ? "Le congé accordé d'un directeur ne s'annule que par la Direction générale, avant son début."
-                            : "Seule la DRH annule un congé accordé, avant son début.")
+                    ? "Un congé accordé ne s'annule que par la Direction générale, avant son début."
                     : "Cette demande ne peut plus être annulée.");
         }
         String m = Textes.nettoyer(motif);
@@ -754,7 +755,7 @@ public class CongeService {
         Agent a = agents.findById(d.getAgentId()).orElseThrow();
         if (!peutRetablir(d, a, moi)) {
             exigerVisible(d, moi);
-            throw ErreurMetier.interdit("Seule la Direction générale rétablit le congé annulé d'un directeur qu'elle avait accordé.");
+            throw ErreurMetier.interdit("Seule la Direction générale rétablit un congé annulé qu'elle avait accordé.");
         }
         String m = Textes.nettoyer(motif);
         if (m == null) {
@@ -782,8 +783,7 @@ public class CongeService {
         return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi).isPresent()
                 && !DossierService.estLuiMeme(a, moi)
                 && d.getHistorique().stream().anyMatch(h -> h.getNature() == NatureHistorique.DECISION
-                        && h.getAvis() == Avis.FAVORABLE)
-                && demandeDeDirecteur(d, a);
+                        && h.getAvis() == Avis.FAVORABLE);
     }
 
     private boolean enAttenteDeDecision(DemandeConge d) {
@@ -893,12 +893,9 @@ public class CongeService {
         if (d.getStatut() != StatutConge.ACCORDEE || !d.getDateDebut().isAfter(droits.aujourdhui())) {
             return false;
         }
-        if (demandeDeDirecteur(d, a)) {
-            // Congé d'un directeur accordé par le DG ou le DGA : seule la Direction générale l'annule ;
-            // la DRH ne fait que contrôler les jours pris (Orelus, 23 déc. 2026).
-            return fileDg.titre(moi).isPresent() && !DossierService.estLuiMeme(a, moi);
-        }
-        return cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId());
+        // Un congé accordé est une décision de la Direction générale : seule elle l'annule, avant son début.
+        // « En aucun cas la DRH n'annule une décision déjà accordée par le DG » (Orelus, 23 déc. 2026).
+        return fileDg.titre(moi).isPresent() && !DossierService.estLuiMeme(a, moi);
     }
 
     /** Demande d'un directeur (circuit sans contrôle de la DRH). */

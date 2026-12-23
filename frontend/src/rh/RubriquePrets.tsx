@@ -155,9 +155,18 @@ export default function RubriquePrets({
                   </button>
                 </div>
               )}
-              {(p.etat === 'ACCORDE' || (p.etat === 'REFUSE' && droits?.supprimer)) && (
+              {(p.etat === 'ACCORDE' || (p.etat === 'REFUSE' && droits?.supprimer && !p.decideA)) && (
                 <ActionsLigne
-                  droits={p.etat === 'ACCORDE' || !droits ? droits : { ...droits, modifier: false, proposer: false }}
+                  droits={
+                    !droits
+                      ? droits
+                      : {
+                          ...droits,
+                          // Une décision de la Direction générale ne se retire pas (Orelus, 23 déc. 2026).
+                          supprimer: droits.supprimer && !p.decideA,
+                          ...(p.etat === 'ACCORDE' ? {} : { modifier: false, proposer: false }),
+                        }
+                  }
                   onModifier={() => setOuvert(p)} onRetirer={() => setARetirer(p)} />
               )}
             </li>
