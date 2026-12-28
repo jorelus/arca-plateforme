@@ -151,6 +151,7 @@ export interface LigneDemandeVue {
 }
 
 export interface EtapeVue {
+  id: number
   nature: string
   auteurId: number
   auteur: string
@@ -235,6 +236,7 @@ export interface DotationVue {
   actif: boolean
   version: number
   periode: string
+  distributionId: number | null
   quantiteRemise: number | null
   enStock: number
 }

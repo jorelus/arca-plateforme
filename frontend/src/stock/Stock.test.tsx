@@ -56,7 +56,7 @@ const demande = (statut: DemandeDetail['demande']['statut'], actions: Partial<De
   },
   magasin: 'Magasin central',
   lignes: [{ id: 100, articleId: 11, code: 'PAP-A4', libelle: 'Papier A4', unite: 'rame', quantiteDemandee: 5, quantiteServie: 0, reste: 5 }],
-  etapes: [{ nature: 'SOUMISSION', auteurId: 9, auteur: 'Marie Joseph', date: '2026-12-08T14:00:00Z', commentaire: null }],
+  etapes: [{ id: 1, nature: 'SOUMISSION', auteurId: 9, auteur: 'Marie Joseph', date: '2026-12-08T14:00:00Z', commentaire: null }],
   actions: { valider: false, refuser: false, servir: false, cloturer: false, annuler: false, ...actions },
 })
 
@@ -170,7 +170,7 @@ describe('Module Stock', () => {
         corps: [
           { id: 3, magasinId: 1, directionId: 5, direction: 'Service juridique', articleId: 20, articleCode: 'EAU-BT',
             articleLibelle: "Bouteilles d'eau", unite: 'caisse', quantite: 4, periodicite: 'MENSUELLE', actif: true,
-            version: 0, periode: '2026-12', quantiteRemise: null, enStock: 6 },
+            version: 0, periode: '2026-12', distributionId: null, quantiteRemise: null, enStock: 6 },
         ],
       }),
       'POST /api/stock/magasins/1/dotations/distribution': () => ({

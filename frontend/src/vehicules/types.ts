@@ -1,3 +1,5 @@
+import type { RecuReception } from '../composants/receptions.ts'
+
 export type StatutVehicule = 'EN_SERVICE' | 'EN_ENTRETIEN' | 'HORS_SERVICE' | 'REFORME'
 export type TypeVehicule = 'VOITURE' | 'TOUT_TERRAIN' | 'PICK_UP' | 'MINIBUS' | 'CAMION' | 'MOTO' | 'AUTRE'
 export type Carburant = 'GAZOLINE' | 'DIESEL' | 'HYBRIDE' | 'ELECTRIQUE'
@@ -559,21 +561,9 @@ export interface Dotation {
 }
 
 /** Reçu signé d'une remise de bons. */
-export interface RecuSigne {
-  signataire: string
-  avecCompte: boolean
-  exterieur: boolean
-  /** Tracée à l'écran, ou celle du dossier RH apposée quand la personne a confirmé avec son compte. */
-  image: string | null
-  aVerifier: boolean
-  motifDoute: string | null
-  /** En cas de doute, pour ceux qui consultent le parc. */
-  signatureDossier: string | null
-  beneficiaire: string
+export interface RecuSigne extends RecuReception {
   bons: string
   montant: number
-  remisPar: string
-  signeLe: string
 }
 
 export interface VehiculeEntite {

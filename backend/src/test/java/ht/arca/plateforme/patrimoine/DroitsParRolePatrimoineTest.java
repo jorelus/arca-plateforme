@@ -47,6 +47,7 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             ligne("affecter un ordinateur", INFO),
             ligne("affecter un meuble", LOGI),
             ligne("restituer un ordinateur", INFO),
+            ligne("faire signer la réception d'un ordinateur", INFO),
             ligne("réformer un meuble", LOGI),
             ligne("créer une catégorie informatique", INFO),
             ligne("créer une catégorie de mobilier", LOGI),
@@ -131,6 +132,8 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
                     Map.of("type", "DIRECTION", "beneficiaireId", comptabilite.getId()));
             case "restituer un ordinateur" -> envoyer(u, "/api/patrimoine/affectations/"
                     + affecterAgent(parcInfo, ordinateur, dossier) + "/restitution", Map.of());
+            case "faire signer la réception d'un ordinateur" -> envoyer(u, "/api/receptions/affectations/"
+                    + affecterAgent(parcInfo, ordinateur, dossier) + "/signature", Map.of("nom", "Marie Joseph", "image", dessin(true)));
             case "réformer un meuble" -> envoyer(u, "/api/patrimoine/biens/" + meuble + "/reforme",
                     Map.of("decision", "Note DA-2026-01"));
             case "créer une catégorie informatique" -> envoyer(u, "/api/patrimoine/categories",

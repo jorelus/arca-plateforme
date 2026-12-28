@@ -65,7 +65,7 @@ export default function ComparaisonSignature({
           <p className="alerte alerte-attention">
             Effacez le cadre, faites signer une deuxième fois et vérifiez le badge et la photo. Si le doute reste, fermez cette
             fenêtre et ne remettez rien. Si vous devez quand même remettre, écrivez pourquoi : la remise sera marquée « Signature à
-            vérifier » et le directeur administratif sera prévenu.
+            vérifier » et le directeur responsable sera prévenu.
           </p>
           <label>
             <span>

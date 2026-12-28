@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.socle.MatriceDroits;
+import ht.arca.plateforme.rh.TestRhBase;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.stock.domaine.Article;
@@ -62,6 +63,7 @@ class DroitsParRoleTest extends TestStockBase {
             ligne("valider une demande (1er niveau, service)", "CHEF_SERVICE"),
             ligne("valider une demande (2e niveau, direction)", "DIRECTEUR"),
             ligne("servir une demande validée", "GESTIONNAIRE_STOCK"),
+            ligne("faire signer les articles remis", "GESTIONNAIRE_STOCK"),
             ligne("ouvrir un inventaire", "GESTIONNAIRE_STOCK"));
 
     static Stream<Arguments> cas() {
@@ -138,16 +140,24 @@ class DroitsParRoleTest extends TestStockBase {
                     envoyer(u, "/api/stock/demandes/" + demandeSoumise() + "/validation", Map.of());
             case "valider une demande (2e niveau, direction)" ->
                     envoyer(u, "/api/stock/demandes/" + demandeValideeParLeChef() + "/validation", Map.of());
-            case "servir une demande validée" -> {
-                long id = demandeValidee();
-                long ligne = ((Number) JsonPath.read(mvc.perform(get("/api/stock/demandes/" + id).with(en(magasinier)))
-                        .andReturn().getResponse().getContentAsString(), "$.lignes[0].id")).longValue();
-                yield envoyer(u, "/api/stock/demandes/" + id + "/service",
-                        Map.of("lignes", List.of(Map.of("ligneId", ligne, "quantite", 1))));
+            case "servir une demande validée" -> servir(u);
+            case "faire signer les articles remis" -> {
+                List<Integer> service = JsonPath.read(servir(magasinier).andReturn().getResponse().getContentAsString(),
+                        "$.etapes[?(@.nature == 'SERVICE')].id");
+                yield envoyer(u, "/api/receptions/services/" + service.get(0) + "/signature",
+                        Map.of("nom", "Marie Joseph", "image", TestRhBase.dessin(true)));
             }
             case "ouvrir un inventaire" -> envoyer(u, "/api/stock/magasins/" + magasin.getId() + "/inventaires", Map.of("nature", "PERIODIQUE"));
             default -> throw new IllegalArgumentException("Action sans requête : " + action);
         };
+    }
+
+    /** Sert un article d'une demande validée. */
+    private ResultActions servir(Utilisateur u) throws Exception {
+        long id = demandeValidee();
+        long ligne = ((Number) JsonPath.read(mvc.perform(get("/api/stock/demandes/" + id).with(en(magasinier)))
+                .andReturn().getResponse().getContentAsString(), "$.lignes[0].id")).longValue();
+        return envoyer(u, "/api/stock/demandes/" + id + "/service", Map.of("lignes", List.of(Map.of("ligneId", ligne, "quantite", 1))));
     }
 
     // ---- Demandes préparées par d'autres agents du même service -----------------------------------

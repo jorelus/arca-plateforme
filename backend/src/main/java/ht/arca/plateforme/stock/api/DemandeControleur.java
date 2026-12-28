@@ -150,9 +150,9 @@ public class DemandeControleur {
         }
     }
 
-    public record EtapeVue(NatureEtape nature, Long auteurId, String auteur, Instant date, String commentaire) {
+    public record EtapeVue(Long id, NatureEtape nature, Long auteurId, String auteur, Instant date, String commentaire) {
         static EtapeVue de(EtapeDemande e, Noms n) {
-            return new EtapeVue(e.getNature(), e.getAuteurId(), n.agent(e.getAuteurId()), e.getDate(), e.getCommentaire());
+            return new EtapeVue(e.getId(), e.getNature(), e.getAuteurId(), n.agent(e.getAuteurId()), e.getDate(), e.getCommentaire());
         }
     }
 

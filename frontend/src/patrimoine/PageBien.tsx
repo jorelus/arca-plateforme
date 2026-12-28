@@ -14,6 +14,8 @@ import {
   DialogueRestitution,
 } from './DialoguesBien.tsx'
 import FormulaireBien from './FormulaireBien.tsx'
+import ReceptionObjet from '../composants/ReceptionObjet.tsx'
+import { useReceptions } from '../composants/receptions.ts'
 import PiecesMaintenance from './PiecesMaintenance.tsx'
 import {
   LIBELLES_NATURE,
@@ -49,6 +51,9 @@ export default function PageBien() {
   const { donnees: bien, erreur } = useDonnees<FicheBien>(`/api/patrimoine/biens/${id}?v=${version}`)
   const { donnees: maintenances } = useDonnees<Maintenance[]>(`/api/patrimoine/biens/${id}/maintenances?v=${version}`)
   const { donnees: interventions } = useDonnees<Intervention[]>(`/api/patrimoine/biens/${id}/interventions?v=${version}`)
+  const receptions = useReceptions('affectations', bien?.historique.map((a) => a.id))
+  // Bien qui vient d'être confié : la personne est là, on la fait signer tout de suite.
+  const [aFaireSigner, setAFaireSigner] = useState<number | null>(null)
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [fin, setFin] = useState<Maintenance | null>(null)
   const [pieces, setPieces] = useState<Maintenance | null>(null)
@@ -215,6 +220,7 @@ export default function PageBien() {
                   <th>Du</th>
                   <th>Au</th>
                   <th>Observations</th>
+                  <th>Réception</th>
                 </tr>
               </thead>
               <tbody>
@@ -224,6 +230,9 @@ export default function PageBien() {
                     <td>{dateFr(a.dateDebut)}</td>
                     <td>{a.dateFin ? dateFr(a.dateFin) : <span className="pastille pastille-statut-actif">En cours</span>}</td>
                     <td>{[a.observations, a.observationsFin].filter(Boolean).join(' / ')}</td>
+                    <td>
+                      <ReceptionObjet objet="affectations" etat={receptions.etat(a.id)} ouvrir={a.id === aFaireSigner} onFait={receptions.recharger} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -329,7 +338,16 @@ export default function PageBien() {
       </div>
 
       {fenetre === 'modifier' && <FormulaireBien bien={bien} onFermer={fermer} onEnregistre={fait} />}
-      {fenetre === 'affecter' && <DialogueAffectation bien={bien} onFermer={fermer} onFait={fait} />}
+      {fenetre === 'affecter' && (
+        <DialogueAffectation
+          bien={bien}
+          onFermer={fermer}
+          onFait={(a) => {
+            setAFaireSigner(a.id)
+            fait()
+          }}
+        />
+      )}
       {fenetre === 'restituer' && <DialogueRestitution bien={bien} onFermer={fermer} onFait={fait} />}
       {fenetre === 'reformer' && <DialogueReforme bien={bien} onFermer={fermer} onFait={fait} />}
       {fenetre === 'maintenance' && (

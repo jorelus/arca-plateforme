@@ -78,7 +78,12 @@ public class Demande extends EntiteSuivie {
     }
 
     public void etape(NatureEtape nature, Long auteurId, Instant date, String commentaire) {
-        etapes.add(new EtapeDemande(this, nature, auteurId, date, commentaire));
+        etapes.add(new EtapeDemande(this, nature, auteurId, date, commentaire, null));
+    }
+
+    /** Des articles ont été remis : la personne qui les reçoit signe. */
+    public void etapeDeService(Long auteurId, Instant date, String articlesRemis) {
+        etapes.add(new EtapeDemande(this, NatureEtape.SERVICE, auteurId, date, null, articlesRemis));
     }
 
     public boolean toutServi() {
