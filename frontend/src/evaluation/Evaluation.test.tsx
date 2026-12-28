@@ -212,4 +212,29 @@ describe('Évaluation du personnel', () => {
     expect(mention(2.49)).toBe('À améliorer')
     expect(mention(2.5)).toBe('Satisfaisant')
   })
+
+  it("désigne l'évaluateur dans un seul champ, cherché par nom ou fonction", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/evaluations/5': () => ({ corps: { ...evaluation, actions: { ...AUCUNE, designer: true } } }),
+      'GET /api/evaluations/evaluateurs': () => ({
+        corps: [
+          { id: 9, nom: 'Paul Chef', fonction: 'Chef de service' },
+          { id: 11, nom: 'Rose Directrice', fonction: 'Directrice financière' },
+        ],
+      }),
+      'PUT /api/evaluations/5/evaluateur': () => ({ corps: evaluation }),
+    })
+    const u = userEvent.setup()
+    afficher('/evaluations/5')
+    await u.click(await screen.findByRole('button', { name: /évaluateur/i }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(within(dialogue).queryByRole('searchbox')).not.toBeInTheDocument()
+    await u.type(within(dialogue).getByRole('combobox', { name: /Évaluateur/ }), 'financiere')
+    await u.click(await within(dialogue).findByRole('option', { name: /Rose Directrice/ }))
+    await u.click(within(dialogue).getByRole('button', { name: 'Désigner' }))
+    await waitFor(() =>
+      expect(appels.find((a) => a.cle === 'PUT /api/evaluations/5/evaluateur')?.corps).toEqual({ utilisateurId: 11 }),
+    )
+  })
 })

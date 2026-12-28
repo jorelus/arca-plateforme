@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, requete } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import ChoixListe from '../composants/ChoixListe.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -492,7 +493,8 @@ function LiaisonCompte({
 }) {
   const [q, setQ] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
-  const { donnees: comptes } = useDonnees<CompteVue[]>(`/api/rh/comptes-a-relier?q=${encodeURIComponent(q)}`)
+  const [compteId, setCompteId] = useState<number | null>(null)
+  const { donnees: comptes, erreur: erreurComptes } = useDonnees<CompteVue[]>(`/api/rh/comptes-a-relier?q=${encodeURIComponent(q)}`)
   const relier = async (utilisateurId: number | null) => {
     try {
       onFait(await api.put<DossierVue>(`/api/rh/agents/${dossier.agent.id}/compte`, { utilisateurId }))
@@ -513,23 +515,30 @@ function LiaisonCompte({
           </button>
         </p>
       )}
-      <label>
-        Chercher un compte sans dossier
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-      {comptes && comptes.length === 0 && <p className="discret">Aucun compte à relier.</p>}
-      <ul>
-        {comptes?.map((c) => (
-          <li key={c.id}>
-            {c.nomComplet} ({c.identifiant}
-            {c.direction && `, ${c.direction}`}){' '}
-            <button className="secondaire" onClick={() => relier(c.id)}>
-              Relier
-            </button>
-          </li>
-        ))}
-      </ul>
-      <Erreur texte={erreur} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          relier(compteId)
+        }}
+      >
+        <ChoixListe
+          libelle="Compte sans dossier"
+          options={
+            comptes?.map((c) => ({ id: c.id, libelle: `${c.nomComplet} (${c.identifiant})`, detail: c.direction })) ?? null
+          }
+          valeur={compteId}
+          onChange={setCompteId}
+          onRecherche={setQ}
+          requis
+          erreur={erreurComptes}
+          consigne="Choisissez un compte dans la liste."
+          vide="Aucun compte à relier."
+        />
+        <Erreur texte={erreur} />
+        <div className="actions">
+          <button type="submit">Relier</button>
+        </div>
+      </form>
     </Dialogue>
   )
 }

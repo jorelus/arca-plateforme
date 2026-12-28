@@ -6,6 +6,8 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { Tuile } from '../composants/Fiche.tsx'
 import { Intro, Section } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import RechercheAgent from '../composants/RechercheAgent.tsx'
+import { correspond } from '../composants/recherche.ts'
 import { texteChevauchement } from './chevauchement.ts'
 import { ACCES_RH } from './acces.ts'
 import {
@@ -38,6 +40,10 @@ export default function PageConges() {
   const visibles = onglets.filter((o) => o.visible)
   const vue = visibles.find((o) => o.vue === params.get('vue'))?.vue ?? visibles[0].vue
   const { donnees, erreur } = useDonnees<DemandeResume[]>(`/api/rh/conges?vue=${vue}`)
+  const [recherche, setRecherche] = useState('')
+  // « Mes demandes » ne montre qu'un agent : la recherche ne sert que dans les autres vues.
+  const cherche = vue === 'MES_DEMANDES' ? '' : recherche.trim()
+  const demandes = donnees?.filter((d) => correspond(cherche, d.agent, d.matricule)) ?? []
 
   return (
     <section>
@@ -61,8 +67,15 @@ export default function PageConges() {
         </div>
       )}
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {donnees && donnees.length === 0 && <p className="discret">Aucune demande.</p>}
-      {donnees && donnees.length > 0 && (
+      {vue !== 'MES_DEMANDES' && donnees && donnees.length > 0 && (
+        <div className="filtres">
+          <RechercheAgent valeur={recherche} onChange={setRecherche} />
+        </div>
+      )}
+      {donnees && demandes.length === 0 && (
+        <p className="discret">{cherche && donnees.length > 0 ? `Aucune demande pour « ${cherche} ».` : 'Aucune demande.'}</p>
+      )}
+      {demandes.length > 0 && (
         <table className="tableau">
           <thead>
             <tr>
@@ -74,7 +87,7 @@ export default function PageConges() {
             </tr>
           </thead>
           <tbody>
-            {donnees.map((d) => (
+            {demandes.map((d) => (
               <tr key={d.id}>
                 <td>
                   <Link to={`/rh/conges/${d.id}`}>{d.agent}</Link>

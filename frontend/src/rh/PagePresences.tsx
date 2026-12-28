@@ -5,6 +5,8 @@ import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import RechercheAgent from '../composants/RechercheAgent.tsx'
+import { correspond } from '../composants/recherche.ts'
 import ChoixEntite from './ChoixEntite.tsx'
 import { heure, moisCourant } from './outils.ts'
 import { LIBELLES_PRESENCE, type EntiteVue, type LignePresence, type RecapPresence, type StatutPresence } from './types.ts'
@@ -16,6 +18,7 @@ export default function PagePresences() {
   const [params, setParams] = useSearchParams()
   const onglet = params.get('onglet') === 'mois' ? 'mois' : 'jour'
   const directionId = params.get('directionId') ?? ''
+  const [recherche, setRecherche] = useState('')
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/rh/entites')
 
   const changer = (cle: string, valeur: string) => {
@@ -49,15 +52,16 @@ export default function PagePresences() {
             libelleVide="Toutes celles que je vois"
           />
         )}
+        <RechercheAgent valeur={recherche} onChange={setRecherche} />
       </div>
-      {onglet === 'jour' ? <FeuilleDuJour directionId={directionId} /> : <Recapitulatif directionId={directionId} />}
+      {onglet === 'jour' ? <FeuilleDuJour directionId={directionId} recherche={recherche} /> : <Recapitulatif directionId={directionId} recherche={recherche} />}
     </section>
   )
 }
 
 type Ligne = { statut: StatutPresence | ''; heureArrivee: string; heureDepart: string; motif: string }
 
-function FeuilleDuJour({ directionId }: { directionId: string }) {
+function FeuilleDuJour({ directionId, recherche }: { directionId: string; recherche: string }) {
   const { aPermission } = useAuth()
   const saisir = aPermission('RH_PRESENCE_SAISIR')
   const [date, setDate] = useState(aujourdhuiIso)
@@ -90,6 +94,7 @@ function FeuilleDuJour({ directionId }: { directionId: string }) {
           key={JSON.stringify(donnees)}
           date={date}
           lignes={donnees}
+          recherche={recherche}
           saisir={saisir}
           onEnregistre={(texte) => {
             setMessage(texte)
@@ -114,11 +119,13 @@ function FeuilleDuJour({ directionId }: { directionId: string }) {
 function Feuille({
   date,
   lignes,
+  recherche,
   saisir,
   onEnregistre,
 }: {
   date: string
   lignes: LignePresence[]
+  recherche: string
   saisir: boolean
   onEnregistre: (message: string) => void
 }) {
@@ -136,6 +143,8 @@ function Feuille({
     ),
   )
   const [echec, setEchec] = useState<string | null>(null)
+  // La recherche réduit l'affichage seulement : l'enregistrement garde toute la feuille.
+  const visibles = lignes.filter((l) => correspond(recherche, l.nom, l.prenom, l.matricule))
 
   const modifier = (agentId: number, champ: keyof Ligne, valeur: string) =>
     setSaisies((s) => ({ ...s, [agentId]: { ...s[agentId], [champ]: valeur } }))
@@ -180,7 +189,7 @@ function Feuille({
           </tr>
         </thead>
         <tbody>
-          {lignes.map((l) => {
+          {visibles.map((l) => {
             const s = saisies[l.agentId]
             const nom = `${l.nom} ${l.prenom}`
             return (
@@ -229,6 +238,7 @@ function Feuille({
           })}
         </tbody>
       </table>
+      {visibles.length === 0 && <p className="discret">Aucun agent pour « {recherche.trim()} ».</p>}
       {saisir && (
         <div className="actions">
           <button onClick={enregistrer}>Enregistrer la feuille du {dateFr(date)}</button>
@@ -277,10 +287,11 @@ function ImportPointeuse({ onFermer, onFait }: { onFermer: () => void; onFait: (
   )
 }
 
-function Recapitulatif({ directionId }: { directionId: string }) {
+function Recapitulatif({ directionId, recherche }: { directionId: string; recherche: string }) {
   const [mois, setMois] = useState(moisCourant)
   const filtre = directionId ? `&directionId=${directionId}` : ''
   const { donnees, erreur } = useDonnees<RecapPresence[]>(`/api/rh/presences/recapitulatif?mois=${mois}${filtre}`)
+  const visibles = donnees?.filter((r) => correspond(recherche, r.nom, r.prenom, r.matricule)) ?? []
   return (
     <>
       <div className="filtres">
@@ -290,8 +301,10 @@ function Recapitulatif({ directionId }: { directionId: string }) {
         </label>
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {donnees && donnees.length === 0 && <p className="discret">Aucun agent.</p>}
-      {donnees && donnees.length > 0 && (
+      {donnees && visibles.length === 0 && (
+        <p className="discret">{donnees.length > 0 ? `Aucun agent pour « ${recherche.trim()} ».` : 'Aucun agent.'}</p>
+      )}
+      {visibles.length > 0 && (
         <table className="tableau">
           <thead>
             <tr>
@@ -307,7 +320,7 @@ function Recapitulatif({ directionId }: { directionId: string }) {
             </tr>
           </thead>
           <tbody>
-            {donnees.map((r) => (
+            {visibles.map((r) => (
               <tr key={r.agentId}>
                 <td>
                   {r.nom} {r.prenom}

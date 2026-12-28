@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { correspond } from '../composants/recherche.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { BonsGeneratrices, BonsVehicules } from './Bons.tsx'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
@@ -58,6 +59,8 @@ function Dotations() {
   const { donnees, erreur, recharger } = useDonnees<Dotation[]>(`/api/vehicules/dotations?mois=${mois}`)
   const [fenetre, setFenetre] = useState<{ dotation?: Dotation; supprimer?: boolean } | null>(null)
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
+  const [recherche, setRecherche] = useState('')
+  const visibles = donnees?.filter((d) => correspond(recherche, d.beneficiaire)) ?? []
   const fait = () => {
     setFenetre(null)
     recharger()
@@ -77,6 +80,10 @@ function Dotations() {
       <div className="titre-page">
         <div className="filtres">
           <Champ libelle="Mois" type="month" required valeur={mois} onChange={(m) => m && setMois(m)} />
+          <label>
+            Rechercher un bénéficiaire
+            <input type="search" placeholder="Agent, direction ou service" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          </label>
         </div>
         {gerer && (
           <div className="barre-actions">
@@ -94,7 +101,8 @@ function Dotations() {
           <strong>Aucun bon doté en {moisFr(mois)}.</strong>
         </div>
       )}
-      {donnees && donnees.length > 0 && (
+      {donnees && donnees.length > 0 && visibles.length === 0 && <p className="discret">Aucun bon pour « {recherche.trim()} ».</p>}
+      {visibles.length > 0 && (
         <table className="tableau">
           <thead>
             <tr>
@@ -108,7 +116,7 @@ function Dotations() {
             </tr>
           </thead>
           <tbody>
-            {donnees.map((d) => (
+            {visibles.map((d) => (
               <tr key={d.id}>
                 <td>
                   {d.beneficiaire}
@@ -140,8 +148,8 @@ function Dotations() {
             <tr>
               <th scope="row">Total</th>
               <th colSpan={gerer ? 6 : 5}>
-                {htg(donnees.reduce((s, d) => s + montantBons(d.coupures), 0))}
-                <div className="discret">{donnees.reduce((s, d) => s + d.nombreBons, 0)} bons</div>
+                {htg(visibles.reduce((s, d) => s + montantBons(d.coupures), 0))}
+                <div className="discret">{visibles.reduce((s, d) => s + d.nombreBons, 0)} bons</div>
               </th>
             </tr>
           </tfoot>
