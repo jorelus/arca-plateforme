@@ -106,6 +106,9 @@ conteneur PostgreSQL 16. Variables : `ARCA_TEST_DB_URL`, `ARCA_TEST_DB_USER`,
 ## Conventions
 
 - Code, interface, messages et documentation en français.
+- Recherche d'une personne (Orelus, 28 déc. 2026) : elle va au-dessus de la liste (`composants/RechercheAgent.tsx`),
+  jamais à côté d'un champ de formulaire. Dans un formulaire, un seul champ suffit : `composants/ChoixListe.tsx`
+  s'ouvre au clic et se réduit quand on tape (`vehicules/ChoixAgent.tsx` pour un agent).
 - Commits courts et explicites ; une demande de fusion par sujet.
 - Toute règle de gestion (RG-xx) a au moins un test automatisé.
 - Droits rôle par rôle du module Certificats : `agrement/DroitsParRoleAgrementTest` (matrice

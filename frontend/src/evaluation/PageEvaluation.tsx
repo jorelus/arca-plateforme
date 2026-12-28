@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ErreurApi } from '../api/client.ts'
+import ChoixListe from '../composants/ChoixListe.tsx'
 import { CarteFiche, EnteteFiche, Tuile } from '../composants/Fiche.tsx'
 import Icone from '../composants/Icone.tsx'
 import { aujourdhuiIso, dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
@@ -497,11 +498,8 @@ function Conclusion({ e }: { e: Evaluation }) {
 }
 
 function DialogueEvaluateur({ e, onFermer, onFait }: { e: Evaluation; onFermer: () => void; onFait: (n: Evaluation) => void }) {
-  const { donnees } = useDonnees<{ id: number; nom: string; fonction: string | null }[]>('/api/evaluations/evaluateurs')
-  const [recherche, setRecherche] = useState('')
+  const { donnees, erreur } = useDonnees<{ id: number; nom: string; fonction: string | null }[]>('/api/evaluations/evaluateurs')
   const [choix, setChoix] = useState<number | null>(null)
-  const q = recherche.trim().toLowerCase()
-  const visibles = donnees?.filter((u) => u.id === choix || `${u.nom} ${u.fonction ?? ''}`.toLowerCase().includes(q)) ?? []
   return (
     <FormulaireDialogue
       titre="Désigner l'évaluateur"
@@ -512,22 +510,16 @@ function DialogueEvaluateur({ e, onFermer, onFait }: { e: Evaluation; onFermer: 
       onFermer={onFermer}
       envoyer={async () => onFait(await api.put<Evaluation>(`/api/evaluations/${e.resume.id}/evaluateur`, { utilisateurId: choix }))}
     >
-      <label>
-        Chercher (nom ou fonction)
-        <input type="search" value={recherche} onChange={(x) => setRecherche(x.target.value)} />
-      </label>
-      <label>
-        Évaluateur
-        <select required value={choix ?? ''} onChange={(x) => setChoix(x.target.value === '' ? null : Number(x.target.value))}>
-          <option value="">— Choisir —</option>
-          {visibles.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nom}
-              {u.fonction && ` (${u.fonction})`}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoixListe
+        libelle="Évaluateur"
+        options={donnees?.map((u) => ({ id: u.id, libelle: u.nom, detail: u.fonction })) ?? null}
+        valeur={choix}
+        onChange={setChoix}
+        requis
+        erreur={erreur}
+        consigne="Choisissez une personne dans la liste."
+        vide="Aucune personne trouvée."
+      />
       <p className="aide">
         <Icone nom="alerte" taille={14} /> Seule la personne désignée pourra remplir l'évaluation.
       </p>

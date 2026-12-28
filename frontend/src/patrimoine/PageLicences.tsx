@@ -324,7 +324,7 @@ function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFerm
           </select>
         </label>
       )}
-      <ChoixAgent libelle="Ou un agent" valeur={agentId} onChange={setAgentId} requis={false} adresse="/api/patrimoine/agents" />
+      <ChoixAgent libelle="Ou un agent" valeur={agentId} onChange={setAgentId} requis={false} url="/api/patrimoine/agents" />
     </FormulaireDialogue>
   )
 }

@@ -133,7 +133,7 @@ export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBie
           valeur={beneficiaireId}
           onChange={setBeneficiaireId}
           requis
-          adresse="/api/patrimoine/agents"
+          url="/api/patrimoine/agents"
         />
       )}
       {type === 'DIRECTION' && entites && (
