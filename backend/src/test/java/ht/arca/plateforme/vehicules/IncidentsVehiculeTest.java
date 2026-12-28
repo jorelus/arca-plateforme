@@ -109,7 +109,8 @@ class IncidentsVehiculeTest extends TestVehiculesBase {
                 .andExpect(jsonPath("$.gerer").value(false));
         mvc.perform(get("/api/vehicules/acces").with(en(directeurDj))).andExpect(jsonPath("$.declarer").value(false));
         mvc.perform(get("/api/vehicules/agents").with(en(directeurDa))).andExpect(status().isOk());
-        mvc.perform(get("/api/vehicules/agents").with(en(directeurDj))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/vehicules/agents").with(en(directeurDj))).andExpect(status().isOk());
+        mvc.perform(get("/api/vehicules/agents").with(en(agent("simple", autreDirection)))).andExpect(status().isForbidden());
 
         // Il ne conduisait pas : sans chauffeur indiqué, le dossier n'en porte aucun.
         String i = "/api/vehicules/incidents/" + id(envoyer(directeurDa, fiche + "/incidents", accident()).andExpect(status().isCreated())

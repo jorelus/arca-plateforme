@@ -1,6 +1,5 @@
 package ht.arca.plateforme.vehicules.domaine;
 
-import ht.arca.plateforme.socle.domaine.EntiteSuivie;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -22,7 +21,7 @@ import java.util.TreeMap;
 /** Bon de carburant d'un véhicule ou d'une génératrice : gallons et montant (Orelus, 22 déc. 2026). */
 @Entity
 @Table(name = "bon_carburant", schema = "vehicules")
-public class BonCarburant extends EntiteSuivie {
+public class BonCarburant extends EntiteBons {
 
     public static final String EMIS = "EMIS";
     public static final String ANNULE = "ANNULE";
@@ -81,6 +80,10 @@ public class BonCarburant extends EntiteSuivie {
 
     @Column(name = "retire_par", length = 150)
     private String retirePar;
+
+    /** Dossier RH de celui qui a retiré les bons ; vide pour une personne extérieure ou un ancien bon. */
+    @Column(name = "retire_par_id")
+    private Long retireParId;
 
     @Column(length = 500)
     private String observations;
@@ -141,6 +144,7 @@ public class BonCarburant extends EntiteSuivie {
     public Long getBienId() { return bienId; }
     public void setBienId(Long bienId) { this.bienId = bienId; }
     public Long getVehiculeId() { return vehiculeId; }
+    @Override
     public Long getDirectionId() { return directionId; }
     public boolean isDeReserve() { return deReserve; }
     public boolean isAchatDirect() { return achatDirect; }
@@ -153,6 +157,7 @@ public class BonCarburant extends EntiteSuivie {
     public void setGallons(BigDecimal gallons) { this.gallons = gallons; }
     public BigDecimal getMontant() { return montant; }
     public void setMontant(BigDecimal montant) { this.montant = montant; }
+    @Override
     public Map<Integer, Integer> getCoupures() { return coupures; }
     public void setCoupures(Map<Integer, Integer> nouvelles) {
         coupures.clear();
@@ -161,7 +166,25 @@ public class BonCarburant extends EntiteSuivie {
     public String getStation() { return station; }
     public void setStation(String station) { this.station = station; }
     public String getRetirePar() { return retirePar; }
-    public void setRetirePar(String retirePar) { this.retirePar = retirePar; }
+    public Long getRetireParId() { return retireParId; }
+    /** {@code agentId} est vide pour une personne extérieure. */
+    public void setRetirePar(Long agentId, String nom) {
+        retireParId = agentId;
+        retirePar = nom;
+    }
+
+    /** Un plein payé directement ou pris dans la réserve n'a pas de bons à signer. */
+    @Override
+    public boolean isASigner() { return !isAnnule() && !isSignee() && !coupures.isEmpty(); }
+
+    @Override
+    public void signer(String signataire) {
+        super.signer(signataire);
+        if (retirePar == null) {
+            retirePar = signataire;
+        }
+    }
+
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
     public boolean isAnnule() { return ANNULE.equals(statut); }

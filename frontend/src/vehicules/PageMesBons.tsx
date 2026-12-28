@@ -5,11 +5,15 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
+import ChoixPersonne from './ChoixPersonne.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
 import { detailBons, enCoupures, enNumeros, enSaisie, gallons as enGallons, htg, km, moisFr, montantBons, nombre, retourAttendu, texte } from './formats.ts'
 import { DialogueIncident } from './Incidents.tsx'
+import { agentDe, nomDe, personne } from './personne.ts'
+import { remiseBon, remiseDotation } from './remises.ts'
+import { DialogueSignature, EtatSignature } from './SignatureBons.tsx'
 import { NumerosDeBons } from './StockBons.tsx'
 import type { Bon, Dotation, MesBons } from './types.ts'
 
@@ -41,7 +45,7 @@ export function DetailSolde({ solde }: { solde: Record<string, number> }) {
  */
 export default function PageMesBons() {
   const { donnees: m, erreur, recharger } = useDonnees<MesBons>('/api/vehicules/mes-bons')
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean; signer?: boolean } | null>(null)
   const [probleme, setProbleme] = useState(false)
   const [incident, setIncident] = useState(false)
   // La logistique et son directeur choisissent le chauffeur ; pour les autres, c'est celui qui déclare.
@@ -54,6 +58,7 @@ export default function PageMesBons() {
     },
   }
   const peutDonner = m?.vehicules.some((v) => v.entites.length > 0) ?? false
+  const aConfirmer = m?.aConfirmer ?? []
   const suit = m != null && (m.entites.length > 0 || m.vehicules.length > 0)
   return (
     <section>
@@ -74,11 +79,17 @@ export default function PageMesBons() {
         </div>
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {m && !suit && m.personnels.length === 0 && (
+      {m && !suit && m.personnels.length === 0 && aConfirmer.length === 0 && (
         <div className="etat-vide">
           <strong>Aucun bon reçu.</strong>
           <p>Les bons apparaissent ici dès que la logistique les a remis.</p>
         </div>
+      )}
+      {aConfirmer.length > 0 && (
+        <>
+          <h2>Bons à confirmer</h2>
+          <AConfirmer bons={aConfirmer} recharger={recharger} />
+        </>
       )}
       {m && suit && (
         <>
@@ -109,16 +120,16 @@ export default function PageMesBons() {
           )}
           <h2>Bons donnés au chauffeur</h2>
           {m.donnes.length === 0 && <p className="discret">Aucun bon donné depuis un an.</p>}
-          {m.donnes.length > 0 && <Donnes bons={m.donnes} ouvrir={setFenetre} />}
+          {m.donnes.length > 0 && <Donnes bons={m.donnes} ouvrir={setFenetre} recharger={recharger} />}
           <h2>Bons reçus de la logistique</h2>
           {m.recus.length === 0 && <p className="discret">Aucune dotation depuis un an.</p>}
-          {m.recus.length > 0 && <Recus dotations={m.recus} />}
+          {m.recus.length > 0 && <Recus dotations={m.recus} recharger={recharger} />}
         </>
       )}
       {m && m.personnels.length > 0 && (
         <>
           <h2>Mes bons personnels</h2>
-          <Recus dotations={m.personnels} />
+          <Recus dotations={m.personnels} recharger={recharger} />
         </>
       )}
       {m && incident && <DialogueIncident vehicules={m.vehicules} toutLeParc={declarer} onFermer={() => setIncident(false)} onFait={() => setIncident(false)} />}
@@ -126,7 +137,19 @@ export default function PageMesBons() {
         <DialogueSignalement vehicules={m.vehicules} onFermer={() => setProbleme(false)} onFait={() => setProbleme(false)} />
       )}
       {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
-      {m && fenetre && !fenetre.annuler && !fenetre.retour && <DialogueDonner mesBons={m} bon={fenetre.bon} {...suite} />}
+      {fenetre?.signer && fenetre.bon && <DialogueSignature remise={remiseBon(fenetre.bon)} {...suite} />}
+      {m && fenetre && !fenetre.annuler && !fenetre.retour && !fenetre.signer && (
+        <DialogueDonner
+          mesBons={m}
+          bon={fenetre.bon}
+          onFermer={suite.onFermer}
+          // Les bons donnés se font signer tout de suite, tant que le chauffeur est là.
+          onFait={(aSigner) => {
+            setFenetre(aSigner ? { bon: aSigner, signer: true } : null)
+            recharger()
+          }}
+        />
+      )}
       {fenetre?.annuler && fenetre.bon && (
         <DialogueConfirmation
           titre={`Annuler ${fenetre.bon.numero}`}
@@ -141,8 +164,50 @@ export default function PageMesBons() {
   )
 }
 
+/** Bons que l'agent a reçus comme chauffeur et qu'il n'a pas encore signés. */
+function AConfirmer({ bons, recharger }: { bons: Bon[]; recharger: () => void }) {
+  return (
+    <table className="tableau">
+      <thead>
+        <tr>
+          <th>Numéro</th>
+          <th>Date</th>
+          <th>Véhicule</th>
+          <th>Bons</th>
+          <th>Signature</th>
+        </tr>
+      </thead>
+      <tbody>
+        {bons.map((b) => (
+          <tr key={b.id}>
+            <td>{b.numero}</td>
+            <td>{dateFr(b.date)}</td>
+            <td>{b.beneficiaire}</td>
+            <td>
+              {htg(b.montant)}
+              <div className="discret">{detailBons(b.coupures)}</div>
+              <NumerosDeBons plages={b.numeros} />
+            </td>
+            <td>
+              <EtatSignature remise={remiseBon(b)} onFait={recharger} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 /** Bons donnés par l'entité à ses chauffeurs. */
-function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler?: boolean; retour?: boolean }) => void }) {
+function Donnes({
+  bons,
+  ouvrir,
+  recharger,
+}: {
+  bons: Bon[]
+  ouvrir: (f: { bon: Bon; annuler?: boolean; retour?: boolean }) => void
+  recharger: () => void
+}) {
   return (
     <table className="tableau">
       <thead>
@@ -178,7 +243,10 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
               {b.beneficiaire}
               <div className="discret">Bons de : {b.direction}</div>
             </td>
-            <td>{b.retirePar}</td>
+            <td>
+              {b.retirePar}
+              <EtatSignature remise={remiseBon(b)} remettre onFait={recharger} />
+            </td>
             <td>
               {htg(b.montant)}
               <div className="discret">{detailBons(b.coupures)}</div>
@@ -211,7 +279,7 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
 }
 
 /** Dotations reçues par l'entité. */
-function Recus({ dotations }: { dotations: Dotation[] }) {
+function Recus({ dotations, recharger }: { dotations: Dotation[]; recharger: () => void }) {
   return (
     <table className="tableau">
       <thead>
@@ -233,7 +301,10 @@ function Recus({ dotations }: { dotations: Dotation[] }) {
               <NumerosDeBons plages={d.numeros} />
             </td>
             <td>{d.dateRemise ? dateFr(d.dateRemise) : <span className="pastille pastille-ambre">Pas encore remis</span>}</td>
-            <td>{d.recuPar}</td>
+            <td>
+              {d.recuPar}
+              <EtatSignature remise={remiseDotation(d)} onFait={recharger} />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -242,7 +313,7 @@ function Recus({ dotations }: { dotations: Dotation[] }) {
 }
 
 /** Formulaire pour donner des bons à un véhicule de l'entité. */
-function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: MesBons; bon?: Bon; onFermer: () => void; onFait: () => void }) {
+function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: MesBons; bon?: Bon; onFermer: () => void; onFait: (aSigner?: Bon) => void }) {
   const utilisables = m.vehicules.filter((v) => v.entites.length > 0)
   const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? (utilisables.length === 1 ? utilisables[0].id : '')))
   const vehicule = utilisables.find((v) => v.id === Number(vehiculeId))
@@ -253,7 +324,7 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
   const [numeros, setNumeros] = useState<Record<string, string>>({})
   const numerotes = m.recus.some((d) => (d.numeros?.length ?? 0) > 0)
   const [date, setDate] = useState(b?.date ?? aujourdhuiIso())
-  const [chauffeur, setChauffeur] = useState(b?.retirePar ?? '')
+  const [chauffeur, setChauffeur] = useState(() => personne(b?.retireParId, b?.retirePar))
   const [kilometrage, setKilometrage] = useState('')
   const [gallons, setGallons] = useState(b?.gallons != null ? String(b.gallons) : '')
   const [station, setStation] = useState(b?.station ?? '')
@@ -279,12 +350,13 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
           numeros: enNumeros(numeros),
           gallons: nombre(gallons),
           station: texte(station),
-          retirePar: texte(chauffeur),
+          retireParId: agentDe(chauffeur),
+          retirePar: nomDe(chauffeur),
           observations: texte(observations),
           version: b?.version,
         }
-        await (b ? api.put(`/api/vehicules/bons/${b.id}`, corps) : api.post('/api/vehicules/bons', corps))
-        onFait()
+        const bon = await (b ? api.put<Bon>(`/api/vehicules/bons/${b.id}`, corps) : api.post<Bon>('/api/vehicules/bons', corps))
+        onFait(!b && bon?.aSigner ? bon : undefined)
       }}
     >
       {!b && (
@@ -305,9 +377,15 @@ function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: Mes
           libelles={Object.fromEntries(sources.map((e) => [String(e.id), e.libelle]))}
         />
       )}
-      <Champ libelle="Chauffeur" required maxLength={150} valeur={chauffeur} onChange={setChauffeur} />
-      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
-      <ChampsBons legende="Bons donnés" nombres={nombres} onChange={setNombres} solde={solde} numeros={numeros} onNumeros={numerotes ? setNumeros : undefined} />
+      {b?.signee ? (
+        <p className="alerte alerte-info">La réception est signée : les bons, la date et le chauffeur ne changent plus.</p>
+      ) : (
+        <>
+          <ChoixPersonne libelle="Chauffeur" requis valeur={chauffeur} onChange={setChauffeur} />
+          <Champ libelle="Date" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
+          <ChampsBons legende="Bons donnés" nombres={nombres} onChange={setNombres} solde={solde} numeros={numeros} onNumeros={numerotes ? setNumeros : undefined} />
+        </>
+      )}
       {!b && (
         <Champ
           libelle="Kilométrage au compteur"

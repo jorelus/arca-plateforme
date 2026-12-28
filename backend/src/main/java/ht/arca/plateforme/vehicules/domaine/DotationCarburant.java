@@ -1,6 +1,5 @@
 package ht.arca.plateforme.vehicules.domaine;
 
-import ht.arca.plateforme.socle.domaine.EntiteSuivie;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -22,7 +21,7 @@ import java.util.TreeMap;
  */
 @Entity
 @Table(name = "dotation_carburant", schema = "vehicules")
-public class DotationCarburant extends EntiteSuivie {
+public class DotationCarburant extends EntiteBons {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,10 +70,12 @@ public class DotationCarburant extends EntiteSuivie {
 
     public Long getId() { return id; }
     public LocalDate getMois() { return mois; }
+    @Override
     public Long getDirectionId() { return directionId; }
     public Long getAgentId() { return agentId; }
     public String getMembreConseil() { return membreConseil; }
     public int getNombreBons() { return nombreBons; }
+    @Override
     public Map<Integer, Integer> getCoupures() { return coupures; }
     public void setCoupures(Map<Integer, Integer> nouvelles) {
         coupures.clear();
@@ -84,7 +85,16 @@ public class DotationCarburant extends EntiteSuivie {
     public LocalDate getDateRemise() { return dateRemise; }
     public void setDateRemise(LocalDate dateRemise) { this.dateRemise = dateRemise; }
     public String getRecuPar() { return recuPar; }
-    public void setRecuPar(String recuPar) { this.recuPar = recuPar; }
+
+    @Override
+    public boolean isASigner() { return dateRemise != null && !isSignee() && !coupures.isEmpty(); }
+
+    @Override
+    public void signer(String signataire) {
+        super.signer(signataire);
+        recuPar = signataire;
+    }
+
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

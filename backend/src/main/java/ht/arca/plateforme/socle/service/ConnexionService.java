@@ -283,6 +283,57 @@ public class ConnexionService {
         u.setTentativesEchouees(0);
     }
 
+    /**
+     * Une personne signe avec son propre compte sur l'écran d'une autre (réception de bons, Orelus, 28 déc. 2026).
+     * Mêmes contrôles qu'à la connexion, mais aucune session n'est ouverte ; le code est exigé en plus du mot de passe
+     * dès que le compte a la double authentification, et un mot de passe provisoire, connu d'un autre, ne signe pas.
+     *
+     * @return le compte de la personne
+     */
+    @Transactional(noRollbackFor = ErreurMetier.class)
+    public Long confirmerIdentite(String identifiant, String motDePasse, String code) {
+        ErreurMetier echec = new ErreurMetier("SIGNATURE_INVALIDE", "Identifiant, mot de passe ou code incorrect : la réception n'est pas signée.");
+        Instant maintenant = horloge.instant();
+        String saisi = identifiant == null ? "" : identifiant.trim();
+        Utilisateur u = utilisateurs.trouverParIdentifiant(saisi).orElse(null);
+        if (u == null) {
+            // Même durée qu'avec un vrai compte : la réponse ne dit pas quels identifiants existent.
+            encodeur.matches(motDePasse == null ? "" : motDePasse, empreinteFactice);
+            tracerEchec(null, saisi, "Signature électronique, identifiant inconnu");
+            throw echec;
+        }
+        if (u.estVerrouille(maintenant)) {
+            throw new ErreurMetier("COMPTE_VERROUILLE", "Compte verrouillé temporairement après plusieurs échecs.");
+        }
+        if (motDePasse == null || u.getMotDePasseHash() == null || !encodeur.matches(motDePasse, u.getMotDePasseHash())) {
+            compterEchec(u, maintenant);
+            tracerEchec(u, saisi, "Signature électronique refusée");
+            throw echec;
+        }
+        if (u.getStatut() != StatutUtilisateur.ACTIF) {
+            tracerEchec(u, saisi, "Signature électronique, compte " + u.getStatut().name().toLowerCase());
+            throw new ErreurMetier("COMPTE_INACTIF", "Ce compte n'est pas actif. Contactez l'administrateur de la plateforme.");
+        }
+        if (u.isDoitChangerMotDePasse()) {
+            throw new ErreurMetier("MOT_DE_PASSE_PROVISOIRE",
+                    "Ce mot de passe est provisoire : connectez-vous d'abord pour le changer, ou signez à l'écran.");
+        }
+        if (u.isTotpActif()) {
+            if (code == null || code.isBlank()) {
+                throw new ErreurMetier("CODE_REQUIS", "Saisissez aussi le code à 6 chiffres de votre application d'authentification.");
+            }
+            OptionalLong pas = Totp.verifier(chiffreur.dechiffrer(u.getTotpSecretChiffre()), code.trim(), maintenant);
+            if (pas.isEmpty() || (u.getTotpDernierPas() != null && pas.getAsLong() <= u.getTotpDernierPas())) {
+                compterEchec(u, maintenant);
+                tracerEchec(u, saisi, "Signature électronique, code incorrect");
+                throw echec;
+            }
+            u.setTotpDernierPas(pas.getAsLong());
+        }
+        u.setTentativesEchouees(0);
+        return u.getId();
+    }
+
     /** Compte un échec de connexion et verrouille le compte pour un temps quand le maximum est atteint. */
     private void compterEchec(Utilisateur u, Instant maintenant) {
         int echecs = u.getTentativesEchouees() + 1;
