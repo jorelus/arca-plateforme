@@ -75,6 +75,23 @@ export interface MouvementVue {
   auteurId: number | null
 }
 
+/** Livraison reçue au magasin ; `factures` : nombre de factures jointes. */
+export interface EntreeVue {
+  id: number
+  magasinId: number
+  fournisseur: string
+  numeroBonLivraison: string | null
+  dateReception: string
+  observations: string | null
+  creeLe: string
+  factures: number
+}
+
+export interface EntreeDetail {
+  entree: EntreeVue
+  lignes: MouvementVue[]
+}
+
 export type StatutDemande =
   | 'SOUMISE'
   | 'VALIDEE_CHEF'

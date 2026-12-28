@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import ChoixListe from '../composants/ChoixListe.tsx'
+import { DialogueFactures, EtatFacture } from '../composants/Factures.tsx'
+import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
-import { LIBELLES_TYPE_LICENCE, type AgentChoix, type Licence, type Logiciel, type TypeLicence } from './types.ts'
+import { LIBELLES_TYPE_LICENCE, type Licence, type Logiciel, type PageBiens, type TypeLicence } from './types.ts'
 
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
@@ -17,6 +21,7 @@ export default function PageLicences() {
   const [fenetre, setFenetre] = useState<'logiciel' | 'licence' | null>(null)
   const [modifiee, setModifiee] = useState<Licence | null>(null)
   const [poste, setPoste] = useState<Licence | null>(null)
+  const [factures, setFactures] = useState<Licence | null>(null)
   const [erreurAction, setErreurAction] = useState<string | null>(null)
   const fait = () => {
     setFenetre(null)
@@ -59,6 +64,9 @@ export default function PageLicences() {
             {LIBELLES_TYPE_LICENCE[l.type]} ; postes utilisés : <strong>{l.postesUtilises}</strong> sur {l.postes}
             {l.dateExpiration && ` ; expire le ${dateFr(l.dateExpiration)}`}
             {l.fournisseur && ` ; ${l.fournisseur}`}
+          </p>
+          <p>
+            Facture : <EtatFacture nombre={l.factures} gerer={gerer} onOuvrir={() => setFactures(l)} />
           </p>
           {l.postesPris.length > 0 && (
             <table className="tableau">
@@ -118,6 +126,15 @@ export default function PageLicences() {
           onFait={fait}
         />
       )}
+      {factures && (
+        <DialogueFactures
+          titre={`Facture : licence ${factures.logiciel}`}
+          url={`/api/patrimoine/licences/${factures.id}/factures`}
+          gerer={gerer}
+          onFermer={() => setFactures(null)}
+          onChange={() => setVersion((v) => v + 1)}
+        />
+      )}
       {poste && <DialoguePoste licence={poste} onFermer={() => setPoste(null)} onFait={fait} />}
     </section>
   )
@@ -170,10 +187,12 @@ function DialogueLicence({
   const [fournisseur, setFournisseur] = useState(licence?.fournisseur ?? '')
   const [cout, setCout] = useState(licence?.cout == null ? '' : String(licence.cout))
   const [active, setActive] = useState(licence?.active ?? true)
+  const facture = useEnvoiFactures<Licence>((l) => `/api/patrimoine/licences/${l.id}/factures`)
   return (
     <FormulaireDialogue
       titre={licence ? `Licence ${licence.logiciel}` : 'Nouvelle licence'}
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       icone="cle"
       teinte="violet"
       intro="Nombre de postes, échéance et coût : les échéances proches apparaissent dans la page des échéances."
@@ -191,89 +210,90 @@ function DialogueLicence({
           version: licence?.version ?? null,
         }
         if (licence) await api.put(`/api/patrimoine/licences/${licence.id}`, corps)
-        else await api.post('/api/patrimoine/licences', corps)
+        else await facture.envoyer(() => api.post<Licence>('/api/patrimoine/licences', corps))
         onFait()
       }}
     >
-      <label>
-        Logiciel
-        <select
-          value={logicielId ?? ''}
-          required
-          onChange={(e) => setLogicielId(e.target.value === '' ? null : Number(e.target.value))}
-        >
-          <option value="">— Choisir —</option>
-          {logiciels.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.nom}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Référence (clé, contrat)
-        <input value={reference} onChange={(e) => setReference(e.target.value)} />
-      </label>
-      <div className="grille-2">
-        <label>
-          Type
-          <select value={type} onChange={(e) => setType(e.target.value as TypeLicence)}>
-            {(Object.keys(LIBELLES_TYPE_LICENCE) as TypeLicence[]).map((t) => (
-              <option key={t} value={t}>
-                {LIBELLES_TYPE_LICENCE[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Nombre de postes
-          <input type="number" min="1" value={postes} required onChange={(e) => setPostes(e.target.value)} />
-        </label>
-      </div>
-      <div className="grille-2">
-        <label>
-          Date d'achat
-          <input type="date" value={dateAchat} onChange={(e) => setDateAchat(e.target.value)} />
-        </label>
-        <label>
-          Expiration
-          <input
-            type="date"
-            value={dateExpiration}
-            required={type === 'ABONNEMENT'}
-            onChange={(e) => setDateExpiration(e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="grille-2">
-        <label>
-          Fournisseur
-          <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} />
-        </label>
-        <label>
-          Coût (HTG)
-          <input type="number" min="0" step="0.01" value={cout} onChange={(e) => setCout(e.target.value)} />
-        </label>
-      </div>
-      {licence && (
-        <label className="case">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-          Licence active
-        </label>
+      {facture.reste ?? (
+        <>
+          <label>
+            Logiciel
+            <select
+              value={logicielId ?? ''}
+              required
+              onChange={(e) => setLogicielId(e.target.value === '' ? null : Number(e.target.value))}
+            >
+              <option value="">— Choisir —</option>
+              {logiciels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nom}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Référence (clé, contrat)
+            <input value={reference} onChange={(e) => setReference(e.target.value)} />
+          </label>
+          <div className="grille-2">
+            <label>
+              Type
+              <select value={type} onChange={(e) => setType(e.target.value as TypeLicence)}>
+                {(Object.keys(LIBELLES_TYPE_LICENCE) as TypeLicence[]).map((t) => (
+                  <option key={t} value={t}>
+                    {LIBELLES_TYPE_LICENCE[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Nombre de postes
+              <input type="number" min="1" value={postes} required onChange={(e) => setPostes(e.target.value)} />
+            </label>
+          </div>
+          <div className="grille-2">
+            <label>
+              Date d'achat
+              <input type="date" value={dateAchat} onChange={(e) => setDateAchat(e.target.value)} />
+            </label>
+            <label>
+              Expiration
+              <input
+                type="date"
+                value={dateExpiration}
+                required={type === 'ABONNEMENT'}
+                onChange={(e) => setDateExpiration(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="grille-2">
+            <label>
+              Fournisseur
+              <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} />
+            </label>
+            <label>
+              Coût (HTG)
+              <input type="number" min="0" step="0.01" value={cout} onChange={(e) => setCout(e.target.value)} />
+            </label>
+          </div>
+          {licence && (
+            <label className="case">
+              <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
+              Licence active
+            </label>
+          )}
+          {!licence && facture.champ}
+        </>
       )}
     </FormulaireDialogue>
   )
 }
 
 function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFermer: () => void; onFait: () => void }) {
-  const [numero, setNumero] = useState('')
   const [recherche, setRecherche] = useState('')
-  const [agentId, setAgentId] = useState<number | null>(null)
-  const { donnees: agents } = useDonnees<AgentChoix[]>(`/api/patrimoine/agents?q=${encodeURIComponent(recherche.trim())}`)
-  const { donnees: biens } = useDonnees<{ elements: { id: number; numeroInventaire: string; libelle: string }[] }>(
-    numero.trim().length >= 2 ? `/api/patrimoine/biens?q=${encodeURIComponent(numero.trim())}&taille=10` : null,
-  )
   const [bienId, setBienId] = useState<number | null>(null)
+  const [agentId, setAgentId] = useState<number | null>(null)
+  const { donnees: biens } = useDonnees<PageBiens>(`/api/patrimoine/biens?q=${encodeURIComponent(recherche)}&taille=20`)
   return (
     <FormulaireDialogue
       titre={`Attribuer un poste de ${licence.logiciel}`}
@@ -286,38 +306,17 @@ function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFerm
         onFait()
       }}
     >
-      <label>
-        Ordinateur (numéro d'inventaire)
-        <input type="search" value={numero} onChange={(e) => setNumero(e.target.value)} />
-      </label>
-      {biens && (
-        <label>
-          Bien
-          <select value={bienId ?? ''} onChange={(e) => setBienId(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">—</option>
-            {biens.elements.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.numeroInventaire} – {b.libelle}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        Ou un agent (nom ou matricule)
-        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-      </label>
-      <label>
-        Agent
-        <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">—</option>
-          {agents?.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.nomComplet} ({a.matricule})
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoixListe
+        libelle="Ordinateur"
+        options={biens?.elements.map((b) => ({ id: b.id, libelle: `${b.numeroInventaire} – ${b.libelle}`, detail: b.affecteA })) ?? null}
+        valeur={bienId}
+        onChange={setBienId}
+        onRecherche={setRecherche}
+        requis={false}
+        consigne="Choisissez un ordinateur dans la liste."
+        vide="Aucun ordinateur trouvé."
+      />
+      <ChoixAgent libelle="Ou un agent" valeur={agentId} onChange={setAgentId} requis={false} url="/api/patrimoine/agents" />
     </FormulaireDialogue>
   )
 }

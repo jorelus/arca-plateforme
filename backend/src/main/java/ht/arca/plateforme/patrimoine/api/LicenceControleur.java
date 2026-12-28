@@ -3,10 +3,12 @@ package ht.arca.plateforme.patrimoine.api;
 import ht.arca.plateforme.patrimoine.domaine.AttributionLicence;
 import ht.arca.plateforme.patrimoine.domaine.Licence;
 import ht.arca.plateforme.patrimoine.domaine.Logiciel;
+import ht.arca.plateforme.patrimoine.domaine.ObjetFacture;
 import ht.arca.plateforme.patrimoine.domaine.TypeLicence;
 import ht.arca.plateforme.patrimoine.depot.BienDepot;
 import ht.arca.plateforme.patrimoine.service.Beneficiaires;
 import ht.arca.plateforme.patrimoine.service.EcheanceService;
+import ht.arca.plateforme.patrimoine.service.FacturePatrimoineService;
 import ht.arca.plateforme.patrimoine.service.LicenceService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -35,13 +37,15 @@ public class LicenceControleur {
     private final EcheanceService echeances;
     private final BienDepot biens;
     private final Beneficiaires beneficiaires;
+    private final FacturePatrimoineService factures;
 
     public LicenceControleur(LicenceService service, EcheanceService echeances, BienDepot biens,
-                             Beneficiaires beneficiaires) {
+                             Beneficiaires beneficiaires, FacturePatrimoineService factures) {
         this.service = service;
         this.echeances = echeances;
         this.biens = biens;
         this.beneficiaires = beneficiaires;
+        this.factures = factures;
     }
 
     @GetMapping("/logiciels")
@@ -67,13 +71,20 @@ public class LicenceControleur {
     @GetMapping("/licences")
     @PreAuthorize(LIRE)
     public List<LicenceVue> licences() {
-        return service.licences().stream().map(e -> LicenceVue.de(e, null)).toList();
+        List<LicenceService.EtatLicence> etats = service.licences();
+        var nombres = factures.compter(ObjetFacture.LICENCE, etats.stream().map(e -> e.licence().getId()).toList());
+        // La page des licences montre les postes pris de chacune : on les envoie avec la liste.
+        return etats.stream().map(e -> {
+            Long id = e.licence().getId();
+            return LicenceVue.de(e, service.postes(id).stream().map(this::vue).toList(), nombres.getOrDefault(id, 0L));
+        }).toList();
     }
 
     @GetMapping("/licences/{id}")
     @PreAuthorize(LIRE)
     public LicenceVue licence(@PathVariable Long id) {
-        return LicenceVue.de(service.consulter(id), service.postes(id).stream().map(this::vue).toList());
+        return LicenceVue.de(service.consulter(id), service.postes(id).stream().map(this::vue).toList(),
+                factures.compter(ObjetFacture.LICENCE, List.of(id)).getOrDefault(id, 0L));
     }
 
     @PostMapping("/licences")
@@ -148,13 +159,13 @@ public class LicenceControleur {
     public record LicenceVue(Long id, Long logicielId, String logiciel, String reference, TypeLicence type, int postes,
                              long postesUtilises, LocalDate dateAchat, LocalDate dateExpiration, String fournisseur,
                              BigDecimal cout, Long directionId, String observations, boolean active,
-                             List<PosteVue> postesPris, int version) {
-        static LicenceVue de(LicenceService.EtatLicence e, List<PosteVue> pris) {
+                             List<PosteVue> postesPris, long factures, int version) {
+        static LicenceVue de(LicenceService.EtatLicence e, List<PosteVue> pris, long factures) {
             Licence l = e.licence();
             return new LicenceVue(l.getId(), l.getLogiciel().getId(), l.getLogiciel().getNom(), l.getReference(),
                     l.getType(), l.getPostes(), e.postesUtilises(), l.getDateAchat(), l.getDateExpiration(),
                     l.getFournisseur(), l.getCout(), l.getDirectionId(), l.getObservations(), l.isActive(), pris,
-                    l.getVersion());
+                    factures, l.getVersion());
         }
     }
 }

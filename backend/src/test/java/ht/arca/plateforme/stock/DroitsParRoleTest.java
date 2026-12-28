@@ -1,7 +1,9 @@
 package ht.arca.plateforme.stock;
 
 import static ht.arca.plateforme.socle.MatriceDroits.ligne;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -53,6 +56,8 @@ class DroitsParRoleTest extends TestStockBase {
             ligne("créer un magasin", "GESTIONNAIRE_STOCK"),
             ligne("consulter l'état du stock", "ADMIN_PLATEFORME DIRECTION_GENERALE AUDITEUR_INTERNE GESTIONNAIRE_STOCK"),
             ligne("enregistrer une entrée", "GESTIONNAIRE_STOCK"),
+            ligne("joindre la facture d'une livraison", "GESTIONNAIRE_STOCK"),
+            ligne("consulter les factures d'une livraison", "ADMIN_PLATEFORME DIRECTION_GENERALE AUDITEUR_INTERNE GESTIONNAIRE_STOCK"),
             ligne("faire une demande de fournitures", "DEMANDEUR_FOURNITURES CHEF_SERVICE DIRECTEUR GESTIONNAIRE_STOCK"),
             ligne("valider une demande (1er niveau, service)", "CHEF_SERVICE"),
             ligne("valider une demande (2e niveau, direction)", "DIRECTEUR"),
@@ -125,6 +130,9 @@ class DroitsParRoleTest extends TestStockBase {
             case "enregistrer une entrée" -> envoyer(u, "/api/stock/magasins/" + magasin.getId() + "/entrees", Map.of(
                     "fournisseur", "Papeterie du Centre", "dateReception", LocalDate.now().minusDays(1).toString(),
                     "lignes", List.of(Map.of("articleId", article.getId(), "quantite", 5))));
+            case "joindre la facture d'une livraison" -> mvc.perform(multipart("/api/stock/entrees/" + livraison() + "/factures")
+                    .file(new MockMultipartFile("fichier", "facture.pdf", "application/pdf", "%PDF".getBytes())).with(en(u)).with(csrf()));
+            case "consulter les factures d'une livraison" -> mvc.perform(get("/api/stock/entrees/" + livraison() + "/factures").with(en(u)));
             case "faire une demande de fournitures" -> envoyer(u, "/api/stock/demandes", demande());
             case "valider une demande (1er niveau, service)" ->
                     envoyer(u, "/api/stock/demandes/" + demandeSoumise() + "/validation", Map.of());
@@ -168,6 +176,10 @@ class DroitsParRoleTest extends TestStockBase {
         directeurFixe = avecRole("dir", "DIRECTEUR", daf);
         envoyer(directeurFixe, "/api/stock/demandes/" + id + "/validation", Map.of()).andExpect(status().isOk());
         return id;
+    }
+
+    private long livraison() {
+        return jdbc.sql("SELECT min(id) FROM stock.entree WHERE magasin_id = ?").param(magasin.getId()).query(Long.class).single();
     }
 
     private static String code(String prefixe) {

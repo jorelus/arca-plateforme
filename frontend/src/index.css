@@ -276,6 +276,10 @@ textarea.modele { min-height: 180px; font-family: inherit; }
 /* Exceptions à la hauteur minimale des boutons et champs */
 textarea { padding: 8px 12px; }
 input[type='checkbox'], input[type='radio'] { min-height: auto; }
+input[type='file'] { padding-top: 8px; padding-bottom: 8px; }
+/* Une ligne d'articles tient dans la fenêtre : les nombres n'ont pas besoin de toute la largeur. */
+fieldset { min-width: 0; }
+fieldset .tableau input[type='number'] { width: 8em; }
 button.lien, button.fermer, button.notification, button.bouton-oeil { min-height: auto; font-weight: 400; }
 
 /* Champ de mot de passe avec bouton « œil » */

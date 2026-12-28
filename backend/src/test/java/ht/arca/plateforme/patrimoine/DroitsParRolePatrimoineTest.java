@@ -1,7 +1,9 @@
 package ht.arca.plateforme.patrimoine;
 
 import static ht.arca.plateforme.socle.MatriceDroits.ligne;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import ht.arca.plateforme.socle.MatriceDroits;
 import ht.arca.plateforme.socle.domaine.Direction;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -59,6 +62,9 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             ligne("demander une intervention", TOUS),
             ligne("voir la file des interventions", INFO + " " + LOGI),
             ligne("enregistrer une maintenance sur un ordinateur", INFO),
+            ligne("joindre la facture d'un ordinateur", INFO),
+            ligne("joindre la facture d'un meuble", LOGI),
+            ligne("voir les achats et leurs factures", LECTEURS + " " + INFO + " " + LOGI),
             // Import (INF-10) et étiquettes (INF-09)
             ligne("télécharger le modèle d'import", INFO + " " + LOGI),
             ligne("imprimer l'étiquette d'un meuble", LOGI),
@@ -145,6 +151,11 @@ class DroitsParRolePatrimoineTest extends TestPatrimoineBase {
             case "voir la file des interventions" -> mvc.perform(get("/api/patrimoine/interventions").with(en(u)));
             case "enregistrer une maintenance sur un ordinateur" -> envoyer(u, "/api/patrimoine/biens/" + ordinateur
                     + "/maintenances", Map.of("nature", "PREVENTIVE", "description", "Nettoyage"));
+            case "joindre la facture d'un ordinateur" -> mvc.perform(multipart("/api/patrimoine/biens/" + ordinateur + "/factures")
+                    .file(new MockMultipartFile("fichier", "facture.pdf", "application/pdf", "%PDF".getBytes())).with(en(u)).with(csrf()));
+            case "joindre la facture d'un meuble" -> mvc.perform(multipart("/api/patrimoine/biens/" + meuble + "/factures")
+                    .file(new MockMultipartFile("fichier", "facture.pdf", "application/pdf", "%PDF".getBytes())).with(en(u)).with(csrf()));
+            case "voir les achats et leurs factures" -> mvc.perform(get("/api/patrimoine/achats").with(en(u)));
             case "télécharger le modèle d'import" -> mvc.perform(get("/api/patrimoine/imports/modele").with(en(u)));
             case "imprimer l'étiquette d'un meuble" -> envoyer(u, "/api/patrimoine/etiquettes", Map.of("biens", List.of(meuble)));
             case "voir le code QR d'un ordinateur" -> mvc.perform(get("/api/patrimoine/biens/" + ordinateur + "/qr").with(en(u)));

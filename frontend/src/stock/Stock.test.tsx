@@ -234,7 +234,7 @@ describe('Module Stock', () => {
       'GET /api/stock/magasins/1/etat?sousSeuil=false': () => ({ corps: [] }),
       'GET /api/stock/categories': () => ({ corps: [article.categorie] }),
       'POST /api/stock/articles': () => ({ statut: 201, corps: nouveau }),
-      'POST /api/stock/magasins/1/entrees': () => ({ statut: 201, corps: {} }),
+      'POST /api/stock/magasins/1/entrees': () => ({ statut: 201, corps: { entree: { id: 5 }, lignes: [] } }),
     })
     afficher('/stock/etat')
     await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer une livraison' }))
@@ -252,5 +252,48 @@ describe('Module Stock', () => {
         lignes: [{ articleId: 30, quantite: 1 }],
       }),
     )
+  })
+
+  it("n'enregistre la livraison qu'une fois quand sa facture ne passe pas du premier coup", async () => {
+    let essais = 0
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_GERER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/etat?sousSeuil=false': () => ({ corps: [] }),
+      'GET /api/stock/articles?actif=true&taille=10&q=pa': () => ({ corps: { elements: [article], total: 1, page: 0, pages: 1 } }),
+      'POST /api/stock/magasins/1/entrees': () => ({ statut: 201, corps: { entree: { id: 5 }, lignes: [] } }),
+      'POST /api/stock/entrees/5/factures': () => (++essais === 1 ? { statut: 500, corps: { detail: 'Envoi interrompu.' } } : { statut: 201, corps: {} }),
+    })
+    afficher('/stock/etat')
+    await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer une livraison' }))
+    await userEvent.type(screen.getByLabelText('Fournisseur'), 'Papeterie du Centre')
+    await userEvent.type(screen.getByLabelText('Ajouter un article'), 'pa')
+    await userEvent.click(await screen.findByRole('button', { name: 'Papier A4' }))
+    await userEvent.upload(screen.getByLabelText(/^Facture/), new File(['%PDF'], 'facture.pdf', { type: 'application/pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: "Enregistrer l'entrée" }))
+    expect(await screen.findByText('Envoi interrompu.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer la facture' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(essais).toBe(2)
+    expect(appels.filter((a) => a.cle === 'POST /api/stock/magasins/1/entrees')).toHaveLength(1)
+  })
+
+  it('montre les livraisons dont la facture manque', async () => {
+    const livraison = { id: 5, magasinId: 1, fournisseur: 'Papeterie du Centre', numeroBonLivraison: 'BL-118', dateReception: '2026-12-08', observations: null, creeLe: '2026-12-08T14:00:00Z', factures: 0 }
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['STOCK_CONSULTER']) }),
+      'GET /api/stock/magasins': () => ({ corps: [{ id: 1, code: 'MC', libelle: 'Magasin central', directionId: 4, actif: true, version: 0 }] }),
+      'GET /api/stock/magasins/1/entrees?sansFacture=false&page=0&taille=25': () => ({
+        corps: { elements: [livraison, { ...livraison, id: 6, fournisseur: 'Bureautique SA', factures: 1 }], total: 2, page: 0, pages: 1 },
+      }),
+      'GET /api/stock/magasins/1/entrees?sansFacture=true&page=0&taille=25': () => ({ corps: { elements: [livraison], total: 1, page: 0, pages: 1 } }),
+    })
+    afficher('/stock/livraisons')
+    expect(await screen.findByRole('button', { name: 'Voir la facture' })).toBeInTheDocument()
+    await userEvent.click(screen.getByLabelText('Sans facture seulement'))
+    await vi.waitFor(() => expect(screen.queryByText('Bureautique SA')).not.toBeInTheDocument())
+    expect(screen.getByText('Manque')).toBeInTheDocument()
+    // Qui consulte seulement ne peut pas joindre.
+    expect(screen.queryByRole('button', { name: 'Joindre la facture' })).not.toBeInTheDocument()
   })
 })
