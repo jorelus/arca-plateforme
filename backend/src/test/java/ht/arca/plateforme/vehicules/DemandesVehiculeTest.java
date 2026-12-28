@@ -72,6 +72,36 @@ class DemandesVehiculeTest extends TestVehiculesBase {
     }
 
     @Test
+    void leGestionnaireDuParcDemandePourLuiOuAuNomDUneEntite() throws Exception {
+        // Pour lui-même : le directeur administratif, dont relève la logistique, donne les deux validations.
+        long mienne = demander(parc, J1, J2);
+        envoyer(parc, "/api/vehicules/demandes/" + mienne + "/validation", Map.of()).andExpect(status().isForbidden());
+        envoyer(directeurDa, "/api/vehicules/demandes/" + mienne + "/validation", Map.of())
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE"));
+
+        // Au nom d'une direction : son directeur d'abord, puis le directeur administratif.
+        Map<String, Object> s = saisieDemande(J1, J2);
+        s.put("directionId", autreDirection.getId());
+        String url = "/api/vehicules/demandes/" + id(envoyer(parc, "/api/vehicules/demandes", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.statut").value("SOUMISE")), "$.demande.id");
+        assertThat(notifications(directeurDj, "DEMANDE_VEHICULE_A_VALIDER")).isEqualTo(1);
+        envoyer(directeurDa, url + "/validation", Map.of()).andExpect(status().isForbidden());
+        envoyer(directeurDj, url + "/validation", Map.of()).andExpect(jsonPath("$.demande.statut").value("VALIDEE_DIRECTION"));
+        envoyer(directeurDa, url + "/validation", Map.of()).andExpect(jsonPath("$.demande.statut").value("VALIDEE"));
+    }
+
+    @Test
+    void sansDirecteurDesigneLaDemandeDuParcVaAuDirecteurAdministratif() throws Exception {
+        Map<String, Object> s = saisieDemande(J1, J2);
+        s.put("directionId", dg().getId());
+        String url = "/api/vehicules/demandes/" + id(envoyer(parc, "/api/vehicules/demandes", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.statut").value("VALIDEE_DIRECTION"))
+                .andExpect(jsonPath("$.etapes.length()").value(1)), "$.demande.id");
+        assertThat(notifications(directeurDa, "DEMANDE_VEHICULE_A_VALIDER")).isEqualTo(1);
+        envoyer(directeurDa, url + "/validation", Map.of()).andExpect(jsonPath("$.demande.statut").value("VALIDEE"));
+    }
+
+    @Test
     void unVehiculeNEstJamaisReserveDeuxFois() throws Exception {
         long v = creerVehicule(1000);
         long premiere = demandeValidee(J1, J2);

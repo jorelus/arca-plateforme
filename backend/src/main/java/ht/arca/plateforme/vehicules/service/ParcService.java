@@ -66,7 +66,7 @@ public class ParcService {
         boolean gerer = peutGerer();
         boolean ailleurs = !gerer && !cloisonnement.perimetre(PermissionsVehicules.GERER).estVide();
         return new Acces(gerer, peutConsulter(),
-                !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
+                gerer || !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide(),
                 ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null,
                 donneValidationFinale());

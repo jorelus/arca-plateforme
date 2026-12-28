@@ -86,6 +86,29 @@ test('un chef de service demande un véhicule et arrive sur sa demande', async (
   expect(screen.queryByRole('link', { name: 'Parc de véhicules' })).not.toBeInTheDocument()
 })
 
+test("le gestionnaire du parc demande un véhicule au nom d'un service", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    'GET /api/vehicules/acces': () => ({ corps: { gerer: true, consulter: true, demander: true, valider: false } }),
+    'GET /api/vehicules/demandes?vue=A_ATTRIBUER&page=0&taille=25': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+    'GET /api/organigramme': () => ({ corps: [{ id: 8, code: 'DIR-08', libelle: 'Agréments', type: 'DIRECTION', parentId: null }] }),
+    'POST /api/vehicules/demandes': () => ({ statut: 201, corps: demande }),
+    'GET /api/vehicules/demandes/5': () => ({ corps: demande }),
+  })
+  afficher('/vehicules/demandes')
+  await userEvent.click(await screen.findByRole('button', { name: 'Demander un véhicule' }))
+  const dialogue = await screen.findByRole('dialog')
+  await within(dialogue).findByRole('option', { name: 'Agréments' })
+  await userEvent.selectOptions(within(dialogue).getByLabelText(/Pour quelle direction/), '8')
+  await userEvent.type(within(dialogue).getByLabelText(/Destination/), 'Les Cayes')
+  await userEvent.type(within(dialogue).getByLabelText(/Motif/), 'Visite')
+  await userEvent.type(within(dialogue).getByLabelText(/Départ/), '2027-01-11T07:00')
+  await userEvent.type(within(dialogue).getByLabelText(/Retour prévu/), '2027-01-12T16:00')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Envoyer la demande' }))
+  expect(await screen.findByRole('heading', { name: 'Les Cayes' })).toBeInTheDocument()
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes')?.corps).toMatchObject({ directionId: 8, destination: 'Les Cayes' })
+})
+
 test("seul le directeur dont relève la logistique voit le parc dans le menu", async () => {
   const routes = {
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_DEMANDE_CREER', 'VEHICULES_DEMANDE_VALIDER']) }),

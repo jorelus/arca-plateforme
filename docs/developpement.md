@@ -605,7 +605,8 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
 - **Kilométrage** (D-48) : il ne baisse jamais, sauf `.../correction-compteur` avec un motif. Relevé au
   retour de chaque mission, à la sortie du garage ou à la main ; rappel si rien depuis un mois.
 - **Demandes de véhicule** (D-51 à D-53), `/api/vehicules/demandes` : un chef de service, un directeur ou
-  son adjoint demande. `SOUMISE` → `VALIDEE_DIRECTION` → `VALIDEE` → `ATTRIBUEE` → `CLOTUREE`, ou
+  son adjoint demande ; le gestionnaire du parc aussi, pour lui-même ou au nom d'une entité (Orelus, 28 déc.), dont
+  le directeur valide alors (sans directeur désigné, la validation finale suffit). `SOUMISE` → `VALIDEE_DIRECTION` → `VALIDEE` → `ATTRIBUEE` → `CLOTUREE`, ou
   `REFUSEE` / `ANNULEE`. La demande d'un directeur ou d'un adjoint est validée d'office pour sa
   direction ; la validation finale revient au directeur administratif, puis la logistique attribue un
   véhicule et un chauffeur. RG-29 : ni véhicule ni chauffeur réservé deux fois ; un véhicule affecté, au

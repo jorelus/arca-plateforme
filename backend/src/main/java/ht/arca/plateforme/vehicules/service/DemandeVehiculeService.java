@@ -8,6 +8,7 @@ import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.domaine.TypeDirection;
 import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
@@ -51,7 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Demandes de véhicule pour une mission (VEH-09). Un chef de service, un directeur ou son adjoint
- * demande (D-51) ; le directeur valide, d'office pour lui-même et son adjoint ; le directeur dont relève
+ * demande (D-51), ou le gestionnaire du parc pour lui-même ou au nom d'une entité (Orelus, 28 déc. 2026) ; le directeur valide, d'office pour lui-même et son adjoint ; le directeur dont relève
  * le parc valide en dernier ; le gestionnaire du parc attribue un véhicule libre (D-52, RG-29) ; au
  * retour, le kilométrage est relevé (D-48).
  */
@@ -181,10 +182,13 @@ public class DemandeVehiculeService {
     @Transactional
     public DemandeVehicule soumettre(SaisieDemande s) {
         Long direction = s.directionId() != null ? s.directionId() : CloisonnementService.utilisateurCourant().directionId();
-        if (!cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).couvre(direction)) {
+        // Le gestionnaire du parc demande aussi pour les autres : c'est le directeur de l'entité choisie qui valide.
+        boolean pourUneAutre = !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).couvre(direction);
+        if (pourUneAutre && !parc.peutGerer()) {
             throw ErreurMetier.interdit("Vous ne pouvez demander un véhicule que pour votre service ou votre direction.");
         }
-        directions.findById(direction).filter(Direction::isActif)
+        directions.findById(direction)
+                .filter(e -> e.isActif() && e.getType() != TypeDirection.CONSEIL_ADMINISTRATION)
                 .orElseThrow(() -> new ErreurMetier("ENTITE_INCONNUE", "Direction ou service inconnu."));
         if (parc.parametres().getServiceGestionnaireId() == null) {
             throw new ErreurMetier("PARC_NON_CONFIGURE",
@@ -193,14 +197,22 @@ public class DemandeVehiculeService {
         Instant maintenant = horloge.instant();
         DemandeVehicule d = new DemandeVehicule(direction, moi(), maintenant);
         decrire(d, s);
-        d.etape(NatureEtapeVehicule.SOUMISSION, moi(), maintenant, null);
+        List<Long> valideurs = droits.titulaires(PermissionsVehicules.DEMANDE_VALIDER, direction);
+        // Sans directeur désigné (la Direction générale, par exemple), la demande attendrait sans fin : le directeur
+        // administratif reste seul à la valider.
+        boolean sansDirecteur = pourUneAutre && valideurs.isEmpty();
+        d.etape(NatureEtapeVehicule.SOUMISSION, moi(), maintenant,
+                sansDirecteur ? "Aucun directeur désigné pour cette entité : validation finale seulement." : null);
         d = depot.save(d);
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION, "Demande de véhicule pour " + d.getDestination())
                 .entite("demande_vehicule", d.getId()).construire());
         if (cloisonnement.perimetre(PermissionsVehicules.DEMANDE_OFFICE).couvre(direction)) {
             validerDirection(d, "Validée d'office");
+        } else if (sansDirecteur) {
+            d.setStatut(StatutDemandeVehicule.VALIDEE_DIRECTION);
+            avertirValidationFinale(d);
         } else {
-            avertir(droits.titulaires(PermissionsVehicules.DEMANDE_VALIDER, direction), "DEMANDE_VEHICULE_A_VALIDER",
+            avertir(valideurs, "DEMANDE_VEHICULE_A_VALIDER",
                     "Demande de véhicule à valider", resume(d), d);
         }
         return d;
@@ -283,6 +295,10 @@ public class DemandeVehiculeService {
             validerEnDernier(d, commentaire);
             return;
         }
+        avertirValidationFinale(d);
+    }
+
+    private void avertirValidationFinale(DemandeVehicule d) {
         avertir(droits.titulaires(PermissionsVehicules.DEMANDE_VALIDER, parc.parametres().getServiceGestionnaireId()),
                 "DEMANDE_VEHICULE_A_VALIDER", "Demande de véhicule : validation finale", resume(d), d);
     }
