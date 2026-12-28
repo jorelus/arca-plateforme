@@ -2,6 +2,9 @@ package ht.arca.plateforme.vehicules.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.patrimoine.domaine.Bien;
+import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.socle.service.OrganigrammeService;
 import ht.arca.plateforme.stock.depot.ArticleDepot;
 import ht.arca.plateforme.vehicules.depot.AffectationVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
@@ -27,6 +30,7 @@ import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -74,6 +78,10 @@ public class RapportVehicules {
     private final BonsEntiteService entites;
     private final ParcService parc;
     private final NomsVehicules noms;
+    private final SelectionVehicules selections;
+    private final OrganigrammeService organigramme;
+    private final AgentDepot agents;
+    private final Clock horloge;
     private final ZoneId fuseau;
 
     public RapportVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
@@ -81,6 +89,7 @@ public class RapportVehicules {
                             DocumentVehiculeDepot documents, ReleveKilometrageDepot releves, BonCarburantDepot bons, DotationCarburantDepot dotations,
                             PieceEntretienDepot pieces, ArticleDepot articles, EcheanceVehicules echeances, ConsommationVehicules consommation, CoutsVehicules couts,
                             CarburantService carburant, BonsEntiteService entites, ParcService parc, NomsVehicules noms,
+                            SelectionVehicules selections, OrganigrammeService organigramme, AgentDepot agents, Clock horloge,
                             @Value("${arca.fuseau-affichage}") String fuseau) {
         this.vehicules = vehicules;
         this.affectations = affectations;
@@ -100,6 +109,10 @@ public class RapportVehicules {
         this.entites = entites;
         this.parc = parc;
         this.noms = noms;
+        this.selections = selections;
+        this.organigramme = organigramme;
+        this.agents = agents;
+        this.horloge = horloge;
         this.fuseau = ZoneId.of(fuseau);
     }
 
@@ -116,8 +129,26 @@ public class RapportVehicules {
                                 CoutsVehicules.Cout cout) {
     }
 
-    /** {@code directionId} vide : bons remis par la logistique elle-même. {@code reste} : aujourd'hui, en gourdes. */
-    public record LigneEntite(Long directionId, String libelle, int bonsRecus, long montantRecu, Conso donnes, Long reste) {
+    /**
+     * {@code directionId} vide : bons remis par la logistique elle-même. {@code reste} : aujourd'hui, en gourdes. Les bons
+     * reçus et le reste ne dépendent pas d'un véhicule : ils sont vides quand le rapport n'en retient que certains.
+     */
+    public record LigneEntite(Long directionId, String libelle, Integer bonsRecus, Long montantRecu, Conso donnes, Long reste) {
+    }
+
+    /**
+     * Une direction, une unité ou la Direction générale, avec ses services ; {@code directionId} vide : véhicules sans
+     * affectation. {@code vehicules} : affectés au moins un jour de la période. Les lignes s'additionnent sans doublon.
+     */
+    public record LigneDirection(Long directionId, String libelle, int vehicules, int missions, Conso carburant,
+                                 CoutsVehicules.Cout cout) {
+    }
+
+    /** Filtre appliqué, tel qu'il s'imprime. */
+    public record Critere(String nom, String valeur) {
+    }
+
+    public record Chauffeur(Long id, String nom) {
     }
 
     public record LignePersonne(String nom, int bonsRecus, long montantRecu) {
@@ -153,14 +184,14 @@ public class RapportVehicules {
                              String reference, String fournisseur, boolean duStock, BigDecimal cout) {
     }
 
-    public record Rapport(LocalDate du, LocalDate au, Conso vehicules, Conso generatrices, Conso total,
-                          List<LigneVehicule> parVehicule, List<LigneEntite> parEntite, List<LignePersonne> personnes,
+    public record Rapport(LocalDate du, LocalDate au, List<Critere> filtres, Conso vehicules, Conso generatrices, Conso total,
+                          List<LigneVehicule> parVehicule, List<LigneDirection> parDirection, List<LigneEntite> parEntite, List<LignePersonne> personnes,
                           List<LigneGeneratrice> parGeneratrice, List<LigneMois> parMois, List<LigneService> services,
                           List<LignePiece> pieces, List<LignePapiers> papiers, List<DetailBon> bons) {
     }
 
     @Transactional(readOnly = true)
-    public Rapport rapport(LocalDate du, LocalDate au) {
+    public Rapport rapport(LocalDate du, LocalDate au, FiltreRapport filtre) {
         parc.exigerConsultation();
         if (du.isAfter(au)) {
             throw new ErreurMetier("DATES_INVALIDES", "La date de fin précède la date de début.");
@@ -168,21 +199,36 @@ public class RapportVehicules {
         if (du.plusYears(ANNEES_MAX).isBefore(au)) {
             throw new ErreurMetier("PERIODE_TROP_LONGUE", "Choisissez une période de " + ANNEES_MAX + " ans au plus.");
         }
-        List<BonCarburant> valables = bons.entre(du, au, null, null).stream().filter(b -> !b.isAnnule()).toList();
+        Map<Long, Vehicule> parId = vehicules.findAll().stream().collect(Collectors.toMap(Vehicule::getId, Function.identity()));
+        List<Critere> criteres = criteres(filtre, parId);
+        List<DemandeVehicule> terminees = demandes.findByStatutAndRetourEffectifGreaterThanEqualAndRetourEffectifLessThan(
+                StatutDemandeVehicule.CLOTUREE, debut(du), debut(au.plusDays(1)));
+        SelectionVehicules.Selection selection = selections.pour(filtre, parId, terminees);
+        List<DemandeVehicule> missions = terminees.stream().filter(selection::mission).toList();
+        List<BonCarburant> valables = bons.entre(du, au, null, null).stream().filter(b -> !b.isAnnule()).filter(selection::bon).toList();
         List<BonCarburant> duParc = valables.stream().filter(b -> b.getVehiculeId() != null).toList();
         List<BonCarburant> desGeneratrices = valables.stream().filter(b -> b.getBienId() != null).toList();
-        Map<Long, Vehicule> parId = vehicules.findAll().stream().collect(Collectors.toMap(Vehicule::getId, Function.identity()));
+        List<CoutsVehicules.Depense> depenses = couts.entre(du, au).stream()
+                .filter(d -> d.bon() != null ? selection.bon(d.bon()) : selection.affecte(d.vehiculeId(), d.date())).toList();
         Map<Long, String> generatrices = carburant.biensDes(valables).values().stream()
                 .collect(Collectors.toMap(Bien::getId, g -> g.getNumeroInventaire() + " · " + g.getLibelle()));
-        List<DotationCarburant> remises = dotations.findByDateRemiseBetween(du, au);
-        List<EcheanceVehicules.Echeance> aVenir = echeances.toutes();
-        return new Rapport(du, au, conso(duParc), conso(desGeneratrices), conso(valables),
-                parVehicule(du, au, duParc, parId), parEntite(duParc, remises), personnes(remises),
+        List<DotationCarburant> remises = filtre.viseDesVehicules() || filtre.carburant() != null ? null
+                : dotations.findByDateRemiseBetween(du, au).stream().filter(d -> selection.retientEntite(
+                        d.getDirectionId() != null ? d.getDirectionId() : selection.entiteDeLAgent(d.getAgentId()))).toList();
+        // Services et papiers décrivent la situation d'aujourd'hui.
+        LocalDate aujourdhui = LocalDate.now(horloge.withZone(fuseau));
+        List<Vehicule> suivis = parId.values().stream().filter(v -> selection.affecte(v.getId(), aujourdhui)).toList();
+        Set<Long> idsSuivis = suivis.stream().map(Vehicule::getId).collect(Collectors.toSet());
+        List<EcheanceVehicules.Echeance> aVenir = echeances.toutes().stream().filter(e -> idsSuivis.contains(e.vehiculeId())).toList();
+        return new Rapport(du, au, criteres, conso(duParc), conso(desGeneratrices), conso(valables),
+                parVehicule(du, au, selection, duParc, missions, depenses, parId), parDirection(du, au, selection, duParc, missions, depenses, parId),
+                parEntite(duParc, remises), remises == null ? List.of() : personnes(remises),
                 grouper(desGeneratrices, BonCarburant::getBienId).entrySet().stream()
                         .map(e -> new LigneGeneratrice(e.getKey(), generatrices.getOrDefault(e.getKey(), "Génératrice"), conso(e.getValue())))
                         .sorted(Comparator.comparing(LigneGeneratrice::libelle)).toList(),
-                parMois(du, au, duParc, desGeneratrices), services(parId.values(), aVenir), pieces(du, au, parId),
-                papiers(parId.values(), aVenir),
+                parMois(du, au, duParc, desGeneratrices), services(suivis, aVenir),
+                pieces(du, au, parId).stream().filter(p -> selection.affecte(p.vehiculeId(), p.date())).toList(),
+                papiers(suivis, aVenir),
                 valables.stream().map(b -> new DetailBon(b.getNumero(), b.getDate(),
                         b.getVehiculeId() != null ? parId.get(b.getVehiculeId()).getLibelle()
                                 : generatrices.getOrDefault(b.getBienId(), "Génératrice"),
@@ -192,28 +238,72 @@ public class RapportVehicules {
 
     /** Le même rapport, en fichier Excel. */
     @Transactional(readOnly = true)
-    public byte[] classeur(LocalDate du, LocalDate au) {
-        return ClasseurRapport.de(rapport(du, au));
+    public byte[] classeur(LocalDate du, LocalDate au, FiltreRapport filtre) {
+        return ClasseurRapport.de(rapport(du, au, filtre));
     }
 
-    private List<LigneVehicule> parVehicule(LocalDate du, LocalDate au, List<BonCarburant> duParc, Map<Long, Vehicule> parId) {
+    /** Agents à qui un véhicule a été confié ou qui ont conduit une mission. */
+    @Transactional(readOnly = true)
+    public List<Chauffeur> chauffeurs() {
+        parc.exigerConsultation();
+        Set<Long> ids = new TreeSet<>(demandes.conducteurs());
+        affectations.findAll().stream().map(AffectationVehicule::getAgentId).filter(Objects::nonNull).forEach(ids::add);
+        return agents.findAllById(ids).stream().map(a -> new Chauffeur(a.getId(), a.getNomComplet()))
+                .sorted(Comparator.comparing(Chauffeur::nom, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    private List<Critere> criteres(FiltreRapport f, Map<Long, Vehicule> parId) {
+        List<Critere> liste = new ArrayList<>();
+        if (f.directionId() != null) {
+            liste.add(new Critere("Direction ou service", noms.direction(f.directionId())));
+        }
+        if (f.type() != null) {
+            liste.add(new Critere("Type de véhicule", switch (f.type()) {
+                case VOITURE -> "Voiture";
+                case TOUT_TERRAIN -> "Tout-terrain";
+                case PICK_UP -> "Pick-up";
+                case MINIBUS -> "Minibus";
+                case CAMION -> "Camion";
+                case MOTO -> "Moto";
+                case AUTRE -> "Autre";
+            }));
+        }
+        if (f.vehiculeId() != null) {
+            Vehicule v = parId.get(f.vehiculeId());
+            if (v == null) {
+                throw new ErreurMetier("VEHICULE_INCONNU", "Véhicule introuvable.");
+            }
+            liste.add(new Critere("Véhicule", v.getLibelle()));
+        }
+        if (f.chauffeurId() != null) {
+            liste.add(new Critere("Chauffeur", agents.findById(f.chauffeurId()).map(Agent::getNomComplet)
+                    .orElseThrow(() -> new ErreurMetier("AGENT_INCONNU", "Chauffeur introuvable."))));
+        }
+        if (f.carburant() != null) {
+            liste.add(new Critere("Carburant", f.carburant() == Carburant.DIESEL ? "Diesel" : "Gazoline"));
+        }
+        return liste;
+    }
+
+    private List<LigneVehicule> parVehicule(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, List<BonCarburant> duParc,
+                                            List<DemandeVehicule> terminees, List<CoutsVehicules.Depense> depenses, Map<Long, Vehicule> parId) {
         Map<Long, List<BonCarburant>> parVehicule = grouper(duParc, BonCarburant::getVehiculeId);
-        Map<Long, Long> missions = demandes.findByStatutAndRetourEffectifGreaterThanEqualAndRetourEffectifLessThan(
-                        StatutDemandeVehicule.CLOTUREE, debut(du), debut(au.plusDays(1)))
-                .stream().collect(Collectors.groupingBy(DemandeVehicule::getVehiculeId, Collectors.counting()));
-        Map<Long, Integer> kilometres = kilometres(du, au);
-        Map<Long, CoutsVehicules.Cout> depenses = couts.entre(du, au);
+        Map<Long, Long> missions = terminees.stream().collect(Collectors.groupingBy(DemandeVehicule::getVehiculeId, Collectors.counting()));
+        Map<Long, Integer> kilometres = kilometres(du, au, selection);
+        Map<Long, List<CoutsVehicules.Depense>> parDepense = depenses.stream()
+                .collect(Collectors.groupingBy(CoutsVehicules.Depense::vehiculeId));
         Map<Long, AffectationVehicule> affectes = affectations.findByDateFinIsNull().stream()
                 .collect(Collectors.toMap(AffectationVehicule::getVehiculeId, Function.identity()));
-        // Un véhicule réformé reste dans le rapport des périodes où il a servi.
+        // Un véhicule réformé ou rendu reste dans le rapport des périodes où il a servi.
         return parId.values().stream()
-                .filter(v -> v.getStatut() != StatutVehicule.REFORME || parVehicule.containsKey(v.getId()) || missions.containsKey(v.getId())
-                        || depenses.containsKey(v.getId()) || kilometres.getOrDefault(v.getId(), 0) > 0)
+                .filter(v -> v.getStatut() != StatutVehicule.REFORME && selection.affectePendant(v.getId(), du, au)
+                        || parVehicule.containsKey(v.getId()) || missions.containsKey(v.getId())
+                        || parDepense.containsKey(v.getId()) || kilometres.getOrDefault(v.getId(), 0) > 0)
                 .sorted(Comparator.comparing(Vehicule::getImmatriculation))
                 .map(v -> {
                     Conso c = conso(parVehicule.getOrDefault(v.getId(), List.of()));
                     int km = kilometres.getOrDefault(v.getId(), 0);
-                    CoutsVehicules.Cout cout = depenses.getOrDefault(v.getId(), CoutsVehicules.aucun());
+                    CoutsVehicules.Cout cout = CoutsVehicules.somme(parDepense.getOrDefault(v.getId(), List.of()));
                     return new LigneVehicule(v.getId(), v.getLibelle(),
                             affectes.containsKey(v.getId()) ? noms.affectataire(affectes.get(v.getId())) : null,
                             missions.getOrDefault(v.getId(), 0L).intValue(), km, c, cout.entretien().add(cout.pieces()),
@@ -224,13 +314,39 @@ public class RapportVehicules {
                 .toList();
     }
 
+    private List<LigneDirection> parDirection(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, List<BonCarburant> duParc,
+                                              List<DemandeVehicule> terminees, List<CoutsVehicules.Depense> depenses, Map<Long, Vehicule> parId) {
+        Map<Long, Long> rangs = organigramme.directionsDeRapport();
+        // Une clé absente de l'organigramme n'existe pas ; « sans affectation » se note 0, faute de clé vide dans un groupement.
+        Function<Long, Long> rang = id -> id == null ? 0L : rangs.getOrDefault(id, id);
+        Map<Long, List<BonCarburant>> lesBons = grouper(duParc, b -> rang.apply(selection.entite(b)));
+        Map<Long, Long> missions = terminees.stream()
+                .collect(Collectors.groupingBy(m -> rang.apply(m.getDirectionId()), Collectors.counting()));
+        Map<Long, List<CoutsVehicules.Depense>> lesDepenses = depenses.stream().collect(Collectors.groupingBy(d -> rang.apply(
+                d.bon() != null ? selection.entite(d.bon()) : selection.entiteDuVehicule(d.vehiculeId(), d.date()))));
+        Map<Long, Set<Long>> lesVehicules = new HashMap<>();
+        parId.values().stream().filter(v -> v.getStatut() != StatutVehicule.REFORME).filter(v -> selection.affectePendant(v.getId(), du, au))
+                .forEach(v -> selection.entitesPendant(v.getId(), du, au)
+                        .forEach(id -> lesVehicules.computeIfAbsent(rang.apply(id), x -> new TreeSet<>()).add(v.getId())));
+        Set<Long> ids = new TreeSet<>(lesVehicules.keySet());
+        ids.addAll(lesBons.keySet());
+        ids.addAll(missions.keySet());
+        ids.addAll(lesDepenses.keySet());
+        Map<Long, String> libelles = ids.stream().collect(Collectors.toMap(Function.identity(), id -> id == 0 ? "Sans affectation" : noms.direction(id)));
+        return ids.stream().sorted(Comparator.comparing((Long id) -> id == 0).thenComparing(libelles::get, String.CASE_INSENSITIVE_ORDER))
+                .map(id -> new LigneDirection(id == 0 ? null : id, libelles.get(id), lesVehicules.getOrDefault(id, Set.of()).size(),
+                        missions.getOrDefault(id, 0L).intValue(), conso(lesBons.getOrDefault(id, List.of())),
+                        CoutsVehicules.somme(lesDepenses.getOrDefault(id, List.of()))))
+                .toList();
+    }
+
     /** Somme des avancées du compteur pendant la période ; une correction n'est pas un trajet. */
-    private Map<Long, Integer> kilometres(LocalDate du, LocalDate au) {
+    private Map<Long, Integer> kilometres(LocalDate du, LocalDate au, SelectionVehicules.Selection selection) {
         Map<Long, Integer> parcourus = new HashMap<>();
         ReleveKilometrage precedent = null;
         for (ReleveKilometrage r : releves.findByDateLessThanEqualOrderByVehiculeIdAscDateAscIdAsc(au)) {
             if (precedent != null && precedent.getVehiculeId().equals(r.getVehiculeId()) && !r.getDate().isBefore(du)
-                    && r.getOrigine() != OrigineReleve.CORRECTION) {
+                    && r.getOrigine() != OrigineReleve.CORRECTION && selection.roule(r.getVehiculeId(), r.getDate())) {
                 parcourus.merge(r.getVehiculeId(), Math.max(0, r.getKilometrage() - precedent.getKilometrage()), Integer::sum);
             }
             precedent = r;
@@ -238,22 +354,24 @@ public class RapportVehicules {
         return parcourus;
     }
 
+    /** {@code remises} vide (null) : le rapport ne retient que certains véhicules, et les bons reçus n'en visent aucun. */
     private List<LigneEntite> parEntite(List<BonCarburant> duParc, List<DotationCarburant> remises) {
         Map<Long, List<BonCarburant>> donnes = grouper(duParc.stream().filter(b -> b.getDirectionId() != null).toList(),
                 BonCarburant::getDirectionId);
-        Map<Long, List<DotationCarburant>> recus = remises.stream().filter(d -> d.getDirectionId() != null)
+        Map<Long, List<DotationCarburant>> recus = remises == null ? Map.of() : remises.stream().filter(d -> d.getDirectionId() != null)
                 .collect(Collectors.groupingBy(DotationCarburant::getDirectionId));
         Map<Long, Map<Integer, Long>> soldes = entites.soldes();
         Set<Long> ids = new TreeSet<>(donnes.keySet());
         ids.addAll(recus.keySet());
         List<LigneEntite> lignes = new ArrayList<>(ids.stream().map(id -> new LigneEntite(id, noms.direction(id),
-                nombre(recus.getOrDefault(id, List.of())), montant(recus.getOrDefault(id, List.of())),
+                remises == null ? null : (Integer) nombre(recus.getOrDefault(id, List.of())),
+                remises == null ? null : (Long) montant(recus.getOrDefault(id, List.of())),
                 conso(donnes.getOrDefault(id, List.of())),
-                soldes.getOrDefault(id, Map.of()).entrySet().stream().mapToLong(e -> e.getKey() * e.getValue()).sum()))
+                remises == null ? null : (Long) soldes.getOrDefault(id, Map.of()).entrySet().stream().mapToLong(e -> e.getKey() * e.getValue()).sum()))
                 .sorted(Comparator.comparing(LigneEntite::libelle, String.CASE_INSENSITIVE_ORDER)).toList());
         List<BonCarburant> directs = duParc.stream().filter(b -> b.getDirectionId() == null).toList();
         if (!directs.isEmpty()) {
-            lignes.add(new LigneEntite(null, "Remis par la logistique", 0, 0, conso(directs), null));
+            lignes.add(new LigneEntite(null, "Remis par la logistique", 0, 0L, conso(directs), null));
         }
         return lignes;
     }

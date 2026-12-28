@@ -635,14 +635,18 @@ export interface RapportParc {
     plaque: PapierVehicule | null
     vitresTeintees: PapierVehicule | null
   }[]
+  /** Absents tant que le serveur n'est pas à jour. */
+  filtres?: { nom: string; valeur: string }[]
+  /** directionId vide : véhicules sans affectation. */
+  parDirection?: { directionId: number | null; libelle: string; vehicules: number; missions: number; carburant: Conso; cout: CoutVehicule }[]
   du: string
   au: string
   vehicules: Conso
   generatrices: Conso
   total: Conso
   parVehicule: { id: number; libelle: string; affectation: string | null; missions: number; kilometres: number; carburant: Conso; entretien: number; kmParGallon: number | null; consommation: Consommation | null; cout?: CoutVehicule }[]
-  /** directionId vide : bons remis par la logistique elle-même. */
-  parEntite: { directionId: number | null; libelle: string; bonsRecus: number; montantRecu: number; donnes: Conso; reste: number | null }[]
+  /** directionId vide : bons remis par la logistique elle-même. Reçu et reste vides quand le rapport ne retient que certains véhicules. */
+  parEntite: { directionId: number | null; libelle: string; bonsRecus: number | null; montantRecu: number | null; donnes: Conso; reste: number | null }[]
   personnes: { nom: string; bonsRecus: number; montantRecu: number }[]
   parGeneratrice: { id: number; libelle: string; carburant: Conso }[]
   parMois: { mois: string; vehicules: Conso; generatrices: Conso; total: Conso }[]

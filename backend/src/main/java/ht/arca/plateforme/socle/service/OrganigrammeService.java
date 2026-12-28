@@ -11,6 +11,8 @@ import ht.arca.plateforme.socle.domaine.TypeDirection;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -242,6 +244,36 @@ public class OrganigrammeService {
             d = d.getParent();
         }
         return Optional.ofNullable(d);
+    }
+
+    /**
+     * Entité au nom de laquelle un rapport par direction compte une entité : sa direction, son unité ou sa
+     * cellule ; à défaut l'entité elle-même (la Direction générale).
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> directionsDeRapport() {
+        return directions.toutes().stream().collect(Collectors.toMap(Direction::getId, OrganigrammeService::directionDeRapport));
+    }
+
+    /**
+     * Entités que couvre le rapport d'une entité : elle-même et ce qui lui est rattaché. La Direction générale
+     * ne couvre pas les directions, qui ont chacune leur rapport.
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> entitesDuRapport(Long directionId) {
+        Direction racine = charger(directionId);
+        return directions.toutes().stream()
+                .filter(d -> estDansLeSousArbre(d, racine))
+                .filter(d -> !racine.getType().estFixe() || directionDeRapport(d).equals(racine.getId()))
+                .map(Direction::getId).collect(Collectors.toSet());
+    }
+
+    private static Long directionDeRapport(Direction entite) {
+        Direction d = entite;
+        while (!d.getType().estDeRangDirection() && !d.getType().estFixe() && d.getParent() != null) {
+            d = d.getParent();
+        }
+        return d.getId();
     }
 
     private Long responsableValide(TypeDirection type, Long responsableId) {

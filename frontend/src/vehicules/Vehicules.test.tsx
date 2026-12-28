@@ -280,25 +280,35 @@ test('au retour du chauffeur, les gallons et le kilométrage sont demandés', as
 
 test('le rapport donne gallons et montant, et signale les bons sans gallons', async () => {
   const conso = (gallons: number, montant: number, sansGallons = 0) => ({ bons: 3, gallons, montant, sansGallons })
+  const cout = { carburant: 9000, entretien: 1500, pieces: 0, assurance: 0, papiers: 0, accidents: 0, total: 10500, rembourse: 0 }
+  const rapport = {
+    du: '2026-12-01',
+    au: '2026-12-23',
+    vehicules: conso(12, 9000, 2),
+    generatrices: conso(40, 27000),
+    total: conso(52, 36000, 2),
+    parVehicule: [{ id: 1, libelle: 'AA-1 · Toyota Hilux', affectation: null, missions: 2, kilometres: 300, carburant: conso(12, 9000, 2), entretien: 1500, kmParGallon: null, consommation: { habituelle: 20, recente: 12, ecart: -40, anormale: true } }],
+    parEntite: [{ directionId: 4, libelle: 'Agréments', bonsRecus: 5, montantRecu: 5000, donnes: conso(3, 3000), reste: 2000 }],
+    personnes: [],
+    parGeneratrice: [],
+    papiers: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', assurance: { expiration: '2026-12-10', etat: 'DEPASSEE' }, vignette: { expiration: '2027-01-05', etat: 'PROCHE' }, plaque: null, vitresTeintees: null }],
+    parMois: [],
+    services: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', besoin: 'Prochain entretien', date: null, kilometrage: 10000, kilometrageActuel: 10200, etat: 'DEPASSE' }],
+    pieces: [{ date: '2026-12-10', vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', piece: 'Filtre (à huile)', quantite: 1, kilometrage: null, reference: null, fournisseur: null, duStock: true, cout: null }],
+    parDirection: [{ directionId: 4, libelle: 'Agréments', vehicules: 1, missions: 2, carburant: conso(12, 9000, 2), cout }],
+  }
   serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_CONSULTER']) }),
     ...acces(false, true),
-    'GET /api/vehicules/rapport?du=2026-12-01&au=2026-12-23': () => ({
-      corps: {
-        du: '2026-12-01',
-        au: '2026-12-23',
-        vehicules: conso(12, 9000, 2),
-        generatrices: conso(40, 27000),
-        total: conso(52, 36000, 2),
-        parVehicule: [{ id: 1, libelle: 'AA-1 · Toyota Hilux', affectation: null, missions: 2, kilometres: 300, carburant: conso(12, 9000, 2), entretien: 1500, kmParGallon: null, consommation: { habituelle: 20, recente: 12, ecart: -40, anormale: true } }],
-        parEntite: [{ directionId: 4, libelle: 'Agréments', bonsRecus: 5, montantRecu: 5000, donnes: conso(3, 3000), reste: 2000 }],
-        personnes: [],
-        parGeneratrice: [],
-        papiers: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', assurance: { expiration: '2026-12-10', etat: 'DEPASSEE' }, vignette: { expiration: '2027-01-05', etat: 'PROCHE' }, plaque: null, vitresTeintees: null }],
-        parMois: [],
-        services: [{ vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', besoin: 'Prochain entretien', date: null, kilometrage: 10000, kilometrageActuel: 10200, etat: 'DEPASSE' }],
-        pieces: [{ date: '2026-12-10', vehiculeId: 1, vehicule: 'AA-1 · Toyota Hilux', piece: 'Filtre (à huile)', quantite: 1, kilometrage: null, reference: null, fournisseur: null, duStock: true, cout: null }],
-      },
+    'GET /api/organigramme': () => ({ corps: [{ id: 4, code: 'DIR-04', libelle: 'Agréments', type: 'DIRECTION', parentId: null }] }),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/rapport/chauffeurs': () => ({ corps: [{ id: 8, nom: 'Jean Testeur' }] }),
+    'GET /api/vehicules/rapport?du=2026-12-01&au=2026-12-23': () => ({ corps: rapport }),
+    'GET /api/vehicules/rapport?du=2026-12-01&au=2026-12-23&direction=4': () => ({
+      corps: { ...rapport, filtres: [{ nom: 'Direction ou service', valeur: 'Agréments' }] },
+    }),
+    'GET /api/vehicules/rapport?du=2026-12-01&au=2026-12-23&direction=4&chauffeur=8': () => ({
+      corps: { ...rapport, filtres: [{ nom: 'Chauffeur', valeur: 'Jean Testeur' }] },
     }),
   })
   afficher('/vehicules/rapport?du=2026-12-01&au=2026-12-23')
@@ -313,6 +323,11 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
   expect(papiers.getByText('Proche')).toBeInTheDocument()
   expect(papiers.getAllByText('Non enregistrée')).toHaveLength(1)
   expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23')
+  await userEvent.click(screen.getByRole('link', { name: 'Agréments' }))
+  expect(await screen.findByText('Direction ou service : Agréments')).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Chauffeur'), 'Jean Testeur')
+  expect(await screen.findByText('Chauffeur : Jean Testeur')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23&direction=4&chauffeur=8')
 })
 
 test("le chauffeur signale un problème sur le véhicule qui lui est confié", async () => {

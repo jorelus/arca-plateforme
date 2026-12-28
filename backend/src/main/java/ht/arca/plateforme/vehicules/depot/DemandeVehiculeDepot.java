@@ -79,4 +79,8 @@ public interface DemandeVehiculeDepot extends JpaRepository<DemandeVehicule, Lon
                                                                                                 Instant du, Instant au);
 
     List<DemandeVehicule> findByConducteurIdAndStatutOrderByDepart(Long conducteurId, StatutDemandeVehicule statut);
+
+    /** Agents qui ont conduit ou vont conduire une mission. */
+    @Query("select distinct d.conducteurId from DemandeVehicule d where d.conducteurId is not null")
+    List<Long> conducteurs();
 }
