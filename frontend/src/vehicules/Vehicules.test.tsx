@@ -490,6 +490,25 @@ test("les permis expirés et les chauffeurs sans permis se voient, et la logisti
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/permis/2')?.corps).toMatchObject({ agentId: 4, dateExpiration: '2031-12-01', version: 3 })
 })
 
+test('un permis se retrouve par le nom du chauffeur ou par son numéro', async () => {
+  const p = { id: 2, agentId: 4, agent: 'Hérold Jean', numero: 'P-1', etat: 'A_VENIR' }
+  serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_CONSULTER']) }),
+    ...acces(true, false),
+    'GET /api/vehicules/permis': () => ({ corps: { permis: [p, { ...p, id: 3, agentId: 5, agent: 'Marie Paul', numero: 'P-2' }], manquants: [] } }),
+  })
+  afficher('/vehicules/permis')
+  const champ = await screen.findByRole('searchbox', { name: 'Rechercher un agent' })
+  await userEvent.type(champ, 'jean herold')
+  expect(screen.getByText('Hérold Jean')).toBeInTheDocument()
+  expect(screen.queryByText('Marie Paul')).not.toBeInTheDocument()
+  await userEvent.clear(champ)
+  await userEvent.type(champ, 'p-2')
+  expect(screen.getByText('Marie Paul')).toBeInTheDocument()
+  await userEvent.type(champ, '9')
+  expect(screen.getByText(/Aucun permis enregistré pour « p-29 »/)).toBeInTheDocument()
+})
+
 test("le chauffeur se choisit dans un seul champ, sauf s'il a déjà un permis", async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
