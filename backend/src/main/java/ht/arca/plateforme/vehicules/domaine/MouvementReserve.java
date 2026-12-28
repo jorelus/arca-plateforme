@@ -42,6 +42,18 @@ public class MouvementReserve extends EntiteSuivie {
     /** Gallons mesurés, pour un contrôle. */
     private BigDecimal mesure;
 
+    /** Somme des écarts sur 30 jours, ce contrôle compris ; vide pour un achat. */
+    @Column(name = "ecart_cumule")
+    private BigDecimal ecartCumule;
+
+    /** Écart accepté le jour du contrôle. */
+    @Column(name = "ecart_accepte")
+    private BigDecimal ecartAccepte;
+
+    /** L'écart dépasse ce qui est accepté. */
+    @Column(nullable = false)
+    private boolean anormal;
+
     @Column(length = 150)
     private String fournisseur;
 
@@ -70,6 +82,17 @@ public class MouvementReserve extends EntiteSuivie {
     public void setMontant(BigDecimal montant) { this.montant = montant; }
     public BigDecimal getMesure() { return mesure; }
     public void setMesure(BigDecimal mesure) { this.mesure = mesure; }
+    public BigDecimal getEcartCumule() { return ecartCumule; }
+    public BigDecimal getEcartAccepte() { return ecartAccepte; }
+    public boolean isAnormal() { return anormal; }
+
+    /** Garde le jugement du jour : un réglage changé ensuite ne le modifie pas. */
+    public void juger(BigDecimal cumule, BigDecimal accepte, boolean anormal) {
+        this.ecartCumule = cumule;
+        this.ecartAccepte = accepte;
+        this.anormal = anormal;
+    }
+
     public String getFournisseur() { return fournisseur; }
     public void setFournisseur(String fournisseur) { this.fournisseur = fournisseur; }
     public String getFacture() { return facture; }

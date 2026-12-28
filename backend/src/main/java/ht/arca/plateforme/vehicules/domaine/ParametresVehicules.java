@@ -41,6 +41,14 @@ public class ParametresVehicules extends EntiteSuivie {
     @Column(name = "reparation_limite_dab")
     private BigDecimal reparationLimiteDab;
 
+    /** Écart accepté au contrôle de la réserve : part des gallons sortis en 30 jours, en pour cent. */
+    @Column(name = "reserve_ecart_pourcent", nullable = false)
+    private BigDecimal reserveEcartPourcent;
+
+    /** Gallons ajoutés à cette part, pour la précision de la mesure. */
+    @Column(name = "reserve_ecart_gallons", nullable = false)
+    private BigDecimal reserveEcartGallons;
+
     protected ParametresVehicules() {
     }
 
@@ -56,6 +64,10 @@ public class ParametresVehicules extends EntiteSuivie {
     public void setReparationLimiteLogistique(BigDecimal reparationLimiteLogistique) { this.reparationLimiteLogistique = reparationLimiteLogistique; }
     public BigDecimal getReparationLimiteDab() { return reparationLimiteDab; }
     public void setReparationLimiteDab(BigDecimal reparationLimiteDab) { this.reparationLimiteDab = reparationLimiteDab; }
+    public BigDecimal getReserveEcartPourcent() { return reserveEcartPourcent; }
+    public void setReserveEcartPourcent(BigDecimal reserveEcartPourcent) { this.reserveEcartPourcent = reserveEcartPourcent; }
+    public BigDecimal getReserveEcartGallons() { return reserveEcartGallons; }
+    public void setReserveEcartGallons(BigDecimal reserveEcartGallons) { this.reserveEcartGallons = reserveEcartGallons; }
     public int getEcheanceJours() { return echeanceJours; }
     public void setEcheanceJours(int echeanceJours) { this.echeanceJours = echeanceJours; }
 }

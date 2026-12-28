@@ -65,7 +65,8 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         jdbc.sql("UPDATE vehicules.demande_vehicule SET statut = 'ANNULEE' WHERE statut NOT IN ('CLOTUREE', 'REFUSEE', 'ANNULEE')")
                 .update();
         jdbc.sql("UPDATE vehicules.parametres SET service_gestionnaire_id = ?, rappel_km = 500, rappel_jours = 14, echeance_jours = 30, "
-                        + "reparation_limite_logistique = NULL, reparation_limite_dab = NULL")
+                        + "reparation_limite_logistique = NULL, reparation_limite_dab = NULL, "
+                        + "reserve_ecart_pourcent = 1, reserve_ecart_gallons = 5")
                 .params(service).update();
     }
 

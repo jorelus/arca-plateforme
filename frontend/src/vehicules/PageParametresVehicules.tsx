@@ -21,6 +21,7 @@ export default function PageParametresVehicules() {
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees && <Formulaire key={donnees.version} parametres={donnees} onEnregistre={recharger} />}
       {donnees?.limiteLogistique !== undefined && <Limites key={`limites-${donnees.version}`} parametres={donnees} onEnregistre={recharger} />}
+      {donnees?.reservePourcent !== undefined && <EcartReserve key={`reserve-${donnees.version}`} parametres={donnees} onEnregistre={recharger} />}
       {intervalles && <Frequences intervalles={intervalles} />}
     </section>
   )
@@ -146,6 +147,68 @@ function Limites({ parametres: p, onEnregistre }: { parametres: ParametresParc; 
         {p.regleLimites && (
           <div className="actions">
             <button type="submit">Enregistrer les montants</button>
+          </div>
+        )}
+      </fieldset>
+    </form>
+  )
+}
+
+/** Écart accepté au contrôle de la réserve de carburant ; réglé par le directeur, puisque la logistique tient la réserve. */
+function EcartReserve({ parametres: p, onEnregistre }: { parametres: ParametresParc; onEnregistre: () => void }) {
+  const [pourcent, setPourcent] = useState(String(p.reservePourcent ?? ''))
+  const [fixe, setFixe] = useState(String(p.reserveGallons ?? ''))
+  const [erreur, setErreur] = useState<string | null>(null)
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setErreur(null)
+        try {
+          await api.put('/api/vehicules/parametres/reserve', { pourcent: nombre(pourcent), gallons: nombre(fixe), version: p.version })
+          onEnregistre()
+        } catch (ex) {
+          setErreur(messageErreur(ex))
+        }
+      }}
+    >
+      <fieldset className="sans-cadre" disabled={!p.regleLimites}>
+        <Section
+          titre="Écart accepté dans la réserve de carburant"
+          icone="carburant"
+          teinte="ambre"
+          description="Au-dessus de cet écart sur 30 jours, la logistique et le directeur administratif sont prévenus. Seul le directeur administratif le change."
+        >
+          <Champ
+            libelle="Part des gallons sortis en 30 jours (%)"
+            type="number"
+            min={0}
+            max={20}
+            step="0.1"
+            required
+            valeur={pourcent}
+            onChange={setPourcent}
+          />
+          <Champ
+            libelle="Gallons ajoutés pour la précision de la mesure"
+            aide="Exemple avec 1 % et 5 gallons : pour 500 gallons sortis, 10 gallons d'écart sont acceptés."
+            type="number"
+            min={0}
+            max={1000}
+            step="0.1"
+            required
+            valeur={fixe}
+            onChange={setFixe}
+          />
+        </Section>
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        {p.regleLimites && (
+          <div className="actions">
+            <button type="submit">Enregistrer l'écart accepté</button>
           </div>
         )}
       </fieldset>

@@ -1,5 +1,6 @@
 package ht.arca.plateforme.vehicules;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -65,6 +66,51 @@ class ReserveCarburantTest extends TestVehiculesBase {
     }
 
     @Test
+    void unEcartTropGrandSur30JoursPrevientLaLogistiqueEtSonDirecteur() throws Exception {
+        acheter(1_000, 700_000).andExpect(status().isCreated());
+        // 200 gallons vers une génératrice : 1 % fait 2 gallons, plus 5, donc 7 gallons acceptés.
+        envoyer(parc, BONS, Map.of("bienId", generatrice, "date", jour, "carburant", "DIESEL", "gallons", 200, "deReserve", true))
+                .andExpect(status().isCreated());
+        lire(RESERVE + "?du=" + jour + "&au=" + jour)
+                .andExpect(jsonPath("$.restes[?(@.carburant == 'DIESEL' && @.accepte == 7.0 && @.ecarts == 0)]").isNotEmpty());
+        controler(793).andExpect(jsonPath("$.anormal").value(false)).andExpect(jsonPath("$.ecartAccepte").value(7.0));
+        assertThat(notifications(directeurDa, "ECART_RESERVE")).isZero();
+
+        // Une petite perte de plus : 9 gallons manquent en 30 jours.
+        controler(791).andExpect(jsonPath("$.gallons").value(-2.0)).andExpect(jsonPath("$.ecartCumule").value(-9.0))
+                .andExpect(jsonPath("$.anormal").value(true));
+        assertThat(notifications(directeurDa, "ECART_RESERVE")).isEqualTo(1);
+        assertThat(notifications(parc, "ECART_RESERVE")).isEqualTo(1);
+        // Un contrôle juste ne répète pas l'alerte.
+        controler(791).andExpect(jsonPath("$.anormal").value(false));
+        assertThat(notifications(directeurDa, "ECART_RESERVE")).isEqualTo(1);
+    }
+
+    @Test
+    void leDirecteurSeulRegleLEcartAccepte() throws Exception {
+        String url = "/api/vehicules/parametres/reserve";
+        remplacer(parc, url, Map.of("pourcent", 5, "gallons", 50)).andExpect(status().isForbidden());
+        refuse(remplacer(directeurDa, url, Map.of("pourcent", 21, "gallons", 5)), "ECART_INVALIDE");
+        remplacer(directeurDa, url, Map.of("pourcent", 0.5, "gallons", 0)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservePourcent").value(0.5)).andExpect(jsonPath("$.reserveGallons").value(0));
+        acheter(100, 70_000).andExpect(status().isCreated());
+        controler(99).andExpect(jsonPath("$.anormal").value(true));
+    }
+
+    @Test
+    void uneSortiePourUneGeneratriceCompteDansSonCoutEtSonHistorique() throws Exception {
+        acheter(100, 70_000).andExpect(status().isCreated());
+        envoyer(parc, BONS, Map.of("bienId", generatrice, "date", jour, "carburant", "DIESEL", "gallons", 20, "deReserve", true))
+                .andExpect(status().isCreated());
+        String periode = "?du=" + jour + "&au=" + jour;
+        lire(BONS + periode + "&bienId=" + generatrice).andExpect(jsonPath("$[0].deReserve").value(true))
+                .andExpect(jsonPath("$[0].montant").value(14_000.0));
+        lire("/api/vehicules/rapport" + periode)
+                .andExpect(jsonPath("$.parGeneratrice[?(@.id == " + generatrice + ")].carburant.montant").value(14_000.0))
+                .andExpect(jsonPath("$.parGeneratrice[?(@.id == " + generatrice + ")].carburant.gallons").value(20.0));
+    }
+
+    @Test
     void unAchatASaFactureEtNeSeSupprimePlusUneFoisSorti() throws Exception {
         long achat = id(acheter(100, 70_000).andExpect(status().isCreated()), "$.id");
         String ligne = "$[?(@.nature == 'RESERVE' && @.objetId == " + achat + ")]";
@@ -95,6 +141,10 @@ class ReserveCarburantTest extends TestVehiculesBase {
 
     private ResultActions acheter(int gallons, int montant) throws Exception {
         return envoyer(parc, RESERVE + "/achats", achat(gallons, montant));
+    }
+
+    private ResultActions controler(double gallons) throws Exception {
+        return envoyer(parc, RESERVE + "/controles", Map.of("date", jour, "carburant", "DIESEL", "gallons", gallons)).andExpect(status().isCreated());
     }
 
     private Map<String, Object> achat(int gallons, int montant) {
