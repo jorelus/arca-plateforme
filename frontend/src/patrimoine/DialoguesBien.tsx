@@ -8,10 +8,10 @@ import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.t
 import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
+import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import {
   LIBELLES_BENEFICIAIRE,
   LIBELLES_NATURE,
-  type AgentChoix,
   type FicheBien,
   type Intervention,
   type Lieu,
@@ -89,12 +89,8 @@ export function FormulaireDialogue({
 export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBien; onFermer: () => void; onFait: () => void }) {
   const [type, setType] = useState<TypeBeneficiaire>('AGENT')
   const [beneficiaireId, setBeneficiaireId] = useState<number | null>(null)
-  const [recherche, setRecherche] = useState('')
   const [dateDebut, setDateDebut] = useState(aujourdhuiIso())
   const [observations, setObservations] = useState('')
-  const { donnees: agents } = useDonnees<AgentChoix[]>(
-    type === 'AGENT' ? `/api/patrimoine/agents?q=${encodeURIComponent(recherche.trim())}` : null,
-  )
   const { donnees: entites } = useDonnees<EntiteVue[]>(type === 'DIRECTION' ? '/api/organigramme' : null)
   const { donnees: lieux } = useDonnees<Lieu[]>(type === 'LIEU' ? '/api/patrimoine/lieux' : null)
 
@@ -132,27 +128,13 @@ export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBie
         </select>
       </label>
       {type === 'AGENT' && (
-        <>
-          <label>
-            Rechercher un agent (nom ou matricule)
-            <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-          </label>
-          <label>
-            Agent
-            <select
-              value={beneficiaireId ?? ''}
-              required
-              onChange={(e) => setBeneficiaireId(e.target.value === '' ? null : Number(e.target.value))}
-            >
-              <option value="">— Choisir —</option>
-              {agents?.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nomComplet} ({a.matricule}){a.direction ? ` – ${a.direction}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
+        <ChoixAgent
+          libelle="Agent"
+          valeur={beneficiaireId}
+          onChange={setBeneficiaireId}
+          requis
+          adresse="/api/patrimoine/agents"
+        />
       )}
       {type === 'DIRECTION' && entites && (
         <ChoixEntite libelle="Entité" entites={entites} valeur={beneficiaireId} onChange={setBeneficiaireId} />

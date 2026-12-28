@@ -135,13 +135,6 @@ export interface BienConfie {
   depuis: string
 }
 
-export interface AgentChoix {
-  id: number
-  matricule: string
-  nomComplet: string
-  direction: string | null
-}
-
 export interface Intervention {
   id: number
   bienId: number | null

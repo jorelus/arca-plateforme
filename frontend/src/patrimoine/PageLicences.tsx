@@ -4,8 +4,9 @@ import { useAuth } from '../auth/useAuth.ts'
 import { DialogueFactures, EtatFacture } from '../composants/Factures.tsx'
 import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
-import { LIBELLES_TYPE_LICENCE, type AgentChoix, type Licence, type Logiciel, type TypeLicence } from './types.ts'
+import { LIBELLES_TYPE_LICENCE, type Licence, type Logiciel, type TypeLicence } from './types.ts'
 
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
@@ -289,9 +290,7 @@ function DialogueLicence({
 
 function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFermer: () => void; onFait: () => void }) {
   const [numero, setNumero] = useState('')
-  const [recherche, setRecherche] = useState('')
   const [agentId, setAgentId] = useState<number | null>(null)
-  const { donnees: agents } = useDonnees<AgentChoix[]>(`/api/patrimoine/agents?q=${encodeURIComponent(recherche.trim())}`)
   const { donnees: biens } = useDonnees<{ elements: { id: number; numeroInventaire: string; libelle: string }[] }>(
     numero.trim().length >= 2 ? `/api/patrimoine/biens?q=${encodeURIComponent(numero.trim())}&taille=10` : null,
   )
@@ -325,21 +324,7 @@ function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFerm
           </select>
         </label>
       )}
-      <label>
-        Ou un agent (nom ou matricule)
-        <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-      </label>
-      <label>
-        Agent
-        <select value={agentId ?? ''} onChange={(e) => setAgentId(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">—</option>
-          {agents?.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.nomComplet} ({a.matricule})
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoixAgent libelle="Ou un agent" valeur={agentId} onChange={setAgentId} requis={false} adresse="/api/patrimoine/agents" />
     </FormulaireDialogue>
   )
 }

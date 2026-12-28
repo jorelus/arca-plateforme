@@ -12,6 +12,7 @@ export default function ChoixAgent({
   onChange,
   requis,
   empechement,
+  adresse = '/api/vehicules/agents',
 }: {
   libelle: string
   valeur: number | null
@@ -19,6 +20,8 @@ export default function ChoixAgent({
   requis: boolean
   /** Pourquoi cet agent ne peut pas être choisi. */
   empechement?: (id: number) => string | undefined
+  /** Recherche des agents : chaque module a la sienne, ouverte à ses propres droits. */
+  adresse?: string
 }) {
   const [saisie, setSaisie] = useState('')
   const [ouvert, setOuvert] = useState(false)
@@ -27,7 +30,7 @@ export default function ChoixAgent({
   const liste = useRef<HTMLUListElement>(null)
   const id = useId()
   const recherche = valeur == null ? saisie.trim() : ''
-  const { donnees: agents, erreur } = useDonnees<AgentChoix[]>(`/api/vehicules/agents?q=${encodeURIComponent(recherche)}`)
+  const { donnees: agents, erreur } = useDonnees<AgentChoix[]>(`${adresse}?q=${encodeURIComponent(recherche)}`)
 
   // Un nom tapé sans être choisi dans la liste ne désigne personne.
   useEffect(() => {

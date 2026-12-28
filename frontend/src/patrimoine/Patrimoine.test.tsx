@@ -169,6 +169,34 @@ describe('Module Patrimoine', () => {
     expect(envoi.observations).toBe('Bon état')
   })
 
+  it("choisit l'agent dans un seul champ pour lui confier un bien", async () => {
+    const marie = { id: 9, matricule: 'M-001', nomComplet: 'Marie Pierre', direction: 'Service informatique' }
+    const jean = { id: 10, matricule: 'M-002', nomComplet: 'Jean Louis', direction: null }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['PATRIMOINE_INFORMATIQUE_GERER']) }),
+      'GET /api/patrimoine/biens/12?v=0': () => ({ corps: { ...fiche, affectationEnCours: null } }),
+      'GET /api/patrimoine/biens/12/maintenances?v=0': () => ({ corps: [] }),
+      'GET /api/patrimoine/biens/12/factures': () => ({ corps: [] }),
+      'GET /api/patrimoine/biens/12/interventions?v=0': () => ({ corps: [] }),
+      // La recherche passe par le Patrimoine : ses gestionnaires n'ont aucun droit sur les véhicules.
+      'GET /api/patrimoine/agents?q=': () => ({ corps: [jean, marie] }),
+      'GET /api/patrimoine/agents?q=mar': () => ({ corps: [marie] }),
+      'POST /api/patrimoine/biens/12/affectations': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/patrimoine/biens/12')
+    await u.click(await screen.findByRole('button', { name: 'Affecter' }))
+    expect(screen.queryByText(/Rechercher un agent/)).not.toBeInTheDocument()
+    await u.type(screen.getByRole('combobox', { name: /^Agent/ }), 'mar')
+    await vi.waitFor(() => expect(screen.queryByText('Jean Louis (M-002)')).not.toBeInTheDocument())
+    await u.click(await screen.findByRole('option', { name: /Marie Pierre/ }))
+    await u.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await vi.waitFor(() => {
+      const envoi = appels.find((a) => a.cle === 'POST /api/patrimoine/biens/12/affectations')?.corps as Record<string, unknown>
+      expect(envoi).toMatchObject({ type: 'AGENT', beneficiaireId: 9 })
+    })
+  })
+
   it('joint la facture manquante depuis la page des factures', async () => {
     const achat = { objet: 'LICENCE', id: 8, bienId: null, reference: 'CT-1', libelle: 'Antivirus', date: '2026-12-01', fournisseur: 'Info Plus', montant: 9000, factures: 0, modifiable: true }
     const appels = serveurFactice({
