@@ -5,6 +5,7 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { CarteFiche, Ligne } from '../composants/Fiche.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
+import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
@@ -33,14 +34,18 @@ interface VehiculeChoisi {
   libelle: string
 }
 
-/** Déclaration d'un accident ou d'une panne, par celui qui conduit ou par la logistique, qui peut aussi la corriger. */
+/**
+ * Déclaration d'un accident ou d'une panne, par celui qui conduit ou par la logistique, qui peut aussi la corriger.
+ * {@code toutLeParc} : celui qui déclare choisit le chauffeur ; sinon, c'est lui qui conduisait, sauf autre nom.
+ */
 export function DialogueIncident({
   vehicules,
   incident: i,
   gerer = false,
+  toutLeParc = gerer,
   onFermer,
   onFait,
-}: { vehicules: VehiculeChoisi[]; incident?: Incident; gerer?: boolean } & Suite) {
+}: { vehicules: VehiculeChoisi[]; incident?: Incident; gerer?: boolean; toutLeParc?: boolean } & Suite) {
   const [vehiculeId, setVehiculeId] = useState(vehicules.length === 1 ? String(vehicules[0].id) : '')
   const [type, setType] = useState<TypeIncident | ''>(i?.type ?? '')
   const [date, setDate] = useState(i?.date ?? aujourdhuiIso())
@@ -110,10 +115,10 @@ export function DialogueIncident({
           <Choix libelle="Que s'est-il passé ?" vide="— Choisir —" valeur={type} onChange={setType} libelles={LIBELLES_INCIDENT} />
           <Champ libelle="Date" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
           <Champ libelle="Lieu" maxLength={200} valeur={lieu} onChange={setLieu} />
-          {gerer && !conducteurNom && <ChoixAgent libelle="Chauffeur" valeur={conducteurId} onChange={setConducteurId} requis={false} />}
+          {toutLeParc && !conducteurNom && <ChoixAgent libelle="Chauffeur" valeur={conducteurId} onChange={setConducteurId} requis={false} />}
           {i?.conducteurId != null && conducteurId === i.conducteurId && <p className="aide">Chauffeur enregistré : {i.conducteur}</p>}
           <Champ
-            libelle={gerer ? "Nom du chauffeur, s'il n'est pas dans la liste" : 'Nom du chauffeur, si ce n’est pas vous'}
+            libelle={toutLeParc ? "Nom du chauffeur, s'il n'est pas dans la liste" : 'Nom du chauffeur, si ce n’est pas vous'}
             maxLength={150}
             valeur={conducteurNom}
             onChange={setConducteurNom}
@@ -407,8 +412,19 @@ export function TableauIncidents({
 }
 
 /** Onglet de la fiche d'un véhicule. */
-export function IncidentsDuVehicule({ vehicule, gerer, onChange }: { vehicule: VehiculeChoisi; gerer: boolean; onChange: () => void }) {
+export function IncidentsDuVehicule({
+  vehicule,
+  gerer,
+  reforme,
+  onChange,
+}: {
+  vehicule: VehiculeChoisi
+  gerer: boolean
+  reforme: boolean
+  onChange: () => void
+}) {
   const { donnees, erreur, recharger } = useDonnees<Incident[]>(`/api/vehicules/incidents?vehiculeId=${vehicule.id}`)
+  const { declarer = gerer } = useAccesVehicules()
   const [declaration, setDeclaration] = useState(false)
   // L'état du véhicule et ses entretiens changent aussi.
   const change = () => {
@@ -417,14 +433,17 @@ export function IncidentsDuVehicule({ vehicule, gerer, onChange }: { vehicule: V
   }
   return (
     <>
-      <div className="barre-onglet">{gerer && <button onClick={() => setDeclaration(true)}>Déclarer un accident ou une panne</button>}</div>
+      <div className="barre-onglet">
+        {declarer && !reforme && <button onClick={() => setDeclaration(true)}>Déclarer un accident ou une panne</button>}
+      </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees?.length === 0 && <p className="discret">Aucun accident ni panne.</p>}
       {!!donnees?.length && <TableauIncidents incidents={donnees} gerer={gerer} sansVehicule onChange={change} />}
       {declaration && (
         <DialogueIncident
           vehicules={[vehicule]}
-          gerer
+          gerer={gerer}
+          toutLeParc
           onFermer={() => setDeclaration(false)}
           onFait={() => {
             setDeclaration(false)
@@ -437,7 +456,7 @@ export function IncidentsDuVehicule({ vehicule, gerer, onChange }: { vehicule: V
 }
 
 /** Déclaration depuis la liste : tout véhicule du parc encore en usage. */
-export function DeclarationParc(suite: Suite) {
+export function DeclarationParc({ gerer, ...suite }: { gerer: boolean } & Suite) {
   const { donnees, erreur } = useDonnees<LigneVehicule[]>('/api/vehicules/parc')
   const vehicules = donnees?.filter((v) => v.statut !== 'REFORME').map((v) => ({ id: v.id, libelle: `${v.immatriculation} · ${v.libelle}` }))
   if (erreur || vehicules?.length === 0) {
@@ -447,5 +466,5 @@ export function DeclarationParc(suite: Suite) {
       </Dialogue>
     )
   }
-  return vehicules ? <DialogueIncident vehicules={vehicules} gerer {...suite} /> : null
+  return vehicules ? <DialogueIncident vehicules={vehicules} gerer={gerer} toutLeParc {...suite} /> : null
 }

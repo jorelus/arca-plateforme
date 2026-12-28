@@ -21,6 +21,8 @@ export interface AccesVehicules {
   serviceDuParc?: string | null
   /** Directeur dont relève le parc. */
   diriger?: boolean
+  /** Peut déclarer un accident ou une panne pour tout véhicule du parc : la logistique et le directeur dont elle relève. */
+  declarer?: boolean
 }
 
 const AUCUN: AccesVehicules = { gerer: false, consulter: false, demander: false, valider: false }

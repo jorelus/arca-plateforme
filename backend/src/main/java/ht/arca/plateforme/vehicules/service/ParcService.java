@@ -48,9 +48,10 @@ public class ParcService {
     /**
      * Ce que l'agent connecté peut ouvrir dans le module. {@code serviceDuParc} : rempli quand son rôle de gestionnaire
      * porte sur une autre entité que celle qui gère le parc, pour lui dire pourquoi il ne voit rien. {@code diriger} : directeur dont relève le parc.
+     * {@code declarer} : peut déclarer un accident ou une panne pour tout véhicule du parc.
      */
     public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider, String serviceDuParc,
-                        boolean diriger) {
+                        boolean diriger, boolean declarer) {
     }
 
     public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
@@ -70,7 +71,7 @@ public class ParcService {
                 gerer || !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide(),
                 ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null,
-                donneValidationFinale());
+                donneValidationFinale(), peutDeclarer());
     }
 
     @Transactional(readOnly = true)
@@ -99,6 +100,12 @@ public class ParcService {
     public boolean donneValidationFinale() {
         Long service = parametres().getServiceGestionnaireId();
         return service != null && cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).couvre(service);
+    }
+
+    /** La logistique et le directeur dont elle relève déclarent un accident pour tout le parc (Orelus, 28 déc. 2026). */
+    @Transactional(readOnly = true)
+    public boolean peutDeclarer() {
+        return peutGerer() || donneValidationFinale();
     }
 
     @Transactional(readOnly = true)

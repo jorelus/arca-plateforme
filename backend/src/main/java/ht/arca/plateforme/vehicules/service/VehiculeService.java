@@ -332,7 +332,10 @@ public class VehiculeService {
     /** Agents en activité, pour choisir un chauffeur ou un bénéficiaire. */
     @Transactional(readOnly = true)
     public List<Agent> agents(String q) {
-        parc.exigerGestion();
+        // Le directeur dont relève la logistique choisit aussi le chauffeur quand il déclare un accident.
+        if (!parc.peutDeclarer()) {
+            throw ErreurMetier.interdit("Seul le gestionnaire du parc peut faire cette action.");
+        }
         String motif = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
         return agents.rechercher(true, List.of(-1L), List.of(StatutAgent.ACTIF), null, motif, PageRequest.of(0, 30)).getContent();
     }

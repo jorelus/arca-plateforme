@@ -6,7 +6,7 @@ import { LIBELLES_INCIDENT, type Incident, type TypeIncident } from './types.ts'
 
 /** Accidents et pannes de tout le parc. */
 export default function PageIncidents() {
-  const { gerer } = useAccesVehicules()
+  const { gerer, declarer = gerer } = useAccesVehicules()
   const { donnees, erreur, recharger } = useDonnees<Incident[]>('/api/vehicules/incidents')
   const [type, setType] = useState<TypeIncident | ''>('')
   const [clos, setClos] = useState(false)
@@ -16,7 +16,7 @@ export default function PageIncidents() {
     <section>
       <div className="titre-page">
         <h1>Accidents et pannes</h1>
-        {gerer && <button onClick={() => setDeclaration(true)}>Déclarer un accident ou une panne</button>}
+        {declarer && <button onClick={() => setDeclaration(true)}>Déclarer un accident ou une panne</button>}
       </div>
       <p className="aide">Le chauffeur peut aussi déclarer lui-même, avec ses photos, depuis « Mes missions ».</p>
       <div className="filtres">
@@ -45,6 +45,7 @@ export default function PageIncidents() {
       {!!lignes?.length && <TableauIncidents incidents={lignes} gerer={gerer} onChange={recharger} />}
       {declaration && (
         <DeclarationParc
+          gerer={gerer}
           onFermer={() => setDeclaration(false)}
           onFait={() => {
             setDeclaration(false)
