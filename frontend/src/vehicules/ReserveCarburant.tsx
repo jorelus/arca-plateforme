@@ -78,6 +78,7 @@ export default function ReserveCarburant() {
                 <th>Carburant</th>
                 <th className="nombre">Gallons</th>
                 <th className="nombre">Valeur au prix d'achat</th>
+                <th className="nombre">Écart accepté au contrôle</th>
               </tr>
             </thead>
             <tbody>
@@ -88,6 +89,7 @@ export default function ReserveCarburant() {
                     <strong>{gallons(r.gallons)}</strong>
                   </td>
                   <td className="nombre">{htg(r.montant)}</td>
+                  <td className="nombre">{gallons(r.accepte ?? null)}</td>
                 </tr>
               ))}
             </tbody>
@@ -176,6 +178,14 @@ function LigneMouvement({ mouvement: m, gerer, ouvrir }: { mouvement: MouvementR
         {!achat && (
           <div className="discret">
             {gallons(m.mesure) || '0 gal'} mesurés. {m.gallons === 0 ? 'Aucun écart.' : m.gallons < 0 ? 'Il en manque.' : 'Il y en a plus que prévu.'}
+          </div>
+        )}
+        {m.anormal && m.ecartCumule != null && (
+          <div>
+            <span className="pastille pastille-brique">Écart anormal</span>{' '}
+            <span className="discret">
+              {gallons(Math.abs(m.ecartCumule))} {m.ecartCumule < 0 ? 'manquants' : 'en trop'} sur 30 jours, {gallons(m.ecartAccepte ?? null) || '0 gal'} acceptés.
+            </span>
           </div>
         )}
         {m.observations && <div className="discret">{m.observations}</div>}
@@ -305,9 +315,13 @@ function DialogueControle({ restes, onFermer, onFait }: { restes: SituationReser
   const [carburant, setCarburant] = useState<CarburantPompe>(restes.find((r) => r.gallons > 0)?.carburant ?? 'DIESEL')
   const [mesure, setMesure] = useState('')
   const [observations, setObservations] = useState('')
-  const reste = restes.find((r) => r.carburant === carburant)?.gallons ?? 0
+  const ligne = restes.find((r) => r.carburant === carburant)
+  const reste = ligne?.gallons ?? 0
   const n = nombre(mesure)
   const ecart = n == null || Number.isNaN(n) ? null : Math.round((n - reste) * 100) / 100
+  // Même règle que le serveur : les écarts des 30 derniers jours s'additionnent.
+  const cumul = Math.round(((ecart ?? 0) + (ligne?.ecarts ?? 0)) * 100) / 100
+  const anormal = !!ecart && ligne?.accepte != null && Math.abs(cumul) > ligne.accepte && Math.sign(ecart) === Math.sign(cumul)
   return (
     <FormulaireDialogue
       titre="Contrôler la réserve"
@@ -333,7 +347,14 @@ function DialogueControle({ restes, onFermer, onFait }: { restes: SituationReser
       />
       <p role="status">
         {ecart != null && (ecart === 0 ? 'Aucun écart.' : ecart < 0 ? `Il manque ${gallons(-ecart)}.` : `Il y a ${gallons(ecart)} de plus.`)}
+        {!!ecart && ligne?.accepte != null && !anormal && ` C'est dans l'écart accepté (${gallons(ligne.accepte) || '0 gal'} sur 30 jours).`}
       </p>
+      {anormal && (
+        <p className="alerte alerte-erreur" role="alert">
+          Écart anormal : {gallons(Math.abs(cumul))} {cumul < 0 ? 'manquants' : 'en trop'} sur 30 jours, pour {gallons(ligne?.accepte ?? null) || '0 gal'} acceptés. Mesurez une
+          deuxième fois. Si vous enregistrez, la logistique et le directeur administratif sont prévenus.
+        </p>
+      )}
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />
     </FormulaireDialogue>
   )

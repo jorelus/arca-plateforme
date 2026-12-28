@@ -14,6 +14,7 @@ import ht.arca.plateforme.socle.service.Perimetre;
 import ht.arca.plateforme.vehicules.depot.ParametresVehiculesDepot;
 import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -60,6 +61,10 @@ public class ParcService {
 
     /** Montants vides : toute réparation passe par le directeur, et jamais par la Direction générale. */
     public record SaisieLimites(BigDecimal limiteLogistique, BigDecimal limiteDab, Integer version) {
+    }
+
+    /** Écart accepté au contrôle de la réserve : pour cent des gallons sortis en 30 jours, plus des gallons. */
+    public record SaisieEcartReserve(BigDecimal pourcent, BigDecimal gallons, Integer version) {
     }
 
     /** Ce que l'utilisateur peut faire dans le module, pour afficher les bons menus. */
@@ -120,6 +125,12 @@ public class ParcService {
         if (!peutConsulter()) {
             throw ErreurMetier.interdit("Vous n'avez pas accès au parc de véhicules.");
         }
+    }
+
+    /** Directeur dont relève la logistique (D-52). */
+    @Transactional(readOnly = true)
+    public Collection<Long> directeurs() {
+        return droits.titulaires(PermissionsVehicules.DEMANDE_VALIDER, parametres().getServiceGestionnaireId());
     }
 
     /** Comptes à prévenir côté parc. */
@@ -186,6 +197,40 @@ public class ParcService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Montants de validation des réparations")
                 .entite("parametres_vehicules", 1L).avant(avant).apres(limites(p)).construire());
         return depot.saveAndFlush(p);
+    }
+
+    /** La logistique tient la réserve : c'est donc le directeur, et pas elle, qui dit quel écart est accepté. */
+    @Transactional
+    public ParametresVehicules modifierEcartReserve(SaisieEcartReserve s) {
+        if (!donneValidationFinale()) {
+            throw ErreurMetier.interdit("Seul le directeur dont relève la logistique règle l'écart accepté.");
+        }
+        ParametresVehicules p = parametres();
+        Saisies.verifierVersion(ParametresVehicules.class, p.getVersion(), s.version());
+        BigDecimal pourcent = ecart(s.pourcent(), 20, "Écart accepté en pour cent");
+        BigDecimal gallons = ecart(s.gallons(), 1000, "Écart accepté en gallons");
+        Map<String, Object> avant = ecartReserve(p);
+        p.setReserveEcartPourcent(pourcent);
+        p.setReserveEcartGallons(gallons);
+        audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Écart accepté dans la réserve de carburant")
+                .entite("parametres_vehicules", 1L).avant(avant).apres(ecartReserve(p)).construire());
+        return depot.saveAndFlush(p);
+    }
+
+    /** Entre 0 et le maximum, avec un chiffre après la virgule. */
+    private static BigDecimal ecart(BigDecimal n, int max, String champ) {
+        if (Saisies.present(n, champ).signum() < 0 || n.compareTo(BigDecimal.valueOf(max)) > 0 || n.stripTrailingZeros().scale() > 1) {
+            throw new ErreurMetier("ECART_INVALIDE", champ + " : entre 0 et " + max + ", avec un seul chiffre après la virgule.");
+        }
+        return n;
+    }
+
+    /** Écart accepté gardé au journal d'audit. */
+    private static Map<String, Object> ecartReserve(ParametresVehicules p) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("reserve_ecart_pourcent", p.getReserveEcartPourcent());
+        m.put("reserve_ecart_gallons", p.getReserveEcartGallons());
+        return m;
     }
 
     /** Limites des réparations gardées au journal d'audit. */

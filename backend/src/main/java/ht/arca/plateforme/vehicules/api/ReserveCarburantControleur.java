@@ -4,7 +4,7 @@ import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.MouvementReserve;
 import ht.arca.plateforme.vehicules.domaine.TypeMouvementReserve;
 import ht.arca.plateforme.vehicules.service.ReserveCarburantService;
-import ht.arca.plateforme.vehicules.service.ReserveCarburantService.Reste;
+import ht.arca.plateforme.vehicules.service.ReserveCarburantService.Jauge;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -60,15 +60,15 @@ public class ReserveCarburantControleur {
         return MouvementVue.de(service.controler(s));
     }
 
-    public record SituationVue(List<Reste> restes, List<MouvementVue> mouvements) {
+    public record SituationVue(List<Jauge> restes, List<MouvementVue> mouvements) {
     }
 
     public record MouvementVue(Long id, TypeMouvementReserve type, LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
-                               BigDecimal mesure, String fournisseur, String facture, String observations, int version) {
+                               BigDecimal mesure, BigDecimal ecartCumule, BigDecimal ecartAccepte, boolean anormal, String fournisseur, String facture, String observations, int version) {
 
         static MouvementVue de(MouvementReserve m) {
             return new MouvementVue(m.getId(), m.getType(), m.getDate(), m.getCarburant(), m.getGallons(), m.getMontant(), m.getMesure(),
-                    m.getFournisseur(), m.getFacture(), m.getObservations(), m.getVersion());
+                    m.getEcartCumule(), m.getEcartAccepte(), m.isAnormal(), m.getFournisseur(), m.getFacture(), m.getObservations(), m.getVersion());
         }
     }
 }

@@ -653,6 +653,10 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   (`RESERVE`). `mouvement_reserve` garde les achats et les contrôles à la jauge (l'écart, avec sa part du prix) ; les
   sorties sont des bons `de_reserve`. Une sortie prend le prix moyen de ce qui reste et ne dépasse jamais le reste : la
   dépense compte une seule fois, sur le véhicule ou la génératrice, et la facture reste celle de l'achat.
+  Écart accepté au contrôle (V4_16) : 1 % des gallons sortis en 30 jours plus 5 gallons, réglable par le directeur seul
+  (`PUT parametres/reserve`). Les écarts s'additionnent sur 30 jours ; au-dessus, la logistique et ce directeur sont
+  prévenus (`ECART_RESERVE`). La règle vient de 40 CFR 280.43(a), 1 % plus 130 gallons par mois : la partie fixe est
+  réduite ici, car 130 gallons cacheraient une vraie perte dans une petite citerne.
 - **Accidents et pannes** (Orelus, 23 déc., V4_08), `/api/vehicules/incidents` : déclarés par celui qui utilise le
   véhicule (`parc/{id}/incidents`) ou, pour tout le parc, par la logistique et le directeur dont elle relève (Orelus, 28 déc.), avec photos JPEG, PNG ou PDF sur le volume des pièces
   (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation passe par une demande et devient un entretien lié :
