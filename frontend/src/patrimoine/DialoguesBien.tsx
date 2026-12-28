@@ -5,6 +5,7 @@ import type { Teinte } from '../composants/Fiche.tsx'
 import { Intro } from '../composants/Formulaire.tsx'
 import type { NomIcone } from '../composants/Icone.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
+import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import {
@@ -271,75 +272,84 @@ export function DialogueMaintenance({
   const [prestataire, setPrestataire] = useState('')
   const [description, setDescription] = useState('')
   const [cout, setCout] = useState('')
+  const facture = useEnvoiFactures<Maintenance>((m) => `/api/patrimoine/maintenances/${m.id}/factures`)
   const ouvertes = interventions.filter((i) => i.statut === 'OUVERTE' || i.statut === 'EN_COURS')
   return (
     <FormulaireDialogue
       titre={`Maintenance de ${bien.numeroInventaire}`}
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       icone="outil"
       teinte="ambre"
       intro="Le bien passe « en réparation » tant que la maintenance n'est pas terminée."
       envoyer={async () => {
-        await api.post(`/api/patrimoine/biens/${bien.id}/maintenances`, {
-          interventionId,
-          nature,
-          dateDebut,
-          dateFin: vide(dateFin),
-          prestataire: vide(prestataire),
-          description: vide(description),
-          cout: vide(cout) === null ? null : Number(cout),
-        })
+        await facture.envoyer(() =>
+          api.post<Maintenance>(`/api/patrimoine/biens/${bien.id}/maintenances`, {
+            interventionId,
+            nature,
+            dateDebut,
+            dateFin: vide(dateFin),
+            prestataire: vide(prestataire),
+            description: vide(description),
+            cout: vide(cout) === null ? null : Number(cout),
+          }),
+        )
         onFait()
       }}
     >
-      <label>
-        Nature
-        <select value={nature} onChange={(e) => setNature(e.target.value as NatureMaintenance)}>
-          {(Object.keys(LIBELLES_NATURE) as NatureMaintenance[]).map((n) => (
-            <option key={n} value={n}>
-              {LIBELLES_NATURE[n]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {ouvertes.length > 0 && (
-        <label>
-          Demande d'intervention
-          <select
-            value={interventionId ?? ''}
-            onChange={(e) => setInterventionId(e.target.value === '' ? null : Number(e.target.value))}
-          >
-            <option value="">Aucune</option>
-            {ouvertes.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.objet}
-              </option>
-            ))}
-          </select>
-        </label>
+      {facture.reste ?? (
+        <>
+          <label>
+            Nature
+            <select value={nature} onChange={(e) => setNature(e.target.value as NatureMaintenance)}>
+              {(Object.keys(LIBELLES_NATURE) as NatureMaintenance[]).map((n) => (
+                <option key={n} value={n}>
+                  {LIBELLES_NATURE[n]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {ouvertes.length > 0 && (
+            <label>
+              Demande d'intervention
+              <select
+                value={interventionId ?? ''}
+                onChange={(e) => setInterventionId(e.target.value === '' ? null : Number(e.target.value))}
+              >
+                <option value="">Aucune</option>
+                {ouvertes.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.objet}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="grille-2">
+            <label>
+              Début
+              <input type="date" value={dateDebut} required onChange={(e) => setDateDebut(e.target.value)} />
+            </label>
+            <label>
+              Fin (si terminée)
+              <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
+            </label>
+          </div>
+          <label>
+            Prestataire (vide si fait en interne)
+            <input value={prestataire} onChange={(e) => setPrestataire(e.target.value)} />
+          </label>
+          <label>
+            Travaux
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Coût (HTG)
+            <input type="number" step="0.01" min="0" value={cout} onChange={(e) => setCout(e.target.value)} />
+          </label>
+          {facture.champ}
+        </>
       )}
-      <div className="grille-2">
-        <label>
-          Début
-          <input type="date" value={dateDebut} required onChange={(e) => setDateDebut(e.target.value)} />
-        </label>
-        <label>
-          Fin (si terminée)
-          <input type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
-        </label>
-      </div>
-      <label>
-        Prestataire (vide si fait en interne)
-        <input value={prestataire} onChange={(e) => setPrestataire(e.target.value)} />
-      </label>
-      <label>
-        Travaux
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
-      </label>
-      <label>
-        Coût (HTG)
-        <input type="number" step="0.01" min="0" value={cout} onChange={(e) => setCout(e.target.value)} />
-      </label>
     </FormulaireDialogue>
   )
 }
@@ -356,29 +366,38 @@ export function DialogueFinMaintenance({
 }) {
   const [dateFin, setDateFin] = useState(aujourdhuiIso())
   const [cout, setCout] = useState(maintenance.cout == null ? '' : String(maintenance.cout))
+  const facture = useEnvoiFactures<Maintenance>((m) => `/api/patrimoine/maintenances/${m.id}/factures`)
   return (
     <FormulaireDialogue
       titre="Terminer la maintenance"
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       icone="valide"
       teinte="vert"
       intro="Le bien redevient « en service » une fois la maintenance terminée."
       envoyer={async () => {
-        await api.post(`/api/patrimoine/maintenances/${maintenance.id}/fin`, {
-          dateFin,
-          cout: vide(cout) === null ? null : Number(cout),
-        })
+        await facture.envoyer(() =>
+          api.post<Maintenance>(`/api/patrimoine/maintenances/${maintenance.id}/fin`, {
+            dateFin,
+            cout: vide(cout) === null ? null : Number(cout),
+          }),
+        )
         onFait()
       }}
     >
-      <label>
-        Terminée le
-        <input type="date" value={dateFin} required onChange={(e) => setDateFin(e.target.value)} />
-      </label>
-      <label>
-        Coût (HTG)
-        <input type="number" step="0.01" min="0" value={cout} onChange={(e) => setCout(e.target.value)} />
-      </label>
+      {facture.reste ?? (
+        <>
+          <label>
+            Terminée le
+            <input type="date" value={dateFin} required onChange={(e) => setDateFin(e.target.value)} />
+          </label>
+          <label>
+            Coût (HTG)
+            <input type="number" step="0.01" min="0" value={cout} onChange={(e) => setCout(e.target.value)} />
+          </label>
+          {facture.champ}
+        </>
+      )}
     </FormulaireDialogue>
   )
 }

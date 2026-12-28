@@ -266,7 +266,8 @@ public class LicenceService {
         return new EtatLicence(l, attributions.countByLicenceIdAndDateFinIsNull(l.getId()));
     }
 
-    private Licence gere(Long id) {
+    /** Licence que l'agent gère ; « introuvable » sinon. */
+    Licence gere(Long id) {
         Licence l = licences.findById(id).orElseThrow(LicenceService::introuvable);
         exigerGestionOuIntrouvable(l);
         return l;

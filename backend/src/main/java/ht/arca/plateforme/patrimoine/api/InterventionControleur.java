@@ -5,7 +5,9 @@ import ht.arca.plateforme.patrimoine.domaine.Domaine;
 import ht.arca.plateforme.patrimoine.domaine.Intervention;
 import ht.arca.plateforme.patrimoine.domaine.Maintenance;
 import ht.arca.plateforme.patrimoine.domaine.NatureMaintenance;
+import ht.arca.plateforme.patrimoine.domaine.ObjetFacture;
 import ht.arca.plateforme.patrimoine.domaine.StatutIntervention;
+import ht.arca.plateforme.patrimoine.service.FacturePatrimoineService;
 import ht.arca.plateforme.patrimoine.service.InterventionService;
 import ht.arca.plateforme.patrimoine.service.MaintenanceService;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
@@ -35,13 +37,15 @@ public class InterventionControleur {
     private final MaintenanceService maintenances;
     private final BienDepot biens;
     private final UtilisateurDepot utilisateurs;
+    private final FacturePatrimoineService factures;
 
     public InterventionControleur(InterventionService interventions, MaintenanceService maintenances, BienDepot biens,
-                                  UtilisateurDepot utilisateurs) {
+                                  UtilisateurDepot utilisateurs, FacturePatrimoineService factures) {
         this.interventions = interventions;
         this.maintenances = maintenances;
         this.biens = biens;
         this.utilisateurs = utilisateurs;
+        this.factures = factures;
     }
 
     // Demandes d'intervention : ouvertes à tous les agents ----------------------------------------
@@ -91,7 +95,9 @@ public class InterventionControleur {
     @GetMapping("/biens/{id}/maintenances")
     @PreAuthorize(ParametresPatrimoineControleur.LIRE)
     public List<MaintenanceVue> maintenances(@PathVariable Long id) {
-        return maintenances.duBien(id).stream().map(MaintenanceVue::de).toList();
+        List<Maintenance> liste = maintenances.duBien(id);
+        var nombres = factures.compter(ObjetFacture.MAINTENANCE, liste.stream().map(Maintenance::getId).toList());
+        return liste.stream().map(m -> MaintenanceVue.de(m, nombres.getOrDefault(m.getId(), 0L))).toList();
     }
 
     @GetMapping("/biens/{id}/interventions")
@@ -105,13 +111,14 @@ public class InterventionControleur {
     @PreAuthorize(GERER)
     public MaintenanceVue enregistrer(@PathVariable Long id, @RequestBody SaisieMaintenance s) {
         return MaintenanceVue.de(maintenances.enregistrer(id, new MaintenanceService.Saisie(s.interventionId(),
-                s.nature(), s.dateDebut(), s.dateFin(), s.prestataire(), s.description(), s.cout())));
+                s.nature(), s.dateDebut(), s.dateFin(), s.prestataire(), s.description(), s.cout())), 0);
     }
 
     @PostMapping("/maintenances/{id}/fin")
     @PreAuthorize(GERER)
     public MaintenanceVue terminer(@PathVariable Long id, @RequestBody FinMaintenance s) {
-        return MaintenanceVue.de(maintenances.terminer(id, s.dateFin(), s.cout()));
+        return MaintenanceVue.de(maintenances.terminer(id, s.dateFin(), s.cout()),
+                factures.compter(ObjetFacture.MAINTENANCE, List.of(id)).getOrDefault(id, 0L));
     }
 
     private InterventionVue vue(Intervention i) {
@@ -145,10 +152,11 @@ public class InterventionControleur {
     }
 
     public record MaintenanceVue(Long id, Long interventionId, NatureMaintenance nature, LocalDate dateDebut,
-                                 LocalDate dateFin, String prestataire, String description, BigDecimal cout) {
-        static MaintenanceVue de(Maintenance m) {
+                                 LocalDate dateFin, String prestataire, String description, BigDecimal cout,
+                                 long factures) {
+        static MaintenanceVue de(Maintenance m, long factures) {
             return new MaintenanceVue(m.getId(), m.getInterventionId(), m.getNature(), m.getDateDebut(), m.getDateFin(),
-                    m.getPrestataire(), m.getDescription(), m.getCout());
+                    m.getPrestataire(), m.getDescription(), m.getCout(), factures);
         }
     }
 }

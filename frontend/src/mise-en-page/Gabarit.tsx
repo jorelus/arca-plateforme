@@ -104,6 +104,7 @@ export default function Gabarit() {
   const stock = [
     { lien: '/stock/demandes', libelle: 'Demandes de fournitures', permissions: ACCES_STOCK.demandes },
     { lien: '/stock/etat', libelle: 'État du stock', permissions: ACCES_STOCK.magasin },
+    { lien: '/stock/livraisons', libelle: 'Livraisons et factures', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/dotations', libelle: 'Dotations', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/consignes', libelle: 'Gallons consignés', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
     { lien: '/stock/inventaires', libelle: 'Inventaires', permissions: ['STOCK_GERER', 'STOCK_CONSULTER'] },
@@ -133,6 +134,7 @@ export default function Gabarit() {
     { lien: '/patrimoine/biens', libelle: 'Biens', permissions: ACCES_PATRIMOINE.lire },
     { lien: '/patrimoine/interventions', libelle: "Demandes d'intervention", permissions: ACCES_PATRIMOINE.gerer },
     { lien: '/patrimoine/licences', libelle: 'Logiciels et licences', permissions: ACCES_PATRIMOINE.licences },
+    { lien: '/patrimoine/factures', libelle: 'Factures', permissions: ACCES_PATRIMOINE.lire },
     { lien: '/patrimoine/echeances', libelle: 'Échéances', permissions: ACCES_PATRIMOINE.lire },
     { lien: '/patrimoine/parametres', libelle: 'Catégories et lieux', permissions: ACCES_PATRIMOINE.gerer },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))

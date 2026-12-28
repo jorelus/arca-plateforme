@@ -222,6 +222,12 @@ Schéma `stock`, migrations `V3_xx`, paquetage `ht.arca.plateforme.stock`.
   (`DroitsService.titulaires`) : les rôles « toute l'ARCA » (auditeur, DG) ne sont pas dérangés.
 - **Entrées** (STK-02) : `POST /api/stock/magasins/{id}/entrees` (fournisseur, bon de livraison, date de
   réception, lignes). Prix unitaire facultatif (D-32).
+- **Factures des livraisons** (D-70, Orelus, 28 déc. 2026 : garder les factures de tous les achats, chaque module gérant
+  les siens), `/api/stock/entrees/{id}/factures`, table `stock.facture_entree` (V3_07), page « Livraisons et factures ».
+  Le gestionnaire du magasin joint, ceux qui voient le magasin consultent ; `.../entrees?sansFacture=true` donne les
+  livraisons sans facture. Règles communes avec le Patrimoine dans `StockageFactures` : photo ou PDF, 10 fichiers au plus,
+  retrait possible le jour de l'ajout seulement (`FACTURE_CONSERVEE`). Une facture retirée garde sa ligne (`retiree_le`)
+  et son fichier. Fichiers sous `stock/entrees`, dans le volume à sauvegarder.
 - **Consultation** : `GET /api/stock/magasins/{id}/etat` (`sousSeuil=true` pour les articles à
   réapprovisionner), `.../mouvements`, `.../entrees`. `STOCK_CONSULTER` est donné en lecture à la DG, à
   l'auditeur interne et à l'administrateur (D-12).
@@ -572,6 +578,11 @@ informatique » élargi à tous les biens durables (D-20).
   (`.../refus`), sans validation du chef ni du directeur. Le service passe par `MouvementsStock` : sortie
   inscrite (motif « Maintenance n° … du bien … »), jamais de stock négatif (RG-14), seuil d'alerte
   surveillé. Le demandeur est prévenu.
+- **Factures** (D-70, Orelus, 28 déc. 2026), `/api/patrimoine/{biens|licences|maintenances}/{id}/factures`, table
+  `patrimoine.facture` (V5_06), mêmes règles que celles du Stock. `GET /api/patrimoine/achats` (page « Factures ») réunit
+  les achats et les réparations, `sansFacture=true` ceux dont la facture manque. N'attendent pas de facture : un bien
+  sans date d'achat, valeur ni fournisseur (inventaire repris) et une maintenance interne sans coût. Une facture s'ajoute
+  aussi à un bien réformé.
 - **Import Excel** (INF-10, D-23) : `GET /api/patrimoine/imports/modele` donne le classeur modèle ;
   `POST /api/patrimoine/imports` (multipart `fichier`, `simulation=true` par défaut) vérifie chaque ligne
   puis, avec `simulation=false`, importe **tout ou rien** : une seule erreur et rien n'est créé, le

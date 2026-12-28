@@ -117,9 +117,9 @@ public class EntreeService {
     }
 
     @Transactional(readOnly = true)
-    public Page<Entree> lister(Long magasinId, Pageable page) {
+    public Page<Entree> lister(Long magasinId, boolean sansFacture, Pageable page) {
         magasins.consulte(magasinId);
-        return entrees.duMagasin(magasinId, page);
+        return entrees.duMagasin(magasinId, sansFacture, page);
     }
 
     @Transactional(readOnly = true)

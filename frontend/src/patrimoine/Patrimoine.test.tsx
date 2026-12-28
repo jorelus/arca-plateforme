@@ -150,6 +150,7 @@ describe('Module Patrimoine', () => {
       'GET /api/auth/session': () => ({ corps: session(['PATRIMOINE_INFORMATIQUE_GERER']) }),
       'GET /api/patrimoine/biens/12?v=0': () => ({ corps: fiche }),
       'GET /api/patrimoine/biens/12/maintenances?v=0': () => ({ corps: [] }),
+      'GET /api/patrimoine/biens/12/factures': () => ({ corps: [] }),
       'GET /api/patrimoine/biens/12/interventions?v=0': () => ({ corps: [] }),
       'POST /api/patrimoine/affectations/3/restitution': () => ({ corps: {} }),
       'GET /api/patrimoine/biens/12?v=1': () => ({ corps: { ...fiche, affectationEnCours: null } }),
@@ -166,5 +167,20 @@ describe('Module Patrimoine', () => {
     expect(await screen.findByText('Non affecté.')).toBeInTheDocument()
     const envoi = appels.find((a) => a.cle === 'POST /api/patrimoine/affectations/3/restitution')?.corps as Record<string, unknown>
     expect(envoi.observations).toBe('Bon état')
+  })
+
+  it('joint la facture manquante depuis la page des factures', async () => {
+    const achat = { objet: 'LICENCE', id: 8, bienId: null, reference: 'CT-1', libelle: 'Antivirus', date: '2026-12-01', fournisseur: 'Info Plus', montant: 9000, factures: 0, modifiable: true }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['PATRIMOINE_INFORMATIQUE_GERER']) }),
+      'GET /api/patrimoine/achats?sansFacture=false&page=0&taille=50': () => ({ corps: { elements: [achat], total: 1, page: 0, pages: 1 } }),
+      'GET /api/patrimoine/licences/8/factures': () => ({ corps: [] }),
+      'POST /api/patrimoine/licences/8/factures': () => ({ statut: 201, corps: {} }),
+    })
+    const u = userEvent.setup()
+    afficher('/patrimoine/factures')
+    await u.click(await screen.findByRole('button', { name: 'Joindre la facture' }))
+    await u.upload(await screen.findByLabelText(/Ajouter la facture/), new File(['%PDF'], 'facture.pdf', { type: 'application/pdf' }))
+    await vi.waitFor(() => expect(appels.map((a) => a.cle)).toContain('POST /api/patrimoine/licences/8/factures'))
   })
 })

@@ -3,11 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
+import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import { aujourdhuiIso, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixArticles, { type LigneSaisie } from './ChoixArticles.tsx'
 import { EditionArticle } from './PageCatalogue.tsx'
 import MagasinCourant from './MagasinCourant.tsx'
-import type { CategorieVue, LigneEtatVue, MagasinVue } from './types.ts'
+import type { CategorieVue, EntreeDetail, LigneEtatVue, MagasinVue } from './types.ts'
 
 /** Quantités en stock et articles à réapprovisionner (STK-04) ; saisie des livraisons (STK-02). */
 export default function PageEtatStock() {
@@ -49,6 +50,7 @@ function Etat({ magasin }: { magasin: MagasinVue }) {
           />
           À réapprovisionner seulement
         </label>
+        <Link to={`/stock/livraisons?magasin=${magasin.id}`}>Livraisons et factures</Link>
         <Link to={`/stock/mouvements?magasin=${magasin.id}`}>Mouvements</Link>
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
@@ -102,6 +104,7 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
   const [observations, setObservations] = useState('')
   const [lignes, setLignes] = useState<LigneSaisie[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
+  const facture = useEnvoiFactures<EntreeDetail>((l) => `/api/stock/entrees/${l.entree.id}/factures`)
   const { aPermission } = useAuth()
   const peutCreerArticle = aPermission('STOCK_ARTICLE_GERER')
   const [creation, setCreation] = useState(false)
@@ -115,17 +118,19 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
       return
     }
     try {
-      await api.post(`/api/stock/magasins/${magasin.id}/entrees`, {
-        fournisseur,
-        numeroBonLivraison: bon,
-        dateReception: date,
-        observations,
-        lignes: lignes.map((l) => ({
-          articleId: l.article.id,
-          quantite: Number(l.quantite),
-          prixUnitaire: l.prixUnitaire ? Number(l.prixUnitaire) : null,
-        })),
-      })
+      await facture.envoyer(() =>
+        api.post<EntreeDetail>(`/api/stock/magasins/${magasin.id}/entrees`, {
+          fournisseur,
+          numeroBonLivraison: bon,
+          dateReception: date,
+          observations,
+          lignes: lignes.map((l) => ({
+            articleId: l.article.id,
+            quantite: Number(l.quantite),
+            prixUnitaire: l.prixUnitaire ? Number(l.prixUnitaire) : null,
+          })),
+        }),
+      )
       onFait()
     } catch (ex) {
       setErreur(messageErreur(ex))
@@ -134,37 +139,44 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
 
   return (
     <>
-      <Dialogue titre="Enregistrer une livraison" onFermer={onFermer}>
+      <Dialogue titre="Enregistrer une livraison" onFermer={facture.reste ? onFait : onFermer}>
         <form onSubmit={soumettre}>
-          <div className="grille-2">
-            <label>
-              Fournisseur
-              <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} required />
-            </label>
-            <label>
-              N° du bon de livraison
-              <input value={bon} onChange={(e) => setBon(e.target.value)} />
-            </label>
-            <label>
-              Date de réception
-              <input type="date" value={date} max={aujourdhuiIso()} onChange={(e) => setDate(e.target.value)} required />
-            </label>
-            <label>
-              Observations
-              <input value={observations} onChange={(e) => setObservations(e.target.value)} />
-            </label>
-          </div>
-          <ChoixArticles lignes={lignes} onChange={setLignes} avecPrix />
-          {peutCreerArticle && (
-            <p className="aide">
-              Article absent du catalogue ?{' '}
-              <button type="button" className="lien" onClick={() => setCreation(true)}>Créer un nouvel article</button>
-            </p>
+          {facture.reste ?? (
+            <>
+              <div className="grille-2">
+                <label>
+                  Fournisseur
+                  <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} required />
+                </label>
+                <label>
+                  N° du bon de livraison
+                  <input value={bon} onChange={(e) => setBon(e.target.value)} />
+                </label>
+                <label>
+                  Date de réception
+                  <input type="date" value={date} max={aujourdhuiIso()} onChange={(e) => setDate(e.target.value)} required />
+                </label>
+                <label>
+                  Observations
+                  <input value={observations} onChange={(e) => setObservations(e.target.value)} />
+                </label>
+              </div>
+              <ChoixArticles lignes={lignes} onChange={setLignes} avecPrix />
+              {peutCreerArticle && (
+                <p className="aide">
+                  Article absent du catalogue ?{' '}
+                  <button type="button" className="lien" onClick={() => setCreation(true)}>Créer un nouvel article</button>
+                </p>
+              )}
+              {facture.champ}
+            </>
           )}
           {erreur && <p className="alerte alerte-erreur" role="alert">{erreur}</p>}
           <div className="actions">
-            <button type="button" className="secondaire" onClick={onFermer}>Annuler</button>
-            <button type="submit">Enregistrer l'entrée</button>
+            <button type="button" className="secondaire" onClick={facture.reste ? onFait : onFermer}>
+              {facture.reste ? 'Plus tard' : 'Annuler'}
+            </button>
+            <button type="submit">{facture.reste ? 'Envoyer la facture' : "Enregistrer l'entrée"}</button>
           </div>
         </form>
       </Dialogue>

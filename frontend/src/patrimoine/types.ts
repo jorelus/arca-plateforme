@@ -168,6 +168,27 @@ export interface Maintenance {
   prestataire: string | null
   description: string | null
   cout: number | null
+  /** Nombre de factures jointes. */
+  factures: number
+}
+
+/** Ce qu'une facture justifie, et l'adresse correspondante de l'API. */
+export const LIBELLES_OBJET_FACTURE = { BIEN: 'Bien', LICENCE: 'Licence', MAINTENANCE: 'Réparation ou entretien' }
+export type ObjetFacture = keyof typeof LIBELLES_OBJET_FACTURE
+export const ADRESSES_FACTURE: Record<ObjetFacture, string> = { BIEN: 'biens', LICENCE: 'licences', MAINTENANCE: 'maintenances' }
+
+/** Achat ou réparation du Patrimoine ; `bienId` est absent pour une licence. */
+export interface Achat {
+  objet: ObjetFacture
+  id: number
+  bienId: number | null
+  reference: string | null
+  libelle: string
+  date: string | null
+  fournisseur: string | null
+  montant: number | null
+  factures: number
+  modifiable: boolean
 }
 
 export interface Piece {
@@ -227,6 +248,8 @@ export interface Licence {
   observations: string | null
   active: boolean
   postesPris: Poste[]
+  /** Nombre de factures jointes. */
+  factures: number
   version: number
 }
 

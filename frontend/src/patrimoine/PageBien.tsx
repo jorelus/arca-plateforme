@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
 import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
 import type { NomIcone } from '../composants/Icone.tsx'
+import { DialogueFactures, EtatFacture, Factures } from '../composants/Factures.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { ACCES_PATRIMOINE } from './acces.ts'
 import {
@@ -50,6 +51,7 @@ export default function PageBien() {
   const [fenetre, setFenetre] = useState<Fenetre>(null)
   const [fin, setFin] = useState<Maintenance | null>(null)
   const [pieces, setPieces] = useState<Maintenance | null>(null)
+  const [factures, setFactures] = useState<Maintenance | null>(null)
 
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!bien) return <p className="chargement">Chargement…</p>
@@ -185,6 +187,10 @@ export default function PageBien() {
       </div>
 
       <div className="grille-cartes grille-cartes-larges">
+        <CarteFiche titre="Facture d'achat" icone="argent" teinte="vert" sousTitre="Scan ou photo de la facture" libre className="pleine">
+          <Factures url={`/api/patrimoine/biens/${bien.id}/factures`} gerer={gerer} />
+        </CarteFiche>
+
         <CarteFiche
           titre="Affectation"
           icone="personne"
@@ -243,6 +249,7 @@ export default function PageBien() {
                   <th>Prestataire</th>
                   <th>Travaux</th>
                   <th>Coût</th>
+                  <th>Facture</th>
                   <th />
                 </tr>
               </thead>
@@ -255,6 +262,14 @@ export default function PageBien() {
                     <td>{m.prestataire ?? 'En interne'}</td>
                     <td>{m.description}</td>
                     <td>{montant(m.cout)}</td>
+                    <td>
+                      <EtatFacture
+                        nombre={m.factures}
+                        gerer={gerer}
+                        attendue={m.prestataire != null || (m.cout ?? 0) > 0}
+                        onOuvrir={() => setFactures(m)}
+                      />
+                    </td>
                     <td className="actions-ligne">
                       <button className="lien" onClick={() => setPieces(m)}>
                         Pièces
@@ -320,6 +335,16 @@ export default function PageBien() {
         <DialogueMaintenance bien={bien} interventions={interventions ?? []} onFermer={fermer} onFait={fait} />
       )}
       {fin && <DialogueFinMaintenance maintenance={fin} onFermer={() => setFin(null)} onFait={fait} />}
+      {factures && (
+        <DialogueFactures
+          titre="Facture de la maintenance"
+          resume={[dateFr(factures.dateFin ?? factures.dateDebut), factures.prestataire, montant(factures.cout)].filter(Boolean).join(' · ')}
+          url={`/api/patrimoine/maintenances/${factures.id}/factures`}
+          gerer={gerer}
+          onFermer={() => setFactures(null)}
+          onChange={() => setVersion((v) => v + 1)}
+        />
+      )}
       {pieces && (
         <PiecesMaintenance maintenance={pieces} gerer={gerer && !pieces.dateFin} onFermer={() => setPieces(null)} />
       )}
