@@ -81,13 +81,13 @@ it('change le mot de passe depuis le profil', async () => {
     'POST /api/auth/mot-de-passe': () => ({ corps: session() }),
   })
   afficher('/profil')
-  await userEvent.type(await screen.findByLabelText('Mot de passe actuel'), 'Ancien-2026')
-  await userEvent.type(screen.getByLabelText('Nouveau mot de passe'), 'Nouveau-2026')
+  await userEvent.type(await screen.findByLabelText('Nouveau mot de passe'), 'Nouveau-2026')
+  // Le mot de passe actuel n'est pas redemandé.
+  expect(screen.queryByLabelText('Mot de passe actuel')).not.toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Confirmation'), 'Nouveau-2026')
   await userEvent.click(screen.getByRole('button', { name: 'Changer le mot de passe' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Mot de passe changé.')
   expect(appels.find((a) => a.cle === 'POST /api/auth/mot-de-passe')?.corps).toEqual({
-    ancien: 'Ancien-2026',
     nouveau: 'Nouveau-2026',
   })
 })

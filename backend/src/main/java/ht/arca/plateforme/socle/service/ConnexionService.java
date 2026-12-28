@@ -195,14 +195,13 @@ public class ConnexionService {
         connexion.franchir(EtapeConnexion.MOT_DE_PASSE_A_CHANGER);
     }
 
-    /** Changement volontaire par un utilisateur connecté (SOC-13) : l'ancien mot de passe est exigé. */
+    /**
+     * Changement volontaire par un utilisateur connecté (SOC-13). Le mot de passe actuel n'est pas
+     * redemandé (choix d'Orelus, 28 déc. 2026) : la session ouverte suffit.
+     */
     @Transactional
-    public void changerMotDePasse(Long utilisateurId, String ancien, String nouveau) {
-        Utilisateur u = charger(utilisateurId);
-        if (ancien == null || !encodeur.matches(ancien, u.getMotDePasseHash())) {
-            throw new ErreurMetier("ANCIEN_MDP_INCORRECT", "Le mot de passe actuel est incorrect.");
-        }
-        definirMotDePasse(u, nouveau);
+    public void changerMotDePasse(Long utilisateurId, String nouveau) {
+        definirMotDePasse(charger(utilisateurId), nouveau);
     }
 
     /** Enregistre un nouveau mot de passe, conforme à la politique et différent de l'actuel. */

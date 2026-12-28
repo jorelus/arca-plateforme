@@ -83,9 +83,8 @@ export default function PageProfil() {
   )
 }
 
-/** Changement du mot de passe par l'agent lui-même. */
+/** Changement du mot de passe par l'agent lui-même ; le mot de passe actuel n'est pas redemandé. */
 function ChangementMotDePasse() {
-  const [ancien, setAncien] = useState('')
   const [nouveau, setNouveau] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
@@ -100,9 +99,8 @@ function ChangementMotDePasse() {
       return
     }
     try {
-      await api.post('/api/auth/mot-de-passe', { ancien, nouveau })
+      await api.post('/api/auth/mot-de-passe', { nouveau })
       setSucces(true)
-      setAncien('')
       setNouveau('')
       setConfirmation('')
     } catch (ex) {
@@ -113,10 +111,6 @@ function ChangementMotDePasse() {
   return (
     <form onSubmit={soumettre} className="formulaire-etroit">
       <h2>Changer mon mot de passe</h2>
-      <label>
-        Mot de passe actuel
-        <ChampMotDePasse value={ancien} onChange={(e) => setAncien(e.target.value)} autoComplete="current-password" required />
-      </label>
       <label>
         Nouveau mot de passe
         <ChampMotDePasse value={nouveau} onChange={(e) => setNouveau(e.target.value)} autoComplete="new-password" required />

@@ -135,16 +135,22 @@ class ConnexionTest extends TestSocleBase {
     }
 
     @Test
-    void changementVolontaireExigeLAncienMotDePasse() throws Exception {
+    void changementVolontaireSansLeMotDePasseActuel() throws Exception {
         String id = identifiantUnique("volontaire");
         creerUtilisateur(id, MDP, false);
         MockHttpSession session = new MockHttpSession();
         connecter(session, id, MDP);
 
-        poster(session, "/api/auth/mot-de-passe", "{\"ancien\":\"faux\",\"nouveau\":\"Nouveau-2026x\"}")
-                .andExpect(jsonPath("$.code").value("ANCIEN_MDP_INCORRECT"));
-        poster(session, "/api/auth/mot-de-passe", "{\"ancien\":\"" + MDP + "\",\"nouveau\":\"Nouveau-2026x\"}")
+        // La politique et l'interdiction de reprendre le même mot de passe restent appliquées.
+        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Court12\"}")
+                .andExpect(jsonPath("$.code").value("MDP_TROP_COURT"));
+        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"" + MDP + "\"}")
+                .andExpect(jsonPath("$.code").value("MDP_IDENTIQUE"));
+        poster(session, "/api/auth/mot-de-passe", "{\"nouveau\":\"Nouveau-2026x\"}")
                 .andExpect(status().isOk());
+
+        // L'ancien ne sert plus, le nouveau ouvre la session.
+        connecter(new MockHttpSession(), id, MDP).andExpect(status().isUnauthorized());
         connecter(new MockHttpSession(), id, "Nouveau-2026x").andExpect(jsonPath("$.connecte").value(true));
     }
 

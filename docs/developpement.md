@@ -66,6 +66,12 @@ Connexion en étapes, chacune renvoyée par le serveur dans `etape` :
 3. `MOT_DE_PASSE_A_CHANGER` → `POST /api/auth/mot-de-passe` (mot de passe provisoire, RG-03).
 4. `TOTP_A_CONFIGURER` → `POST /api/auth/totp/configuration` (code QR) puis `/totp/activation`.
 
+Une fois connecté, l'agent change son mot de passe depuis « Mon profil » par le même
+`POST /api/auth/mot-de-passe` (`nouveau` seul) : le mot de passe actuel n'est pas redemandé
+(choix d'Orelus du 28 déc. 2026, pour la phase de développement). **À revoir avant la mise en
+production** : sur un poste laissé ouvert, un tiers pourrait changer le mot de passe, puis s'en
+servir pour signer électroniquement (congés, évaluations).
+
 **Appareil de confiance** (démo seulement, choix d'Orelus du 10 déc.) : à l'étape du code, la case
 « Se souvenir de cet appareil » pose le cookie `ARCA_APPAREIL` (chiffré AES-GCM avec
 `ARCA_CLE_CHIFFREMENT`, HttpOnly, SameSite=Strict, chemin `/api/auth`). Tant qu'il est valable, ce
