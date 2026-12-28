@@ -92,6 +92,10 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.DOSSIER, null, carteTransformee(json.convertValue(s, CARTE), chiffreur::chiffrer), motif);
     }
 
+    /**
+     * Propose la modification d'une période de service ; rien ne change avant l'accord du DRH ou d'un chef de service
+     * RH.
+     */
     @Transactional
     public DemandeModification proposerPeriode(Long agentId, Long periodeId, DossierService.SaisiePeriode s,
                                                String motif) {
@@ -102,6 +106,7 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.PERIODE, periodeId, json.convertValue(s, CARTE), motif);
     }
 
+    /** Propose la modification d'un proche de l'agent. */
     @Transactional
     public DemandeModification proposerProche(Long agentId, Long procheId, FamilleService.Saisie s, String motif) {
         Agent a = proposable(agentId);
@@ -110,6 +115,7 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.PROCHE, procheId, json.convertValue(s, CARTE), motif);
     }
 
+    /** Propose la modification d'un événement de carrière. */
     @Transactional
     public DemandeModification proposerEvenement(Long agentId, Long evenementId, CarriereService.Saisie s,
                                                  String motif) {
@@ -118,6 +124,7 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.EVENEMENT, evenementId, json.convertValue(s, CARTE), motif);
     }
 
+    /** Propose la modification d'une sanction. */
     @Transactional
     public DemandeModification proposerSanction(Long agentId, Long sanctionId, DisciplineService.Saisie s,
                                                 String motif) {
@@ -127,6 +134,7 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.SANCTION, sanctionId, json.convertValue(s, CARTE), motif);
     }
 
+    /** Propose la modification d'une formation. */
     @Transactional
     public DemandeModification proposerFormation(Long agentId, Long formationId, FormationService.Saisie s,
                                                  String motif) {
@@ -136,6 +144,7 @@ public class DemandeModificationService {
         return enregistrer(a, Nature.FORMATION, formationId, json.convertValue(s, CARTE), motif);
     }
 
+    /** Propose la modification de la protection sociale. */
     @Transactional
     public DemandeModification proposerProtection(Long agentId, ProtectionService.Saisie s, String motif) {
         Agent a = proposable(agentId);
@@ -283,6 +292,7 @@ public class DemandeModificationService {
         return carteTransformee(d.getContenu(), chiffreur::dechiffrer);
     }
 
+    /** Applique l'opération (chiffrer ou déchiffrer) au seul numéro de carte ; le reste est inchangé. */
     private static Map<String, Object> carteTransformee(Map<String, Object> contenu, UnaryOperator<String> operation) {
         if (!(contenu.get("carteNumero") instanceof String numero) || numero.isBlank()) {
             return contenu;
@@ -292,6 +302,7 @@ public class DemandeModificationService {
         return copie;
     }
 
+    /** L'agent, si le gestionnaire connecté peut proposer une modification de son dossier. */
     private Agent proposable(Long agentId) {
         Agent a = agents.findById(agentId).orElseThrow(DossierService::introuvable);
         Perimetre p = cloisonnement.perimetre(PermissionsRh.MODIFICATION_PROPOSER);
@@ -304,6 +315,7 @@ public class DemandeModificationService {
         return a;
     }
 
+    /** Enregistre la proposition, la trace et prévient les personnes qui peuvent l'accepter. */
     private DemandeModification enregistrer(Agent a, Nature nature, Long objetId, Map<String, Object> contenu,
                                             String motif) {
         String m = Textes.nettoyer(motif);

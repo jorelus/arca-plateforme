@@ -45,6 +45,7 @@ public class FamilleService {
         return proches.findByAgentIdOrderByIdAsc(dossiers.visible(agentId).getId());
     }
 
+    /** Ajoute un proche au dossier. */
     @Transactional
     public Proche ajouter(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
@@ -56,6 +57,7 @@ public class FamilleService {
         return p;
     }
 
+    /** Modifie un proche du dossier. */
     @Transactional
     public Proche modifier(Long agentId, Long procheId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -68,6 +70,7 @@ public class FamilleService {
         return p;
     }
 
+    /** Retire un proche du dossier ; le retrait reste au journal d'audit. */
     @Transactional
     public void supprimer(Long agentId, Long procheId) {
         Agent a = dossiers.gerable(agentId);
@@ -81,6 +84,7 @@ public class FamilleService {
                 .orElseThrow(() -> ErreurMetier.introuvable("Proche introuvable."));
     }
 
+    /** Contrôle la saisie d'un proche. */
     void valider(Saisie s) {
         if (s.lien() == null || Textes.nettoyer(s.nom()) == null || Textes.nettoyer(s.prenom()) == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le lien, le nom et le prénom sont obligatoires.");
@@ -95,6 +99,7 @@ public class FamilleService {
         DossierService.controlerTelephone(s.telephone(), "Téléphone");
     }
 
+    /** Reporte la saisie sur le proche. */
     private static void appliquer(Proche p, Saisie s) {
         p.setLien(s.lien());
         p.setNom(s.nom().trim());
@@ -112,6 +117,7 @@ public class FamilleService {
                 p.getTelephone(), p.isACharge(), p.isBeneficiairePension(), p.getObservations());
     }
 
+    /** Trace l'action dans le journal d'audit. */
     private void tracer(ActionAudit action, String resume, Agent a, Proche p) {
         audit.enregistrer(EvenementAudit.de(Module.RH, action, resume + a.getMatricule())
                 .entite("proche", p.getId())

@@ -1,5 +1,6 @@
 import { ARTICLES_CONTRACTUELS, articlesDuType, REGLE_ARCA_CONTRACTUELS, TITRE_DECRET, type Article } from './decret.ts'
 
+/** Liste d'articles, avec leurs paragraphes. */
 function Articles({ articles }: { articles: Article[] }) {
   return (
     <dl className="articles-decret">

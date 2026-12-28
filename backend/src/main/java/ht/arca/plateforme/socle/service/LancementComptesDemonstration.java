@@ -26,6 +26,7 @@ public class LancementComptesDemonstration implements ApplicationRunner {
         this.comptes = comptes;
     }
 
+    /** Une erreur sur les comptes de démonstration est notée au journal, mais n'empêche pas le démarrage. */
     @Override
     public void run(ApplicationArguments args) {
         try {

@@ -206,6 +206,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
         return resultat;
     }
 
+    /** Recherche dans le registre, limitée aux entités que l'agent connecté peut consulter. */
     @Transactional(readOnly = true)
     public Page<Certificat> chercher(Criteres cr, Pageable page) {
         Perimetre p = perimetreLecture();
@@ -229,6 +230,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
         return c;
     }
 
+    /** Le certificat, s'il est dans le périmètre de l'agent connecté ; sinon il est dit introuvable. */
     @Transactional(readOnly = true)
     public Certificat lisible(Long id) {
         Certificat c = certificats.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Certificat introuvable."));
@@ -299,6 +301,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
                 .param(annee).query(Integer.class).single();
     }
 
+    /** Produit le PDF et garde une trace de l'impression, avec l'empreinte du fichier. */
     private Imprime imprimer(Certificat cert, NatureImpression nature, String motif) {
         Instant maintenant = horloge.instant();
         byte[] octets = pdf.produire(cert, nature == NatureImpression.DUPLICATA, maintenant);
@@ -308,6 +311,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
         return new Imprime(cert, i, octets);
     }
 
+    /** Entités visibles : consulter le registre, gérer les compagnies ou générer un certificat suffit à lire. */
     private Perimetre perimetreLecture() {
         Perimetre union = Perimetre.VIDE;
         for (String perm : List.of(PermissionsAgrement.REGISTRE_CONSULTER, PermissionsAgrement.COMPAGNIE_GERER,
@@ -323,6 +327,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
         return union;
     }
 
+    /** Les filtres utilisés, en clair, pour le journal d'audit. */
     private static String resume(Criteres cr) {
         StringBuilder sb = new StringBuilder();
         if (cr.texte() != null && !cr.texte().isBlank()) sb.append(" ; texte « ").append(cr.texte().trim()).append(" »");
@@ -334,6 +339,7 @@ public class CertificatService implements ObservateurDecision, GardeAnnulationFi
         return sb.toString();
     }
 
+    /** Empreinte SHA-256 d'un fichier. */
     static String sha256(byte[] octets) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(octets));

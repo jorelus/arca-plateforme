@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/** Codes à 6 chiffres, comparés aux valeurs de référence de la RFC 6238. */
 class TotpTest {
 
     /** Secret de l'annexe B de la RFC 6238 (SHA-1). */

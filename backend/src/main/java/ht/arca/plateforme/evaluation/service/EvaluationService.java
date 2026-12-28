@@ -119,6 +119,7 @@ public class EvaluationService {
 
     // Lecture -----------------------------------------------------------------------------------
 
+    /** Les évaluations de l'agent connecté, et celles qu'il doit mener comme supérieur. */
     @Transactional(readOnly = true)
     public MesEvaluations mesEvaluations() {
         UtilisateurConnecte moi = connecte();
@@ -130,6 +131,7 @@ public class EvaluationService {
         return new MesEvaluations(lignes(miennes, moi), lignes(aMener, moi));
     }
 
+    /** Les évaluations d'une campagne, limitées aux entités que la personne connectée peut consulter. */
     @Transactional(readOnly = true)
     public List<Ligne> suivi(Long campagneId) {
         UtilisateurConnecte moi = connecte();
@@ -163,6 +165,7 @@ public class EvaluationService {
         return alertes;
     }
 
+    /** Ouvre une évaluation ; la consultation par une tierce personne (la DRH par exemple) est tracée. */
     @Transactional
     public Detail consulter(Long id) {
         Acces x = acces(evaluations.findById(id).orElseThrow(Outils::introuvable));
@@ -176,6 +179,7 @@ public class EvaluationService {
 
     // Réponses de l'agent -----------------------------------------------------------------------
 
+    /** Enregistre les réponses de l'agent. Une fois envoyées, elles passent au supérieur et ne changent plus. */
     @Transactional
     public Detail repondre(Long id, List<Reponse> reponses, boolean envoyer) {
         Acces x = verrouiller(id);
@@ -259,6 +263,7 @@ public class EvaluationService {
         return detail(x);
     }
 
+    /** Retire une question ajoutée par le supérieur ; celles de la DRH ne se retirent pas. */
     @Transactional
     public Detail retirerQuestion(Long id, Long questionId) {
         Acces x = verrouiller(id);
@@ -373,6 +378,7 @@ public class EvaluationService {
         return new Acces(e, a, campagnes.findById(e.getCampagneId()).orElseThrow(), moi, estAgent, estEvaluateur, gere);
     }
 
+    /** L'évaluation et ce que l'agent connecté peut y faire selon l'état et les délais. */
     private Detail detail(Acces x) {
         Evaluation e = x.e;
         Hibernate.initialize(e.getQuestions());
@@ -396,6 +402,7 @@ public class EvaluationService {
                 precedente.map(p -> calendrier.libelleExercice(p.getExercice())).orElse(null), actions);
     }
 
+    /** Prépare les lignes d'une liste, en chargeant agents, campagnes et noms en une fois. */
     private List<Ligne> lignes(List<Evaluation> liste, UtilisateurConnecte moi) {
         Map<Long, Agent> parAgent = agents.findAllById(liste.stream().map(Evaluation::getAgentId).toList()).stream()
                 .collect(Collectors.toMap(Agent::getId, Function.identity()));
@@ -434,6 +441,7 @@ public class EvaluationService {
                 || (e.getStatut() == StatutEvaluation.A_EVALUER && r == Repondant.SUPERIEUR));
     }
 
+    /** Refuse de changer une question quand il est trop tard : évaluation rendue, ou réponses déjà envoyées. */
     private static void exigerQuestionPossible(Evaluation e, Campagne c, Repondant r) {
         CampagneService.exigerOuverte(c);
         if (!questionPossible(e, c, r)) {
@@ -448,6 +456,7 @@ public class EvaluationService {
                 s.obligatoire(), true));
     }
 
+    /** Reporte les réponses de l'agent ou du supérieur, après contrôle de la question et de la valeur. */
     private static void appliquer(Evaluation e, List<Reponse> reponses, boolean agent) {
         Map<Long, QuestionPosee> questions = e.getQuestions().stream()
                 .collect(Collectors.toMap(QuestionPosee::getId, Function.identity()));
@@ -473,6 +482,7 @@ public class EvaluationService {
         }
     }
 
+    /** Refuse tant qu'il manque des réponses obligatoires, et dit lesquelles. */
     private static void exigerCompletes(List<QuestionPosee> manquantes) {
         if (!manquantes.isEmpty()) {
             throw new ErreurMetier("REPONSES_MANQUANTES", manquantes.size() == 1
@@ -482,6 +492,7 @@ public class EvaluationService {
         }
     }
 
+    /** Moyenne des notes du supérieur, à deux décimales ; il en faut au moins une. */
     private static BigDecimal moyenne(Evaluation e) {
         List<Short> notes = e.getQuestions().stream()
                 .filter(q -> q.getType() == TypeQuestion.NOTE && q.getSuperieurValeur() != null)
@@ -493,6 +504,7 @@ public class EvaluationService {
                 .divide(BigDecimal.valueOf(notes.size()), 2, RoundingMode.HALF_UP);
     }
 
+    /** Clôture l'évaluation : l'agent l'a signée, ou la DRH a constaté qu'il en a pris connaissance. */
     private void cloturer(Acces x) {
         x.e.setConnaissanceLe(horloge.instant());
         x.e.setConnaissancePar(x.moi.id());
@@ -500,6 +512,7 @@ public class EvaluationService {
         tracer(x, x.estAgent ? "Évaluation signée par l'agent" : "Prise de connaissance constatée par la DRH");
     }
 
+    /** Refuse l'action si l'évaluation n'est pas à l'étape attendue, et explique où elle en est. */
     private void exigerStatut(Acces x, StatutEvaluation attendu) {
         CampagneService.exigerOuverte(x.campagne);
         if (x.e.getStatut() != attendu) {
@@ -544,6 +557,7 @@ public class EvaluationService {
         return a.getUtilisateurId() != null && a.getUtilisateurId().equals(moi.id());
     }
 
+    /** L'agent connecté, ou un refus. */
     private static UtilisateurConnecte connecte() {
         UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
         if (moi == null) {

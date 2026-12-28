@@ -5,6 +5,7 @@ import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[] = []) => ({
   connecte: true,
   etape: null,
@@ -12,6 +13,7 @@ const session = (permissions: string[] = []) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin = '/') {
   render(
     <MemoryRouter initialEntries={[chemin]}>

@@ -95,6 +95,7 @@ public class DemandesPretControleur {
         return prets.aDecider().stream().map(this::vue).toList();
     }
 
+    /** Une demande de prêt, avec ce que l'agent connecté peut en faire. */
     private DemandePretVue vue(Pret p) {
         Agent a = agents.findById(p.getAgentId()).orElseThrow();
         return new DemandePretVue(p.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),

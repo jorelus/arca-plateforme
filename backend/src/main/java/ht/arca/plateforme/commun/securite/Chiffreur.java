@@ -33,6 +33,10 @@ public class Chiffreur {
         this.cle = new SecretKeySpec(octets, "AES");
     }
 
+    /**
+     * Chiffre un texte. Le vecteur d'initialisation, tiré au hasard à chaque appel, est rangé devant le texte
+     * chiffré.
+     */
     public String chiffrer(String clair) {
         try {
             byte[] iv = new byte[TAILLE_IV];
@@ -49,6 +53,9 @@ public class Chiffreur {
         }
     }
 
+    /**
+     * Déchiffre un texte produit par {@link #chiffrer} ; échoue si la clé est mauvaise ou si la donnée a été altérée.
+     */
     public String dechiffrer(String stocke) {
         try {
             byte[] tout = Base64.getDecoder().decode(stocke);

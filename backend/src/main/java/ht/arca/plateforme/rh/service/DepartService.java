@@ -48,6 +48,7 @@ public class DepartService {
         this.horloge = horloge;
     }
 
+    /** Ouvre le départ d'un agent en activité ; la clôture ne vient qu'après la restitution des biens. */
     @Transactional
     public Agent ouvrir(Long agentId, LocalDate date, MotifDepart motif, String observations) {
         Agent a = dossiers.gerable(agentId);
@@ -72,6 +73,7 @@ public class DepartService {
         return a;
     }
 
+    /** Annule un départ en cours : l'agent redevient actif. */
     @Transactional
     public Agent annuler(Long agentId) {
         Agent a = dossiers.gerable(agentId);
@@ -96,6 +98,7 @@ public class DepartService {
         return biens(a);
     }
 
+    /** Clôture le départ ; refusé tant que l'agent a encore des biens à rendre (RG-26). */
     @Transactional
     public Agent cloturer(Long agentId) {
         Agent a = dossiers.gerable(agentId);

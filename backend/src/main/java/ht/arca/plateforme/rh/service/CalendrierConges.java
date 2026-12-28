@@ -74,6 +74,7 @@ public class CalendrierConges {
         return debutExercice(exercice + 1).minusDays(1);
     }
 
+    /** Nombre de jours ouvrables entre deux dates incluses, sans les week-ends ni les jours fériés. */
     public int joursOuvrables(LocalDate debut, LocalDate fin) {
         Set<LocalDate> f = feries(debut, fin);
         int n = 0;

@@ -16,6 +16,7 @@ public final class Similarite {
     private Similarite() {
     }
 
+    /** Ressemblance de deux noms, de 0 à 1 : part des trigrammes communs (même principe que pg_trgm). */
     public static double entre(String a, String b) {
         Set<String> ta = trigrammes(a);
         Set<String> tb = trigrammes(b);
@@ -28,6 +29,7 @@ public final class Similarite {
         return (double) communs.size() / union;
     }
 
+    /** Groupes de trois lettres de chaque mot, complété d'espaces au début et à la fin. */
     static Set<String> trigrammes(String s) {
         Set<String> t = new HashSet<>();
         if (s == null) {

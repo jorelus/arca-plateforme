@@ -157,6 +157,7 @@ public class PublicationSiteService {
             SELECT id, debut, fin, statut, destination, nombre, empreinte_sha256, message, lance_par
             FROM agrement.publication_site""";
 
+    /** Lit une publication dans une ligne de résultat. */
     private static Publication lire(java.sql.ResultSet rs, int i) throws java.sql.SQLException {
         java.sql.Timestamp fin = rs.getTimestamp("fin");
         return new Publication(rs.getLong("id"), rs.getTimestamp("debut").toInstant(),
@@ -165,6 +166,7 @@ public class PublicationSiteService {
                 (Long) rs.getObject("lance_par"));
     }
 
+    /** Prévient les gestionnaires des compagnies que le site web n'a pas été mis à jour. */
     private void prevenir(String message) {
         Set<Long> destinataires = new TreeSet<>();
         jdbc.sql("SELECT DISTINCT direction_id FROM agrement.compagnie").query(Long.class).list()

@@ -205,6 +205,7 @@ public class ConnexionService {
         definirMotDePasse(u, nouveau);
     }
 
+    /** Enregistre un nouveau mot de passe, conforme à la politique et différent de l'actuel. */
     private void definirMotDePasse(Utilisateur u, String nouveau) {
         if (u.getSourceAuth() != SourceAuth.LOCAL) {
             throw new ErreurMetier("COMPTE_AD", "Le mot de passe de ce compte se change dans Active Directory.");
@@ -238,6 +239,7 @@ public class ConnexionService {
         return droits.charger(u);
     }
 
+    /** Inscrit la déconnexion au journal d'audit. */
     @Transactional
     public void tracerDeconnexion(UtilisateurConnecte u) {
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.DECONNEXION, "Déconnexion de " + u.identifiant())
@@ -282,6 +284,7 @@ public class ConnexionService {
         u.setTentativesEchouees(0);
     }
 
+    /** Compte un échec de connexion et verrouille le compte pour un temps quand le maximum est atteint. */
     private void compterEchec(Utilisateur u, Instant maintenant) {
         int echecs = u.getTentativesEchouees() + 1;
         u.setTentativesEchouees(echecs);
@@ -291,6 +294,7 @@ public class ConnexionService {
         }
     }
 
+    /** Trace un échec de connexion, même quand l'identifiant saisi ne correspond à aucun compte. */
     private void tracerEchec(Utilisateur u, String identifiantSaisi, String motif) {
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.ECHEC_CONNEXION, "Échec de connexion : " + motif)
                 .entite("utilisateur", u == null ? null : u.getId())
@@ -303,6 +307,7 @@ public class ConnexionService {
         return utilisateurs.findById(id).orElseThrow(() -> echecAuthentification(MESSAGE_ECHEC));
     }
 
+    /** Refuse une étape demandée hors de l'ordre prévu. */
     private static void exigerEtape(ConnexionEnCours connexion, EtapeConnexion attendue) {
         if (connexion == null || connexion.etapeCourante() != attendue) {
             throw new ErreurMetier("ETAPE_INATTENDUE",

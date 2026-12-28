@@ -77,6 +77,7 @@ export default function PageRoles() {
   )
 }
 
+/** Création ou modification d'un rôle et de ses permissions. */
 function EditionRole({
   role,
   permissions,

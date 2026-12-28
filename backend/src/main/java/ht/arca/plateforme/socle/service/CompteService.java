@@ -84,6 +84,7 @@ public class CompteService {
 
     // ---- Consultation (cloisonnée par la direction de rattachement) --------------------------
 
+    /** Recherche de comptes, limitée aux entités que l'agent connecté peut consulter. */
     @Transactional(readOnly = true)
     public Page<Utilisateur> rechercher(String texte, Long directionId, StatutUtilisateur statut, Pageable page) {
         Perimetre perimetre = cloisonnement.perimetre(Permissions.UTILISATEUR_LIRE);
@@ -267,6 +268,7 @@ public class CompteService {
         return vide(s) ? null : s.trim();
     }
 
+    /** Vrai si la saisie change une donnée de la fiche (nom, contact, fonction ou rattachement). */
     private boolean changeLaFiche(Utilisateur u, Fiche f) {
         String courriel = net(f.courriel()) == null ? null : f.courriel().trim().toLowerCase();
         return !java.util.Objects.equals(net(f.nom()), u.getNom())
@@ -277,6 +279,10 @@ public class CompteService {
                 || !java.util.Objects.equals(f.directionId(), directionDe(u));
     }
 
+    /**
+     * Remplace le mot de passe par un provisoire, à changer à la prochaine connexion, et débloque le compte.
+     * Impossible pour un compte Active Directory.
+     */
     @Transactional
     public String reinitialiserMotDePasse(Long id) {
         Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
@@ -295,6 +301,7 @@ public class CompteService {
         return provisoire;
     }
 
+    /** Débloque un compte verrouillé après trop d'échecs de connexion. */
     @Transactional
     public Utilisateur deverrouiller(Long id) {
         Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
@@ -364,6 +371,7 @@ public class CompteService {
         return attribuer(chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER), s);
     }
 
+    /** Attribue un rôle actif à un compte non désactivé, sur l'entité demandée ou, sans entité, sur toute l'ARCA. */
     private AttributionRole attribuer(Utilisateur u, SaisieAttribution s) {
         if (u.getStatut() == StatutUtilisateur.DESACTIVE) {
             throw new ErreurMetier("DESACTIVE", "On n'attribue pas de rôle à un compte désactivé.");
@@ -529,6 +537,7 @@ public class CompteService {
         }
     }
 
+    /** Contrôle puis reporte la fiche saisie sur le compte (courriel unique, rattachement obligatoire). */
     private void appliquerFiche(Utilisateur u, Fiche f) {
         String courriel = f.courriel() == null || f.courriel().isBlank() ? null : f.courriel().trim().toLowerCase();
         if (courriel != null && utilisateurs.courrielPris(courriel, u.getId())) {
@@ -552,6 +561,10 @@ public class CompteService {
         u.setDirection(d);
     }
 
+    /**
+     * L'attribution demandée, si elle appartient bien à ce compte et que l'agent connecté peut la gérer. Personne ne
+     * touche à ses propres rôles.
+     */
     private AttributionRole attributionDe(Long utilisateurId, Long attributionId) {
         exigerAutreCompteQueLeSien(utilisateurId);
         chargerGere(utilisateurId, Permissions.ROLE_ATTRIBUER);
@@ -583,6 +596,7 @@ public class CompteService {
         return u.getDirection() == null ? null : u.getDirection().getId();
     }
 
+    /** État du compte gardé dans le journal d'audit (avant et après une modification). */
     private static Map<String, Object> instantane(Utilisateur u) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("identifiant", u.getIdentifiant());
@@ -596,6 +610,7 @@ public class CompteService {
         return m;
     }
 
+    /** État de l'attribution gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(AttributionRole a) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("utilisateur_id", a.getUtilisateur().getId());

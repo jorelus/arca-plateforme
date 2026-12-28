@@ -94,6 +94,7 @@ public class EcartSysadec {
         this.detecteLe = le;
     }
 
+    /** Enregistre l'issue donnée à l'écart, avec son motif, sa date et son auteur. */
     public void traiter(Statut statut, String motif, Instant le, Long par) {
         this.statut = statut;
         this.motif = motif;

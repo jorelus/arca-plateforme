@@ -67,6 +67,7 @@ public class CarriereService {
         return new Carriere(tous, ReglesCarriere.positionAu(tous, LocalDate.now(horloge)));
     }
 
+    /** Ajoute un événement de carrière et, sur demande, reporte son effet dans le dossier de l'agent. */
     @Transactional
     public EvenementCarriere ajouter(Long agentId, Saisie s, boolean appliquerAuDossier) {
         Agent a = dossiers.gerable(agentId);
@@ -81,6 +82,7 @@ public class CarriereService {
         return e;
     }
 
+    /** Corrige un événement de carrière ; la cohérence de toute la carrière est vérifiée de nouveau. */
     @Transactional
     public EvenementCarriere modifier(Long agentId, Long evenementId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -121,6 +123,7 @@ public class CarriereService {
         ReglesCarriere.verifierEnsemble(ensemble);
     }
 
+    /** Valide la saisie puis vérifie l'ensemble des événements de l'agent, le nouveau compris. */
     private void controler(Agent a, EvenementCarriere e, Saisie s) {
         valider(s);
         // La liste est lue avant de remplir l'événement : une requête l'enverrait sinon en base.
@@ -136,6 +139,7 @@ public class CarriereService {
         return liste;
     }
 
+    /** Contrôle les champs obligatoires, qui dépendent du type d'événement. */
     private static void valider(Saisie s) {
         if (s.type() == null || s.dateEffet() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le type d'événement et la date d'effet sont obligatoires.");
@@ -206,6 +210,7 @@ public class CarriereService {
                 e.getGrade(), e.getOrganisme(), e.getActe(), e.getObservations());
     }
 
+    /** Trace l'action dans le journal d'audit. */
     private void tracer(ActionAudit action, String resume, Agent a, EvenementCarriere e) {
         audit.enregistrer(EvenementAudit.de(Module.RH, action, resume + a.getMatricule())
                 .entite("evenement_carriere", e.getId())

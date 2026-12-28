@@ -100,6 +100,7 @@ public class DemandeModification {
         this.demandeeLe = demandeeLe;
     }
 
+    /** Enregistre la décision ; le motif n'est gardé que pour un refus. */
     public void decider(boolean acceptee, Long par, Instant le, String motifRefus) {
         this.statut = acceptee ? Statut.ACCEPTEE : Statut.REFUSEE;
         this.decideePar = par;

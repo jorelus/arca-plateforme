@@ -23,6 +23,7 @@ public class ApercuLectureSeuleFiltre extends OncePerRequestFilter {
     static final Set<String> LECTURES = Set.of("GET", "HEAD", "OPTIONS");
     static final Set<String> SORTIES = Set.of("/api/apercu/fin", "/api/auth/deconnexion");
 
+    /** En aperçu, refuse (403) toute requête qui n'est pas une lecture, sauf celles qui permettent d'en sortir. */
     @Override
     protected void doFilterInternal(HttpServletRequest requete, HttpServletResponse reponse, FilterChain chaine)
             throws ServletException, IOException {

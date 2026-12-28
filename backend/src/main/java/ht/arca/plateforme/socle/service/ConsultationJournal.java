@@ -55,6 +55,7 @@ public class ConsultationJournal {
     public record Page(List<Ligne> lignes, long total, int page, int taille) {
     }
 
+    /** Une page du journal, la plus récente d'abord ; vide si l'agent connecté n'a accès à aucune ligne. */
     @Transactional(readOnly = true)
     public Page rechercher(Criteres c, int page, int taille) {
         Requete r = requete(c, Permissions.AUDIT_LIRE);
@@ -154,6 +155,7 @@ public class ConsultationJournal {
         return new Requete(where, params.toArray());
     }
 
+    /** Les filtres utilisés, sous la forme gardée dans le journal d'audit. */
     private static Map<String, Object> criteresPourAudit(Criteres c) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("identifiant", c.identifiant());

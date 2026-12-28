@@ -1,5 +1,6 @@
 /** Accès à l'API REST : cookie de session, jeton CSRF et erreurs en français. */
 
+/** Erreur renvoyée par le serveur : statut HTTP, code, message et erreurs par champ. */
 export class ErreurApi extends Error {
   readonly statut: number
   readonly code?: string
@@ -22,6 +23,7 @@ export const EVENEMENT_SESSION_EXPIREE = 'arca:session-expiree'
 /** Émis à chaque réponse du serveur : la session vient d'être prolongée. */
 export const EVENEMENT_ACTIVITE = 'arca:activite'
 
+/** Valeur d'un cookie, ou undefined s'il n'existe pas. */
 function lireCookie(nom: string): string | undefined {
   return document.cookie
     .split('; ')
@@ -29,6 +31,7 @@ function lireCookie(nom: string): string | undefined {
     ?.split('=')[1]
 }
 
+/** Envoie une requête, avec le jeton CSRF pour toute écriture. Un FormData part tel quel, le reste en JSON. */
 async function envoyer(methode: string, url: string, corps: unknown, accept: string): Promise<Response> {
   const entetes: Record<string, string> = { Accept: accept }
   const fichier = corps instanceof FormData
@@ -90,6 +93,7 @@ export async function postFichier(url: string, corps: unknown, accept = 'applica
   return { contenu: await reponse.blob(), entetes: reponse.headers }
 }
 
+/** Raccourcis d'appel de l'API, un par méthode HTTP. */
 export const api = {
   get: <T>(url: string) => requete<T>('GET', url),
   post: <T>(url: string, corps?: unknown) => requete<T>('POST', url, corps ?? {}),

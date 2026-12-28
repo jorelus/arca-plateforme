@@ -26,6 +26,7 @@ export default function Cloche() {
   const { pathname } = useLocation()
   const naviguer = useNavigate()
 
+  // Recharge les notifications ; une erreur est ignorée, la cloche garde la liste précédente.
   const charger = () =>
     api
       .get<{ nonLues: number; dernieres: NotificationVue[] }>('/api/notifications')

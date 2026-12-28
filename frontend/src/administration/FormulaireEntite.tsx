@@ -32,6 +32,7 @@ function niveau(type: TypeDirection): number {
   return type === 'SERVICE' ? 2 : type === 'SECTION' ? 3 : type === 'DIRECTION' || type === 'UNITE' || type === 'CELLULE' ? 1 : 0
 }
 
+/** Niveaux proposés dans le formulaire, avec la qualité de leur responsable. */
 const NIVEAUX: { type: TypeDirection; aide: string }[] = [
   { type: 'DIRECTION', aide: 'dirigée par un directeur' },
   { type: 'UNITE', aide: 'dirigée par un coordonnateur' },
@@ -76,6 +77,7 @@ export default function FormulaireEntite({
   )
 }
 
+/** Formulaire de création ou de modification d'une entité. */
 function SaisieEntite({
   edition,
   directions,
@@ -138,6 +140,7 @@ function SaisieEntite({
   )
   const responsable = agents?.elements.find((a) => a.id === responsableId) ?? null
 
+  // Enregistre l'entité ; en cas d'erreur, la fenêtre reste ouverte avec la saisie.
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)
@@ -424,6 +427,7 @@ function SaisieEntite({
   )
 }
 
+/** Retrait d'une entité à une date donnée ; les entités encore rattachées sont signalées. */
 function RetraitEntite({
   direction,
   directions,

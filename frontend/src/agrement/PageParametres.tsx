@@ -21,6 +21,7 @@ function FormulaireParametres() {
   return p ? <FormulaireParametresCharge key={p.version} p={p} message={message} setMessage={setMessage} recharger={recharger} /> : null
 }
 
+/** Paramètres du module, une fois chargés. */
 function FormulaireParametresCharge({ p, message, setMessage, recharger }: {
   p: Parametres
   message: string | null
@@ -79,6 +80,7 @@ function FormulaireParametresCharge({ p, message, setMessage, recharger }: {
   )
 }
 
+/** Modèles de certificat, un par type de compagnie, avec les champs utilisables dans le texte. */
 function Modeles() {
   const { donnees: modeles, recharger } = useDonnees<Modele[]>('/api/agrement/modeles')
   const { donnees: champs } = useDonnees<Record<string, string>>('/api/agrement/modeles/champs')
@@ -151,6 +153,7 @@ function Modeles() {
   )
 }
 
+/** Types de compagnie : ajout, activation et désactivation. */
 function Types() {
   const { donnees: types, recharger } = useDonnees<TypeCompagnie[]>('/api/agrement/types')
   const [code, setCode] = useState('')

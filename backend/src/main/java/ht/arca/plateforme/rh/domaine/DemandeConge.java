@@ -119,6 +119,7 @@ public class DemandeConge extends EntiteSuivie {
         this.soumiseLe = soumiseLe;
     }
 
+    /** Ajoute une ligne à l'historique de la demande. */
     public HistoriqueConge tracer(String etapeCode, NatureHistorique nature, Avis avis, Long auteurId, Instant date,
                                   String commentaire) {
         HistoriqueConge h = new HistoriqueConge(this, etapeCode, nature, avis, auteurId, date, commentaire);

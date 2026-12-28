@@ -137,6 +137,7 @@ export default function PageQuestionnaires() {
 /** Une question du formulaire, avec une clé stable pour la déplacer sans perdre la saisie. */
 type LigneSaisie = SaisieQuestion & { cle: number }
 let prochaineCle = 1
+/** Ligne du formulaire, avec une clé stable pour que React suive les questions déplacées. */
 const ligne = (q: SaisieQuestion): LigneSaisie => ({
   rubrique: q.rubrique,
   libelle: q.libelle,
@@ -146,6 +147,7 @@ const ligne = (q: SaisieQuestion): LigneSaisie => ({
   cle: prochaineCle++,
 })
 
+/** Création, modification ou copie d'un questionnaire et de ses questions. */
 function FormulaireQuestionnaire({
   questionnaire,
   source,
@@ -167,6 +169,7 @@ function FormulaireQuestionnaire({
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
 
+  // Échange une question avec sa voisine.
   const deplacer = (i: number, pas: number) =>
     setQuestions((l) => {
       const n = [...l]

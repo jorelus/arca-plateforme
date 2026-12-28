@@ -5,6 +5,8 @@ import App from './App.tsx'
 import { FournisseurAuth } from './auth/ContexteAuth.tsx'
 import { serveurFactice } from './test/serveurFactice.ts'
 
+/** Navigation générale : connexion, accueil et pages réservées. */
+
 const CONNECTE = {
   connecte: true,
   etape: null,
@@ -20,6 +22,7 @@ const CONNECTE = {
 }
 const DECONNECTE = { connecte: false, etape: null, utilisateur: null, dureeInactiviteMax: null }
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin = '/') {
   render(
     <MemoryRouter initialEntries={[chemin]}>

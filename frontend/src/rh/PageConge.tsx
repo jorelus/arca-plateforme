@@ -38,6 +38,7 @@ export default function PageConge() {
     setFenetre(null)
   }
 
+  // Le DG se réserve la demande, ou la rend à la file commune avec le DGA.
   const reserver = async (oui: boolean) => {
     setErreurReserve(null)
     try {
@@ -257,6 +258,7 @@ export default function PageConge() {
   )
 }
 
+/** Traitement de l'étape en cours : avis, contrôle ou décision, signé par mot de passe ou code. */
 function Traitement({
   demande,
   onFermer,
@@ -368,6 +370,7 @@ function Revision({
   const r = demande.demande
   const versAccord = retablir || r.statut === 'REFUSEE'
   const depasse = versAccord && !!demande.solde && r.joursOuvrables > demande.solde.restant
+  // Rétablit un congé annulé, ou revient sur une décision déjà prise.
   const envoyer = async (e: FormEvent) => {
     e.preventDefault()
     try {
@@ -425,6 +428,7 @@ function Revision({
   )
 }
 
+/** Annulation d'une demande ; le texte change si le congé est déjà accordé. */
 function Annulation({
   demande,
   onFermer,
@@ -482,6 +486,7 @@ function Suppression({
   onFait: (d: DemandeDetail) => void
 }) {
   const [erreur, setErreur] = useState<string | null>(null)
+  // Suppression de la demande par son auteur, tant que personne ne l'a traitée.
   const envoyer = async (e: FormEvent) => {
     e.preventDefault()
     try {

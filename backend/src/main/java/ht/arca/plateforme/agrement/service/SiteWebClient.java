@@ -39,6 +39,7 @@ public class SiteWebClient implements DestinationSite {
         return true;
     }
 
+    /** Envoie la liste au site web. Avec un jeton, l'envoi est aussi signé pour que le site puisse le vérifier. */
     @Override
     public void envoyer(byte[] contenu, String empreinteSha256) {
         RestClient.RequestBodySpec requete = client.put().uri(url).contentType(MediaType.APPLICATION_JSON)
@@ -50,6 +51,7 @@ public class SiteWebClient implements DestinationSite {
         requete.body(contenu).retrieve().toBodilessEntity();
     }
 
+    /** Signature HMAC-SHA256 du contenu. */
     static String signature(byte[] contenu, String jeton) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

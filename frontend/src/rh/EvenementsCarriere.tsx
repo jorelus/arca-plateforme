@@ -125,6 +125,7 @@ export default function EvenementsCarriere({
   )
 }
 
+/** Ajout ou modification d'un événement de carrière ; les champs affichés dépendent du type. */
 function FormulaireEvenement({
   url,
   agent,
@@ -166,6 +167,7 @@ function FormulaireEvenement({
   const applicable =
     !evenement && peutAppliquer && changeLeDossier && dateEffet !== '' && dateEffet <= aujourdhuiIso()
 
+  // Envoie l'événement, ou une demande de modification si l'agent connecté ne peut pas modifier lui-même.
   const envoyer = async (motifDemande: string | null) => {
     const saisie = {
       type,

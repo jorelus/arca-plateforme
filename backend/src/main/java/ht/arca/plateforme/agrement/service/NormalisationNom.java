@@ -32,6 +32,7 @@ public final class NormalisationNom {
     private NormalisationNom() {
     }
 
+    /** Met un nom sous une forme comparable : majuscules, sans accents, ponctuation ni forme juridique. */
     public static String normaliser(String nom) {
         if (nom == null) {
             return "";
@@ -51,6 +52,7 @@ public final class NormalisationNom {
         return String.join(" ", sansFormes.isEmpty() ? mots : sansFormes);
     }
 
+    /** Retire les formes juridiques (S.A., société anonyme…), y compris celles de plusieurs mots. */
     private static List<String> retirerFormes(List<String> mots) {
         List<String> resultat = new ArrayList<>();
         int i = 0;

@@ -76,6 +76,7 @@ public class AuthControleur {
         return enCours == null ? EtatSession.deconnecte() : EtatSession.etape(enCours.etapeCourante(), appareils.jours());
     }
 
+    /** Première étape de la connexion : identifiant et mot de passe. La réponse dit quelle étape reste à franchir. */
     @PostMapping("/connexion")
     public EtatSession connexion(@Valid @RequestBody DemandeConnexion demande,
                                  @CookieValue(name = AppareilsDeConfiance.COOKIE, required = false) String jetonAppareil,
@@ -92,6 +93,7 @@ public class AuthControleur {
         return avancer(enCours, requete, reponse);
     }
 
+    /** Vérifie le code à 6 chiffres et, si l'agent le demande, mémorise l'appareil dans un cookie protégé. */
     @PostMapping("/totp/verification")
     public EtatSession verifierTotp(@Valid @RequestBody DemandeCode demande,
                                     HttpServletRequest requete, HttpServletResponse reponse) {
@@ -139,6 +141,7 @@ public class AuthControleur {
         return avancer(enCours, requete, reponse);
     }
 
+    /** Ferme la session. En aperçu, c'est la fin de l'aperçu qui est tracée, au nom de l'administrateur. */
     @PostMapping("/deconnexion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deconnexion(HttpServletRequest requete) {
@@ -155,6 +158,7 @@ public class AuthControleur {
         }
     }
 
+    /** Fait avancer la connexion : étape suivante s'il en reste une, sinon ouverture de la session. */
     private EtatSession avancer(ConnexionEnCours enCours, HttpServletRequest requete, HttpServletResponse reponse) {
         HttpSession session = requete.getSession();
         if (!enCours.estComplete()) {
@@ -171,6 +175,7 @@ public class AuthControleur {
         return EtatSession.connecte(u, dureeInactiviteMax);
     }
 
+    /** La connexion commencée dans cette session, ou une erreur « session expirée ». */
     private static ConnexionEnCours connexionEnCours(HttpServletRequest requete) {
         HttpSession session = requete.getSession(false);
         Object enCours = session == null ? null : session.getAttribute(ATTRIBUT_CONNEXION);

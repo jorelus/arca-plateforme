@@ -10,6 +10,7 @@ final class Base32 {
     private Base32() {
     }
 
+    /** Encode des octets en Base32 : le tampon accumule les bits et en sort 5 à la fois, un caractère par groupe. */
     static String encoder(byte[] octets) {
         StringBuilder sb = new StringBuilder();
         int tampon = 0;
@@ -28,6 +29,10 @@ final class Base32 {
         return sb.toString();
     }
 
+    /**
+     * Décode un texte Base32 ; les espaces, les « = » et la casse sont ignorés, car le secret peut être recopié à la
+     * main.
+     */
     static byte[] decoder(String texte) {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         int tampon = 0;

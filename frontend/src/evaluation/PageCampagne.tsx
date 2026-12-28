@@ -19,6 +19,7 @@ import {
 
 type Action = 'ouverture' | 'cloture' | 'reouverture' | 'relance' | 'suppression'
 
+/** Textes de confirmation de chaque action sur la campagne. */
 const TEXTES: Record<Action, { titre: string; question: string; bouton: string }> = {
   ouverture: {
     titre: 'Ouvrir la campagne',
@@ -56,6 +57,7 @@ export default function PageCampagne() {
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!c) return <p className="chargement">Chargement…</p>
 
+  // Exécute l'action confirmée, puis recharge la campagne et le suivi.
   const executer = async (a: Action) => {
     setAction(null)
     setMessage(null)

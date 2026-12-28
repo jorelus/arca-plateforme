@@ -82,6 +82,7 @@ public class TableauDeBordRhService {
                                 Liste departs, Liste dossiersACompleter, Liste anniversaires) {
     }
 
+    /** Calcule les chiffres de l'accueil RH, limités aux entités que la personne connectée peut consulter. */
     @Transactional(readOnly = true)
     public TableauDeBord calculer() {
         Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE);
@@ -170,6 +171,7 @@ public class TableauDeBordRhService {
                 Liste.de(anniversaires));
     }
 
+    /** Parmi ces agents, ceux que renvoie la requête (évite une requête avec une liste vide). */
     private Set<Long> idsAvec(String sql, Set<Long> ids) {
         if (ids.isEmpty()) {
             return Set.of();

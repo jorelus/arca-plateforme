@@ -7,6 +7,7 @@ import { ordonnerEnArbre } from '../composants/arbre.ts'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { DirectionVue } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -14,6 +15,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Entité d'organigramme simulée. */
 const dir = (id: number, code: string, type: DirectionVue['type'], parentId: number | null, actif = true): DirectionVue => ({
   id,
   code,
@@ -31,6 +33,7 @@ const dir = (id: number, code: string, type: DirectionVue['type'], parentId: num
   version: 0,
 })
 
+/** Petit organigramme d'essai, avec un service retiré. */
 const DIRECTIONS = [
   dir(10, 'CA', 'CONSEIL_ADMINISTRATION', null),
   dir(1, 'DG', 'DIRECTION_GENERALE', 10),
@@ -40,6 +43,7 @@ const DIRECTIONS = [
   dir(5, 'ANC', 'SERVICE', 2, false),
 ]
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>

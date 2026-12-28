@@ -80,6 +80,7 @@ public class CompagnieService {
 
     // Consultation ---------------------------------------------------------------------------
 
+    /** Recherche de compagnies par nom normalisé, limitée aux entités que l'agent connecté peut consulter. */
     @Transactional(readOnly = true)
     public Page<Compagnie> rechercher(String texte, Long typeId, StatutCompagnie statut, Boolean aControler,
                                       Pageable page) {
@@ -184,6 +185,7 @@ public class CompagnieService {
         return c;
     }
 
+    /** Modifie une fiche, sauf si elle est annulée ; les doublons de nom sont vérifiés de nouveau. */
     @Transactional
     public Compagnie modifier(Long id, Saisie s, Integer version) {
         Compagnie c = geree(id);
@@ -289,6 +291,7 @@ public class CompagnieService {
 
     // Règles ----------------------------------------------------------------------------------
 
+    /** Prépare une fiche, après contrôle du type et des doublons, sans l'enregistrer. */
     private Compagnie nouvelleFiche(Saisie s, Long directionId) {
         TypeCompagnie type = type(s.typeId());
         String raison = raisonSociale(s.raisonSociale());
@@ -298,6 +301,7 @@ public class CompagnieService {
         return c;
     }
 
+    /** Reporte la saisie sur la fiche ; le nom normalisé suit la raison sociale. */
     private void remplir(Compagnie c, Saisie s) {
         String raison = raisonSociale(s.raisonSociale());
         c.setRaisonSociale(raison, nomNormalise(raison));
@@ -335,6 +339,7 @@ public class CompagnieService {
         return new Doublon(c.getId(), c.getRaisonSociale(), c.getType().getLibelle(), c.getStatut(), motif);
     }
 
+    /** Renvoie le statut suivant si le statut actuel le permet, sinon refuse avec le message donné. */
     private StatutCompagnie exiger(StatutCompagnie actuel, StatutCompagnie suivant, String message,
                                    StatutCompagnie... permis) {
         for (StatutCompagnie p : permis) {
@@ -345,6 +350,7 @@ public class CompagnieService {
         throw new ErreurMetier("TRANSITION_IMPOSSIBLE", message);
     }
 
+    /** Contrôle une décision : référence présente, date présente et pas dans le futur. */
     private void verifierDecision(SaisieDecision s) {
         ParametrageService.obligatoire(s.reference(), "La référence de la décision");
         if (s.reference().trim().length() > 100) {
@@ -386,6 +392,7 @@ public class CompagnieService {
         throw new ErreurMetier("DIRECTION_A_CHOISIR", "Choisissez la direction en charge de cette compagnie.");
     }
 
+    /** Entités visibles : consulter le registre ou gérer les compagnies suffit à lire. */
     private Perimetre perimetreLecture() {
         Perimetre lire = cloisonnement.perimetre(PermissionsAgrement.REGISTRE_CONSULTER);
         Perimetre gerer = cloisonnement.perimetre(PermissionsAgrement.COMPAGNIE_GERER);
@@ -397,6 +404,7 @@ public class CompagnieService {
         return d.isEmpty() ? Perimetre.VIDE : new Perimetre(false, Set.copyOf(d));
     }
 
+    /** Le type de compagnie choisi, s'il est encore utilisé. */
     private TypeCompagnie type(Long typeId) {
         if (typeId == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le type de compagnie est obligatoire.");
@@ -408,6 +416,7 @@ public class CompagnieService {
         return t;
     }
 
+    /** Raison sociale nettoyée : obligatoire, 200 caractères au plus, espaces réduits. */
     private static String raisonSociale(String s) {
         String r = ParametrageService.obligatoire(s, "La raison sociale");
         if (r.length() > 200) {
@@ -416,6 +425,7 @@ public class CompagnieService {
         return r.replaceAll("\\s+", " ");
     }
 
+    /** Nom normalisé, qui sert à trouver les doublons ; il ne peut pas être vide. */
     private static String nomNormalise(String raison) {
         String n = NormalisationNom.normaliser(raison);
         if (n.isEmpty()) {
@@ -424,6 +434,7 @@ public class CompagnieService {
         return n;
     }
 
+    /** Libellé de la décision. */
     private static String libelle(NatureDecision n) {
         return switch (n) {
             case APPROBATION -> "Approbation";
@@ -433,6 +444,7 @@ public class CompagnieService {
         };
     }
 
+    /** État de la fiche gardé dans le journal d'audit. */
     static Map<String, Object> instantane(Compagnie c) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("raison_sociale", c.getRaisonSociale());

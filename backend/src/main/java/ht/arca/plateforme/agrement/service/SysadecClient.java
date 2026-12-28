@@ -48,6 +48,7 @@ public class SysadecClient implements SourceCompagnies {
         return url + "/api/compagnies et /api/intermediaires";
     }
 
+    /** Lit les compagnies puis les intermédiaires dans SYSADEC. */
     @Override
     public List<CompagnieSysadec> lire() {
         String jeton = jeton();
@@ -61,6 +62,7 @@ public class SysadecClient implements SourceCompagnies {
         return resultat;
     }
 
+    /** Se connecte à SYSADEC avec le compte de service et renvoie le jeton. */
     private String jeton() {
         if (utilisateur == null || utilisateur.isBlank()) {
             throw new IllegalStateException("Compte de service SYSADEC non réglé (ARCA_SYSADEC_UTILISATEUR).");
@@ -78,6 +80,7 @@ public class SysadecClient implements SourceCompagnies {
         return jeton;
     }
 
+    /** Lit une liste à l'adresse donnée. */
     private List<JsonNode> liste(String jeton, String chemin) {
         JsonNode racine = client.get().uri(chemin).header("Authorization", "Bearer " + jeton)
                 .retrieve().body(JsonNode.class);
@@ -114,6 +117,7 @@ public class SysadecClient implements SourceCompagnies {
                 texte(n, "telephone"), texte(n, "email"), !"RETIRE".equalsIgnoreCase(texte(n, "statut")));
     }
 
+    /** Valeur texte d'un champ, ou {@code null} s'il est absent ou vide. */
     private static String texte(JsonNode n, String nom) {
         JsonNode v = n.get(nom);
         if (v == null || v.isNull()) {

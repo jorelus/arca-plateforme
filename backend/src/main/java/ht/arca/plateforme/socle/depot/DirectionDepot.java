@@ -6,10 +6,12 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux entités de l'organigramme (directions, unités, cellules, services, sections). */
 public interface DirectionDepot extends JpaRepository<Direction, Long> {
 
     Optional<Direction> findByCode(String code);
 
+    /** Recherche par code, sans tenir compte des majuscules. */
     @Query("select d from Direction d where upper(d.code) = upper(?1)")
     Optional<Direction> trouverParCode(String code);
 

@@ -32,6 +32,7 @@ public class RegistreExport {
         this.audit = audit;
     }
 
+    /** Exporte le registre filtré en CSV (points-virgules, marque UTF-8 pour Excel). */
     @Transactional
     public String exporter(CertificatService.Criteres criteres) {
         if (cloisonnement.perimetre(PermissionsAgrement.REGISTRE_EXPORTER).estVide()) {

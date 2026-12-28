@@ -96,6 +96,7 @@ public class ParametresCongeService {
         return t;
     }
 
+    /** Modifie un type de congé ; les jours par exercice sont obligatoires s'il se déduit du solde. */
     @Transactional
     public TypeConge modifierType(Long id, String libelle, Integer joursParExercice, boolean justificatifRequis,
                                   boolean actif, Integer plafondJours, boolean plafondParExercice) {
@@ -180,6 +181,7 @@ public class ParametresCongeService {
         return d;
     }
 
+    /** Retire une ligne de l'échelle des droits à congé. */
     @Transactional
     public void retirerDroit(Long id) {
         exigerParametrage();
@@ -190,6 +192,7 @@ public class ParametresCongeService {
                 .entite("droit_conge", d.getId()).avant(Map.of("jours", d.getJours())).construire());
     }
 
+    /** Ajoute un jour férié, qui ne comptera plus comme jour ouvrable. */
     @Transactional
     public JourFerie ajouterFerie(LocalDate date, String libelle) {
         exigerParametrage();
@@ -225,6 +228,7 @@ public class ParametresCongeService {
         return j;
     }
 
+    /** Retire un jour férié. */
     @Transactional
     public void retirerFerie(Long id) {
         exigerParametrage();

@@ -112,6 +112,7 @@ public class DossierControleur {
 
     // Dossiers ----------------------------------------------------------------------------------
 
+    /** Recherche de dossiers, page par page. */
     @GetMapping("/agents")
     @PreAuthorize("hasAuthority('RH_DOSSIER_LIRE')")
     public PageVue<AgentResume> rechercher(@RequestParam(required = false) String q,
@@ -200,6 +201,7 @@ public class DossierControleur {
         return vue(dossiers.dossierSansTrace(a));
     }
 
+    /** Comptes de la plateforme que l'on peut relier à un dossier. */
     @GetMapping("/comptes-a-relier")
     @PreAuthorize(GERER)
     public List<CompteVue> comptesARelier(@RequestParam(required = false) String q) {
@@ -238,6 +240,7 @@ public class DossierControleur {
 
     // Photo du dossier ---------------------------------------------------------------------------
 
+    /** La photo d'un agent, à garder en cache par le navigateur seulement (cache privé). */
     @GetMapping("/agents/{id}/photo")
     public ResponseEntity<byte[]> photo(@PathVariable Long id) {
         PhotoAgentService.Photo p = photos.lire(id).orElseThrow(() -> ErreurMetier.introuvable("Pas de photo."));
@@ -275,6 +278,7 @@ public class DossierControleur {
         return pieces.lister(id).stream().map(PieceVue::de).toList();
     }
 
+    /** Joint une pièce au dossier. */
     @PostMapping(path = "/agents/{id}/pieces", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(GERER)
@@ -296,6 +300,7 @@ public class DossierControleur {
         return telecharger(pieces.ouvrir(id, pieceId));
     }
 
+    /** Envoie une pièce en téléchargement ; le navigateur ne doit pas en deviner le type. */
     static ResponseEntity<Resource> telecharger(PieceService.Fichier f) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(f.piece().getTypeMime()))
@@ -428,6 +433,7 @@ public class DossierControleur {
                              boolean remunerationMasquee) {
     }
 
+    /** Le dossier complet, avec les libellés des entités et de la commune. */
     private DossierVue vue(DossierService.Dossier d) {
         Map<Long, String> noms = nomsDirections();
         Agent a = d.agent();

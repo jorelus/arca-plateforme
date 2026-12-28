@@ -13,6 +13,7 @@ public class SysadecBouchon implements SourceCompagnies {
         return "Bouchon (SYSADEC non branché)";
     }
 
+    /** Compagnies fictives, pour essayer la reprise sans SYSADEC. */
     @Override
     public List<CompagnieSysadec> lire() {
         return List.of(

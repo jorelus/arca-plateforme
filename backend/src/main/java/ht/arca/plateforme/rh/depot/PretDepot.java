@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Accès aux prêts des agents. */
 public interface PretDepot extends JpaRepository<Pret, Long> {
 
     List<Pret> findByAgentIdOrderByIdDesc(Long agentId);

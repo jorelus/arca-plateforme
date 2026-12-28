@@ -30,6 +30,7 @@ export default function PageDisponibilite() {
     }
   }
 
+  // Tableau des compagnies trouvées ; la ressemblance ne s'affiche que pour les noms proches.
   const tableau = (titre: string, liste: Correspondance[], ressemblance: boolean) =>
     liste.length > 0 && (
       <>

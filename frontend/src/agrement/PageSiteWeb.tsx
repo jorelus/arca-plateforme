@@ -14,6 +14,7 @@ export default function PageSiteWeb() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
 
+  // Envoie la liste au site web. Sans adresse réglée, la liste est préparée mais pas envoyée.
   const publier = async () => {
     setMessage(null)
     setErreur(null)

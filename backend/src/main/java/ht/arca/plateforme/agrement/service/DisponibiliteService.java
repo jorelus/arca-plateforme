@@ -45,6 +45,9 @@ public class DisponibiliteService {
                          String statut) {
     }
 
+    /**
+     * Compare le nom demandé à toutes les fiches non annulées : nom identique ou ressemblant, selon le seuil réglé.
+     */
     @Transactional(readOnly = true)
     public Reponse verifier(String nom) {
         String normalise = NormalisationNom.normaliser(nom);

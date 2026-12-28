@@ -47,6 +47,7 @@ public class AvisRhService {
         this.horloge = horloge;
     }
 
+    /** Envoie les avis du jour (retours de congé et anniversaires), chacun une seule fois, et renvoie leur nombre. */
     @Scheduled(cron = "${arca.rh.avis-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int aviser() {

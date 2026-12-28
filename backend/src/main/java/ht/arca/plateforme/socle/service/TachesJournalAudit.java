@@ -20,6 +20,7 @@ public class TachesJournalAudit {
         this.jdbc = jdbc;
     }
 
+    /** Crée à l'avance les partitions mensuelles du journal d'audit : le mois courant et les trois suivants. */
     @EventListener(ApplicationReadyEvent.class)
     @Scheduled(cron = "0 0 2 1 * *", zone = "America/Port-au-Prince")
     public void preparerPartitions() {

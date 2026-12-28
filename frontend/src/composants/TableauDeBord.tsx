@@ -17,6 +17,7 @@ export interface Repartition {
   nombre: number
 }
 
+/** Un chiffre clé du tableau de bord, cliquable si un lien est donné. */
 export function Chiffre({
   valeur,
   libelle,
@@ -45,6 +46,7 @@ export function Chiffre({
   )
 }
 
+/** Répartition en barres horizontales ; la plus longue correspond au plus grand nombre. */
 export function Barres({
   titre,
   lignes,

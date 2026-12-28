@@ -57,6 +57,7 @@ public class InitialisationAdministrateur implements ApplicationRunner {
         this.motDePasseInitial = motDePasseInitial;
     }
 
+    /** Crée le premier administrateur si la base n'a aucun compte et qu'un mot de passe initial est configuré. */
     @Override
     @Transactional
     public void run(ApplicationArguments args) {

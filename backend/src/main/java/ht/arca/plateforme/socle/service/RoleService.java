@@ -52,6 +52,7 @@ public class RoleService {
                 .toList();
     }
 
+    /** Crée un rôle ; son code en majuscules est unique. */
     @Transactional
     public Role creer(Saisie s) {
         String code = s.code() == null ? "" : s.code().trim().toUpperCase();
@@ -73,6 +74,7 @@ public class RoleService {
         return r;
     }
 
+    /** Modifie un rôle. Pour le rôle administrateur, seuls le libellé et la description changent. */
     @Transactional
     public Role modifier(Long id, Saisie s, Integer version) {
         Role r = roles.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Rôle introuvable."));
@@ -124,6 +126,7 @@ public class RoleService {
         }
     }
 
+    /** Charge les permissions choisies ; une seule inconnue fait échouer l'enregistrement. */
     private Set<Permission> chargerPermissions(Set<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return Set.of();
@@ -135,6 +138,7 @@ public class RoleService {
         return new HashSet<>(trouvees);
     }
 
+    /** État du rôle et de ses permissions gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Role r) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("code", r.getCode());

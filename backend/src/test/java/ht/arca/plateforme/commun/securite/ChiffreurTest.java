@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 
+/** Chiffrement et déchiffrement des secrets. */
 class ChiffreurTest {
 
     private final Chiffreur chiffreur = new Chiffreur(Base64.getEncoder().encodeToString(new byte[32]));

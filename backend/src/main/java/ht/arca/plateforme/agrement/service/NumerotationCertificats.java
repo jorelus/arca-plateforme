@@ -17,6 +17,7 @@ public final class NumerotationCertificats {
     private NumerotationCertificats() {
     }
 
+    /** Vérifie le format du numéro : l'année, et une seule fois le rang. */
     public static String verifierFormat(String format) {
         if (format == null || format.isBlank() || format.length() > 30 || !AUTORISE.matcher(format).matches()) {
             throw new ErreurMetier("FORMAT_INVALIDE",
@@ -34,6 +35,7 @@ public final class NumerotationCertificats {
         return format;
     }
 
+    /** Compose un numéro à partir du format, de l'année et du rang. */
     public static String formater(String format, int annee, int rang) {
         Matcher m = RANG.matcher(format);
         StringBuilder sb = new StringBuilder();

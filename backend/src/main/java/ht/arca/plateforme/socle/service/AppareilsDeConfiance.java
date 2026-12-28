@@ -70,6 +70,10 @@ public class AppareilsDeConfiance {
         }
     }
 
+    /**
+     * Empreinte du secret TOTP et du mot de passe : si l'un des deux change, les appareils mémorisés ne sont plus
+     * reconnus.
+     */
     private static String empreinte(Utilisateur u) {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");

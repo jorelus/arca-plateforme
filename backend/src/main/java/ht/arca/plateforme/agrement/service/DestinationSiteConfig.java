@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class DestinationSiteConfig {
 
+    /** Choisit la destination selon la configuration : le site web, ou aucune si son adresse n'est pas réglée. */
     @Bean
     DestinationSite destinationSite(@Value("${arca.agrement.site.url:}") String url,
                                     @Value("${arca.agrement.site.jeton:}") String jeton) {

@@ -66,6 +66,7 @@ export default function PageFeuilleConge() {
   const d = f.detail
   const r = d.demande
   const solde = d.solde
+  // Dernière action enregistrée pour une étape : une étape reprise ne montre que la plus récente.
   const derniere = (code: string) => [...d.historique].reverse().find((h) => h.etapeCode === code)
   const avis = f.etapes.filter((e) => e.nature === 'AVIS')
   const controle = f.etapes.find((e) => e.nature === 'CONTROLE')

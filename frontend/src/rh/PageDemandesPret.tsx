@@ -25,6 +25,7 @@ interface DemandePretVue {
   decidePar: string | null
 }
 
+/** Durée du remboursement, en mois, arrondie au mois supérieur. */
 const duree = (d: DemandePretVue) => `${Math.ceil(d.montant / d.mensualite)} mois`
 
 /** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG ou le DGA. */
@@ -37,6 +38,7 @@ export default function PageDemandesPret() {
   // Changé après chaque décision : la liste des décisions du DGA se recharge avec la file.
   const [version, setVersion] = useState(0)
 
+  // Le DG se réserve la demande, ou la rend à la file commune avec le DGA.
   const reserver = async (d: DemandePretVue, oui: boolean) => {
     setEchec(null)
     try {
@@ -229,6 +231,7 @@ function DecisionsDuDga({ onFait }: { onFait: (message: string) => void }) {
   )
 }
 
+/** Réponse à une demande de prêt ; un refus demande un motif. */
 function Reponse({
   demande,
   accorder,

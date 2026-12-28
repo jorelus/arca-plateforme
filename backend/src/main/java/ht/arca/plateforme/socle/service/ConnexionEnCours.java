@@ -31,6 +31,7 @@ public class ConnexionEnCours implements Serializable {
 
     public boolean estComplete() { return etapes.isEmpty(); }
 
+    /** Valide l'étape courante ; les étapes se franchissent dans l'ordre, sans en sauter. */
     public void franchir(EtapeConnexion etape) {
         if (etapes.peekFirst() != etape) {
             throw new IllegalStateException("Étape inattendue : " + etape);

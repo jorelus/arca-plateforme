@@ -83,6 +83,7 @@ public class PresenceService {
 
     // Feuille du jour ---------------------------------------------------------------------------
 
+    /** Feuille de présence d'un jour : chaque agent visible, sa présence saisie et son congé éventuel. */
     @Transactional(readOnly = true)
     public List<Ligne> feuille(LocalDate date, Long directionId) {
         List<Agent> liste = agentsVisibles(directionId);
@@ -96,6 +97,10 @@ public class PresenceService {
         return liste.stream().map(a -> new Ligne(a, parAgent.get(a.getId()), enConge.get(a.getId()))).toList();
     }
 
+    /**
+     * Enregistre les présences d'un jour passé ou du jour même, pour les agents que la personne connectée peut
+     * saisir.
+     */
     @Transactional
     public int enregistrer(LocalDate date, List<Saisie> lignes) {
         Perimetre saisir = cloisonnement.perimetre(PermissionsRh.PRESENCE_SAISIR);
@@ -202,6 +207,7 @@ public class PresenceService {
         return presences.findByAgentIdAndDateBetweenOrderByDateAsc(a.getId(), du, au);
     }
 
+    /** Récapitulatif du mois par agent : présences, congés accordés et jours ouvrables. */
     @Transactional(readOnly = true)
     public List<Recapitulatif> recapitulatif(YearMonth mois, Long directionId) {
         List<Agent> liste = agentsVisibles(directionId);
@@ -260,6 +266,10 @@ public class PresenceService {
         return existante.isEmpty();
     }
 
+    /**
+     * Agents en activité que la personne connectée peut consulter ou saisir, filtrés sur une entité si elle est
+     * indiquée.
+     */
     private List<Agent> agentsVisibles(Long directionId) {
         Perimetre p = union(cloisonnement.perimetre(PermissionsRh.PRESENCE_CONSULTER),
                 cloisonnement.perimetre(PermissionsRh.PRESENCE_SAISIR));
@@ -275,6 +285,7 @@ public class PresenceService {
                 || cloisonnement.perimetre(PermissionsRh.PRESENCE_SAISIR).couvre(a.getDirectionId());
     }
 
+    /** Réunit deux périmètres. */
     private static Perimetre union(Perimetre a, Perimetre b) {
         if (a.touteLArca() || b.touteLArca()) {
             return Perimetre.TOUTE_L_ARCA;
@@ -284,6 +295,7 @@ public class PresenceService {
         return new Perimetre(false, d);
     }
 
+    /** Lit une date AAAA-MM-JJ ou JJ/MM/AAAA ; {@code null} si elle est illisible. */
     private static LocalDate date(String s) {
         for (DateTimeFormatter f : List.of(DateTimeFormatter.ISO_LOCAL_DATE, DateTimeFormatter.ofPattern("dd/MM/yyyy"))) {
             try {
@@ -295,6 +307,7 @@ public class PresenceService {
         return null;
     }
 
+    /** Lit une heure (8:30 est accepté pour 08:30) ; {@code null} si elle est vide ou illisible. */
     private static LocalTime heure(String s) {
         if (s == null || s.isBlank()) {
             return null;

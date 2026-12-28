@@ -42,6 +42,7 @@ public class UtilisateurControleur {
         this.photos = photos;
     }
 
+    /** Recherche de comptes, page par page (100 lignes au plus), triée par nom puis prénom. */
     @GetMapping
     @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_LIRE')")
     public PageVue<UtilisateurVue> rechercher(@RequestParam(required = false) String q,

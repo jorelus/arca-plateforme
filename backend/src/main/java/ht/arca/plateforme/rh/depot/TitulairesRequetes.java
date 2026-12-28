@@ -18,6 +18,7 @@ public class TitulairesRequetes {
         this.jdbc = jdbc;
     }
 
+    /** Comptes actifs qui détiennent la permission sur l'entité, directement ou par une entité au-dessus. */
     public List<Long> titulaires(String permission, Long directionId, LocalDate jour) {
         return jdbc.sql("""
                 WITH RECURSIVE ascendantes(id, profondeur) AS (

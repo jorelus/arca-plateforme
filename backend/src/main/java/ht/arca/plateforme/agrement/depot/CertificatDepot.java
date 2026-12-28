@@ -10,8 +10,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux certificats d'agrément. */
 public interface CertificatDepot extends JpaRepository<Certificat, Long> {
 
+    /** Certificats d'une compagnie, du plus récent au plus ancien. */
     @Query("select c from Certificat c where c.compagnie.id = ?1 order by c.annee desc, c.rang desc")
     List<Certificat> deLaCompagnie(Long compagnieId);
 

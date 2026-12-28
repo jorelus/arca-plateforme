@@ -23,6 +23,10 @@ public class CorrelationFiltre extends OncePerRequestFilter {
     public static final String ATTRIBUT = "arca.correlation";
     public static final String ENTETE = "X-Correlation-Id";
 
+    /**
+     * Donne un identifiant à la requête, le renvoie dans l'en-tête de la réponse et l'ajoute à chaque ligne du
+     * journal.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest requete, HttpServletResponse reponse, FilterChain chaine)
             throws ServletException, IOException {

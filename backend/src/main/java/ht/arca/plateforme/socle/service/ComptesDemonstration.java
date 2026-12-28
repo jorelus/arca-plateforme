@@ -178,6 +178,7 @@ public class ComptesDemonstration {
                 + "(mot de passe provisoire : ARCA_DEMO_MOT_DE_PASSE).", crees, presents, COMPTES.size());
     }
 
+    /** Crée une entité de démonstration ; sans parent indiqué, elle est rattachée à la Direction générale. */
     private Direction creerEntite(EntiteDemo e, Map<String, Direction> entites, Direction dg) {
         Direction parent = e.parent() == null ? dg : entites.get(e.parent());
         Direction d = directions.save(new Direction(e.code(), e.libelle(), e.type(), parent));
@@ -189,6 +190,7 @@ public class ComptesDemonstration {
         return d;
     }
 
+    /** Crée un compte de démonstration avec son rôle ; le mot de passe est à changer à la première connexion. */
     private void creerCompte(CompteDemo c, Role role, Map<String, Direction> entites) {
         Utilisateur u = new Utilisateur(c.identifiant(), c.nom(), c.prenom());
         u.setFonction(c.fonction(role.getLibelle()));

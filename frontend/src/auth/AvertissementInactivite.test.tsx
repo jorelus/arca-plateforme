@@ -4,6 +4,8 @@ import App from '../App.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import { FournisseurAuth } from './ContexteAuth.tsx'
 
+/** Avertissement avant la déconnexion pour inactivité. */
+
 const CONNECTE = {
   connecte: true,
   etape: null,
