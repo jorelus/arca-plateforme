@@ -538,6 +538,7 @@ test("une facture refusée se renvoie sans enregistrer la pièce une seconde foi
   await userEvent.click(screen.getByRole('button', { name: 'Envoyer la facture' }))
   await waitFor(() => expect(fait).toBe(true))
   expect(appels.filter((a) => a.cle === 'POST /api/vehicules/parc/1/remplacements')).toHaveLength(1)
+})
 
 test('un permis se retrouve par le nom du chauffeur ou par son numéro', async () => {
   const p = { id: 2, agentId: 4, agent: 'Hérold Jean', numero: 'P-1', etat: 'A_VENIR' }
