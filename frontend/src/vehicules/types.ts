@@ -550,6 +550,8 @@ export interface Dotation {
   /** Remise faite, signature attendue ; absents tant que le serveur n'est pas à jour. */
   aSigner?: boolean
   signee?: boolean
+  /** Celui qui a remis les bons doutait de la signature. */
+  signatureAVerifier?: boolean
   /** L'agent connecté a reçu ces bons et peut le confirmer avec son compte. */
   peutConfirmer?: boolean
   observations: string | null
@@ -561,8 +563,12 @@ export interface RecuSigne {
   signataire: string
   avecCompte: boolean
   exterieur: boolean
-  /** Absente quand la personne a confirmé avec son compte. */
+  /** Tracée à l'écran, ou celle du dossier RH apposée quand la personne a confirmé avec son compte. */
   image: string | null
+  aVerifier: boolean
+  motifDoute: string | null
+  /** En cas de doute, pour ceux qui consultent le parc. */
+  signatureDossier: string | null
   beneficiaire: string
   bons: string
   montant: number
@@ -688,6 +694,8 @@ export interface Bon {
   /** Bons remis, signature attendue. */
   aSigner?: boolean
   signee?: boolean
+  /** Celui qui a remis les bons doutait de la signature. */
+  signatureAVerifier?: boolean
   peutConfirmer?: boolean
   observations: string | null
   annule: boolean

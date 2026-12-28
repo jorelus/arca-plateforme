@@ -870,3 +870,32 @@ test('la logistique enregistre le devis ; seuls les boutons permis sont montrés
     garage: 'Garage Central', travaux: 'Freins', devis: 12500.5, version: 0,
   })
 })
+
+test('celui qui remet compare la signature avec celle du dossier et explique son doute', async () => {
+  const bon = { id: 9, numero: 'BC-2026-0009', vehiculeId: 1, bienId: null, beneficiaire: 'AA-1 Toyota Hilux', directionId: 4, date: '2026-12-28', montant: 1000, coupures: { 500: 2 }, retirePar: 'Jean Louis', retireParId: 7, aSigner: true, version: 0 }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_BONS_ENTITE']) }),
+    'GET /api/vehicules/mes-bons': () => ({
+      corps: { entites: [{ id: 4, libelle: 'Direction des agréments', solde: {} }], vehicules: [], recus: [], donnes: [bon], personnels: [], aConfirmer: [] },
+    }),
+    'GET /api/vehicules/bons/9/signature/modele?agentId=7': () => ({
+      corps: { agentId: 7, signatureId: 3, signature: 'data:image/png;base64,AA==', enregistreeLe: '2026-12-28T15:00:00Z', photo: null },
+    }),
+    'POST /api/vehicules/bons/9/signature': () => ({ statut: 201, corps: {} }),
+  })
+  afficher('/vehicules/mes-bons')
+  await userEvent.click(await screen.findByRole('button', { name: 'Faire signer' }))
+  const dialogue = screen.getByRole('dialog')
+  expect(await within(dialogue).findByAltText('Signature du dossier')).toBeInTheDocument()
+  // Rien n'est choisi d'avance : SIGA ne décide pas à la place de celui qui remet.
+  expect(within(dialogue).getByLabelText(/Oui, une petite différence/)).not.toBeChecked()
+  await userEvent.click(within(dialogue).getByLabelText("J'ai un doute"))
+  await userEvent.type(within(dialogue).getByLabelText(/Pourquoi remettre/), 'Mission urgente')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Signer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons/9/signature')?.corps).toMatchObject({
+    agentId: 7,
+    signatureRhId: 3,
+    comparaison: 'A_VERIFIER',
+    motif: 'Mission urgente',
+  })
+})

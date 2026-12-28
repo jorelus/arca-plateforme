@@ -1,7 +1,10 @@
 package ht.arca.plateforme.vehicules.domaine;
 
+import ht.arca.plateforme.rh.domaine.ComparaisonSignature;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -11,7 +14,8 @@ import org.hibernate.annotations.Immutable;
 
 /**
  * Reçu signé d'une remise de bons (Orelus, 28 déc. 2026) : qui a reçu quoi, de qui et quand, figé au moment de la
- * signature. La preuve est l'image de la signature, ou le compte avec lequel la personne a confirmé.
+ * signature. La preuve est l'image tracée à l'écran, ou le compte avec lequel la personne a confirmé ; SIGA y appose
+ * alors la signature de son dossier RH, si la RH l'a enregistrée.
  */
 @Entity
 @Immutable
@@ -20,6 +24,10 @@ public class SignatureBons {
 
     /** Personne qui signe : son dossier RH si elle en a un, et le compte avec lequel elle a confirmé. */
     public record Signataire(String nom, Long agentId, Long utilisateurId, byte[] image) {
+    }
+
+    /** Signature du dossier RH apposée ou comparée, et l'avis de celui qui remet ; vides si l'agent n'en a pas. */
+    public record Controle(Long signatureRhId, ComparaisonSignature comparaison, String motifDoute) {
     }
 
     /** Ce qui est reçu, et de qui. */
@@ -45,8 +53,18 @@ public class SignatureBons {
     @Column(name = "utilisateur_id")
     private Long utilisateurId;
 
-    /** Image PNG ; vide quand la personne a confirmé avec son compte. */
+    /** Image PNG ; vide quand la personne a confirmé avec son compte sans signature au dossier RH. */
     private byte[] image;
+
+    @Column(name = "signature_rh_id")
+    private Long signatureRhId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 12)
+    private ComparaisonSignature comparaison;
+
+    @Column(name = "motif_doute", length = 500)
+    private String motifDoute;
 
     @Column(nullable = false, length = 300)
     private String beneficiaire;
@@ -70,13 +88,16 @@ public class SignatureBons {
     }
 
     /** Une seule des deux remises est donnée : {@code dotationId} ou {@code bonId}. */
-    public SignatureBons(Long dotationId, Long bonId, Signataire s, Recu r, Instant signeLe) {
+    public SignatureBons(Long dotationId, Long bonId, Signataire s, Controle c, Recu r, Instant signeLe) {
         this.dotationId = dotationId;
         this.bonId = bonId;
         this.signataire = s.nom();
         this.agentId = s.agentId();
         this.utilisateurId = s.utilisateurId();
         this.image = s.image();
+        this.signatureRhId = c.signatureRhId();
+        this.comparaison = c.comparaison();
+        this.motifDoute = c.motifDoute();
         this.beneficiaire = r.beneficiaire();
         this.bons = r.bons();
         this.montant = r.montant();
@@ -92,6 +113,9 @@ public class SignatureBons {
     public Long getAgentId() { return agentId; }
     public Long getUtilisateurId() { return utilisateurId; }
     public byte[] getImage() { return image; }
+    public Long getSignatureRhId() { return signatureRhId; }
+    public boolean isAVerifier() { return comparaison == ComparaisonSignature.A_VERIFIER; }
+    public String getMotifDoute() { return motifDoute; }
     public String getBeneficiaire() { return beneficiaire; }
     public String getBons() { return bons; }
     public long getMontant() { return montant; }

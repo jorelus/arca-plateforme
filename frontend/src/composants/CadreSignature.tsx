@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import { Requis } from '../composants/Formulaire.tsx'
+import { Requis } from './Formulaire.tsx'
 
 const LARGEUR = 600
 const HAUTEUR = 200

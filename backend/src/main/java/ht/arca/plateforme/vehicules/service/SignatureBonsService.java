@@ -3,6 +3,9 @@ package ht.arca.plateforme.vehicules.service;
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.ComparaisonSignature;
+import ht.arca.plateforme.rh.service.ImageSignature;
+import ht.arca.plateforme.rh.service.SignatureAgentService;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.CloisonnementService;
@@ -18,42 +21,36 @@ import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
 import ht.arca.plateforme.vehicules.domaine.EntiteBons;
 import ht.arca.plateforme.vehicules.domaine.SignatureBons;
+import ht.arca.plateforme.vehicules.domaine.SignatureBons.Controle;
 import ht.arca.plateforme.vehicules.domaine.SignatureBons.Recu;
 import ht.arca.plateforme.vehicules.domaine.SignatureBons.Signataire;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.time.Clock;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Réception signée des bons (Orelus, 28 déc. 2026) : la personne qui les reçoit, quelle qu'elle soit, signe à l'écran
  * de celle qui les remet, y confirme avec son propre compte, ou confirme plus tard depuis sa session. Une fois signée,
- * la remise ne change plus.
+ * la remise ne change plus. La signature du dossier RH sert de deux façons : SIGA l'appose quand la personne confirme avec
+ * son compte, et celui qui remet la compare à celle qui est tracée à l'écran.
  */
 @Service
 public class SignatureBonsService {
 
-    /** Une signature tracée pèse quelques kilo-octets. */
-    private static final int TAILLE_MAX = 300_000;
-    private static final int COTE_MAX = 3_000;
-    private static final String PREFIXE = "data:image/png;base64,";
-
     /** Une remise est une dotation (direction, service, agent, membre du Conseil) ou un bon donné pour un véhicule. */
     public enum Genre { DOTATION, BON }
 
-    /** Signature à l'écran : {@code agentId} pour un agent de l'ARCA, {@code nom} pour une personne extérieure. */
-    public record SaisieSignature(String image, Long agentId, String nom, Integer version) {
+    /**
+     * Signature à l'écran : {@code agentId} pour un agent de l'ARCA, {@code nom} pour une personne extérieure. Si l'agent a
+     * une signature au dossier RH : celle qui a été montrée, l'avis de celui qui remet et, en cas de doute, sa raison.
+     */
+    public record SaisieSignature(String image, Long agentId, String nom, Integer version, Long signatureRhId,
+                                  ComparaisonSignature comparaison, String motif) {
     }
 
     /** Ce que l'agent connecté peut confirmer : ses bons, et ceux des entités dont il suit les bons. */
@@ -77,6 +74,7 @@ public class SignatureBonsService {
     private final VehiculeService vehicules;
     private final ParcService parc;
     private final AgentDepot agents;
+    private final SignatureAgentService signaturesRh;
     private final NomsVehicules noms;
     private final CloisonnementService cloisonnement;
     private final NotificationService notifications;
@@ -85,6 +83,7 @@ public class SignatureBonsService {
 
     public SignatureBonsService(SignatureBonsDepot signatures, DotationCarburantDepot dotations, BonCarburantDepot bons, BonsNumerotes numeros,
                                 BonsEntiteService entites, VehiculeService vehicules, ParcService parc, AgentDepot agents,
+                                SignatureAgentService signaturesRh,
                                 NomsVehicules noms, CloisonnementService cloisonnement, NotificationService notifications,
                                 JournalAudit audit, Clock horloge) {
         this.signatures = signatures;
@@ -95,6 +94,7 @@ public class SignatureBonsService {
         this.vehicules = vehicules;
         this.parc = parc;
         this.agents = agents;
+        this.signaturesRh = signaturesRh;
         this.noms = noms;
         this.cloisonnement = cloisonnement;
         this.notifications = notifications;
@@ -134,20 +134,41 @@ public class SignatureBonsService {
         exigerRemettant(genre, trouver(genre, id));
     }
 
+    /** Signature du dossier RH et photo de l'agent qui reçoit, pour celui qui lui remet les bons. */
+    @Transactional
+    public SignatureAgentService.Modele modele(Genre genre, Long id, Long agentId) {
+        exigerRemise(genre, id, null);
+        return signaturesRh.modele(vehicules.agentActif(agentId), Module.VEHICULES);
+    }
+
+    /** Signature du dossier, en cas de doute, pour ceux qui consultent le parc et vérifient. */
+    @Transactional(readOnly = true)
+    public byte[] signatureDuDossier(SignatureBons s) {
+        return !s.isAVerifier() || !parc.peutConsulter() ? null
+                : signaturesRh.parId(s.getSignatureRhId()).map(SignatureAgentService.Signature::image).orElse(null);
+    }
+
     /** La personne signe au doigt ou à la souris sur l'écran de celle qui lui remet les bons. */
     @Transactional
     public SignatureBons signerALEcran(Genre genre, Long id, SaisieSignature s) {
         entites.verrouillerSoldes();
         EntiteBons r = aSigner(genre, id, s.version());
         exigerRemettant(genre, r);
-        byte[] image = image(s.image());
+        byte[] image = ImageSignature.lire(s.image(), "La personne qui reçoit les bons doit signer dans le cadre.");
         Agent agent = s.agentId() == null ? null : vehicules.agentActif(s.agentId());
         if (agent != null && Objects.equals(agent.getUtilisateurId(), moi().utilisateurId())) {
             throw soiMeme();
         }
         String nom = agent == null ? Saisies.obligatoire(s.nom(), 150, "Nom de la personne") : agent.getNomComplet();
-        SignatureBons signature = enregistrer(r, new Signataire(court(nom), agent == null ? null : agent.getId(), null, image),
-                moi().utilisateurId());
+        Long agentId = agent == null ? null : agent.getId();
+        SignatureAgentService.Verdict v = signaturesRh.verdict(agentId, s.signatureRhId(), s.comparaison(), s.motif());
+        SignatureBons signature = enregistrer(r, new Signataire(court(nom), agentId, null, image),
+                new Controle(v.signatureId(), v.comparaison(), v.motif()), moi().utilisateurId());
+        if (v.aVerifier()) {
+            notifications.notifierTous(parc.directeurs(), Module.VEHICULES, "SIGNATURE_A_VERIFIER", "Signature à vérifier : " + nom,
+                    signature.getBons() + ". Remis par " + signature.getRemisPar() + " malgré un doute sur la signature : " + v.motif(),
+                    "/vehicules/carburant");
+        }
         // La personne nommée apprend qu'on a signé en son nom : elle peut réagir si ce n'est pas elle.
         if (agent != null && agent.getUtilisateurId() != null) {
             notifications.notifier(agent.getUtilisateurId(), Module.VEHICULES, "RECEPTION_SIGNEE", "Réception de bons signée en votre nom",
@@ -167,7 +188,7 @@ public class SignatureBonsService {
         if (remettant.equals(signataireId)) {
             throw soiMeme();
         }
-        return enregistrer(r, compte(signataireId), remettant);
+        return avecCompte(r, signataireId, remettant);
     }
 
     /** La personne confirme depuis sa propre session. */
@@ -176,7 +197,7 @@ public class SignatureBonsService {
         entites.verrouillerSoldes();
         EntiteBons r = aSigner(genre, id, version);
         exigerDestinataire(r);
-        return enregistrer(r, compte(moi().utilisateurId()), remettant(r));
+        return avecCompte(r, moi().utilisateurId(), remettant(r));
     }
 
     /** À vérifier avant de demander un mot de passe : ces bons sont bien pour l'agent connecté. */
@@ -187,21 +208,27 @@ public class SignatureBonsService {
 
     // Outils -------------------------------------------------------------------------------------
 
-    private SignatureBons enregistrer(EntiteBons r, Signataire s, Long remisParId) {
+    private SignatureBons enregistrer(EntiteBons r, Signataire s, Controle c, Long remisParId) {
         DotationCarburant d = r instanceof DotationCarburant x ? x : null;
         BonCarburant b = r instanceof BonCarburant x ? x : null;
         String beneficiaire = d != null ? noms.beneficiaire(d) : b.getNumero() + ", " + vehicules.trouver(b.getVehiculeId()).getLibelle();
         String remisPar = remisParId == null ? "Logistique" : noms.compte(remisParId);
-        SignatureBons signature = signatures.saveAndFlush(new SignatureBons(d == null ? null : d.getId(), b == null ? null : b.getId(), s,
+        SignatureBons signature = signatures.saveAndFlush(new SignatureBons(d == null ? null : d.getId(), b == null ? null : b.getId(), s, c,
                 new Recu(beneficiaire, detail(r), CarburantService.montant(r.getCoupures()), court(remisPar), remisParId), horloge.instant()));
-        r.signer(s.nom());
+        r.signer(s.nom(), signature.isAVerifier());
         if (d != null) {
             dotations.saveAndFlush(d);
         } else {
             bons.saveAndFlush(b);
         }
         Map<String, Object> trace = new TreeMap<>(Map.of("signataire", s.nom(), "bons", signature.getBons(), "remis_par", remisPar,
-                "preuve", s.image() == null ? "compte" : "signature à l'écran"));
+                "preuve", s.utilisateurId() != null ? "compte" : "signature à l'écran"));
+        if (c.comparaison() != null) {
+            trace.put("comparaison", c.comparaison().name());
+        }
+        if (c.motifDoute() != null) {
+            trace.put("motif_doute", c.motifDoute());
+        }
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION, "Réception de bons signée par " + s.nom() + " : " + beneficiaire)
                 .entite(d != null ? "dotation_carburant" : "bon_carburant", d != null ? d.getId() : b.getId()).apres(trace).construire());
         return signature;
@@ -250,9 +277,12 @@ public class SignatureBonsService {
         return r.getModifiePar() != null ? r.getModifiePar() : r.getCreePar();
     }
 
-    private Signataire compte(Long utilisateurId) {
-        return new Signataire(court(noms.compte(utilisateurId)), agents.findByUtilisateurId(utilisateurId).map(Agent::getId).orElse(null),
-                utilisateurId, null);
+    /** La personne a prouvé son identité avec son compte : SIGA appose la signature de son dossier, s'il y en a une. */
+    private SignatureBons avecCompte(EntiteBons r, Long utilisateurId, Long remisParId) {
+        Long agentId = agents.findByUtilisateurId(utilisateurId).map(Agent::getId).orElse(null);
+        SignatureAgentService.Signature s = signaturesRh.courante(agentId).orElse(null);
+        return enregistrer(r, new Signataire(court(noms.compte(utilisateurId)), agentId, utilisateurId, s == null ? null : s.image()),
+                new Controle(s == null ? null : s.id(), null, null), remisParId);
     }
 
     private static ErreurMetier soiMeme() {
@@ -272,45 +302,5 @@ public class SignatureBonsService {
                     .map(p -> p.nombre() == 1 ? p.premier() : p.premier() + " à " + p.dernier()).collect(Collectors.joining(", "));
             return e.getValue() + (e.getValue() > 1 ? " bons de " : " bon de ") + e.getKey() + " gourdes" + (series.isEmpty() ? "" : " (" + series + ")");
         }).collect(Collectors.joining(", "));
-    }
-
-    /** Image PNG tracée à l'écran ; un cadre vide n'est pas une signature. */
-    private static byte[] image(String saisie) {
-        ErreurMetier absente = new ErreurMetier("SIGNATURE_OBLIGATOIRE", "La personne qui reçoit les bons doit signer dans le cadre.");
-        if (saisie == null || !saisie.startsWith(PREFIXE) || saisie.length() > TAILLE_MAX * 4 / 3 + PREFIXE.length()) {
-            throw absente;
-        }
-        try {
-            byte[] octets = Base64.getDecoder().decode(saisie.substring(PREFIXE.length()));
-            if (!aUnTrace(octets)) {
-                throw absente;
-            }
-            return octets;
-        } catch (IllegalArgumentException | IOException e) {
-            throw absente;
-        }
-    }
-
-    /** Les dimensions sont lues avant l'image : un petit fichier ne peut pas en cacher une énorme. */
-    private static boolean aUnTrace(byte[] png) throws IOException {
-        ImageReader lecteur = ImageIO.getImageReadersByFormatName("png").next();
-        try (ImageInputStream flux = ImageIO.createImageInputStream(new ByteArrayInputStream(png))) {
-            lecteur.setInput(flux);
-            if (lecteur.getWidth(0) > COTE_MAX || lecteur.getHeight(0) > COTE_MAX) {
-                return false;
-            }
-            BufferedImage dessin = lecteur.read(0);
-            int fond = dessin.getRGB(0, 0);
-            for (int y = 0; y < dessin.getHeight(); y++) {
-                for (int x = 0; x < dessin.getWidth(); x++) {
-                    if (dessin.getRGB(x, y) != fond) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        } finally {
-            lecteur.dispose();
-        }
     }
 }

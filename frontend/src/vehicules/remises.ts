@@ -11,6 +11,7 @@ export interface RemiseASigner {
   version: number
   aSigner?: boolean
   signee?: boolean
+  signatureAVerifier?: boolean
   peutConfirmer?: boolean
 }
 

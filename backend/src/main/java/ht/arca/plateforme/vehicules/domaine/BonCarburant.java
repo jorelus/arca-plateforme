@@ -178,8 +178,8 @@ public class BonCarburant extends EntiteBons {
     public boolean isASigner() { return !isAnnule() && !isSignee() && !coupures.isEmpty(); }
 
     @Override
-    public void signer(String signataire) {
-        super.signer(signataire);
+    public void signer(String signataire, boolean aVerifier) {
+        super.signer(signataire, aVerifier);
         if (retirePar == null) {
             retirePar = signataire;
         }
