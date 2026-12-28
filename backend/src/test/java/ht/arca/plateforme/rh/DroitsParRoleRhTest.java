@@ -43,6 +43,9 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("relier un compte à un dossier", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("déposer une pièce", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("poser la photo d'un dossier", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("voir la signature d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("enregistrer la signature d'un agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("remplacer la signature d'un agent", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("lister les pièces d'un autre agent", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("ouvrir un départ", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer une période de service", "DIRECTEUR_RH"),
@@ -207,6 +210,14 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "poser la photo d'un dossier" -> mvc.perform(multipart("/api/rh/agents/" + dossier + "/photo")
                     .file(new MockMultipartFile("fichier", "photo.png", "image/png", DossierCompletTest.PNG))
                     .with(en(u)).with(csrf()));
+            case "voir la signature d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/signatures").with(en(u)));
+            case "enregistrer la signature d'un agent" -> envoyer(u, "/api/rh/agents/" + creerDossier(gestionnaire, da) + "/signatures",
+                    Map.of("image", dessin(true)));
+            case "remplacer la signature d'un agent" -> {
+                String url = "/api/rh/agents/" + creerDossier(gestionnaire, da) + "/signatures";
+                envoyer(gestionnaire, url, Map.of("image", dessin(true)));
+                yield envoyer(u, url, Map.of("image", dessin(true), "motif", "Nouvelle signature"));
+            }
             case "lister les pièces d'un autre agent" -> mvc.perform(get("/api/rh/agents/" + dossier + "/pieces").with(en(u)));
             case "retirer une période de service" -> mvc.perform(delete("/api/rh/agents/" + dossier + "/periodes/"
                     + periode()).with(en(u)).with(csrf()));

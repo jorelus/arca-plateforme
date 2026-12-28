@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { api, ErreurApi } from '../api/client.ts'
 import { ChampMotDePasse } from '../composants/ChampMotDePasse.tsx'
+import CadreSignature from '../composants/CadreSignature.tsx'
+import ComparaisonSignature, { type AvisSignature, type ModeleSignature } from '../composants/ComparaisonSignature.tsx'
 import Dialogue from '../composants/Dialogue.tsx'
 import { useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import ChampSignature from '../rh/ChampSignature.tsx'
-import CadreSignature from './CadreSignature.tsx'
 import { Champ } from './Champs.tsx'
 import ChoixPersonne from './ChoixPersonne.tsx'
 import { detailBons, htg, montantBons } from './formats.ts'
@@ -13,6 +14,8 @@ import { agentDe, nomDe } from './personne.ts'
 import type { RemiseASigner } from './remises.ts'
 import { NumerosDeBons } from './StockBons.tsx'
 import type { RecuSigne } from './types.ts'
+
+const SANS_AVIS: AvisSignature = { comparaison: null, motif: '' }
 
 interface Suite {
   remise: RemiseASigner
@@ -41,6 +44,7 @@ export function EtatSignature({ remise: r, remettre = false, onFait }: { remise:
           Voir la signature
         </button>
       )}
+      {r.signatureAVerifier && <span className="pastille pastille-ambre">Signature à vérifier</span>}
       {r.aSigner && (
         <div>
           <span className="pastille pastille-ambre">À signer</span>
@@ -84,6 +88,19 @@ export function DialogueSignature({ remise: r, onFermer, onFait }: Suite) {
   const [motDePasse, setMotDePasse] = useState('')
   const [code, setCode] = useState('')
   const [codeRequis, setCodeRequis] = useState(false)
+  const [avis, setAvis] = useState(SANS_AVIS)
+  const agentId = agentDe(qui)
+  // La signature du dossier RH, à comparer avec celle qui est tracée à l'écran.
+  const { donnees: lu, erreur: erreurModele, recharger: relireModele } = useDonnees<ModeleSignature>(
+    !avecCompte && agentId != null ? `${r.url}/signature/modele?agentId=${agentId}` : null,
+  )
+  // Pendant le chargement, le modèle d'une autre personne ne s'affiche pas.
+  const modele = lu?.agentId === agentId ? lu : null
+  // L'avis porte sur une seule personne.
+  const changerQui = (p: typeof qui) => {
+    setQui(p)
+    setAvis(SANS_AVIS)
+  }
   return (
     <FormulaireDialogue
       titre="Signer la réception des bons"
@@ -102,8 +119,24 @@ export function DialogueSignature({ remise: r, onFermer, onFait }: Suite) {
             throw e
           }
         } else {
-          if (!image) throw new Error('La personne doit signer dans le cadre.')
-          await api.post(`${r.url}/signature`, { image, agentId: agentDe(qui), nom: nomDe(qui), version: r.version })
+          try {
+            await api.post(`${r.url}/signature`, {
+              image,
+              agentId,
+              nom: nomDe(qui),
+              version: r.version,
+              signatureRhId: modele?.signatureId ?? null,
+              comparaison: avis.comparaison,
+              motif: avis.comparaison === 'A_VERIFIER' ? avis.motif : null,
+            })
+          } catch (e) {
+            // La RH a enregistré une nouvelle signature entre-temps : on la montre, à comparer de nouveau.
+            if (e instanceof ErreurApi && e.code === 'COMPARAISON_OBLIGATOIRE') {
+              setAvis(SANS_AVIS)
+              relireModele()
+            }
+            throw e
+          }
         }
         onFait()
       }}
@@ -135,8 +168,10 @@ export function DialogueSignature({ remise: r, onFermer, onFait }: Suite) {
         </>
       ) : (
         <>
-          <ChoixPersonne libelle="Personne qui reçoit les bons" requis valeur={qui} onChange={setQui} />
+          <ChoixPersonne libelle="Personne qui reçoit les bons" requis valeur={qui} onChange={changerQui} />
           <CadreSignature onChange={setImage} />
+          {erreurModele && <p className="alerte alerte-erreur pleine-largeur">{erreurModele}</p>}
+          {modele && <ComparaisonSignature modele={modele} avis={avis} onChange={setAvis} />}
         </>
       )}
     </FormulaireDialogue>
@@ -184,7 +219,19 @@ function DialogueRecu({ remise: r, onFermer }: { remise: RemiseASigner; onFermer
             <br />
             Signé le {new Date(s.signeLe).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Port-au-Prince' })}
           </p>
-          {s.image ? <img src={s.image} alt={`Signature de ${s.signataire}`} /> : <p className="alerte alerte-info">Réception confirmée avec son compte SIGA.</p>}
+          {s.image && <img src={s.image} alt={`Signature de ${s.signataire}`} />}
+          {s.avecCompte && (
+            <p className="alerte alerte-info">
+              Réception confirmée avec son compte SIGA{s.image && ' : signature de son dossier apposée par SIGA'}.
+            </p>
+          )}
+          {s.aVerifier && <p className="alerte alerte-attention">Signature à vérifier. Raison de la remise : {s.motifDoute}</p>}
+          {s.signatureDossier && (
+            <figure>
+              <img src={s.signatureDossier} alt="Signature du dossier" />
+              <figcaption className="discret">Signature du dossier, au moment de la remise</figcaption>
+            </figure>
+          )}
         </div>
       )}
     </Dialogue>

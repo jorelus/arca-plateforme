@@ -5,6 +5,7 @@ import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import EvenementsCarriere from './EvenementsCarriere.tsx'
 import OngletDiscipline from './OngletDiscipline.tsx'
+import SignatureAgent from './SignatureAgent.tsx'
 import RubriqueFamille from './RubriqueFamille.tsx'
 import RubriqueFormations from './RubriqueFormations.tsx'
 import RubriquePrets from './RubriquePrets.tsx'
@@ -241,6 +242,7 @@ export default function FicheDossier({
                 {[a.personneAPrevenir, a.telephoneUrgence].filter(Boolean).join(', ')}
               </Ligne>
             </Carte>
+            <SignatureAgent agentId={a.id} droits={droits} />
           </div>
           <RubriqueFamille agentId={a.id} droits={droits} onDemande={onDemande} />
         </div>

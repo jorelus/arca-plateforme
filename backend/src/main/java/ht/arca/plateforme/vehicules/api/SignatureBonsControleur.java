@@ -1,18 +1,20 @@
 package ht.arca.plateforme.vehicules.api;
 
+import ht.arca.plateforme.rh.service.ImageSignature;
+import ht.arca.plateforme.rh.service.SignatureAgentService;
 import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.ConnexionService;
 import ht.arca.plateforme.vehicules.domaine.SignatureBons;
 import ht.arca.plateforme.vehicules.service.SignatureBonsService;
 import ht.arca.plateforme.vehicules.service.SignatureBonsService.Genre;
 import java.time.Instant;
-import java.util.Base64;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,6 +37,12 @@ public class SignatureBonsControleur {
     @GetMapping("/signature")
     public SignatureVue lire(@PathVariable String remises, @PathVariable Long id) {
         return vue(service.lire(genre(remises), id));
+    }
+
+    /** Signature du dossier RH et photo de la personne, à comparer avant d'accepter sa signature à l'écran. */
+    @GetMapping("/signature/modele")
+    public SignatureAgentService.Modele modele(@PathVariable String remises, @PathVariable Long id, @RequestParam Long agentId) {
+        return service.modele(genre(remises), id, agentId);
     }
 
     /** Signature tracée sur l'écran de la personne qui remet les bons. */
@@ -66,9 +74,10 @@ public class SignatureBonsControleur {
         return remises.equals("bons") ? Genre.BON : Genre.DOTATION;
     }
 
-    private static SignatureVue vue(SignatureBons s) {
+    private SignatureVue vue(SignatureBons s) {
         return new SignatureVue(s.getSignataire(), s.getUtilisateurId() != null, s.getAgentId() == null && s.getUtilisateurId() == null,
-                s.getImage() == null ? null : "data:image/png;base64," + Base64.getEncoder().encodeToString(s.getImage()),
+                ImageSignature.enAdresse(s.getImage()), s.isAVerifier(), s.getMotifDoute(),
+                ImageSignature.enAdresse(service.signatureDuDossier(s)),
                 s.getBeneficiaire(), s.getBons(), s.getMontant(), s.getRemisPar(), s.getSigneLe());
     }
 
@@ -80,8 +89,12 @@ public class SignatureBonsControleur {
     public record SaisieConfirmation(String signature, Integer version) {
     }
 
-    /** {@code image} : absente quand la personne a confirmé avec son compte. */
-    public record SignatureVue(String signataire, boolean avecCompte, boolean exterieur, String image, String beneficiaire, String bons,
+    /**
+     * {@code image} : tracée à l'écran, ou celle du dossier RH apposée quand la personne a confirmé avec son compte.
+     * {@code signatureDossier} : donnée en cas de doute, à ceux qui consultent le parc.
+     */
+    public record SignatureVue(String signataire, boolean avecCompte, boolean exterieur, String image, boolean aVerifier, String motifDoute,
+                               String signatureDossier, String beneficiaire, String bons,
                                long montant, String remisPar, Instant signeLe) {
     }
 }

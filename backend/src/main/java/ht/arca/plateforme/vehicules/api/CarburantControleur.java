@@ -209,7 +209,7 @@ public class CarburantControleur {
         return new DotationVue(c.getId(), c.getMois().toString().substring(0, 7), c.getDirectionId(), c.getAgentId(),
                 c.getMembreConseil(), noms.beneficiaire(c), c.getNombreBons(), c.getCoupures(), plages,
                 c.getDirectionId() == null ? null : soldes.getOrDefault(c.getDirectionId(), Map.of()), c.getDateRemise(), c.getRecuPar(),
-                c.isASigner(), c.isSignee(), moi.peutConfirmer(c), c.getObservations(), c.getVersion());
+                c.isASigner(), c.isSignee(), c.isSignatureAVerifier(), moi.peutConfirmer(c), c.getObservations(), c.getVersion());
     }
 
     private BonVue vue(BonCarburant b) {
@@ -234,7 +234,7 @@ public class CarburantControleur {
         return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getDirectionId(),
                 noms.direction(b.getDirectionId()), b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(),
                 b.getCoupures(), plages, b.getStation(), b.getRetirePar(), b.getRetireParId(),
-                b.isASigner(), b.isSignee(), moi.peutConfirmer(b), b.getObservations(),
+                b.isASigner(), b.isSignee(), b.isSignatureAVerifier(), moi.peutConfirmer(b), b.getObservations(),
                 b.isAchatDirect(), b.isDeReserve(), b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
     }
 
@@ -266,7 +266,7 @@ public class CarburantControleur {
      */
     public record DotationVue(Long id, String mois, Long directionId, Long agentId, String membreConseil, String beneficiaire,
                               int nombreBons, Map<Integer, Integer> coupures, List<Plage> numeros, Map<Integer, Long> solde, LocalDate dateRemise,
-                              String recuPar, boolean aSigner, boolean signee, boolean peutConfirmer, String observations, int version) {
+                              String recuPar, boolean aSigner, boolean signee, boolean signatureAVerifier, boolean peutConfirmer, String observations, int version) {
     }
 
     public record SoldeEntite(Long id, String libelle, Map<Integer, Long> solde) {
@@ -286,7 +286,7 @@ public class CarburantControleur {
     public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Long directionId, String direction, Integer kilometrage,
                          LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
                          Map<Integer, Integer> coupures, List<Plage> numeros, String station, String retirePar, Long retireParId,
-                         boolean aSigner, boolean signee, boolean peutConfirmer, String observations,
+                         boolean aSigner, boolean signee, boolean signatureAVerifier, boolean peutConfirmer, String observations,
                          boolean achatDirect, boolean deReserve, boolean annule, String motifAnnulation, int version) {
     }
 

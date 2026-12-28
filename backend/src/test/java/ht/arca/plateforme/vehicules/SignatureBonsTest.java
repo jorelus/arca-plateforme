@@ -165,4 +165,54 @@ class SignatureBonsTest extends TestVehiculesBase {
         envoyer(secretaire, b + "/annulation", Map.of("texte", "Bon rendu")).andExpect(status().isOk());
         mvc.perform(get(b + "/signature").with(en(secretaire))).andExpect(status().isOk());
     }
+
+    @Test
+    void celuiQuiRemetCompareAvecLaSignatureDuDossier() throws Exception {
+        Utilisateur recoit = agent("recoit", logistique);
+        long dossier = dossierDe(recoit);
+        String d = doter(remise("agentId", dossier));
+        String modele = d + "/signature/modele?agentId=" + dossier;
+        mvc.perform(get(modele).with(en(parc))).andExpect(status().isOk()).andExpect(jsonPath("$.signature").isEmpty());
+        envoyer(rh, "/api/rh/agents/" + dossier + "/signatures", Map.of("image", dessin(true))).andExpect(status().isCreated());
+        // La signature d'un agent ne se montre qu'à celui qui lui remet des bons.
+        mvc.perform(get(modele).with(en(directeurDj))).andExpect(status().isForbidden());
+        long signature = id(mvc.perform(get(modele).with(en(parc))).andExpect(jsonPath("$.signature").value(dessin(true))), "$.signatureId");
+
+        Map<String, Object> s = new HashMap<>(Map.of("agentId", dossier, "image", dessin(true)));
+        refuse(envoyer(parc, d + "/signature", s), "COMPARAISON_OBLIGATOIRE");
+        s.put("comparaison", "CONFORME");
+        s.put("signatureRhId", signature - 1);
+        refuse(envoyer(parc, d + "/signature", s), "COMPARAISON_OBLIGATOIRE");
+        s.put("signatureRhId", signature);
+        s.put("comparaison", "A_VERIFIER");
+        refuse(envoyer(parc, d + "/signature", s), "MOTIF_OBLIGATOIRE");
+        long avant = notifications(directeurDa, "SIGNATURE_A_VERIFIER");
+        s.put("motif", "Mission urgente, badge vérifié");
+        envoyer(parc, d + "/signature", s).andExpect(status().isCreated()).andExpect(jsonPath("$.aVerifier").value(true));
+        assertThat(notifications(directeurDa, "SIGNATURE_A_VERIFIER")).isEqualTo(avant + 1);
+        mvc.perform(get(d + "/signature").with(en(directeurDa))).andExpect(jsonPath("$.signatureDossier").value(dessin(true)))
+                .andExpect(jsonPath("$.motifDoute").value("Mission urgente, badge vérifié"));
+        mvc.perform(get(d + "/signature").with(en(recoit))).andExpect(status().isOk()).andExpect(jsonPath("$.signatureDossier").isEmpty());
+        mvc.perform(get("/api/vehicules/dotations?mois=" + mois).with(en(parc)))
+                .andExpect(jsonPath("$[?(@.agentId == " + dossier + ")].signatureAVerifier").value(true));
+
+        // Signature conforme : rien à vérifier.
+        String autre = doter(remise("agentId", dossier));
+        s.put("comparaison", "CONFORME");
+        envoyer(parc, autre + "/signature", s).andExpect(status().isCreated()).andExpect(jsonPath("$.aVerifier").value(false))
+                .andExpect(jsonPath("$.motifDoute").isEmpty());
+        assertThat(notifications(directeurDa, "SIGNATURE_A_VERIFIER")).isEqualTo(avant + 1);
+    }
+
+    @Test
+    void sigaApposeLaSignatureDuDossierQuandLaPersonneConfirme() throws Exception {
+        long dossier = dossierDe(directeurDj);
+        envoyer(rh, "/api/rh/agents/" + dossier + "/signatures", Map.of("image", dessin(true))).andExpect(status().isCreated());
+        String depuisSaSession = doter(remise("agentId", dossier));
+        envoyer(directeurDj, depuisSaSession + "/confirmation", Map.of("signature", MDP)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.avecCompte").value(true)).andExpect(jsonPath("$.image").value(dessin(true)));
+        String surLAutreEcran = doter(remise("directionId", autreDirection.getId()));
+        envoyer(parc, surLAutreEcran + "/signature/compte", Map.of("identifiant", directeurDj.getIdentifiant(), "motDePasse", MDP))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.image").value(dessin(true)));
+    }
 }

@@ -90,8 +90,8 @@ public class DotationCarburant extends EntiteBons {
     public boolean isASigner() { return dateRemise != null && !isSignee() && !coupures.isEmpty(); }
 
     @Override
-    public void signer(String signataire) {
-        super.signer(signataire);
+    public void signer(String signataire, boolean aVerifier) {
+        super.signer(signataire, aVerifier);
         recuPar = signataire;
     }
 

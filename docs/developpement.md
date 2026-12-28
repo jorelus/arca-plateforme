@@ -453,6 +453,11 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   affectation ou mutation, évaluation, formation, attestation de travail, lettre ou courrier, avertissement
   ou sanction, certificat médical, congé, autre. Date et référence du document facultatives
   (`dateDocument`, `reference`).
+- **Signature de l'agent** (`/signatures`, `SignatureAgentService`, table `rh.signature_agent`, V6_23, Orelus, 28 déc.) :
+  tracée une fois, le jour de la photo de badge. Tout gestionnaire RH enregistre la première ; la remplacer demande
+  `RH_DOSSIER_MODIFIER` et une raison. L'ancienne reste avec ses dates, et la base refuse de la modifier ou de la supprimer.
+  Appareil : tablette ou écran tactile, ou tablette à stylet branchée à l'ordinateur, vus par le navigateur comme un pointeur
+  ordinaire. Les boîtiers de signature (Wacom STU) demandent leur propre bibliothèque (WebHID, Chrome ou Edge) : non pris en charge.
 - **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
   agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
 - **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
@@ -720,6 +725,11 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   numéros et qui les a remis ; la base refuse de modifier ou de supprimer une signature. Une dotation signée ne change
   plus (`REMISE_SIGNEE`) : d'autres bons le même mois sont une nouvelle dotation. Un bon signé garde ses bons, sa date et
   son chauffeur ; il s'annule avec un motif et sa signature reste. Sans signature, la remise est marquée « À signer ».
+- **Signature du dossier RH à la réception des bons** (V4_19, Orelus, 28 déc.) : quand la personne confirme avec un compte,
+  SIGA appose la signature de son dossier (copiée dans `signature_bons.image`). À l'écran, celui qui remet voit la signature
+  du dossier et la photo (`GET .../signature/modele?agentId=`, consultation tracée) et donne son avis : `CONFORME`, ou
+  `A_VERIFIER` avec une raison obligatoire. SIGA ne compare jamais lui-même. `A_VERIFIER` marque la remise « Signature à
+  vérifier » et prévient le directeur dont relève la logistique. Sans signature au dossier, aucun avis n'est demandé.
 - **Personnes nommées** : chauffeur d'un bon et d'un accident, choisis dans les dossiers RH (`ChoixPersonne`) ; le nom
   libre est réservé à une personne sans dossier du personnel. Les anciens noms restent affichés.
 - **Bons** (Orelus, 22 déc.),

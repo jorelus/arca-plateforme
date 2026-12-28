@@ -997,3 +997,13 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 /* touch-action : le doigt signe au lieu de faire défiler la page. */
 .cadre-signature canvas { display: block; width: 100%; aspect-ratio: 3 / 1; margin: 6px 0; background: #fff; border: 2px dashed var(--bordure-champ); border-radius: 8px; cursor: crosshair; touch-action: none; }
 .cadre-signature-bas { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+
+/* Signature du dossier RH : carte du dossier, et comparaison à la remise. */
+/* La carte range ses lignes sur deux colonnes ; la signature les prend toutes les deux. */
+.signature-agent { grid-column: 1 / -1; }
+.signature-agent img { display: block; width: 100%; max-width: 320px; background: #fff; border: 1px solid var(--bordure); border-radius: 8px; }
+.signature-agent figure, .comparaison-signature figure, .recu-bons figure { margin: 8px 0; }
+.comparaison-signature { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
+.comparaison-signature figure { flex: 1 1 220px; }
+.comparaison-signature figure img { width: 100%; background: #fff; border: 1px solid var(--bordure); border-radius: 8px; }
+.comparaison-photo { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--bordure); }
