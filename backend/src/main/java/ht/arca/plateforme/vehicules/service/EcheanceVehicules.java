@@ -279,7 +279,7 @@ public class EcheanceVehicules {
                 depassee ? Etat.DEPASSEE : proche ? Etat.PROCHE : Etat.A_VENIR);
     }
 
-    private static String libelle(TypeEntretien t) {
+    static String libelle(TypeEntretien t) {
         return switch (t) {
             case VIDANGE -> "Vidange";
             case REVISION -> "Révision";

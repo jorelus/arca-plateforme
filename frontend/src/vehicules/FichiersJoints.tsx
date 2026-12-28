@@ -63,7 +63,7 @@ export function FichiersJoints({
               <a href={adresse} download={f.nom} aria-label={`Télécharger ${f.nom}`}>
                 Télécharger
               </a>
-              {retirer && (
+              {retirer && f.retirable !== false && (
                 <button type="button" className="lien" disabled={envoi} onClick={() => agir(() => api.supprimer(adresse))}>
                   Retirer
                 </button>

@@ -21,11 +21,15 @@ final class ReponseFichier {
                 .header("X-Content-Type-Options", "nosniff").body(contenu);
     }
 
-    /** Ce que la liste montre d'un fichier joint. */
-    record FichierVue(Long id, String nom, String typeMime, long taille) {
+    /** Ce que la liste montre d'un fichier joint. {@code retirable} : faux pour une facture, dès le lendemain. */
+    record FichierVue(Long id, String nom, String typeMime, long taille, boolean retirable) {
 
         static FichierVue de(FichierJoint f) {
-            return new FichierVue(f.getId(), f.getNom(), f.getTypeMime(), f.getTaille());
+            return de(f, true);
+        }
+
+        static FichierVue de(FichierJoint f, boolean retirable) {
+            return new FichierVue(f.getId(), f.getNom(), f.getTypeMime(), f.getTaille(), retirable);
         }
     }
 }

@@ -188,6 +188,34 @@ export interface FichierJoint {
   nom: string
   typeMime: string
   taille: number
+  /** Faux pour une facture ajoutée un autre jour : elle est gardée. */
+  retirable?: boolean
+}
+
+export const LIBELLES_ACHAT = {
+  VEHICULE: 'Achat de véhicule',
+  BONS: 'Paquet de bons',
+  GENERATRICE: 'Carburant de génératrice',
+  ENTRETIEN: 'Entretien',
+  REPARATION: 'Réparation',
+  PIECE: 'Pièce changée',
+  PAPIER: 'Assurance et papiers',
+  ACCIDENT: 'Accident ou panne',
+}
+export type NatureAchat = keyof typeof LIBELLES_ACHAT
+
+/** `objetId` : la demande pour une réparation. */
+export interface Achat {
+  nature: NatureAchat
+  objetId: number
+  date: string
+  vehiculeId: number | null
+  pour: string | null
+  objet: string
+  fournisseur: string | null
+  numero: string | null
+  montant: number | null
+  factures: FichierJoint[]
 }
 
 export interface DocumentVehicule {
@@ -471,6 +499,7 @@ export interface TableauVehicules {
   permisARenouveler?: number
   reparations?: number
   reparationsADecider?: number
+  facturesManquantes?: number
 }
 
 export interface MesVehicules {

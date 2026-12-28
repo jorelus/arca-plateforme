@@ -24,10 +24,15 @@ class FichiersJoints {
     }
 
     StockageFichiers.Ecrit ecrire(Long vehiculeId, String typeMime, InputStream contenu) {
+        return ecrire("vehicules/" + vehiculeId, typeMime, contenu);
+    }
+
+    /** Le fichier est écrit tout de suite ; il est effacé si l'enregistrement échoue ensuite. */
+    StockageFichiers.Ecrit ecrire(String dossier, String typeMime, InputStream contenu) {
         if (typeMime == null || !TYPES_ACCEPTES.contains(typeMime)) {
             throw new ErreurMetier("TYPE_REFUSE", "Format accepté : photo JPEG ou PNG, ou PDF.");
         }
-        StockageFichiers.Ecrit e = stockage.ecrire("vehicules/" + vehiculeId, contenu);
+        StockageFichiers.Ecrit e = stockage.ecrire(dossier, contenu);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int statut) {

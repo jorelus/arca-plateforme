@@ -6,6 +6,7 @@ import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { enPlage, htg, nombreDeBons, texte } from './formats.ts'
+import { useFacture } from './useFacture.tsx'
 import { VALEURS_BONS, type BonSitue, type ControleBons, type PlageBons, type SituationBons } from './types.ts'
 
 const VALEURS = Object.fromEntries(VALEURS_BONS.map((v) => [String(v), htg(v)]))
@@ -270,6 +271,7 @@ function DialogueAchat({ onFermer, onFait }: Suite) {
   const [valeur, setValeur] = useState('')
   const [f, setF] = useState({ premier: '', dernier: '', dateAchat: aujourdhuiIso(), fournisseur: '', facture: '', observations: '' })
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
+  const facture = useFacture('BONS')
   const n = nombreDeBons(f.premier, f.dernier)
   return (
     <FormulaireDialogue
@@ -277,35 +279,43 @@ function DialogueAchat({ onFermer, onFait }: Suite) {
       icone="carburant"
       teinte="ambre"
       intro="Recopiez le premier et le dernier numéro d'un paquet. Faites un achat par valeur."
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       envoyer={async () => {
-        await api.post('/api/vehicules/stock-bons/achats', {
-          valeur: Number(valeur),
-          premier: f.premier,
-          dernier: f.dernier,
-          dateAchat: f.dateAchat,
-          fournisseur: texte(f.fournisseur),
-          facture: texte(f.facture),
-          observations: texte(f.observations),
-        })
+        await facture.envoyer(() =>
+          api.post<{ id: number }>('/api/vehicules/stock-bons/achats', {
+            valeur: Number(valeur),
+            premier: f.premier,
+            dernier: f.dernier,
+            dateAchat: f.dateAchat,
+            fournisseur: texte(f.fournisseur),
+            facture: texte(f.facture),
+            observations: texte(f.observations),
+          }),
+        )
         onFait()
       }}
     >
-      <Choix libelle="Valeur de chaque bon" vide="— Choisir —" valeur={valeur} onChange={setValeur} libelles={VALEURS} />
-      <Champ libelle="Premier numéro" required maxLength={30} {...champ('premier')} />
-      <Champ libelle="Dernier numéro" required maxLength={30} {...champ('dernier')} />
-      <p role="status">
-        {n != null && (
-          <>
-            <strong>{n} bons</strong>
-            {valeur && `, pour ${htg(n * Number(valeur))}`}
-          </>
-        )}
-      </p>
-      <Champ libelle="Date d'achat" type="date" required max={aujourdhuiIso()} {...champ('dateAchat')} />
-      <Champ libelle="Fournisseur" maxLength={150} {...champ('fournisseur')} />
-      <Champ libelle="Numéro de facture" maxLength={100} {...champ('facture')} />
-      <Texte libelle="Observations" {...champ('observations')} />
+      {facture.reste ?? (
+        <>
+          <Choix libelle="Valeur de chaque bon" vide="— Choisir —" valeur={valeur} onChange={setValeur} libelles={VALEURS} />
+          <Champ libelle="Premier numéro" required maxLength={30} {...champ('premier')} />
+          <Champ libelle="Dernier numéro" required maxLength={30} {...champ('dernier')} />
+          <p role="status">
+            {n != null && (
+              <>
+                <strong>{n} bons</strong>
+                {valeur && `, pour ${htg(n * Number(valeur))}`}
+              </>
+            )}
+          </p>
+          <Champ libelle="Date d'achat" type="date" required max={aujourdhuiIso()} {...champ('dateAchat')} />
+          <Champ libelle="Fournisseur" maxLength={150} {...champ('fournisseur')} />
+          <Champ libelle="Numéro de facture" maxLength={100} {...champ('facture')} />
+          <Texte libelle="Observations" {...champ('observations')} />
+          {facture.champ}
+        </>
+      )}
     </FormulaireDialogue>
   )
 }

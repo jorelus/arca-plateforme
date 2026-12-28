@@ -48,6 +48,7 @@ public class TableauDeBordVehicules {
     private final PermisService permis;
     private final ReparationService reparations;
     private final DemandeReparationDepot demandesDeReparation;
+    private final FactureService factures;
     private final ParcService parc;
     private final DroitsService droits;
     private final Clock horloge;
@@ -55,8 +56,8 @@ public class TableauDeBordVehicules {
     public TableauDeBordVehicules(VehiculeDepot vehicules, AffectationVehiculeDepot affectations,
                                   DemandeVehiculeDepot demandes, BonCarburantDepot bons, DotationCarburantDepot dotations,
                                   DemandeVehiculeService service, EcheanceVehicules echeances, PermisService permis,
-                                  ReparationService reparations, DemandeReparationDepot demandesDeReparation, ParcService parc,
-                                  DroitsService droits, Clock horloge) {
+                                  ReparationService reparations, DemandeReparationDepot demandesDeReparation,
+                                  FactureService factures, ParcService parc, DroitsService droits, Clock horloge) {
         this.vehicules = vehicules;
         this.affectations = affectations;
         this.demandes = demandes;
@@ -67,6 +68,7 @@ public class TableauDeBordVehicules {
         this.permis = permis;
         this.reparations = reparations;
         this.demandesDeReparation = demandesDeReparation;
+        this.factures = factures;
         this.parc = parc;
         this.droits = droits;
         this.horloge = horloge;
@@ -84,7 +86,7 @@ public class TableauDeBordVehicules {
                           long aValider, long aAttribuer, long aReattribuer, long echeancesDepassees, long echeancesProches,
                           long compteursARelever, List<EcheanceVehicules.Echeance> echeances, List<Mission> missions,
                           int fichesDuMois, List<MoisCarburant> generatrices, List<MoisCarburant> carburantVehicules,
-                          long permisARenouveler, long reparations, long reparationsADecider) {
+                          long permisARenouveler, long reparations, long reparationsADecider, long facturesManquantes) {
     }
 
     @Transactional(readOnly = true)
@@ -125,7 +127,7 @@ public class TableauDeBordVehicules {
                 dotations.findByMois(mois).stream().mapToInt(DotationCarburant::getNombreBons).sum(),
                 carburant(mois, b -> b.getBienId() != null), carburant(mois, b -> b.getVehiculeId() != null),
                 permis.lister().stream().filter(p -> p.etat() != EcheanceVehicules.Etat.A_VENIR).count(),
-                demandesDeReparation.findByStatutIn(ReparationService.OUVERTES).size(), reparations.aDecider());
+                demandesDeReparation.findByStatutIn(ReparationService.OUVERTES).size(), reparations.aDecider(), factures.manquantes());
     }
 
     private List<MoisCarburant> carburant(LocalDate mois, Predicate<BonCarburant> beneficiaire) {
