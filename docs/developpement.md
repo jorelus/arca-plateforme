@@ -641,6 +641,11 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   suivent, et `bon_numerote` garde une ligne par bon : au stock, remis (dotation), donné (bon du chauffeur) ou perdu.
   Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
+- **Enregistrement et réception** (Orelus, 28 déc., V4_17) : l'enregistrement est la porte d'entrée d'un véhicule. Tout usage
+  (affectation, mission, carburant, entretien, réparation, accident, papier) porte un `vehicule_id` obligatoire, jamais un
+  nom en texte libre. La logistique ou le directeur dont elle relève enregistre (`ParcService.peutEnregistrer`), avec le mode
+  d'arrivée, la date, l'état, le compteur et qui a reçu ; ces champs peuvent manquer pour `DEJA_AU_PARC`. Reçu avant sa
+  plaque, il porte « ATTENTE » et la fin de son châssis. Papiers de réception : `parc/{id}/reception/fichiers`.
 - **Réserve de carburant** (Orelus, 28 déc., V4_15), `/api/vehicules/reserve` : carburant acheté en gros, avec sa facture
   (`RESERVE`). `mouvement_reserve` garde les achats et les contrôles à la jauge (l'écart, avec sa part du prix) ; les
   sorties sont des bons `de_reserve`. Une sortie prend le prix moyen de ce qui reste et ne dépasse jamais le reste : la

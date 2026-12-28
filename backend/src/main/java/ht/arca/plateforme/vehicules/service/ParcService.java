@@ -49,10 +49,11 @@ public class ParcService {
     /**
      * Ce que l'agent connecté peut ouvrir dans le module. {@code serviceDuParc} : rempli quand son rôle de gestionnaire
      * porte sur une autre entité que celle qui gère le parc, pour lui dire pourquoi il ne voit rien. {@code diriger} : directeur dont relève le parc.
+     * {@code enregistrer} : peut enregistrer un véhicule et sa réception.
      * {@code declarer} : peut déclarer un accident ou une panne pour tout véhicule du parc.
      */
     public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider, String serviceDuParc,
-                        boolean diriger, boolean declarer) {
+                        boolean diriger, boolean declarer, boolean enregistrer) {
     }
 
     public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
@@ -76,7 +77,7 @@ public class ParcService {
                 gerer || !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide(),
                 ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null,
-                donneValidationFinale(), peutDeclarer());
+                donneValidationFinale(), peutDeclarer(), peutEnregistrer());
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +112,19 @@ public class ParcService {
     @Transactional(readOnly = true)
     public boolean peutDeclarer() {
         return peutGerer() || donneValidationFinale();
+    }
+
+    /** L'enregistrement est la porte d'entrée d'un véhicule : la logistique ou son directeur, l'un comme l'autre (Orelus, 28 déc. 2026). */
+    @Transactional(readOnly = true)
+    public boolean peutEnregistrer() {
+        return peutGerer() || donneValidationFinale();
+    }
+
+    @Transactional(readOnly = true)
+    public void exigerEnregistrement() {
+        if (!peutEnregistrer()) {
+            throw ErreurMetier.interdit("Seuls la logistique et le directeur dont elle relève enregistrent un véhicule.");
+        }
     }
 
     @Transactional(readOnly = true)

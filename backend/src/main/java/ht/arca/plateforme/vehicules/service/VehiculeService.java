@@ -20,6 +20,8 @@ import ht.arca.plateforme.vehicules.depot.ReleveKilometrageDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.AffectationVehicule;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
+import ht.arca.plateforme.vehicules.domaine.EtatReception;
+import ht.arca.plateforme.vehicules.domaine.ModeAcquisition;
 import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
 import ht.arca.plateforme.vehicules.domaine.ReleveKilometrage;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
@@ -78,7 +80,9 @@ public class VehiculeService {
     public record SaisieVehicule(String immatriculation, TypeVehicule type, String marque, String modele, Integer annee,
                                  String couleur, String numeroChassis, String numeroMoteur, Carburant carburant,
                                  Integer places, Integer kilometrage, LocalDate dateAcquisition, String fournisseur,
-                                 BigDecimal valeurAcquisition, String observations, Integer version) {
+                                 BigDecimal valeurAcquisition, String observations, ModeAcquisition modeAcquisition,
+                                 LocalDate dateReception, EtatReception etatReception, Long recuParId, Boolean plaqueEnAttente,
+                                 Integer version) {
     }
 
     public record SaisieAffectation(TypeAffectataire type, Long agentId, Long directionId, LocalDate dateDebut,
@@ -102,14 +106,16 @@ public class VehiculeService {
     /** Ajoute un véhicule au parc, avec son premier relevé de compteur. */
     @Transactional
     public Vehicule creer(SaisieVehicule s) {
-        parc.exigerGestion();
+        parc.exigerEnregistrement();
         parc.rattacherSiBesoin();
         int km = Saisies.entre(Saisies.present(s.kilometrage(), "Kilométrage"), 0, KM_MAX, "Kilométrage");
-        Vehicule v = new Vehicule(immatriculation(s.immatriculation(), null), km);
+        Saisies.present(s.modeAcquisition(), "Mode d'acquisition");
+        Vehicule v = new Vehicule(immatriculation(s, null), km);
         v.setStatut(StatutVehicule.EN_SERVICE);
         remplir(v, s, null);
         v = depot.saveAndFlush(v);
-        releves.save(new ReleveKilometrage(v.getId(), droits.aujourdhui(), km, OrigineReleve.INITIAL, null));
+        releves.save(new ReleveKilometrage(v.getId(),
+                v.getModeAcquisition() == ModeAcquisition.DEJA_AU_PARC ? droits.aujourdhui() : v.getDateReception(), km, OrigineReleve.INITIAL, null));
         tracer(ActionAudit.CREATION, "Véhicule " + v.getLibelle(), v, null, etat(v));
         return v;
     }
@@ -120,7 +126,7 @@ public class VehiculeService {
         Vehicule v = modifiable(id);
         Saisies.verifierVersion(Vehicule.class, v.getVersion(), s.version());
         Map<String, Object> avant = etat(v);
-        v.setImmatriculation(immatriculation(s.immatriculation(), id));
+        v.setImmatriculation(immatriculation(s, id));
         remplir(v, s, id);
         tracer(ActionAudit.MODIFICATION, "Véhicule " + v.getLibelle(), v, avant, etat(v));
         return depot.saveAndFlush(v);
@@ -254,6 +260,13 @@ public class VehiculeService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Restitution du véhicule " + v.getLibelle())
                 .entite("affectation_vehicule", a.getId()).construire());
         return a;
+    }
+
+    /** Compteur à l'arrivée ; vide si le véhicule était déjà au parc avant SIGA. */
+    @Transactional(readOnly = true)
+    public Integer compteurAReception(Vehicule v) {
+        return v.getModeAcquisition() == null || v.getModeAcquisition() == ModeAcquisition.DEJA_AU_PARC ? null
+                : releves.findFirstByVehiculeIdAndOrigine(v.getId(), OrigineReleve.INITIAL).map(ReleveKilometrage::getKilometrage).orElse(null);
     }
 
     // Compteur -----------------------------------------------------------------------------------
@@ -404,7 +417,13 @@ public class VehiculeService {
     }
 
     /** Met la plaque en majuscules et refuse celle d'un autre véhicule. */
-    private String immatriculation(String saisie, Long id) {
+    private String immatriculation(SaisieVehicule s, Long id) {
+        String saisie = s.immatriculation();
+        if (Boolean.TRUE.equals(s.plaqueEnAttente())) {
+            // Reçu avant sa plaque : le véhicule s'enregistre quand même, avec un repère tiré de son châssis.
+            String chassis = Saisies.obligatoire(s.numeroChassis(), 50, "Numéro de châssis (la plaque manque)");
+            saisie = "ATTENTE " + chassis.substring(Math.max(0, chassis.length() - 8));
+        }
         String i = Saisies.obligatoire(saisie, 20, "Immatriculation").toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
         if (depot.immatriculationPrise(i, id)) {
             throw new ErreurMetier("IMMATRICULATION_PRISE", "Un véhicule porte déjà la plaque " + i + ".");
@@ -432,6 +451,30 @@ public class VehiculeService {
         v.setFournisseur(Saisies.texte(s.fournisseur(), 150, "Fournisseur"));
         v.setValeurAcquisition(Saisies.montant(s.valeurAcquisition(), "Valeur d'acquisition"));
         v.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
+        v.setPlaqueEnAttente(Boolean.TRUE.equals(s.plaqueEnAttente()));
+        recevoir(v, s, jour);
+    }
+
+    /**
+     * Réception complète pour un achat, un don ou un transfert. Elle peut manquer pour un véhicule déjà au parc avant SIGA,
+     * ou enregistré avant ce suivi tant qu'on ne choisit pas de mode.
+     */
+    private void recevoir(Vehicule v, SaisieVehicule s, LocalDate jour) {
+        ModeAcquisition mode = v.getModeAcquisition() == null ? s.modeAcquisition() : Saisies.present(s.modeAcquisition(), "Mode d'acquisition");
+        LocalDate date = Saisies.pasFuture(s.dateReception(), jour, "Date de réception");
+        if (mode != null && mode != ModeAcquisition.DEJA_AU_PARC) {
+            Saisies.present(date, "Date de réception");
+            Saisies.present(s.etatReception(), "État à la réception");
+            Saisies.present(s.recuParId(), "Reçu par");
+        }
+        if (date != null && v.getDateAcquisition() != null && date.isBefore(v.getDateAcquisition())) {
+            throw new ErreurMetier("DATES_INVALIDES", "La réception ne peut pas précéder l'acquisition.");
+        }
+        // Un agent parti depuis reste celui qui a reçu le véhicule ; un nouveau nom vient toujours d'un dossier RH actif.
+        if (s.recuParId() != null && !s.recuParId().equals(v.getRecuParId())) {
+            agentActif(s.recuParId());
+        }
+        v.recevoir(mode, date, s.etatReception(), s.recuParId());
     }
 
     /** Inscrit l'action au journal d'audit. */
@@ -454,6 +497,10 @@ public class VehiculeService {
         m.put("carburant", v.getCarburant().name());
         m.put("kilometrage", v.getKilometrage());
         m.put("statut", v.getStatut().name());
+        m.put("mode_acquisition", v.getModeAcquisition() == null ? null : v.getModeAcquisition().name());
+        m.put("date_reception", v.getDateReception());
+        m.put("etat_reception", v.getEtatReception() == null ? null : v.getEtatReception().name());
+        m.put("recu_par_id", v.getRecuParId());
         m.put("hors_service_le", v.getHorsServiceLe());
         m.put("hors_service_motif", v.getHorsServiceMotif());
         return m;

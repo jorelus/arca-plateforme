@@ -90,6 +90,26 @@ public class Vehicule extends EntiteSuivie {
     @Column(name = "hors_service_dab", nullable = false)
     private boolean horsServiceDab;
 
+    /** Vide pour un véhicule enregistré avant le suivi des réceptions. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode_acquisition", length = 20)
+    private ModeAcquisition modeAcquisition;
+
+    @Column(name = "date_reception")
+    private LocalDate dateReception;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "etat_reception", length = 10)
+    private EtatReception etatReception;
+
+    /** Dossier RH de l'agent qui a reçu le véhicule. */
+    @Column(name = "recu_par_id")
+    private Long recuParId;
+
+    /** Reçu avant sa plaque : l'immatriculation est un repère tiré du châssis. */
+    @Column(name = "plaque_en_attente", nullable = false)
+    private boolean plaqueEnAttente;
+
     protected Vehicule() {
     }
 
@@ -136,6 +156,20 @@ public class Vehicule extends EntiteSuivie {
         return immatriculation + " · " + marque + " " + modele;
     }
 
+    /** Arrivée à l'ARCA. */
+    public void recevoir(ModeAcquisition mode, LocalDate date, EtatReception etat, Long recuParId) {
+        this.modeAcquisition = mode;
+        this.dateReception = date;
+        this.etatReception = etat;
+        this.recuParId = recuParId;
+    }
+
+    public ModeAcquisition getModeAcquisition() { return modeAcquisition; }
+    public LocalDate getDateReception() { return dateReception; }
+    public EtatReception getEtatReception() { return etatReception; }
+    public Long getRecuParId() { return recuParId; }
+    public boolean isPlaqueEnAttente() { return plaqueEnAttente; }
+    public void setPlaqueEnAttente(boolean plaqueEnAttente) { this.plaqueEnAttente = plaqueEnAttente; }
     public Long getId() { return id; }
     public String getImmatriculation() { return immatriculation; }
     public void setImmatriculation(String immatriculation) { this.immatriculation = immatriculation; }
