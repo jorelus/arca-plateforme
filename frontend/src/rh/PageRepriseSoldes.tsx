@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { api } from '../api/client.ts'
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import RechercheAgent from '../composants/RechercheAgent.tsx'
+import { correspond } from '../composants/recherche.ts'
 import { exerciceCourant } from './exercice.ts'
 import { LIBELLES_STATUT_EMPLOI, type Solde, type StatutEmploi } from './types.ts'
 
@@ -42,6 +44,10 @@ export default function PageRepriseSoldes() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
+  // La recherche réduit l'affichage seulement : les saisies des lignes cachées sont gardées et enregistrées.
+  const [recherche, setRecherche] = useState('')
+  const visibles = donnees?.filter((l) => correspond(recherche, l.nomComplet, l.matricule)) ?? []
+
   const valeur = (l: LigneReprise) => saisies[l.agentId] ?? versSaisie(l)
 
   const modifiees = (donnees ?? []).filter((l) => {
@@ -57,6 +63,13 @@ export default function PageRepriseSoldes() {
     e.preventDefault()
     setErreur(null)
     setMessage(null)
+    // Le navigateur ne contrôle pas une ligne cachée par la recherche : un champ vidé y deviendrait 0.
+    const incomplete = modifiees.find((l) => Object.values(valeur(l)).some((v) => v === '' || Number(v) < 0))
+    if (incomplete) {
+      setRecherche('')
+      setErreur(`Complétez les trois nombres de ${incomplete.nomComplet}.`)
+      return
+    }
     try {
       await api.put('/api/rh/soldes/reprise', {
         exercice,
@@ -103,6 +116,7 @@ export default function PageRepriseSoldes() {
             }}
           />
         </label>
+        <RechercheAgent valeur={recherche} onChange={setRecherche} />
       </div>
       {erreurChargement && <p className="alerte alerte-erreur">{erreurChargement}</p>}
       {donnees && (
@@ -122,7 +136,7 @@ export default function PageRepriseSoldes() {
               </tr>
             </thead>
             <tbody>
-              {donnees.map((l) => {
+              {visibles.map((l) => {
                 const s = valeur(l)
                 const r = restant(l)
                 return (
@@ -155,6 +169,7 @@ export default function PageRepriseSoldes() {
               })}
             </tbody>
           </table>
+          {donnees.length > 0 && visibles.length === 0 && <p className="discret">Aucun agent pour « {recherche.trim()} ».</p>}
           {erreur && (
             <p className="alerte alerte-erreur" role="alert">
               {erreur}

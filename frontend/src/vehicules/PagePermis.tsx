@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
+import RechercheAgent from '../composants/RechercheAgent.tsx'
+import { correspond } from '../composants/recherche.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { useAccesVehicules } from './acces.ts'
 import { Champ, Texte } from './Champs.tsx'
@@ -72,18 +74,14 @@ function DialoguePermis({
   )
 }
 
-const simple = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-
 /** Permis de conduire de ceux qui conduisent, les plus urgents d'abord. */
 export default function PagePermis() {
   const { gerer } = useAccesVehicules()
   const { donnees, erreur, recharger } = useDonnees<PermisDuParc>('/api/vehicules/permis')
   const [fenetre, setFenetre] = useState<Fenetre | null>(null)
   const [recherche, setRecherche] = useState('')
-  const mots = simple(recherche).split(/\s+/).filter(Boolean)
-  const trouve = (...textes: string[]) => mots.every((m) => simple(textes.join(' ')).includes(m))
-  const permis = donnees?.permis.filter((p) => trouve(p.agent, p.numero)) ?? []
-  const manquants = donnees?.manquants.filter((a) => trouve(a.agent)) ?? []
+  const permis = donnees?.permis.filter((p) => correspond(recherche, p.agent, p.numero)) ?? []
+  const manquants = donnees?.manquants.filter((a) => correspond(recherche, a.agent)) ?? []
   const suite = {
     onFermer: () => setFenetre(null),
     onFait: () => {
@@ -101,13 +99,10 @@ export default function PagePermis() {
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees && donnees.permis.length + donnees.manquants.length > 0 && (
         <div className="filtres">
-          <label>
-            Rechercher un agent
-            <input type="search" placeholder="Nom ou numéro du permis" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
-          </label>
+          <RechercheAgent valeur={recherche} onChange={setRecherche} indication="Nom ou numéro du permis" />
         </div>
       )}
-      {mots.length > 0 && permis.length + manquants.length === 0 && <p className="alerte alerte-info">Aucun permis enregistré pour « {recherche.trim()} ».</p>}
+      {recherche.trim() && permis.length + manquants.length === 0 && <p className="alerte alerte-info">Aucun permis enregistré pour « {recherche.trim()} ».</p>}
       {manquants.length > 0 && (
         <>
           <h2>Permis à enregistrer</h2>

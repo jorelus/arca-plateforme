@@ -388,6 +388,9 @@ describe('Module RH', () => {
     expect(await screen.findByText('En congé (Congé annuel)')).toBeInTheDocument()
     await u.selectOptions(screen.getByLabelText('Situation de Pierre Marie'), 'RETARD')
     await u.type(screen.getByLabelText('Arrivée de Pierre Marie'), '08:40')
+    // La recherche cache des lignes sans perdre ce qui y est déjà saisi.
+    await u.type(screen.getByLabelText('Rechercher un agent'), 'joseph')
+    expect(screen.queryByLabelText('Situation de Pierre Marie')).not.toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: /Enregistrer la feuille/ }))
     expect(await screen.findByText('1 ligne enregistrée.')).toBeInTheDocument()
     const envoi = appels.find((a) => a.cle === 'PUT /api/rh/presences')?.corps as { lignes: unknown[] }
