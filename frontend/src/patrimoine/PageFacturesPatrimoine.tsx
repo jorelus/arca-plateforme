@@ -4,7 +4,7 @@ import { DialogueFactures, EtatFacture } from '../composants/Factures.tsx'
 import { dateFr, useDonnees } from '../composants/outils.ts'
 import { ADRESSES_FACTURE, LIBELLES_OBJET_FACTURE, type Achat } from './types.ts'
 
-const montant = (n: number | null) => (n == null ? null : `${n.toLocaleString('fr-FR')} HTG`)
+const montant = (n: number | null) => (n == null ? null : `${n.toLocaleString('fr-FR')}\u00a0HTG`)
 
 /** Achats de biens et de licences, réparations, et leurs factures ; ceux dont la facture manque. */
 export default function PageFacturesPatrimoine() {

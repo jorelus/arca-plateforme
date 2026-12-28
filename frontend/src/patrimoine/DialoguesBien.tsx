@@ -323,7 +323,7 @@ export function DialogueMaintenance({
           </label>
           <label>
             Travaux
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+            <textarea value={description} required onChange={(e) => setDescription(e.target.value)} />
           </label>
           <label>
             Coût (HTG)

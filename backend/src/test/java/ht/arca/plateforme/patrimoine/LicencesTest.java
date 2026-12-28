@@ -42,6 +42,9 @@ class LicencesTest extends TestPatrimoineBase {
                 .andExpect(status().isCreated());
         mvc.perform(get("/api/patrimoine/licences/" + licence).with(en(parcInfo)))
                 .andExpect(jsonPath("$.postesUtilises").value(2)).andExpect(jsonPath("$.postesPris.length()").value(2));
+        // La liste donne aussi les postes pris : la page des licences les affiche.
+        mvc.perform(get("/api/patrimoine/licences").with(en(parcInfo)))
+                .andExpect(jsonPath("$[?(@.id == " + licence + ")].postesPris.length()").value(2));
     }
 
     @Test

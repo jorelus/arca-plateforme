@@ -139,11 +139,11 @@ function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; on
 
   return (
     <>
-      <Dialogue titre="Enregistrer une livraison" onFermer={facture.reste ? onFait : onFermer}>
+      <Dialogue titre="Enregistrer une livraison" grande onFermer={facture.reste ? onFait : onFermer}>
         <form onSubmit={soumettre}>
           {facture.reste ?? (
             <>
-              <div className="grille-2">
+              <div className="grille-2 pleine-largeur">
                 <label>
                   Fournisseur
                   <input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} required />

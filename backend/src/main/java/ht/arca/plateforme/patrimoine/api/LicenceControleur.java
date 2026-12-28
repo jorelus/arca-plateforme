@@ -73,7 +73,11 @@ public class LicenceControleur {
     public List<LicenceVue> licences() {
         List<LicenceService.EtatLicence> etats = service.licences();
         var nombres = factures.compter(ObjetFacture.LICENCE, etats.stream().map(e -> e.licence().getId()).toList());
-        return etats.stream().map(e -> LicenceVue.de(e, null, nombres.getOrDefault(e.licence().getId(), 0L))).toList();
+        // La page des licences montre les postes pris de chacune : on les envoie avec la liste.
+        return etats.stream().map(e -> {
+            Long id = e.licence().getId();
+            return LicenceVue.de(e, service.postes(id).stream().map(this::vue).toList(), nombres.getOrDefault(id, 0L));
+        }).toList();
     }
 
     @GetMapping("/licences/{id}")
