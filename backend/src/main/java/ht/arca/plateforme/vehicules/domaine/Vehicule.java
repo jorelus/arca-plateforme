@@ -106,6 +106,7 @@ public class Vehicule extends EntiteSuivie {
         this.motifReforme = motif;
     }
 
+    /** Retire le véhicule de l'usage et retient si la décision vient du directeur. */
     public void mettreHorsService(LocalDate date, String motif, boolean parLeDirecteur) {
         this.statut = StatutVehicule.HORS_SERVICE;
         this.horsServiceLe = date;
@@ -113,6 +114,7 @@ public class Vehicule extends EntiteSuivie {
         this.horsServiceDab = parLeDirecteur;
     }
 
+    /** Remet le véhicule en service et efface la mise hors service. */
     public void remettreEnService() {
         this.statut = StatutVehicule.EN_SERVICE;
         this.horsServiceLe = null;

@@ -4,6 +4,7 @@ import { useDonnees } from '../composants/outils.ts'
 import { htg } from './formats.ts'
 import type { CoutVehicule } from './types.ts'
 
+/** Postes de dépense, dans l'ordre des colonnes. */
 const COLONNES: [keyof CoutVehicule, string][] = [
   ['carburant', 'Carburant'],
   ['entretien', 'Entretien'],
@@ -12,8 +13,10 @@ const COLONNES: [keyof CoutVehicule, string][] = [
   ['papiers', 'Autres papiers'],
   ['accidents', "Frais d'accident"],
 ]
+/** Titres des colonnes, pour les autres tableaux de coûts. */
 const TITRES_COUT = COLONNES.map(([, titre]) => titre)
 
+/** Additionne les coûts, poste par poste. */
 const additionner = (couts: CoutVehicule[]): CoutVehicule =>
   couts.reduce((s, c) => Object.fromEntries(Object.entries(s).map(([cle, n]) => [cle, n + c[cle as keyof CoutVehicule]])) as unknown as CoutVehicule, {
     carburant: 0,
@@ -26,6 +29,7 @@ const additionner = (couts: CoutVehicule[]): CoutVehicule =>
     rembourse: 0,
   })
 
+/** Cellules d'une ligne de coûts ; un poste à zéro reste vide. */
 function Cellules({ cout: c }: { cout: CoutVehicule }) {
   return (
     <>
@@ -89,6 +93,7 @@ export function TableauCouts({
   )
 }
 
+/** Rappelle ce que les coûts comptent ou non. */
 export const NoteCouts = () => (
   <p className="aide">
     La réparation d'un accident compte dans l'entretien. Le remboursement de l'assurance n'est pas déduit. Les pièces prises au Stock n'ont pas de

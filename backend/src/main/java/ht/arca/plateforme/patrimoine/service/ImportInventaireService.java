@@ -113,6 +113,7 @@ public class ImportInventaireService {
                          String lieu, Agent agent) {
     }
 
+    /** Importe un inventaire Excel. Chaque ligne est vérifiée d'abord ; en simulation, rien n'est enregistré. */
     @Transactional
     public Rapport importer(InputStream fichier, boolean simulation) {
         exigerGestion();
@@ -182,6 +183,7 @@ public class ImportInventaireService {
 
     // Lecture -----------------------------------------------------------------------------------
 
+    /** Lit la première feuille ; les colonnes sont reconnues à leur titre, quel que soit leur ordre. */
     private List<Map<String, Object>> lire(InputStream fichier) {
         try (Workbook wb = WorkbookFactory.create(fichier)) {
             Sheet f = wb.getSheetAt(0);
@@ -236,6 +238,7 @@ public class ImportInventaireService {
         }
     }
 
+    /** Valeur d'une cellule : date, nombre ou texte ; {@code null} si elle est vide. */
     private static Object valeur(Cell c, DataFormatter format) {
         if (c == null) {
             return null;
@@ -253,6 +256,7 @@ public class ImportInventaireService {
 
     // Vérification ------------------------------------------------------------------------------
 
+    /** Vérifie une ligne du fichier et la prépare pour l'enregistrement. */
     private Ligne verifier(int n, Map<String, Object> v) {
         String numero = texte(v, "Numéro d'inventaire");
         if (numero != null && depotBiens.numeroPris(numero)) {
@@ -307,6 +311,7 @@ public class ImportInventaireService {
         return new Ligne(n, numero, c, s, limite(texte(v, "Lieu"), 150, "Lieu"), agent);
     }
 
+    /** Le lieu portant ce libellé, créé s'il n'existe pas encore. */
     private Lieu lieu(String libelle) {
         Optional<Lieu> l = lieux.findByLibelleIgnoreCase(libelle);
         return l.orElseGet(() -> {
@@ -317,6 +322,7 @@ public class ImportInventaireService {
         });
     }
 
+    /** Réservé à qui gère au moins un domaine du patrimoine. */
     private void exigerGestion() {
         if (cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER).estVide()
                 && cloisonnement.perimetre(PermissionsPatrimoine.LOGISTIQUE_GERER).estVide()) {
@@ -324,6 +330,7 @@ public class ImportInventaireService {
         }
     }
 
+    /** Texte d'une colonne ; {@code null} si elle est vide. */
     private static String texte(Map<String, Object> v, String col) {
         Object o = v.get(col);
         if (o == null) {
@@ -333,6 +340,7 @@ public class ImportInventaireService {
         return s.isEmpty() ? null : s;
     }
 
+    /** Refuse un texte trop long. */
     private static String limite(String s, int max, String champ) {
         if (s != null && s.length() > max) {
             throw new ErreurMetier("TEXTE_TROP_LONG", champ + " : " + max + " caractères au plus.");
@@ -340,6 +348,7 @@ public class ImportInventaireService {
         return s;
     }
 
+    /** Date d'une colonne, saisie comme date Excel ou comme texte. */
     private static LocalDate date(Map<String, Object> v, String col) {
         Object o = v.get(col);
         if (o == null || o instanceof LocalDate) {
@@ -356,6 +365,7 @@ public class ImportInventaireService {
         throw new ErreurMetier("DATE_INVALIDE", col + " : « " + s + " » n'est pas une date (jj/mm/aaaa).");
     }
 
+    /** Nombre positif d'une colonne ; espaces et virgule décimale sont acceptés. */
     private static BigDecimal nombre(Map<String, Object> v, String col) {
         Object o = v.get(col);
         if (o == null || o instanceof BigDecimal) {

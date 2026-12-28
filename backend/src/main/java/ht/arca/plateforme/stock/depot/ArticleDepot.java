@@ -7,11 +7,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux articles du catalogue. */
 public interface ArticleDepot extends JpaRepository<Article, Long> {
 
+    /** Recherche par code, sans tenir compte des majuscules. */
     @Query("select a from Article a where upper(a.code) = upper(?1)")
     Optional<Article> trouverParCode(String code);
 
+    /** Recherche dans le catalogue ; un filtre vide ne filtre rien. */
     @Query("""
             select a from Article a
             where (?1 is null or upper(a.code) like ?1 or upper(a.libelle) like ?1)

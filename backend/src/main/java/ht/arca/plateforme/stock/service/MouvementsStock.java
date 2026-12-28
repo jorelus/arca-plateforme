@@ -96,6 +96,7 @@ public class MouvementsStock {
         return stocks.trouver(articleId, magasinId).map(StockArticle::getQuantite).orElse(0);
     }
 
+    /** La ligne de stock de l'article, verrouillée jusqu'à la fin de la transaction et créée si besoin. */
     private StockArticle verrouiller(Magasin magasin, Article article) {
         // Crée la ligne au premier mouvement, sans conflit si deux transactions le font en même temps.
         jdbc.sql("""

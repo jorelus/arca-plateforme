@@ -52,6 +52,7 @@ public class LigneDemande {
         return quantiteDemandee - quantiteServie;
     }
 
+    /** Ajoute une quantité servie, sans dépasser ce qui reste à servir. */
     public void servir(int quantite) {
         if (quantite < 0 || quantite > getReste()) {
             throw new IllegalArgumentException("Quantité servie hors limites");

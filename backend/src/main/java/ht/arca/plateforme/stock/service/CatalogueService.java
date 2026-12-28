@@ -54,6 +54,7 @@ public class CatalogueService {
         return categories.findAllByOrderByLibelle();
     }
 
+    /** Crée une catégorie d'articles ; son code est unique. */
     @Transactional
     public CategorieArticle creerCategorie(SaisieCategorie s) {
         String code = code(s.code(), 20);
@@ -66,6 +67,7 @@ public class CatalogueService {
         return c;
     }
 
+    /** Modifie une catégorie d'articles. */
     @Transactional
     public CategorieArticle modifierCategorie(Long id, SaisieCategorie s, Integer version) {
         CategorieArticle c = categories.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Catégorie introuvable."));
@@ -98,6 +100,7 @@ public class CatalogueService {
         return articles.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Article introuvable."));
     }
 
+    /** Crée un article ; son code est unique. */
     @Transactional
     public Article creerArticle(SaisieArticle s) {
         String code = code(s.code(), 30);
@@ -114,6 +117,7 @@ public class CatalogueService {
         return a;
     }
 
+    /** Modifie un article. */
     @Transactional
     public Article modifierArticle(Long id, SaisieArticle s, Integer version) {
         Article a = consulter(id);
@@ -204,6 +208,7 @@ public class CatalogueService {
                 .orElseThrow(() -> new ErreurMetier("CATEGORIE_INCONNUE", "Choisissez une catégorie active."));
     }
 
+    /** Seuil d'alerte, jamais négatif ; 0 par défaut. */
     private static int seuil(Integer seuil) {
         if (seuil != null && seuil < 0) {
             throw new ErreurMetier("SEUIL_INVALIDE", "Le seuil d'alerte ne peut pas être négatif.");
@@ -211,6 +216,7 @@ public class CatalogueService {
         return seuil == null ? 0 : seuil;
     }
 
+    /** Code nettoyé et mis en majuscules, ou une erreur s'il est mal formé. */
     private static String code(String code, int max) {
         String c = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         if (!c.matches("[A-Z0-9][A-Z0-9_.-]{0," + (max - 1) + "}")) {
@@ -220,6 +226,7 @@ public class CatalogueService {
         return c;
     }
 
+    /** Texte nettoyé d'un champ obligatoire, ou une erreur qui nomme le champ. */
     private static String obligatoire(String valeur, String champ) {
         if (valeur == null || valeur.isBlank()) {
             throw new ErreurMetier("CHAMP_VIDE", champ + " est obligatoire.");
@@ -227,6 +234,7 @@ public class CatalogueService {
         return valeur.trim();
     }
 
+    /** État de la catégorie gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(CategorieArticle c) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("code", c.getCode());
@@ -235,6 +243,7 @@ public class CatalogueService {
         return v;
     }
 
+    /** État de l'article gardé dans le journal d'audit. */
     static Map<String, Object> instantane(Article a) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("code", a.getCode());

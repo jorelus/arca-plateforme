@@ -54,6 +54,7 @@ public class CatalogueControleur {
         return CategorieVue.de(service.modifierCategorie(id, s.versService(), s.version()));
     }
 
+    /** Recherche d'articles, page par page, triée par libellé. */
     @GetMapping("/articles")
     @PreAuthorize(LIRE)
     public PageVue<ArticleVue> articles(@RequestParam(required = false) String q,

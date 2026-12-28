@@ -9,6 +9,8 @@ import type { Maintenance } from '../patrimoine/types.ts'
 import type { Entretien } from '../vehicules/types.ts'
 import PiecesEntretien from '../vehicules/PiecesEntretien.tsx'
 
+/** Recherche au-dessus des listes et champ unique dans les formulaires, vérifiés dans plusieurs modules. */
+
 const articles = [{ id: 8, code: 'FIL-1', libelle: 'Filtre à huile', unite: 'pièce' }]
 
 it.each([
@@ -38,6 +40,7 @@ it.each([
 })
 
 it("cherche un agent au-dessus de la liste des congés, pas dans « Mes demandes »", async () => {
+  // Demande de congé d'essai.
   const demande = (id: number, agent: string) => ({
     id,
     agent,

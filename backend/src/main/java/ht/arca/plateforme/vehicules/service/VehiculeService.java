@@ -99,6 +99,7 @@ public class VehiculeService {
         return trouver(id);
     }
 
+    /** Ajoute un véhicule au parc, avec son premier relevé de compteur. */
     @Transactional
     public Vehicule creer(SaisieVehicule s) {
         parc.exigerGestion();
@@ -113,6 +114,7 @@ public class VehiculeService {
         return v;
     }
 
+    /** Modifie la fiche ; le kilométrage se change par un relevé. */
     @Transactional
     public Vehicule modifier(Long id, SaisieVehicule s) {
         Vehicule v = modifiable(id);
@@ -192,6 +194,7 @@ public class VehiculeService {
         return affectations.findByVehiculeIdOrderByDateDebutDescIdDesc(vehiculeId);
     }
 
+    /** Affecte le véhicule à une entité ou à un agent, s'il est libre et sans mission prévue. */
     @Transactional
     public AffectationVehicule affecter(Long vehiculeId, SaisieAffectation s) {
         parc.verrouillerReservations();
@@ -235,6 +238,7 @@ public class VehiculeService {
         return a;
     }
 
+    /** Enregistre la restitution du véhicule. */
     @Transactional
     public AffectationVehicule restituer(Long vehiculeId, LocalDate date, String observations) {
         parc.verrouillerReservations();
@@ -396,6 +400,7 @@ public class VehiculeService {
         return v;
     }
 
+    /** Met la plaque en majuscules et refuse celle d'un autre véhicule. */
     private String immatriculation(String saisie, Long id) {
         String i = Saisies.obligatoire(saisie, 20, "Immatriculation").toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
         if (depot.immatriculationPrise(i, id)) {
@@ -404,6 +409,7 @@ public class VehiculeService {
         return i;
     }
 
+    /** Contrôle la saisie et la reporte sur le véhicule. */
     private void remplir(Vehicule v, SaisieVehicule s, Long id) {
         LocalDate jour = droits.aujourdhui();
         v.setType(Saisies.present(s.type(), "Type de véhicule"));
@@ -425,6 +431,7 @@ public class VehiculeService {
         v.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
     }
 
+    /** Inscrit l'action au journal d'audit. */
     private void tracer(ActionAudit action, String resume, Vehicule v, Map<String, Object> avant, Map<String, Object> apres) {
         EvenementAudit.Builder e = EvenementAudit.de(Module.VEHICULES, action, resume).entite("vehicule", v.getId());
         if (avant != null) {
@@ -433,6 +440,7 @@ public class VehiculeService {
         audit.enregistrer(e.apres(apres).construire());
     }
 
+    /** Valeurs du véhicule gardées au journal d'audit. */
     private static Map<String, Object> etat(Vehicule v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("immatriculation", v.getImmatriculation());

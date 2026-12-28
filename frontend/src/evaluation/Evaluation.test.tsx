@@ -6,6 +6,7 @@ import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import { aFaire, mention, type Campagne, type Evaluation, type LigneEvaluation } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -13,6 +14,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -23,6 +25,7 @@ function afficher(chemin: string) {
   )
 }
 
+/** Évaluation d'essai, en attente des réponses de l'agent. */
 const ligne: LigneEvaluation = {
   id: 5,
   campagneId: 1,
@@ -41,6 +44,7 @@ const ligne: LigneEvaluation = {
   dateFin: '2099-01-31',
   campagneOuverte: true,
 }
+/** Aucune action permise ; chaque test ajoute les siennes. */
 const AUCUNE = {
   repondre: false,
   evaluer: false,
@@ -51,6 +55,7 @@ const AUCUNE = {
   designer: false,
 }
 const question = { obligatoire: true, propre: false, agentValeur: null, agentTexte: null, superieurValeur: null, superieurTexte: null }
+/** Évaluation complète d'essai. */
 const evaluation: Evaluation = {
   resume: ligne,
   direction: 'Service comptabilité',

@@ -35,6 +35,7 @@ export default function PageBiens() {
     p.delete('page')
     setParams(p)
   }
+  // Coche ou décoche un bien de la sélection.
   const basculer = (id: number) => setChoisis((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
 
   return (

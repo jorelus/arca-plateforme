@@ -7,6 +7,7 @@ import { Champ, Choix, Texte } from './Champs.tsx'
 import { nombre, texte } from './formats.ts'
 import { LIBELLES_CARBURANT, LIBELLES_TYPE, type Carburant, type FicheVehicule, type TypeVehicule } from './types.ts'
 
+/** Valeur en texte pour un champ ; vide si elle manque. */
 const s = (v: string | number | null | undefined) => (v == null ? '' : String(v))
 
 /** Enregistrer un véhicule ou modifier sa fiche (VEH-01). */
@@ -36,6 +37,7 @@ export default function FormulaireVehicule({
     valeurAcquisition: s(v?.valeurAcquisition),
     observations: s(v?.observations),
   })
+  // Relie un champ du formulaire à sa valeur.
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   return (
     <FormulaireDialogue

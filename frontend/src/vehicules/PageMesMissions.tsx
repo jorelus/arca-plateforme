@@ -20,6 +20,7 @@ export default function PageMesMissions() {
   const [reparation, setReparation] = useState<{ id: number; libelle: string } | null>(null)
   const { donnees: declares, recharger: rechargerDeclares } = useDonnees<Incident[]>('/api/vehicules/mes-incidents')
   const { donnees: permis } = useDonnees<Permis[]>('/api/vehicules/mon-permis')
+  // Ferme les fenêtres et relit les listes.
   const fait = () => {
     setIncident(null)
     rechargerDeclares()

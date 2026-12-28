@@ -200,6 +200,7 @@ public class RapportVehicules {
                           List<LignePiece> pieces, List<LignePapiers> papiers, List<LigneReparation> reparations, List<DetailBon> bons) {
     }
 
+    /** Calcule le rapport de la période, avec les filtres choisis. */
     @Transactional(readOnly = true)
     public Rapport rapport(LocalDate du, LocalDate au, FiltreRapport filtre) {
         parc.exigerConsultation();
@@ -262,6 +263,7 @@ public class RapportVehicules {
                 .sorted(Comparator.comparing(Chauffeur::nom, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
+    /** Filtres choisis, en clair, pour les rappeler en tête du rapport. */
     private List<Critere> criteres(FiltreRapport f, Map<Long, Vehicule> parId) {
         List<Critere> liste = new ArrayList<>();
         if (f.directionId() != null) {
@@ -295,6 +297,7 @@ public class RapportVehicules {
         return liste;
     }
 
+    /** Une ligne par véhicule : missions, kilomètres, carburant, entretien et coût. */
     private List<LigneVehicule> parVehicule(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, List<BonCarburant> duParc,
                                             List<DemandeVehicule> terminees, List<CoutsVehicules.Depense> depenses, Map<Long, Vehicule> parId) {
         Map<Long, List<BonCarburant>> parVehicule = grouper(duParc, BonCarburant::getVehiculeId);
@@ -324,6 +327,7 @@ public class RapportVehicules {
                 .toList();
     }
 
+    /** Une ligne par direction ; ses services sont comptés avec elle. */
     private List<LigneDirection> parDirection(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, List<BonCarburant> duParc,
                                               List<DemandeVehicule> terminees, List<CoutsVehicules.Depense> depenses, Map<Long, Vehicule> parId) {
         Map<Long, Long> rangs = organigramme.directionsDeRapport();
@@ -386,6 +390,7 @@ public class RapportVehicules {
         return lignes;
     }
 
+    /** Bons remis aux agents et aux membres du Conseil, par personne. */
     private List<LignePersonne> personnes(List<DotationCarburant> remises) {
         return remises.stream().filter(d -> d.getDirectionId() == null)
                 .collect(Collectors.groupingBy(noms::beneficiaire)).entrySet().stream()
@@ -393,6 +398,7 @@ public class RapportVehicules {
                 .sorted(Comparator.comparing(LignePersonne::nom, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
+    /** Une ligne par mois de la période, même sans bon. */
     private static List<LigneMois> parMois(LocalDate du, LocalDate au, List<BonCarburant> duParc, List<BonCarburant> desGeneratrices) {
         List<LigneMois> lignes = new ArrayList<>();
         for (LocalDate m = du.withDayOfMonth(1); !m.isAfter(au); m = m.plusMonths(1)) {
@@ -438,6 +444,7 @@ public class RapportVehicules {
         return lignes;
     }
 
+    /** Papiers en vigueur de chaque véhicule, avec leur état. */
     private List<LignePapiers> papiers(Collection<Vehicule> parc, List<EcheanceVehicules.Echeance> aVenir) {
         Map<Long, EcheanceVehicules.Etat> etats = aVenir.stream().filter(e -> e.nature() == EcheanceVehicules.Nature.DOCUMENT)
                 .collect(Collectors.toMap(EcheanceVehicules.Echeance::objetId, EcheanceVehicules.Echeance::etat));
@@ -452,6 +459,7 @@ public class RapportVehicules {
                 }).toList();
     }
 
+    /** Demandes de réparation de la période, avec le coût payé. */
     private List<LigneReparation> reparations(LocalDate du, LocalDate au, SelectionVehicules.Selection selection, Map<Long, Vehicule> parId) {
         List<DemandeReparation> liste = reparations.findByDateBetweenOrderByDateDescIdDesc(du, au).stream()
                 .filter(d -> selection.affecte(d.getVehiculeId(), d.getDate())).toList();
@@ -485,6 +493,7 @@ public class RapportVehicules {
         return liste.stream().collect(Collectors.groupingBy(cle));
     }
 
+    /** Totaux d'une liste de bons, en comptant à part ceux qui n'ont pas de gallons. */
     private static Conso conso(Collection<BonCarburant> liste) {
         return new Conso(liste.size(),
                 liste.stream().map(BonCarburant::getGallons).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add),

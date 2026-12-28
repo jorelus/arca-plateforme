@@ -18,6 +18,7 @@ import StockBons, { NumerosDeBons } from './StockBons.tsx'
 import { useStockDisponible } from './stock.ts'
 import type { Dotation } from './types.ts'
 
+/** Onglets de la page. */
 const ONGLETS = [
   { cle: 'fiches', libelle: 'Distribution des bons' },
   { cle: 'vehicules', libelle: 'Bons des véhicules' },
@@ -53,6 +54,7 @@ export default function PageCarburant() {
   )
 }
 
+/** Dotations du mois : qui reçoit des bons et combien. */
 function Dotations() {
   const { gerer } = useAccesVehicules()
   const [mois, setMois] = useState(aujourdhuiIso().slice(0, 7))
@@ -65,6 +67,7 @@ function Dotations() {
     setFenetre(null)
     recharger()
   }
+  // Reprend les dotations du mois précédent.
   const reconduire = async () => {
     setMessage(null)
     try {
@@ -180,6 +183,7 @@ const GENRES: Record<Genre, string> = {
   CONSEIL: "Un membre du Conseil d'administration",
 }
 
+/** Création ou correction d'une dotation. */
 function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: string; dotation?: Dotation; onFermer: () => void; onFait: () => void }) {
   const { donnees: entites } = useDonnees<EntiteVue[]>(d ? null : '/api/organigramme')
   const [genre, setGenre] = useState<Genre>('ENTITE')

@@ -229,6 +229,7 @@ function GestionCategories({
   )
 }
 
+/** Création ou modification d'un article. */
 export function EditionArticle({
   article,
   categories,

@@ -25,6 +25,7 @@ export default function PiecesMaintenance({
   const [quantite, setQuantite] = useState('1')
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null)
 
+  // Demande une pièce au magasin, puis recharge la liste.
   const demander = async (e: FormEvent) => {
     e.preventDefault()
     setErreurEnvoi(null)

@@ -71,6 +71,7 @@ public class StockControleur {
         return etat.etat(id, q, categorieId, sousSeuil).stream().map(LigneEtatVue::de).toList();
     }
 
+    /** Mouvements d'un magasin ; les dates sont prises à l'heure d'Haïti, le dernier jour compris. */
     @GetMapping("/magasins/{id}/mouvements")
     @PreAuthorize(CONSULTER)
     public PageVue<MouvementVue> mouvements(@PathVariable Long id, @RequestParam(required = false) Long articleId,
@@ -85,6 +86,7 @@ public class StockControleur {
                 MouvementVue::de);
     }
 
+    /** Livraisons du magasin, avec le nombre de factures de chacune. */
     @GetMapping("/magasins/{id}/entrees")
     @PreAuthorize(CONSULTER)
     public PageVue<EntreeVue> entrees(@PathVariable Long id, @RequestParam(defaultValue = "false") boolean sansFacture,

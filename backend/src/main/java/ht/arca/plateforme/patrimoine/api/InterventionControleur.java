@@ -121,6 +121,7 @@ public class InterventionControleur {
                 factures.compter(ObjetFacture.MAINTENANCE, List.of(id)).getOrDefault(id, 0L));
     }
 
+    /** Une demande d'intervention, avec le bien concerné et les noms des personnes. */
     private InterventionVue vue(Intervention i) {
         String bien = i.getBienId() == null ? null
                 : biens.findById(i.getBienId()).map(b -> b.getNumeroInventaire() + " · " + b.getLibelle()).orElse(null);

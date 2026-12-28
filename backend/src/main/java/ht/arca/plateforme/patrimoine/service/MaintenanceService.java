@@ -44,6 +44,7 @@ public class MaintenanceService {
                          String prestataire, String description, BigDecimal cout) {
     }
 
+    /** Enregistre une maintenance sur un bien non réformé, liée si besoin à la demande d'intervention. */
     @Transactional
     public Maintenance enregistrer(Long bienId, Saisie s) {
         Bien b = biens.gere(bienId);
@@ -116,6 +117,7 @@ public class MaintenanceService {
         return maintenances.findByBienIdOrderByDateDebutDescIdDesc(biens.visible(bienId).getId());
     }
 
+    /** Coût facultatif, jamais négatif. */
     private static BigDecimal cout(BigDecimal c) {
         if (c != null && c.signum() < 0) {
             throw new ErreurMetier("VALEUR_INVALIDE", "Le coût ne peut pas être négatif.");

@@ -18,6 +18,7 @@ export default function PageInventaires() {
   return <MagasinCourant>{(m) => <Inventaires magasin={m} />}</MagasinCourant>
 }
 
+/** Inventaires du magasin ; un seul peut être en cours. */
 function Inventaires({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const { donnees, erreur } = useDonnees<InventaireResume[]>(`/api/stock/magasins/${magasin.id}/inventaires`)
@@ -69,6 +70,7 @@ function Inventaires({ magasin }: { magasin: MagasinVue }) {
   )
 }
 
+/** Ouverture d'un inventaire, puis passage à la page de comptage. */
 function Ouverture({ magasin, onFermer }: { magasin: MagasinVue; onFermer: () => void }) {
   const navigate = useNavigate()
   const [nature, setNature] = useState<NatureInventaire>('PERIODIQUE')

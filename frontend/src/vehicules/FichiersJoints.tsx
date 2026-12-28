@@ -37,6 +37,7 @@ export function FichiersJoints({
 }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
+  // Exécute un ajout ou un retrait, puis relit la liste même en cas d'échec.
   const agir = async (action: () => Promise<unknown>) => {
     setErreur(null)
     setEnvoi(true)

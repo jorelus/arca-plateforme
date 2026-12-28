@@ -110,6 +110,7 @@ public class DemandeVehicule extends EntiteSuivie {
         this.statut = StatutDemandeVehicule.ATTRIBUEE;
     }
 
+    /** Termine la mission avec les kilométrages, la date de retour et le problème éventuel. */
     public void cloturer(int kilometrageDepart, int kilometrageRetour, Instant retourEffectif, String probleme) {
         this.kilometrageDepart = kilometrageDepart;
         this.kilometrageRetour = kilometrageRetour;

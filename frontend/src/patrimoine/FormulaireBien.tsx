@@ -8,6 +8,7 @@ import ChoixEntite from '../rh/ChoixEntite.tsx'
 import type { EntiteVue } from '../rh/types.ts'
 import type { Categorie, FicheBien, Lieu, StatutBien } from './types.ts'
 
+/** Champs de texte du formulaire, tous gardés sous forme de texte pendant la saisie. */
 const CHAMPS = [
   'numeroInventaire',
   'designation',
@@ -56,6 +57,7 @@ export default function FormulaireBien({
   const categorie = categories?.find((c) => c.id === categorieId)
   const informatique = categorie?.champsInformatiques ?? false
 
+  // Champ lié à la saisie.
   const champ = (cle: keyof Saisie, libelle: string, type = 'text', requis = false) => (
     <label>
       <span>

@@ -86,6 +86,7 @@ public class PermisService {
         return tous();
     }
 
+    /** Agents qui conduisent (affectation ou mission) et dont le permis n'est pas enregistré. */
     @Transactional(readOnly = true)
     public List<SansPermis> manquants() {
         parc.exigerConsultation();
@@ -103,6 +104,7 @@ public class PermisService {
         return moi == null ? List.of() : depot.findByAgentId(moi.getId()).map(p -> vue(p, moi)).stream().toList();
     }
 
+    /** Enregistre le permis d'un agent, un seul par agent. */
     @Transactional
     public Permis creer(SaisiePermis s) {
         parc.exigerGestion();
@@ -117,6 +119,7 @@ public class PermisService {
         return vue(p, a);
     }
 
+    /** Corrige un permis. */
     @Transactional
     public Permis modifier(Long id, SaisiePermis s) {
         PermisChauffeur p = gere(id);
@@ -128,6 +131,7 @@ public class PermisService {
         return vue(depot.saveAndFlush(p), a);
     }
 
+    /** Supprime un permis. */
     @Transactional
     public void supprimer(Long id) {
         PermisChauffeur p = gere(id);
@@ -180,6 +184,7 @@ public class PermisService {
         return depot.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Permis introuvable."));
     }
 
+    /** Contrôle les dates et reporte la saisie sur le permis. */
     private void remplir(PermisChauffeur p, SaisiePermis s) {
         p.setNumero(Saisies.obligatoire(s.numero(), 50, "Numéro du permis"));
         p.setCategorie(Saisies.texte(s.categorie(), 50, "Catégorie"));
@@ -193,6 +198,7 @@ public class PermisService {
         p.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
     }
 
+    /** Permis prêt à afficher, avec son état : expiré, proche ou à venir. */
     private Permis vue(PermisChauffeur p, Agent a) {
         LocalDate jour = droits.aujourdhui();
         LocalDate fin = p.getDateExpiration();
@@ -202,6 +208,7 @@ public class PermisService {
                 : EcheanceVehicules.Etat.A_VENIR, p.getVersion());
     }
 
+    /** Valeurs du permis gardées au journal d'audit. */
     private static Map<String, Object> etat(PermisChauffeur p) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("agent_id", p.getAgentId());

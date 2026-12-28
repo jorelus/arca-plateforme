@@ -20,6 +20,7 @@ class GardeInventaire implements MouvementsStock.Garde {
         this.inventaires = inventaires;
     }
 
+    /** Refuse les entrées et les sorties pendant un inventaire, qui fausseraient le comptage. */
     @Override
     public void verifier(Magasin magasin, Article article, TypeMouvement type) {
         if ((type == TypeMouvement.ENTREE || type == TypeMouvement.SORTIE)

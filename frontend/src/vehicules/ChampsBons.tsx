@@ -26,6 +26,7 @@ export default function ChampsBons({
   onNumeros?: (numeros: Record<string, string>) => void
 }) {
   const [choisir, setChoisir] = useState(false)
+  // Bons qui restent de cette valeur : dans le solde de l'entité, sinon au stock.
   const reste = (valeur: number) => (solde ? (solde[valeur] ?? 0) : stock?.[valeur])
   return (
     <fieldset className="liste-vehicules">

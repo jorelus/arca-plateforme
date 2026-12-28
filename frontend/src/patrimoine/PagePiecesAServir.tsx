@@ -78,6 +78,7 @@ export default function PagePiecesAServir() {
   )
 }
 
+/** Réponse à une demande de pièce : la servir ou la refuser. */
 function DialogueTraitement({
   piece,
   nature,

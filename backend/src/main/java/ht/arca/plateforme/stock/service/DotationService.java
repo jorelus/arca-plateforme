@@ -76,6 +76,7 @@ public class DotationService {
         return dotations.duMagasin(magasinId).stream().map(d -> situation(d, jour)).toList();
     }
 
+    /** Crée une dotation régulière ; une seule par entité et par article dans un magasin. */
     @Transactional
     public Situation creer(Long magasinId, Saisie s) {
         Magasin magasin = magasins.gere(magasinId);
@@ -96,6 +97,7 @@ public class DotationService {
         return situation(d, droits.aujourdhui());
     }
 
+    /** Modifie une dotation. */
     @Transactional
     public Situation modifier(Long id, Saisie s, Integer version) {
         Dotation d = dotations.findById(id).orElseThrow(DotationService::introuvable);
@@ -161,6 +163,7 @@ public class DotationService {
         return bilan;
     }
 
+    /** Remet la dotation de la période et la sort du stock ; une seule remise par période. */
     private void remettre(Dotation d, int q, String observations, LocalDate jour) {
         String periode = d.getPeriodicite().periode(jour);
         if (distributions.findByDotationIdAndPeriode(d.getId(), periode).isPresent()) {
@@ -185,6 +188,7 @@ public class DotationService {
                 .entite("dotation", d.getId()).apres(apres).construire());
     }
 
+    /** La dotation, sa remise de la période en cours et le stock disponible. */
     private Situation situation(Dotation d, LocalDate jour) {
         String periode = d.getPeriodicite().periode(jour);
         return new Situation(d, nom(d.getDirectionId()), periode,
@@ -196,6 +200,7 @@ public class DotationService {
         return directions.findById(directionId).map(Direction::getLibelle).orElse("?");
     }
 
+    /** Quantité, toujours supérieure à zéro. */
     private static int quantite(Integer q) {
         if (q == null || q <= 0) {
             throw new ErreurMetier("QUANTITE_INVALIDE", "La quantité de la dotation doit être supérieure à zéro.");
@@ -203,6 +208,7 @@ public class DotationService {
         return q;
     }
 
+    /** Périodicité, obligatoire. */
     private static Periodicite periodicite(Periodicite p) {
         if (p == null) {
             throw new ErreurMetier("PERIODICITE_VIDE", "Choisissez une périodicité : chaque semaine ou chaque mois.");
@@ -210,6 +216,7 @@ public class DotationService {
         return p;
     }
 
+    /** État de la dotation gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Dotation d) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("magasin", d.getMagasin().getCode());

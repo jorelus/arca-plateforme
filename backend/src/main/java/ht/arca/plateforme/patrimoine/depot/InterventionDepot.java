@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux demandes d'intervention. */
 public interface InterventionDepot extends JpaRepository<Intervention, Long> {
 
     List<Intervention> findByDemandeurIdOrderByIdDesc(Long demandeurId);

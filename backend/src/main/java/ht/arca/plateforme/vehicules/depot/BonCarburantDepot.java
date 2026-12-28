@@ -6,8 +6,10 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Bons de carburant remis pour les véhicules et les génératrices. */
 public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
 
+    /** Bons de la période, au besoin pour une seule génératrice ou un seul véhicule. */
     @Query("""
             select b from BonCarburant b
             where b.date between ?1 and ?2 and (?3 is null or b.bienId = ?3) and (?4 is null or b.vehiculeId = ?4)

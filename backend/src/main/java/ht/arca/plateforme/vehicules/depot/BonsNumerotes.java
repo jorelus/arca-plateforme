@@ -42,6 +42,7 @@ public class BonsNumerotes {
 
     // Achats ---------------------------------------------------------------------------------------
 
+    /** Enregistre un achat et crée un bon par numéro. */
     public Long ajouterLot(int valeur, List<String> numeros, LocalDate achat, String fournisseur, String facture, String observations) {
         Long lot = jdbc.sql("""
                 insert into vehicules.lot_bons (valeur, premier, dernier, nombre, date_achat, fournisseur, facture, observations)
@@ -56,6 +57,7 @@ public class BonsNumerotes {
         return lot;
     }
 
+    /** Achats de bons, du plus récent au plus ancien, avec ce qu'il en reste au stock. */
     public List<Lot> lots() {
         return jdbc.sql("""
                 select l.id, l.valeur, l.premier, l.dernier, l.nombre, l.date_achat, l.fournisseur, l.facture, l.observations,
@@ -73,6 +75,7 @@ public class BonsNumerotes {
 
     // Situation ------------------------------------------------------------------------------------
 
+    /** Pour chaque valeur : bons achetés, au stock, remis, donnés et perdus. */
     public List<Total> totaux() {
         return jdbc.sql("""
                 select valeur, count(*) as achetes,
@@ -109,6 +112,7 @@ public class BonsNumerotes {
         return plages("null::bigint", "true" + AU_STOCK, null);
     }
 
+    /** Regroupe les numéros qui se suivent en plages (premier, dernier), dans l'ordre de l'achat. */
     private List<Plage> plages(String cible, String filtre, Collection<Long> ids) {
         if (ids != null && ids.isEmpty()) {
             return List.of();
@@ -158,6 +162,7 @@ public class BonsNumerotes {
         attacher("bon_id", ids, bonId);
     }
 
+    /** Rattache des bons à une dotation ou à un bon remis, selon la colonne. */
     private void attacher(String colonne, List<Long> ids, Long cible) {
         if (!ids.isEmpty()) {
             jdbc.sql("update vehicules.bon_numerote set " + colonne + " = :cible where id in (:ids)")

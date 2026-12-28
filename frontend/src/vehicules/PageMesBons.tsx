@@ -24,6 +24,7 @@ export function BonsDotes({ dotation: d }: { dotation: Dotation }) {
   )
 }
 
+/** Montant qui reste, avec le détail par valeur. */
 export function DetailSolde({ solde }: { solde: Record<string, number> }) {
   return (
     <>
@@ -137,6 +138,7 @@ export default function PageMesBons() {
   )
 }
 
+/** Bons donnés par l'entité à ses chauffeurs. */
 function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler?: boolean; retour?: boolean }) => void }) {
   return (
     <table className="tableau">
@@ -205,6 +207,7 @@ function Donnes({ bons, ouvrir }: { bons: Bon[]; ouvrir: (f: { bon: Bon; annuler
   )
 }
 
+/** Dotations reçues par l'entité. */
 function Recus({ dotations }: { dotations: Dotation[] }) {
   return (
     <table className="tableau">
@@ -235,6 +238,7 @@ function Recus({ dotations }: { dotations: Dotation[] }) {
   )
 }
 
+/** Formulaire pour donner des bons à un véhicule de l'entité. */
 function DialogueDonner({ mesBons: m, bon: b, onFermer, onFait }: { mesBons: MesBons; bon?: Bon; onFermer: () => void; onFait: () => void }) {
   const utilisables = m.vehicules.filter((v) => v.entites.length > 0)
   const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? (utilisables.length === 1 ? utilisables[0].id : '')))

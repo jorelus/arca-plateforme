@@ -60,6 +60,7 @@ public class EntreeService {
     public record EntreeDetaillee(Entree entree, List<Mouvement> lignes) {
     }
 
+    /** Enregistre une livraison et ajoute les quantités au stock. */
     @Transactional
     public EntreeDetaillee enregistrer(Long magasinId, Saisie s) {
         Magasin magasin = magasins.gere(magasinId);

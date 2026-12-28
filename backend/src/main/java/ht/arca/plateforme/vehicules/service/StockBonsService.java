@@ -97,6 +97,7 @@ public class StockBonsService {
                 numeros.perdus().stream().map(this::situer).toList());
     }
 
+    /** Numéros des bons remis, regroupés par personne ou entité qui les détient. */
     private List<Detenteur> detenteurs() {
         List<Plage> remis = numeros.plagesRemises();
         Map<Long, String> noms = dotations.findAllById(remis.stream().map(Plage::cible).distinct().toList()).stream()
@@ -106,6 +107,7 @@ public class StockBonsService {
                 .sorted(Comparator.comparing(Detenteur::nom, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
+    /** Dit où est un bon : au stock, remis, donné ou perdu. */
     private Situe situer(Numero n) {
         String chez = n.directionId() != null ? noms.direction(n.directionId()) : n.agentId() != null ? noms.agent(n.agentId()) : n.membreConseil();
         String lieu;
@@ -133,6 +135,7 @@ public class StockBonsService {
         return numeros.chercher(Saisies.obligatoire(numero, 30, "Numéro").trim()).stream().map(this::situer).toList();
     }
 
+    /** Enregistre un achat de bons d'une même valeur ; un numéro ne s'enregistre qu'une fois. */
     @Transactional
     public Long acheter(SaisieLot s) {
         parc.exigerGestion();
@@ -152,6 +155,7 @@ public class StockBonsService {
         return id;
     }
 
+    /** Supprime un achat saisi par erreur, si tous ses bons sont encore au stock. */
     @Transactional
     public void supprimerLot(Long id) {
         parc.exigerGestion();
@@ -163,6 +167,7 @@ public class StockBonsService {
         tracer(ActionAudit.ANNULATION, "Suppression d'un achat de bons de carburant", "lot_bons", id);
     }
 
+    /** Déclare un bon perdu ; il ne compte plus dans le solde de celui qui le détient. */
     @Transactional
     public Situe declarerPerdu(Long id, SaisiePerte s) {
         parc.exigerGestion();
@@ -178,6 +183,7 @@ public class StockBonsService {
         return situer(trouver(id));
     }
 
+    /** Annule la perte d'un bon retrouvé. */
     @Transactional
     public Situe declarerRetrouve(Long id) {
         parc.exigerGestion();
@@ -244,6 +250,7 @@ public class StockBonsService {
         }
     }
 
+    /** Prochains bons à sortir du stock ; aucun si cette valeur n'est pas suivie par numéro. */
     private List<Long> prochains(int valeur, int nombre) {
         if (!numeros.estSuivie(valeur)) {
             return List.of();
@@ -256,6 +263,7 @@ public class StockBonsService {
         return ids;
     }
 
+    /** Numéros choisis à la main ; il en faut autant que de bons remis. */
     private static List<String> saisis(Map<Integer, String> choisis, int valeur, int voulus) {
         String saisie = choisis == null ? null : choisis.get(valeur);
         if (saisie == null || saisie.isBlank() || voulus == 0) {
@@ -287,6 +295,7 @@ public class StockBonsService {
         return valeurs;
     }
 
+    /** Contrôle que la valeur existe parmi les bons. */
     private static int valeur(Integer v) {
         if (!CarburantService.VALEURS.contains(Saisies.present(v, "Valeur"))) {
             throw new ErreurMetier("VALEUR_DE_BON", "Il n'existe pas de bon de " + v + " gourdes.");

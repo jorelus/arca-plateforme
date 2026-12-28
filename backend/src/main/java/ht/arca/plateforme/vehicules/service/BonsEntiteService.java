@@ -149,6 +149,7 @@ public class BonsEntiteService {
         }
     }
 
+    /** Une entité ne donne ses bons qu'aux véhicules affectés à elle ou à sa branche. */
     void exigerVehiculeAffecte(Long vehiculeId, Long directionId) {
         Long affectee = affectations.findByVehiculeIdAndDateFinIsNull(vehiculeId).map(AffectationVehicule::getDirectionId).orElse(null);
         if (affectee == null || !memeBranche(directionId, affectee)) {

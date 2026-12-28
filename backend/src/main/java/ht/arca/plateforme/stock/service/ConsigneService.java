@@ -71,6 +71,7 @@ public class ConsigneService {
                                LocalDate dateRetour, String observations) {
     }
 
+    /** Contenants consignés d'un magasin : pleins, détenus et vides à rendre. */
     @Transactional(readOnly = true)
     public List<Etat> etat(Long magasinId) {
         magasins.consulte(magasinId);
@@ -81,6 +82,7 @@ public class ConsigneService {
                 .param("m", magasinId).query(Etat.class).list();
     }
 
+    /** Enregistre le retour de contenants vides au fournisseur. */
     @Transactional
     public RetourConsigne rendre(Long magasinId, SaisieRetour s) {
         Magasin magasin = magasins.gere(magasinId);

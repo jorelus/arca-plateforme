@@ -82,6 +82,7 @@ public class CoutsVehicules {
                 .map(e -> new Annee(e.getKey(), somme(e.getValue()))).sorted(Comparator.comparing(Annee::annee).reversed()).toList();
     }
 
+    /** Rassemble toutes les dépenses de la période, au besoin pour un seul véhicule. */
     private List<Depense> depenses(LocalDate du, LocalDate au, Long vehiculeId) {
         List<Depense> liste = new ArrayList<>();
         bons.entre(du, au, null, vehiculeId).stream().filter(b -> !b.isAnnule())
@@ -106,6 +107,7 @@ public class CoutsVehicules {
         return d.getDateDebut() != null ? d.getDateDebut() : d.getCreeLe().atZone(fuseau).toLocalDate();
     }
 
+    /** Additionne par poste ; les remboursements de l'assurance restent à part et ne baissent pas le total. */
     static Cout somme(List<Depense> liste) {
         return new Cout(poste(liste, Poste.CARBURANT), poste(liste, Poste.ENTRETIEN), poste(liste, Poste.PIECES), poste(liste, Poste.ASSURANCE),
                 poste(liste, Poste.PAPIERS), poste(liste, Poste.ACCIDENTS),

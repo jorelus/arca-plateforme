@@ -105,6 +105,7 @@ class SelectionVehicules {
             return affecte(vehiculeId, date) || enMission(vehiculeId, date);
         }
 
+        /** Vrai si le bon répond aux filtres, d'après l'affectation du véhicule le jour du bon. */
         boolean bon(BonCarburant b) {
             if (filtre.carburant() != null && filtre.carburant() != b.getCarburant()) {
                 return false;
@@ -158,6 +159,7 @@ class SelectionVehicules {
                     .max(Comparator.comparing(AffectationVehicule::getDateDebut).thenComparing(AffectationVehicule::getId)).orElse(null);
         }
 
+        /** Vrai si le véhicule était ce jour-là en mission pour la direction ou le chauffeur choisi. */
         private boolean enMission(Long vehiculeId, LocalDate date) {
             // Sans direction ni chauffeur, l'affectation suffit déjà.
             return (filtre.directionId() != null || filtre.chauffeurId() != null) && missions.stream()

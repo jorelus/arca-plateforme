@@ -58,6 +58,7 @@ type Fenetre =
   | { nom: 'scans'; id: number }
   | { nom: 'suppression'; url: string; message: string }
 
+/** Couleur de la fiche selon l'état du véhicule. */
 const TEINTE_STATUT: Record<FicheVehicule['statut'], Teinte> = {
   EN_SERVICE: 'sarcelle',
   EN_ENTRETIEN: 'ambre',
@@ -65,6 +66,7 @@ const TEINTE_STATUT: Record<FicheVehicule['statut'], Teinte> = {
   REFORME: 'brique',
 }
 
+/** Tableau simple, remplacé par une phrase quand il est vide. */
 function Tableau({ colonnes, vide, children }: { colonnes: string[]; vide: string; children: ReactNode[] }) {
   if (children.length === 0) return <p className="discret">{vide}</p>
   return (
@@ -99,6 +101,7 @@ export default function PageVehicule() {
     recharger()
   }
   const suite = { onFermer: fermer, onFait: fait }
+  // Envoie une action sans formulaire, puis relit la fiche.
   const agir = async (url: string, corps?: unknown) => {
     setErreurAction(null)
     try {
@@ -128,7 +131,9 @@ export default function PageVehicule() {
   ]
   const avecScans = v.documents.some((d) => d.scans)
   const papierOuvert = fenetre?.nom === 'scans' ? v.documents.find((d) => d.id === fenetre.id) : undefined
+  // Bouton d'ajout, réservé à la logistique.
   const ajouter = (libelle: string, f: Fenetre) => gerer && <button onClick={() => setFenetre(f)}>{libelle}</button>
+  // Liens Modifier et Supprimer d'une ligne, réservés à la logistique.
   const modifierSupprimer = (f: Fenetre, url: string, objet: string) =>
     gerer && (
       <>

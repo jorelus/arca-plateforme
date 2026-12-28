@@ -14,9 +14,11 @@ export default function PageConsignes() {
   return <MagasinCourant>{(m) => <Consignes magasin={m} />}</MagasinCourant>
 }
 
+/** Montant à deux décimales, ou un tiret si inconnu. */
 const montant = (v: number | null) =>
   v == null ? '—' : v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
+/** Contenants consignés du magasin et retours déjà faits. */
 function Consignes({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const gere = aPermission('STOCK_GERER')
@@ -118,6 +120,7 @@ function Consignes({ magasin }: { magasin: MagasinVue }) {
   )
 }
 
+/** Retour de contenants vides au fournisseur. */
 function RetourVides({
   magasin,
   consigne,

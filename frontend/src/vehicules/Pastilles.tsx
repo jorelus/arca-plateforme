@@ -1,3 +1,4 @@
+/** Pastilles de couleur pour l'état des véhicules, des demandes et des réparations. */
 import {
   LIBELLES_DEMANDE,
   LIBELLES_ETAT,

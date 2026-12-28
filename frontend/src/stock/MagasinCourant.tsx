@@ -43,6 +43,7 @@ export default function MagasinCourant({ children }: { children: (magasin: Magas
   )
 }
 
+/** Ouverture du premier magasin ; sans le droit de le faire, un simple message s'affiche. */
 function OuvertureMagasin({ onCree }: { onCree: () => void }) {
   const { aPermission, etat } = useAuth()
   const [code, setCode] = useState('MAG-CENTRAL')

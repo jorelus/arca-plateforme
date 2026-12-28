@@ -5,12 +5,14 @@ import { VALEURS_BONS, type Bon, type Echeance, type PlageBons } from './types.t
 const INSECABLE = '\u00a0'
 const FUSEAU = 'America/Port-au-Prince'
 
+/** Kilométrage lisible ; vide s'il manque. */
 export const km = (n: number | null | undefined) => (n == null ? '' : `${n.toLocaleString('fr-FR')}${INSECABLE}km`)
 
 /** Montant en gourdes, avec les centimes quand il y en a. */
 export const htg = (n: number | null | undefined) =>
   n == null ? '' : `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}${INSECABLE}HTG`
 
+/** Nombre de gallons lisible ; vide s'il manque. */
 export const gallons = (n: number | null) => n == null ? '' : `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}${INSECABLE}gal`
 
 /** Le chauffeur n'a pas encore rapporté les gallons ou le kilométrage. */
@@ -73,6 +75,7 @@ export const enNumeros = (saisis: Record<string, string>) => Object.fromEntries(
 export const enSaisie = (coupures: Record<string, number> = {}): Record<string, string> =>
   Object.fromEntries(Object.entries(coupures).map(([valeur, n]) => [valeur, String(n)]))
 
+/** Échéance en clair : date, kilométrage, ou les deux. */
 export function quand(e: Echeance): string {
   if (e.nature === 'RELEVE') return `à relever depuis le ${dateFr(e.date)}`
   if (e.nature === 'SIGNALEMENT') return `signalé le ${dateFr(e.date)}`

@@ -34,6 +34,7 @@ export default function PageDemandesVehicule() {
   const { donnees, erreur } = useDonnees<PageVue<LigneDemande>>(
     `/api/vehicules/demandes?vue=${vue}${statut && `&statut=${statut}`}&page=${page}&taille=25`,
   )
+  // Change de page en gardant la vue et l'état choisis.
   const aller = (p: number) => setParams({ vue, ...(statut && { statut }), page: String(p) })
   return (
     <section>

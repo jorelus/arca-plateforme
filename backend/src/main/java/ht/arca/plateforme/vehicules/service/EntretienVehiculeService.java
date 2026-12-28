@@ -127,6 +127,7 @@ public class EntretienVehiculeService {
         return ouvrir(vehiculeId, s);
     }
 
+    /** Ouvre un entretien, prévu ou déjà commencé ; sert aussi à la réparation accordée sur demande. */
     @Transactional
     EntretienVehicule ouvrir(Long vehiculeId, SaisieEntretien s) {
         parc.verrouillerReservations();
@@ -144,6 +145,7 @@ public class EntretienVehiculeService {
         return e;
     }
 
+    /** Corrige un entretien non terminé ; une réparation passe toujours par une demande. */
     @Transactional
     public EntretienVehicule modifier(Long id, SaisieEntretien s) {
         parc.verrouillerReservations();
@@ -189,6 +191,7 @@ public class EntretienVehiculeService {
         return sortir(id, s);
     }
 
+    /** Termine l'entretien et note le compteur à la sortie du garage. */
     @Transactional
     EntretienVehicule sortir(Long id, SaisieFin s) {
         EntretienVehicule e = gere(id);
@@ -219,6 +222,7 @@ public class EntretienVehiculeService {
         return entretiens.saveAndFlush(e);
     }
 
+    /** Supprime un entretien prévu, si aucune pièce n'a été demandée au Stock. */
     @Transactional
     public void supprimer(Long id) {
         EntretienVehicule e = gere(id);
@@ -248,6 +252,7 @@ public class EntretienVehiculeService {
         return entretiens.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Entretien introuvable."));
     }
 
+    /** Met le véhicule au garage, sauf s'il est en mission. */
     private void entrerAuGarage(EntretienVehicule e, Vehicule v, LocalDate jour) {
         if (demandes.findByVehiculeIdAndStatut(v.getId(), StatutDemandeVehicule.ATTRIBUEE)
                 .stream().anyMatch(d -> d.enMission(horloge.instant()))) {
@@ -258,6 +263,7 @@ public class EntretienVehiculeService {
         v.setStatut(StatutVehicule.EN_ENTRETIEN);
     }
 
+    /** Contrôle les dates et reporte la saisie sur l'entretien. */
     private void decrire(EntretienVehicule e, SaisieEntretien s) {
         e.setType(Saisies.present(s.type(), "Type d'entretien"));
         e.setDateDebut(Saisies.present(s.dateDebut(), "Date"));
@@ -281,6 +287,7 @@ public class EntretienVehiculeService {
         }
     }
 
+    /** Le prochain kilométrage doit dépasser le kilométrage actuel. */
     private static Integer prochain(Integer km, Integer actuel) {
         Saisies.entre(km, 0, VehiculeService.KM_MAX, "Prochain kilométrage");
         if (km != null && actuel != null && km <= actuel) {
@@ -289,6 +296,7 @@ public class EntretienVehiculeService {
         return km;
     }
 
+    /** La prochaine date doit suivre l'entretien. */
     private static LocalDate prochaine(LocalDate prochaine, LocalDate depuis) {
         if (prochaine != null && !prochaine.isAfter(depuis)) {
             throw new ErreurMetier("PROCHAIN_INVALIDE", "La prochaine date doit suivre le " + Saisies.dateFr(depuis) + ".");
@@ -304,6 +312,7 @@ public class EntretienVehiculeService {
         return remplacements.findByVehiculeIdOrderByDateDescIdDesc(vehiculeId);
     }
 
+    /** Enregistre une pièce changée sur le véhicule. */
     @Transactional
     public RemplacementPiece ajouterRemplacement(Long vehiculeId, SaisieRemplacement s) {
         vehicules.modifiable(vehiculeId);
@@ -314,6 +323,7 @@ public class EntretienVehiculeService {
         return r;
     }
 
+    /** Corrige une pièce changée. */
     @Transactional
     public RemplacementPiece modifierRemplacement(Long id, SaisieRemplacement s) {
         RemplacementPiece r = remplacement(id);
@@ -323,6 +333,7 @@ public class EntretienVehiculeService {
         return remplacements.saveAndFlush(r);
     }
 
+    /** Supprime une pièce changée, sauf si une facture y est jointe. */
     @Transactional
     public void supprimerRemplacement(Long id) {
         RemplacementPiece r = remplacement(id);
@@ -331,6 +342,7 @@ public class EntretienVehiculeService {
         tracer(ActionAudit.ANNULATION, "Suppression : " + libelle(r), "remplacement_piece", id);
     }
 
+    /** Pièce changée, si l'utilisateur gère le parc et si le véhicule n'est pas réformé. */
     private RemplacementPiece remplacement(Long id) {
         parc.exigerGestion();
         RemplacementPiece r = remplacements.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Remplacement introuvable."));
@@ -338,6 +350,7 @@ public class EntretienVehiculeService {
         return r;
     }
 
+    /** Reporte la saisie : la position ne vaut que pour un pneu, le nom que pour une autre pièce. */
     private void remplir(RemplacementPiece r, SaisieRemplacement s) {
         r.setType(Saisies.present(s.type(), "Pièce remplacée"));
         r.setPosition(s.type() == TypeRemplacement.PNEU ? Saisies.present(s.position(), "Position du pneu") : null);
@@ -369,6 +382,7 @@ public class EntretienVehiculeService {
         return documents.findByVehiculeIdOrderByDateEcheanceDescIdDesc(vehiculeId);
     }
 
+    /** Ajoute un papier au véhicule. */
     @Transactional
     public DocumentVehicule ajouterDocument(Long vehiculeId, SaisieDocument s) {
         vehicules.modifiable(vehiculeId);
@@ -379,6 +393,7 @@ public class EntretienVehiculeService {
         return d;
     }
 
+    /** Corrige un papier. */
     @Transactional
     public DocumentVehicule modifierDocument(Long id, SaisieDocument s) {
         DocumentVehicule d = document(id);
@@ -388,6 +403,7 @@ public class EntretienVehiculeService {
         return documents.saveAndFlush(d);
     }
 
+    /** Supprime un papier et ses scans, sauf si une facture y est jointe. */
     @Transactional
     public void supprimerDocument(Long id) {
         DocumentVehicule d = document(id);
@@ -397,6 +413,7 @@ public class EntretienVehiculeService {
         tracer(ActionAudit.ANNULATION, "Suppression du document de véhicule : " + d.getType(), "document_vehicule", id);
     }
 
+    /** Papier, si l'utilisateur gère le parc et si le véhicule n'est pas réformé. */
     private DocumentVehicule document(Long id) {
         parc.exigerGestion();
         DocumentVehicule d = documents.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Document introuvable."));
@@ -404,6 +421,7 @@ public class EntretienVehiculeService {
         return d;
     }
 
+    /** Contrôle les dates et reporte la saisie sur le papier. */
     private static void remplir(DocumentVehicule d, SaisieDocument s) {
         d.setType(Saisies.present(s.type(), "Type de document"));
         d.setNumero(Saisies.texte(s.numero(), 100, "Numéro"));

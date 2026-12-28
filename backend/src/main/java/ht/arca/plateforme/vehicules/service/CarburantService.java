@@ -119,6 +119,9 @@ public class CarburantService {
         return dotations.findByMois(mois(mois));
     }
 
+    /**
+     * Dotation du mois pour un seul bénéficiaire : une direction ou un service, un agent, ou un membre du Conseil.
+     */
     @Transactional
     public DotationCarburant doter(SaisieDotation s) {
         parc.exigerGestion();
@@ -149,6 +152,10 @@ public class CarburantService {
         return c;
     }
 
+    /**
+     * Corrige une dotation ; les bons en trop reviennent au stock et le solde de l'entité ne doit pas devenir
+     * négatif.
+     */
     @Transactional
     public DotationCarburant modifierDotation(Long id, SaisieDotation s) {
         entites.verrouillerSoldes();
@@ -170,6 +177,7 @@ public class CarburantService {
         return c;
     }
 
+    /** Supprime une dotation et rend ses bons au stock, si l'entité ne les a pas déjà donnés. */
     @Transactional
     public void supprimerDotation(Long id) {
         entites.verrouillerSoldes();
@@ -212,6 +220,7 @@ public class CarburantService {
         return nouvelles.size();
     }
 
+    /** Le bénéficiaire peut encore recevoir des bons : entité toujours active, ou agent toujours en activité. */
     private boolean encoreDotable(DotationCarburant p) {
         if (p.getDirectionId() != null) {
             return directions.findById(p.getDirectionId()).filter(CarburantService::dotable).isPresent();
@@ -229,6 +238,7 @@ public class CarburantService {
         return dotations.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Dotation introuvable."));
     }
 
+    /** Reporte la saisie sur la dotation, après contrôle. */
     private void remplir(DotationCarburant c, SaisieDotation s) {
         c.setCoupures(coupures(s.coupures()));
         c.setDateRemise(Saisies.pasFuture(s.dateRemise(), droits.aujourdhui(), "Date de remise"));
@@ -247,6 +257,7 @@ public class CarburantService {
                 "/vehicules/mes-bons"));
     }
 
+    /** Valeurs de la dotation gardées au journal d'audit. */
     private static Map<String, Object> etat(DotationCarburant c) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("mois", c.getMois().toString().substring(0, 7));
@@ -295,6 +306,9 @@ public class CarburantService {
                 .stream().collect(Collectors.toMap(Vehicule::getId, Function.identity()));
     }
 
+    /**
+     * Remet un bon pour un véhicule ou une génératrice, depuis le stock de la logistique ou les bons d'une entité.
+     */
     @Transactional
     public BonCarburant emettre(SaisieBon s) {
         if (s.directionId() == null) {
@@ -342,6 +356,7 @@ public class CarburantService {
         return b;
     }
 
+    /** Corrige un bon ; son année, son véhicule et son kilométrage ne changent plus. */
     @Transactional
     public BonCarburant modifierBon(Long id, SaisieBon s) {
         entites.verrouillerSoldes();
@@ -418,7 +433,6 @@ public class CarburantService {
         }
     }
 
-    /** Sans cela les gallons et le kilométrage ne seraient pas vraiment obligatoires. */
     /** Un plein fait avant la mise hors service peut encore être saisi. */
     private static void exigerEnService(Vehicule v, LocalDate date) {
         if (v.getStatut() == StatutVehicule.HORS_SERVICE && (v.getHorsServiceLe() == null || !date.isBefore(v.getHorsServiceLe()))) {
@@ -426,6 +440,10 @@ public class CarburantService {
         }
     }
 
+    /**
+     * Pas de nouveau bon tant que le retour du précédent n'est pas saisi pour ce véhicule. Sans cela les gallons et le
+     * kilométrage ne seraient pas vraiment obligatoires.
+     */
     private void exigerRetours(Vehicule v) {
         bons.retoursAttendus(v.getId()).stream().findFirst().ifPresent(b -> {
             throw new ErreurMetier("RETOUR_A_SAISIR", "Enregistrez d'abord le retour du bon " + b.getNumero()
@@ -444,6 +462,7 @@ public class CarburantService {
         return bons.saveAndFlush(b);
     }
 
+    /** Bon que l'utilisateur peut encore modifier : il en a le droit et le bon n'est pas annulé. */
     private BonCarburant bon(Long id) {
         BonCarburant b = bons.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Bon introuvable."));
         if (b.getDirectionId() == null) {
@@ -482,6 +501,7 @@ public class CarburantService {
         return Saisies.pasFuture(Saisies.present(s.date(), "Date"), droits.aujourdhui(), "Date");
     }
 
+    /** Reporte la saisie sur le bon. Pour un véhicule, le montant se calcule d'après les bons remis. */
     private static void remplir(BonCarburant b, SaisieBon s, LocalDate date) {
         b.setDate(date);
         Carburant c = Saisies.present(s.carburant(), "Carburant");
@@ -506,6 +526,7 @@ public class CarburantService {
         return coupures.entrySet().stream().mapToLong(e -> (long) e.getKey() * e.getValue()).sum();
     }
 
+    /** Contrôle les bons saisis par valeur et ne garde que ceux dont le nombre n'est pas zéro. */
     private static Map<Integer, Integer> coupures(Map<Integer, Integer> saisie) {
         Map<Integer, Integer> retenues = new TreeMap<>();
         (saisie == null ? Map.<Integer, Integer>of() : saisie).forEach((valeur, nombre) -> {
@@ -522,6 +543,7 @@ public class CarburantService {
         return retenues;
     }
 
+    /** Contrôle un nombre obligatoire, plus grand que zéro et sous le maximum. */
     private static BigDecimal positif(BigDecimal n, String champ, BigDecimal max) {
         Saisies.montant(Saisies.present(n, champ), champ);
         if (n.signum() == 0 || n.compareTo(max) > 0) {
@@ -530,6 +552,7 @@ public class CarburantService {
         return n;
     }
 
+    /** Valeurs du bon gardées au journal d'audit. */
     private static Map<String, Object> etat(BonCarburant b) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("bien_id", b.getBienId());

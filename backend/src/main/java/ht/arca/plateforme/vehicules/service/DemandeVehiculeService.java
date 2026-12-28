@@ -140,6 +140,7 @@ public class DemandeVehiculeService {
         return depot.findByStatutOrderByDepartAscIdAsc(StatutDemandeVehicule.VALIDEE, page);
     }
 
+    /** Demandes visibles : toutes pour la logistique, sinon les siennes et celles de son périmètre. */
     @Transactional(readOnly = true)
     public Page<DemandeVehicule> visibles(StatutDemandeVehicule statut, Pageable page) {
         Perimetre demande = cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER);
@@ -150,6 +151,7 @@ public class DemandeVehiculeService {
                 statut, page);
     }
 
+    /** Donne la demande si l'utilisateur peut la voir ; sinon elle est dite introuvable. */
     @Transactional(readOnly = true)
     public DemandeVehicule visible(Long id) {
         DemandeVehicule d = depot.findById(id).orElseThrow(DemandeVehiculeService::introuvable);
@@ -162,6 +164,7 @@ public class DemandeVehiculeService {
         return d;
     }
 
+    /** Actions permises sur la demande, selon son état et le rôle de l'utilisateur. */
     @Transactional(readOnly = true)
     public Actions actions(DemandeVehicule d) {
         boolean demandeur = d.getDemandeurId().equals(moi());
@@ -179,6 +182,10 @@ public class DemandeVehiculeService {
 
     // Demande ------------------------------------------------------------------------------------
 
+    /**
+     * Dépose une demande. Elle part au directeur de l'entité, se valide d'office quand c'est lui qui demande, et passe
+     * à la validation finale quand le gestionnaire du parc demande pour une entité sans directeur désigné.
+     */
     @Transactional
     public DemandeVehicule soumettre(SaisieDemande s) {
         Long direction = s.directionId() != null ? s.directionId() : CloisonnementService.utilisateurCourant().directionId();
@@ -218,6 +225,7 @@ public class DemandeVehiculeService {
         return d;
     }
 
+    /** Le demandeur corrige sa demande tant que personne ne l'a examinée. */
     @Transactional
     public DemandeVehicule modifier(Long id, SaisieDemande s) {
         DemandeVehicule d = verrouiller(id);
@@ -234,6 +242,7 @@ public class DemandeVehiculeService {
         return depot.saveAndFlush(d);
     }
 
+    /** Annule la demande et prévient la logistique si elle s'en occupait déjà. */
     @Transactional
     public DemandeVehicule annuler(Long id, String motif) {
         DemandeVehicule d = verrouiller(id);
@@ -256,6 +265,7 @@ public class DemandeVehiculeService {
 
     // Validation ---------------------------------------------------------------------------------
 
+    /** Validation du directeur, puis validation finale, selon l'étape en cours. */
     @Transactional
     public DemandeVehicule valider(Long id, String commentaire) {
         DemandeVehicule d = verrouiller(id);
@@ -270,6 +280,7 @@ public class DemandeVehiculeService {
         return depot.saveAndFlush(d);
     }
 
+    /** Refuse la demande avec un motif ; après la validation, seule la logistique peut encore refuser. */
     @Transactional
     public DemandeVehicule refuser(Long id, String motif) {
         DemandeVehicule d = verrouiller(id);
@@ -303,6 +314,7 @@ public class DemandeVehiculeService {
                 "DEMANDE_VEHICULE_A_VALIDER", "Demande de véhicule : validation finale", resume(d), d);
     }
 
+    /** Validation finale : la logistique peut attribuer un véhicule et le demandeur est prévenu. */
     private void validerEnDernier(DemandeVehicule d, String commentaire) {
         d.setStatut(StatutDemandeVehicule.VALIDEE);
         d.etape(NatureEtapeVehicule.VALIDATION_FINALE, moi(), horloge.instant(), commentaire);
@@ -311,6 +323,7 @@ public class DemandeVehiculeService {
                 resume(d) + " Le gestionnaire du parc va attribuer un véhicule.", d);
     }
 
+    /** Dit si l'utilisateur est le valideur de l'étape en cours ; jamais pour sa propre demande. */
     private boolean peutValider(DemandeVehicule d) {
         if (d.getDemandeurId().equals(moi())) {
             return false;
@@ -322,6 +335,7 @@ public class DemandeVehiculeService {
         };
     }
 
+    /** Refuse la validation, en disant pourquoi. */
     private void exigerValidation(DemandeVehicule d) {
         if (!d.getStatut().enValidation()) {
             throw new ErreurMetier("DEJA_TRAITEE", "Cette demande n'attend plus de validation.");
@@ -346,6 +360,7 @@ public class DemandeVehiculeService {
                 .toList();
     }
 
+    /** Attribue un véhicule et un conducteur. Le verrou empêche de donner le même véhicule à deux missions. */
     @Transactional
     public DemandeVehicule attribuer(Long id, Long vehiculeId, Long conducteurId) {
         parc.exigerGestion();
@@ -384,6 +399,7 @@ public class DemandeVehiculeService {
         return depot.saveAndFlush(d);
     }
 
+    /** Raison pour laquelle le véhicule ne peut pas faire cette mission ; vide s'il est libre. */
     private Optional<String> empechement(Vehicule v, DemandeVehicule d) {
         if (v.getStatut() != StatutVehicule.EN_SERVICE) {
             return Optional.of(v.getStatut() == StatutVehicule.EN_ENTRETIEN ? "en entretien."
@@ -434,6 +450,7 @@ public class DemandeVehiculeService {
         return fin.isBefore(jour(d.getRetour())) ? "L'assurance se termine le " + Saisies.dateFr(fin) + "." : null;
     }
 
+    /** Le chauffeur ne doit être ni en mission ni en congé pendant la période. */
     private void exigerLibre(Agent conducteur, DemandeVehicule d) {
         depot.occupantConducteur(conducteur.getId(), d.getDepart(), d.getRetour(), horloge.instant()).stream()
                 .filter(m -> !m.getId().equals(d.getId())).findFirst().ifPresent(m -> {
@@ -447,6 +464,7 @@ public class DemandeVehiculeService {
 
     // Retour (D-48) ------------------------------------------------------------------------------
 
+    /** Enregistre le retour : compteur, date et problème éventuel. La mission est alors terminée. */
     @Transactional
     public DemandeVehicule enregistrerRetour(Long id, Integer kilometrage, LocalDateTime retour, String probleme) {
         DemandeVehicule d = verrouiller(id);
@@ -487,6 +505,7 @@ public class DemandeVehiculeService {
 
     // Outils -------------------------------------------------------------------------------------
 
+    /** Contrôle les dates et reporte la saisie sur la demande. */
     private void decrire(DemandeVehicule d, SaisieDemande s) {
         Instant depart = instant(Saisies.present(s.depart(), "Départ"));
         Instant retour = instant(Saisies.present(s.retour(), "Retour prévu"));
@@ -512,6 +531,7 @@ public class DemandeVehiculeService {
         return moi != null && moi.getId().equals(d.getConducteurId());
     }
 
+    /** Prévient le conducteur, s'il a un compte. */
     private void avertirConducteur(DemandeVehicule d, String type, String titre) {
         if (d.getConducteurId() != null) {
             agents.findById(d.getConducteurId()).map(Agent::getUtilisateurId)

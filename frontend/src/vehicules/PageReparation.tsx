@@ -13,6 +13,7 @@ import { LIBELLES_ETAPE_REPARATION, LIBELLES_STATUT, type FicheReparation, type 
 
 type Fenetre = 'modifier' | 'devis' | 'garage' | 'retour' | 'valider' | 'refuser' | 'annuler' | 'reviser'
 
+/** Couleur de la fiche selon l'état de la demande. */
 const TEINTE: Record<StatutReparation, Teinte> = {
   DEMANDEE: 'ambre',
   A_VALIDER_DAB: 'ambre',
@@ -42,6 +43,7 @@ export default function PageReparation() {
       recharger()
     },
   }
+  // Le DG se réserve la décision, ou la rend.
   const reserver = async (oui: boolean) => {
     setErreurAction(null)
     try {
@@ -56,6 +58,7 @@ export default function PageReparation() {
       {libelle}
     </button>
   )
+  // Carte d'un genre de fichiers ; absente s'il n'y a rien à voir ni à ajouter.
   const fichiers = (titre: string, categorie: 'PHOTO' | 'DEVIS' | 'FACTURE', liste: FicheReparation['photos'], vide: string, ajouter: string) =>
     (liste.length > 0 || a.joindre.includes(categorie)) && (
       <CarteFiche titre={titre} icone="document" teinte="violet" libre>

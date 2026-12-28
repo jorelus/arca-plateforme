@@ -7,6 +7,7 @@ import type { EntiteVue } from '../rh/types.ts'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
 import { LIBELLES_DOMAINE, type Categorie, type Domaine, type Lieu } from './types.ts'
 
+/** Texte nettoyé ; un texte vide devient null. */
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
 /** Catégories de biens (INF-11, D-25) et lieux. */
@@ -113,6 +114,7 @@ export default function PageParametres() {
   )
 }
 
+/** Ajout ou modification d'une catégorie de biens. */
 function DialogueCategorie({
   categorie,
   domaines,
@@ -182,6 +184,7 @@ function DialogueCategorie({
   )
 }
 
+/** Ajout ou modification d'un lieu. */
 function DialogueLieu({ lieu, onFermer, onFait }: { lieu: Lieu | null; onFermer: () => void; onFait: () => void }) {
   const [libelle, setLibelle] = useState(lieu?.libelle ?? '')
   const [batiment, setBatiment] = useState(lieu?.batiment ?? '')

@@ -13,12 +13,15 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/** Demandes de véhicule et missions. */
 public interface DemandeVehiculeDepot extends JpaRepository<DemandeVehicule, Long> {
 
+    /** Lit la demande en la verrouillant : deux décisions ne se croisent pas. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from DemandeVehicule d where d.id = ?1")
     Optional<DemandeVehicule> verrouiller(Long id);
 
+    /** Demandes faites par un agent. */
     @Query("select d from DemandeVehicule d where d.demandeurId = ?1 order by d.depart desc, d.id desc")
     Page<DemandeVehicule> duDemandeur(Long demandeurId, Pageable page);
 
@@ -56,6 +59,7 @@ public interface DemandeVehiculeDepot extends JpaRepository<DemandeVehicule, Lon
             """)
     List<DemandeVehicule> occupantVehicule(Long vehiculeId, Instant du, Instant au, Instant maintenant);
 
+    /** Missions d'un chauffeur qui chevauchent la période demandée. */
     @Query("""
             select d from DemandeVehicule d
             where d.statut = ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule.ATTRIBUEE and d.conducteurId = ?1
@@ -66,6 +70,7 @@ public interface DemandeVehiculeDepot extends JpaRepository<DemandeVehicule, Lon
 
     List<DemandeVehicule> findByVehiculeIdAndStatut(Long vehiculeId, StatutDemandeVehicule statut);
 
+    /** Missions d'un véhicule, pour l'historique de sa fiche. */
     @Query("""
             select d from DemandeVehicule d
             where d.vehiculeId = ?1 and d.statut in (ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule.ATTRIBUEE,

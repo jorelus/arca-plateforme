@@ -23,6 +23,7 @@ class FichiersJoints {
         this.stockage = stockage;
     }
 
+    /** Contrôle le format et enregistre le fichier ; il est effacé si l'opération échoue ensuite. */
     StockageFichiers.Ecrit ecrire(Long vehiculeId, String typeMime, InputStream contenu) {
         return ecrire("vehicules/" + vehiculeId, typeMime, contenu);
     }

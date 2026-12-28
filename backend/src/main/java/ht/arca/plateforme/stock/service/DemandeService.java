@@ -109,6 +109,7 @@ public class DemandeService {
 
     // Création ----------------------------------------------------------------------------------
 
+    /** Dépose une demande de fournitures pour un service, auprès du magasin choisi ou du magasin principal. */
     @Transactional
     public Demande soumettre(Saisie s) {
         UtilisateurConnecte moi = connecte();
@@ -165,6 +166,7 @@ public class DemandeService {
 
     // Validation --------------------------------------------------------------------------------
 
+    /** Valide l'étape en cours, puis passe la demande à l'étape suivante. */
     @Transactional
     public Demande valider(Long id, String commentaire) {
         Demande d = demandes.verrouiller(id).orElseThrow(DemandeService::introuvable);
@@ -195,6 +197,7 @@ public class DemandeService {
         return charge(d);
     }
 
+    /** Refuse la demande, avec un motif, et prévient le demandeur. */
     @Transactional
     public Demande refuser(Long id, String motif) {
         Demande d = demandes.verrouiller(id).orElseThrow(DemandeService::introuvable);
@@ -209,6 +212,7 @@ public class DemandeService {
         return charge(d);
     }
 
+    /** Annule la demande : seulement par son auteur, et tant que rien n'a été servi. */
     @Transactional
     public Demande annuler(Long id, String motif) {
         Demande d = demandes.verrouiller(id).orElseThrow(DemandeService::introuvable);
@@ -314,6 +318,7 @@ public class DemandeService {
         return charge(d);
     }
 
+    /** Demandes de la vue choisie, limitées à ce que l'agent connecté a le droit de voir. */
     @Transactional(readOnly = true)
     public Page<Demande> lister(Vue vue, Collection<StatutDemande> statuts, Long directionId, Pageable page) {
         UtilisateurConnecte moi = connecte();
@@ -346,6 +351,7 @@ public class DemandeService {
         return resultat;
     }
 
+    /** Ce que l'agent connecté peut faire sur cette demande : l'interface n'affiche que ces boutons. */
     @Transactional(readOnly = true)
     public Actions actions(Demande d) {
         UtilisateurConnecte moi = connecte();
@@ -370,6 +376,7 @@ public class DemandeService {
         return d;
     }
 
+    /** Permission exigée par l'étape de validation en cours. */
     private static String permissionDeValidation(Demande d) {
         return switch (d.getStatut()) {
             case SOUMISE -> PermissionsStock.DEMANDE_VALIDER_SERVICE;
@@ -399,6 +406,7 @@ public class DemandeService {
         return organigramme.entiteDeRangDirection(entiteId).map(Direction::getId).orElse(entiteId);
     }
 
+    /** Refuse si l'agent connecté n'est pas le valideur attendu, ou si c'est sa propre demande. */
     private void exigerValideur(Demande d, UtilisateurConnecte moi, String permission) {
         if (!cloisonnement.perimetre(permission).couvre(directionValidee(d))) {
             exigerVisible(d, moi);
@@ -413,6 +421,7 @@ public class DemandeService {
         }
     }
 
+    /** Refuse si l'agent connecté ne gère pas le magasin de la demande. */
     private void exigerGestionnaire(Demande d) {
         if (!cloisonnement.perimetre(PermissionsStock.GERER).couvre(d.getMagasin().getDirectionId())) {
             exigerVisible(d, connecte());
@@ -438,6 +447,7 @@ public class DemandeService {
         return !p.touteLArca() && p.couvre(directionId);
     }
 
+    /** Prévient les personnes qui doivent agir ensuite. */
     private void notifierSuivant(Demande d, Direction service) {
         String quoi = "Demande n° " + d.getId() + " du service « " + service.getLibelle() + " », "
                 + d.getLignes().size() + " article(s).";
@@ -473,6 +483,7 @@ public class DemandeService {
         return ids;
     }
 
+    /** Réunit plusieurs périmètres. */
     private static Perimetre union(Perimetre... perimetres) {
         Set<Long> directions = new HashSet<>();
         for (Perimetre p : perimetres) {
@@ -489,6 +500,7 @@ public class DemandeService {
         return ids.isEmpty() ? List.of(-1L) : ids;
     }
 
+    /** Trace l'action dans le journal d'audit. */
     private void tracer(Demande d, ActionAudit action, String resume) {
         audit.enregistrer(EvenementAudit.de(Module.STOCK, action, resume)
                 .entite("demande", d.getId())
@@ -496,6 +508,7 @@ public class DemandeService {
                 .construire());
     }
 
+    /** État de la demande gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Demande d) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("direction_id", d.getDirectionId());
@@ -506,6 +519,7 @@ public class DemandeService {
         return v;
     }
 
+    /** Motif nettoyé, ou l'erreur donnée s'il est vide. */
     private static String motifObligatoire(String motif, String message) {
         if (motif == null || motif.isBlank()) {
             throw new ErreurMetier("MOTIF_OBLIGATOIRE", message);
@@ -517,6 +531,7 @@ public class DemandeService {
         return "/stock/demandes/" + d.getId();
     }
 
+    /** L'agent connecté, ou un refus. */
     private static UtilisateurConnecte connecte() {
         UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
         if (u == null) {

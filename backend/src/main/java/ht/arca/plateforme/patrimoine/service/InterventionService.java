@@ -70,6 +70,7 @@ public class InterventionService {
     public record Saisie(Long bienId, Domaine domaine, String objet, String description, Boolean urgente) {
     }
 
+    /** Enregistre une demande d'intervention, sur un bien précis ou sur un domaine. */
     @Transactional
     public Intervention creer(Saisie s) {
         UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
@@ -122,6 +123,7 @@ public class InterventionService {
         return interventions.file(domaines, filtre).stream().filter(this::gere).toList();
     }
 
+    /** La demande, pour son auteur ou pour qui la gère ; introuvable pour les autres. */
     @Transactional(readOnly = true)
     public Intervention consulter(Long id) {
         Intervention i = interventions.findById(id).orElseThrow(InterventionService::introuvable);
@@ -131,6 +133,7 @@ public class InterventionService {
         return i;
     }
 
+    /** Prend en charge une demande ouverte et prévient le demandeur. */
     @Transactional
     public Intervention prendreEnCharge(Long id) {
         Intervention i = gereeOuIntrouvable(id);
@@ -146,6 +149,7 @@ public class InterventionService {
         return i;
     }
 
+    /** Clôt la demande avec ce qui a été fait et prévient le demandeur. */
     @Transactional
     public Intervention resoudre(Long id, String resolution) {
         Intervention i = gereeOuIntrouvable(id);
@@ -195,6 +199,7 @@ public class InterventionService {
         return interventions.findByBienIdOrderByIdDesc(b.getId());
     }
 
+    /** Vrai si l'agent connecté gère le domaine de la demande et, s'il y en a un, l'entité du bien. */
     public boolean gere(Intervention i) {
         var p = cloisonnement.perimetre(PermissionsPatrimoine.gerer(i.getDomaine()));
         if (i.getBienId() == null) {
@@ -205,6 +210,7 @@ public class InterventionService {
 
     // Outils ------------------------------------------------------------------------------------
 
+    /** La demande, si l'agent connecté la gère ; sinon elle est dite introuvable. */
     private Intervention gereeOuIntrouvable(Long id) {
         Intervention i = interventions.findById(id).orElseThrow(InterventionService::introuvable);
         if (!gere(i)) {
@@ -226,6 +232,7 @@ public class InterventionService {
         };
     }
 
+    /** Comptes à prévenir d'une nouvelle demande ; pour un bien précis, ceux qui gèrent son entité. */
     private List<Long> gestionnaires(Intervention i, Bien b) {
         String permission = PermissionsPatrimoine.gerer(i.getDomaine());
         LocalDate jour = LocalDate.now(horloge);

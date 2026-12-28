@@ -24,6 +24,7 @@ export default function PageInventaire() {
   return <Comptage key={cle} id={Number(id)} initial={donnees} recharger={recharger} />
 }
 
+/** Comptages déjà enregistrés, sous forme de saisie. */
 function saisiesDe(d: InventaireDetail): Record<number, Saisie> {
   return Object.fromEntries(d.lignes.map((l) => [l.articleId, {
     quantite: l.quantiteComptee == null ? '' : String(l.quantiteComptee),
@@ -31,6 +32,7 @@ function saisiesDe(d: InventaireDetail): Record<number, Saisie> {
   }]))
 }
 
+/** Saisie des comptages, import d'un fichier, validation ou abandon de l'inventaire. */
 function Comptage({ id, initial, recharger }: { id: number; initial: InventaireDetail; recharger: () => void }) {
   const { aPermission } = useAuth()
   const [inv, setInv] = useState<InventaireDetail>(initial)
@@ -44,6 +46,7 @@ function Comptage({ id, initial, recharger }: { id: number; initial: InventaireD
   const modifiable = inv.inventaire.statut === 'EN_COURS' && aPermission('STOCK_GERER')
   const reprise = inv.inventaire.nature === 'REPRISE'
 
+  // Enregistre les comptages ; renvoie vrai si tout s'est bien passé.
   const enregistrer = async () => {
     setErreurAction(null)
     setMessage(null)
@@ -67,6 +70,7 @@ function Comptage({ id, initial, recharger }: { id: number; initial: InventaireD
       return false
     }
   }
+  // Enregistre d'abord les comptages, puis valide l'inventaire.
   const valider = async () => {
     if (!(await enregistrer())) return
     try {
@@ -179,6 +183,7 @@ function Comptage({ id, initial, recharger }: { id: number; initial: InventaireD
   )
 }
 
+/** Abandon de l'inventaire, avec un motif. */
 function Abandon({ id, onFermer, onFait }: { id: number; onFermer: () => void; onFait: () => void }) {
   const [texte, setTexte] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)

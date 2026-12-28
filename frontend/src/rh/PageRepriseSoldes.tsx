@@ -59,6 +59,7 @@ export default function PageRepriseSoldes() {
   const changer = (l: LigneReprise, champ: keyof Saisie, v: string) =>
     setSaisies((avant) => ({ ...avant, [l.agentId]: { ...(avant[l.agentId] ?? versSaisie(l)), [champ]: v } }))
 
+  // Envoie les seules lignes modifiées.
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

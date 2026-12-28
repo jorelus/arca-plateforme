@@ -63,6 +63,7 @@ public class InventaireService {
     public record Comptage(Long articleId, String codeArticle, Integer quantiteComptee, String justification) {
     }
 
+    /** Ouvre un inventaire. La reprise initiale n'est possible qu'avant tout mouvement du magasin. */
     @Transactional
     public Inventaire ouvrir(Long magasinId, NatureInventaire nature, String observations) {
         Magasin m = magasins.gere(magasinId);
@@ -134,6 +135,7 @@ public class InventaireService {
         return charge(inv);
     }
 
+    /** Reporte un comptage sur l'inventaire ; une ligne en erreur est signalée sans arrêter les autres. */
     private void appliquer(Inventaire inv, Comptage c, String ou, List<String> erreurs) {
         Article a = c.articleId() != null ? articles.findById(c.articleId()).orElse(null)
                 : c.codeArticle() == null || c.codeArticle().isBlank() ? null
@@ -205,6 +207,7 @@ public class InventaireService {
         return charge(inv);
     }
 
+    /** Abandonne l'inventaire, avec un motif : les quantités du stock ne changent pas. */
     @Transactional
     public Inventaire abandonner(Long id, String motif) {
         Inventaire inv = enCours(id);
@@ -231,6 +234,7 @@ public class InventaireService {
         return inventaires.duMagasin(magasinId);
     }
 
+    /** L'inventaire, verrouillé, s'il est encore en cours et que l'agent connecté gère le magasin. */
     private Inventaire enCours(Long id) {
         Inventaire inv = inventaires.verrouiller(id).orElseThrow(() -> ErreurMetier.introuvable("Inventaire introuvable."));
         magasins.gere(inv.getMagasin().getId());
@@ -246,6 +250,7 @@ public class InventaireService {
         return inv;
     }
 
+    /** L'agent connecté, ou un refus. */
     private static UtilisateurConnecte connecte() {
         UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
         if (u == null) {

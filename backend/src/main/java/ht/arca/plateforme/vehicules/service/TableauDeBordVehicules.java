@@ -89,6 +89,7 @@ public class TableauDeBordVehicules {
                           long permisARenouveler, long reparations, long reparationsADecider, long facturesManquantes) {
     }
 
+    /** Rassemble les chiffres et les listes de l'accueil du module. */
     @Transactional(readOnly = true)
     public Tableau tableau() {
         parc.exigerConsultation();
@@ -130,6 +131,7 @@ public class TableauDeBordVehicules {
                 demandesDeReparation.findByStatutIn(ReparationService.OUVERTES).size(), reparations.aDecider(), factures.manquantes());
     }
 
+    /** Carburant des derniers mois ; un mois sans bon reste affiché. */
     private List<MoisCarburant> carburant(LocalDate mois, Predicate<BonCarburant> beneficiaire) {
         LocalDate debut = mois.minusMonths(MOIS - 1L);
         Map<LocalDate, List<BonCarburant>> parMois = bons.entre(debut, mois.plusMonths(1).minusDays(1), null, null).stream()

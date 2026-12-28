@@ -17,6 +17,7 @@ public class BiensAffectesVehicules implements BiensAffectes {
         this.vehicules = vehicules;
     }
 
+    /** Véhicules encore affectés à l'agent, à rendre avant son départ. */
     @Override
     public List<Bien> aRestituer(Long agentId, Long utilisateurId) {
         return affectations.findByAgentIdAndDateFinIsNull(agentId).stream()

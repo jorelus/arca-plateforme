@@ -68,6 +68,7 @@ public class LicenceControleur {
                 new LicenceService.SaisieLogiciel(s.nom(), s.editeur(), s.description(), s.actif()), s.version()));
     }
 
+    /** Licences visibles, avec leurs postes pris et le nombre de factures jointes. */
     @GetMapping("/licences")
     @PreAuthorize(LIRE)
     public List<LicenceVue> licences() {
@@ -122,6 +123,7 @@ public class LicenceControleur {
         return echeances.lister(jours);
     }
 
+    /** Un poste de licence, avec son titulaire : un ordinateur ou un agent. */
     private PosteVue vue(AttributionLicence a) {
         String titulaire;
         if (a.getBienId() != null) {

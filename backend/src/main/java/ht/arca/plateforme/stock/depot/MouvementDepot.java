@@ -9,8 +9,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux mouvements de stock. */
 public interface MouvementDepot extends JpaRepository<Mouvement, Long> {
 
+    /** Recherche dans les mouvements d'un magasin ; un filtre vide ne filtre rien. */
     @Query(value = """
             select m from Mouvement m join fetch m.article
             where m.magasin.id = ?1
@@ -31,6 +33,7 @@ public interface MouvementDepot extends JpaRepository<Mouvement, Long> {
     Page<Mouvement> rechercher(Long magasinId, Long articleId, TypeMouvement type, Instant du, Instant au,
                                Pageable page);
 
+    /** Mouvements créés par une entrée. */
     @Query("select m from Mouvement m join fetch m.article where m.entreeId = ?1 order by m.id")
     List<Mouvement> deLEntree(Long entreeId);
 

@@ -15,6 +15,7 @@ export default function PageEtatStock() {
   return <MagasinCourant>{(m) => <Etat magasin={m} />}</MagasinCourant>
 }
 
+/** Quantités en stock, avec recherche et filtre des articles sous le seuil d'alerte. */
 function Etat({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -97,6 +98,7 @@ function Etat({ magasin }: { magasin: MagasinVue }) {
   )
 }
 
+/** Enregistrement d'une livraison ; un article absent du catalogue peut être créé sur place. */
 function NouvelleEntree({ magasin, onFermer, onFait }: { magasin: MagasinVue; onFermer: () => void; onFait: () => void }) {
   const [fournisseur, setFournisseur] = useState('')
   const [bon, setBon] = useState('')

@@ -6,6 +6,7 @@ import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { ArticleVue, DemandeDetail } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -13,6 +14,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -23,6 +25,7 @@ function afficher(chemin: string) {
   )
 }
 
+/** Article d'essai. */
 const article: ArticleVue = {
   id: 11,
   code: 'PAP-A4',
@@ -37,6 +40,7 @@ const article: ArticleVue = {
   version: 0,
 }
 
+/** Demande d'essai, avec le statut et les actions voulus. */
 const demande = (statut: DemandeDetail['demande']['statut'], actions: Partial<DemandeDetail['actions']>): DemandeDetail => ({
   demande: {
     id: 42,

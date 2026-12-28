@@ -59,6 +59,7 @@ export default function PageDossier() {
     setFenetre(null)
     setMessage(texte ?? null)
   }
+  // Bouton d'une rubrique, affiché seulement à qui gère le dossier.
   const bouton = (libelle: string, f: Fenetre) =>
     gerer ? (
       <button className="secondaire" onClick={() => setFenetre(f)}>
@@ -261,6 +262,7 @@ export default function PageDossier() {
   )
 }
 
+/** Message d'erreur d'une fenêtre. */
 function Erreur({ texte }: { texte: string | null }) {
   return texte ? (
     <p className="alerte alerte-erreur" role="alert">
@@ -269,6 +271,7 @@ function Erreur({ texte }: { texte: string | null }) {
   ) : null
 }
 
+/** Boutons « Annuler » et d'envoi d'une fenêtre. */
 function Boutons({ onFermer, libelle, desactive }: { onFermer: () => void; libelle: string; desactive?: boolean }) {
   return (
     <div className="actions">
@@ -282,6 +285,7 @@ function Boutons({ onFermer, libelle, desactive }: { onFermer: () => void; libel
   )
 }
 
+/** Ajout ou modification d'une période de service, ou demande de modification. */
 function AjoutPeriode({
   dossier,
   periode,
@@ -379,6 +383,7 @@ function AjoutPeriode({
   )
 }
 
+/** Ajout d'une pièce au dossier. */
 function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: () => void; onFait: () => void }) {
   const [categorie, setCategorie] = useState<CategoriePiece>('IDENTITE')
   const [libelle, setLibelle] = useState('')
@@ -443,6 +448,7 @@ function AjoutPiece({ agentId, onFermer, onFait }: { agentId: number; onFermer: 
   )
 }
 
+/** Retrait d'une pièce, avec un motif ; elle n'est pas effacée. */
 function RetraitPiece({
   agentId,
   piece,
@@ -482,6 +488,7 @@ function RetraitPiece({
   )
 }
 
+/** Lien entre le dossier et un compte de la plateforme. */
 function LiaisonCompte({
   dossier,
   onFermer,
@@ -543,6 +550,7 @@ function LiaisonCompte({
   )
 }
 
+/** Correction du solde de congé d'un agent, par type et par exercice. */
 function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFermer: () => void; onFait: () => void }) {
   const { donnees: types } = useDonnees<TypeConge[]>('/api/rh/conges/types')
   const decomptes = types?.filter((t) => t.decompteSolde && t.actif) ?? []
@@ -615,6 +623,7 @@ function AjustementSolde({ agentId, onFermer, onFait }: { agentId: number; onFer
   )
 }
 
+/** Départ de l'agent : ouverture, annulation ou clôture, avec les biens encore à rendre. */
 function Depart({
   dossier,
   cloturer,

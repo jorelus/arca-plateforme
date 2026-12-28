@@ -61,6 +61,7 @@ public class ReparationControleur {
         this.noms = noms;
     }
 
+    /** Demandes de réparation que l'utilisateur peut voir, en signalant celles qu'il doit décider. */
     @GetMapping("/reparations")
     public List<LigneReparation> lister() {
         List<DemandeReparation> liste = service.visibles();
@@ -167,6 +168,7 @@ public class ReparationControleur {
         service.retirer(id, fichierId);
     }
 
+    /** Fiche complète d'une demande de réparation : véhicule, garage, fichiers, étapes et actions permises. */
     private FicheReparation fiche(Long id) {
         DemandeReparation d = service.visible(id);
         Vehicule v = vehicules.findById(d.getVehiculeId()).orElseThrow();

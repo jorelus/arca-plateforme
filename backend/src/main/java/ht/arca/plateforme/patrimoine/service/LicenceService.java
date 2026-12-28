@@ -81,6 +81,7 @@ public class LicenceService {
         return logiciels.findAllByOrderByNom();
     }
 
+    /** Ajoute un logiciel au catalogue ; son nom est unique. */
     @Transactional
     public Logiciel creerLogiciel(SaisieLogiciel s) {
         exigerGestionInformatique();
@@ -97,6 +98,7 @@ public class LicenceService {
         return l;
     }
 
+    /** Modifie un logiciel du catalogue. */
     @Transactional
     public Logiciel modifierLogiciel(Long id, SaisieLogiciel s, Integer version) {
         exigerGestionInformatique();
@@ -119,6 +121,7 @@ public class LicenceService {
 
     // Licences ----------------------------------------------------------------------------------
 
+    /** Licences que l'agent connecté peut voir, avec le nombre de postes utilisés. */
     @Transactional(readOnly = true)
     public List<EtatLicence> licences() {
         Perimetre gerer = cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER);
@@ -132,6 +135,7 @@ public class LicenceService {
                 .toList();
     }
 
+    /** Une licence, si elle est dans le périmètre de l'agent connecté ; sinon elle est dite introuvable. */
     @Transactional(readOnly = true)
     public EtatLicence consulter(Long id) {
         Licence l = licences.findById(id).orElseThrow(LicenceService::introuvable);
@@ -148,6 +152,7 @@ public class LicenceService {
         return attributions.findByLicenceIdAndDateFinIsNullOrderByDateDebut(licenceId);
     }
 
+    /** Crée une licence, rattachée au service qui la gère. */
     @Transactional
     public Licence creer(SaisieLicence s) {
         Long direction = s.directionId() != null ? s.directionId() : CloisonnementService.utilisateurCourant().directionId();
@@ -169,6 +174,7 @@ public class LicenceService {
         return l;
     }
 
+    /** Modifie une licence ; le nombre de postes ne descend pas sous le nombre de postes utilisés (RG-23). */
     @Transactional
     public Licence modifier(Long id, SaisieLicence s, Integer version) {
         Licence l = gere(id);
@@ -244,6 +250,7 @@ public class LicenceService {
         return a;
     }
 
+    /** Libère un poste, qui peut alors être attribué de nouveau. */
     @Transactional
     public AttributionLicence liberer(Long attributionId) {
         AttributionLicence a = attributions.findById(attributionId)
@@ -279,6 +286,7 @@ public class LicenceService {
         }
     }
 
+    /** Contrôle puis reporte la saisie ; un abonnement a toujours une date d'expiration. */
     private void appliquer(Licence l, SaisieLicence s) {
         l.setReference(Saisies.texte(s.reference(), 100, "Référence"));
         l.setFournisseur(Saisies.texte(s.fournisseur(), 150, "Fournisseur"));
@@ -297,6 +305,7 @@ public class LicenceService {
         l.setCout(s.cout());
     }
 
+    /** Type de licence, obligatoire. */
     private static TypeLicence type(SaisieLicence s) {
         if (s.type() == null) {
             throw new ErreurMetier("TYPE_OBLIGATOIRE", "Dites s'il s'agit d'une licence perpétuelle ou d'un abonnement.");
@@ -304,6 +313,7 @@ public class LicenceService {
         return s.type();
     }
 
+    /** Nombre de postes, au moins un. */
     private static int postes(SaisieLicence s) {
         if (s.postes() == null || s.postes() < 1) {
             throw new ErreurMetier("POSTES_INVALIDES", "Une licence compte au moins un poste.");
@@ -311,6 +321,7 @@ public class LicenceService {
         return s.postes();
     }
 
+    /** Refuse si l'agent connecté ne gère pas les licences de cette entité. */
     private void exigerGestion(Long direction) {
         Perimetre p = cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER);
         if (p.estVide()) {
@@ -327,6 +338,7 @@ public class LicenceService {
         }
     }
 
+    /** Refuse si l'agent connecté ne peut ni gérer ni consulter les licences. */
     private void exigerLecture() {
         if (cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER).estVide()
                 && cloisonnement.perimetre(PermissionsPatrimoine.CONSULTER).estVide()) {
@@ -338,6 +350,7 @@ public class LicenceService {
         return ErreurMetier.introuvable("Licence introuvable.");
     }
 
+    /** Construit une table à partir de couples clé, valeur ; contrairement à Map.of, une valeur peut être nulle. */
     private static Map<String, Object> mapAvecNulls(Object... kv) {
         Map<String, Object> m = new LinkedHashMap<>();
         for (int i = 0; i < kv.length; i += 2) {
@@ -346,6 +359,7 @@ public class LicenceService {
         return m;
     }
 
+    /** État de la licence gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Licence l) {
         return mapAvecNulls("logiciel", l.getLogiciel().getNom(), "reference", l.getReference(),
                 "type", l.getType().name(), "postes", l.getPostes(),

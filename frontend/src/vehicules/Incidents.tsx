@@ -177,6 +177,7 @@ function DialogueSuivi({ incident: i, onFermer, onFait }: { incident: Incident }
   )
 }
 
+/** Clôture d'un dossier d'accident ou de panne. */
 function DialogueCloture({ incident: i, onFermer, onFait }: { incident: Incident } & Suite) {
   const [suite, setSuite] = useState('')
   return (

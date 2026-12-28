@@ -54,6 +54,7 @@ final class LecteurCsv {
         return lignes;
     }
 
+    /** Découpe une ligne aux points-virgules, sauf entre guillemets ; deux guillemets de suite en valent un. */
     private static List<String> decouper(String ligne) {
         List<String> valeurs = new ArrayList<>();
         StringBuilder courant = new StringBuilder();

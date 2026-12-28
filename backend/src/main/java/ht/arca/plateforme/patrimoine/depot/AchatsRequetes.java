@@ -65,6 +65,7 @@ public class AchatsRequetes {
             )
             """;
 
+    /** Une page des achats visibles, du plus récent au plus ancien ; ceux sans date viennent à la fin. */
     public Page lister(Portee info, Portee logi, Portee consult, boolean sansFacture, int page, int taille) {
         long total = requete("SELECT count(*) FROM visible", info, logi, consult, sansFacture).query(Long.class).single();
         List<Achat> elements = requete("SELECT * FROM visible ORDER BY date_achat DESC NULLS LAST, objet, id DESC LIMIT :taille OFFSET :debut",
@@ -78,6 +79,7 @@ public class AchatsRequetes {
         return new Page(elements, total);
     }
 
+    /** Prépare la requête avec les directions que l'utilisateur peut voir pour chaque droit. */
     private JdbcClient.StatementSpec requete(String suite, Portee info, Portee logi, Portee consult, boolean sansFacture) {
         return jdbc.sql(ACHATS + suite).param("sansFacture", sansFacture)
                 .param("infoToutes", info.toutes()).param("info", info.directions())

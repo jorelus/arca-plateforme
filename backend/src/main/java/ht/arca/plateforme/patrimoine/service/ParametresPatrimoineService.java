@@ -56,6 +56,7 @@ public class ParametresPatrimoineService {
         return categories.findAllByOrderByLibelle();
     }
 
+    /** Crée une catégorie ; son code sert à former les numéros d'inventaire. */
     @Transactional
     public Categorie creerCategorie(SaisieCategorie s) {
         if (s.domaine() == null) {
@@ -77,6 +78,7 @@ public class ParametresPatrimoineService {
         return c;
     }
 
+    /** Modifie une catégorie ; son code et son domaine ne changent pas. */
     @Transactional
     public Categorie modifierCategorie(Long id, SaisieCategorie s, Integer version) {
         Categorie c = categories.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Catégorie introuvable."));
@@ -110,6 +112,7 @@ public class ParametresPatrimoineService {
         return lieux.findAllByOrderByLibelle();
     }
 
+    /** Crée un lieu ; son libellé est unique. */
     @Transactional
     public Lieu creerLieu(SaisieLieu s) {
         exigerUneGestion();
@@ -125,6 +128,7 @@ public class ParametresPatrimoineService {
         return l;
     }
 
+    /** Modifie un lieu. */
     @Transactional
     public Lieu modifierLieu(Long id, SaisieLieu s, Integer version) {
         exigerUneGestion();
@@ -145,6 +149,7 @@ public class ParametresPatrimoineService {
         return l;
     }
 
+    /** Reporte la saisie sur le lieu. */
     private void appliquer(Lieu l, SaisieLieu s) {
         l.setBatiment(Saisies.texte(s.batiment(), 100, "Bâtiment"));
         l.setEtage(Saisies.texte(s.etage(), 30, "Étage"));
@@ -156,6 +161,7 @@ public class ParametresPatrimoineService {
 
     // Droits ------------------------------------------------------------------------------------
 
+    /** Refuse si l'agent connecté ne gère pas ce domaine. */
     private void exigerGestion(Domaine d) {
         if (cloisonnement.perimetre(PermissionsPatrimoine.gerer(d)).estVide()) {
             throw ErreurMetier.interdit(d == Domaine.INFORMATIQUE
@@ -164,6 +170,7 @@ public class ParametresPatrimoineService {
         }
     }
 
+    /** Réservé à qui gère au moins un domaine du patrimoine. */
     private void exigerUneGestion() {
         if (cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER).estVide()
                 && cloisonnement.perimetre(PermissionsPatrimoine.LOGISTIQUE_GERER).estVide()) {
@@ -177,6 +184,7 @@ public class ParametresPatrimoineService {
         }
     }
 
+    /** État de la catégorie gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Categorie c) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("code", c.getCode());
@@ -187,6 +195,7 @@ public class ParametresPatrimoineService {
         return v;
     }
 
+    /** État du lieu gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Lieu l) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("libelle", l.getLibelle());

@@ -24,6 +24,7 @@ export default function PageDotations() {
   return <MagasinCourant>{(m) => <Dotations magasin={m} />}</MagasinCourant>
 }
 
+/** Dotations régulières du magasin et leur remise pour la période en cours. */
 function Dotations({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const gere = aPermission('STOCK_GERER')
@@ -32,6 +33,7 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
   const [message, setMessage] = useState<string | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
 
+  // Exécute une action, affiche son résultat et recharge la liste.
   const agir = async (action: () => Promise<string>) => {
     setMessage(null)
     setEchec(null)
@@ -43,12 +45,14 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
     }
   }
 
+  // Remet une seule dotation.
   const distribuer = (d: DotationVue) =>
     agir(async () => {
       await api.post(`/api/stock/dotations/${d.id}/distribution`)
       return `Dotation de « ${d.direction} » remise pour ${d.periode}.`
     })
 
+  // Remet toutes les dotations qui restent, et signale celles que le stock ne couvre pas.
   const distribuerTout = () =>
     agir(async () => {
       const bilan = await api.post<BilanDotation[]>(`/api/stock/magasins/${magasin.id}/dotations/distribution`)
@@ -137,6 +141,7 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
   )
 }
 
+/** Création ou modification d'une dotation ; l'entité et l'article ne changent plus ensuite. */
 function EditionDotation({
   magasin,
   dotation,

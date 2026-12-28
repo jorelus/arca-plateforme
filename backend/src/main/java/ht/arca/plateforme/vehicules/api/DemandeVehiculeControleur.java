@@ -54,6 +54,7 @@ public class DemandeVehiculeControleur {
     /** Quelle liste ouvrir. */
     public enum Vue { MIENNES, A_VALIDER, A_ATTRIBUER, TOUTES }
 
+    /** Chiffres et listes de l'accueil du module. */
     @GetMapping("/tableau-de-bord")
     public TableauVue tableau() {
         TableauDeBordVehicules.Tableau t = tableau.tableau();
@@ -65,6 +66,7 @@ public class DemandeVehiculeControleur {
                 t.facturesManquantes());
     }
 
+    /** Demandes de la vue choisie : les siennes, à valider, à attribuer, ou toutes celles qu'on peut voir. */
     @GetMapping("/demandes")
     public PageVue<LigneDemande> lister(@RequestParam(defaultValue = "MIENNES") Vue vue,
                                         @RequestParam(required = false) StatutDemandeVehicule statut,
@@ -145,6 +147,7 @@ public class DemandeVehiculeControleur {
                 d.getVehiculeId())).toList(), confies);
     }
 
+    /** Fiche complète d'une demande : trajet, véhicule, étapes et actions permises à celui qui lit. */
     private FicheDemande fiche(Long id) {
         DemandeVehicule d = service.visible(id);
         return new FicheDemande(ligne(d), d.getDirectionId(), d.getMotif(), d.isAvecChauffeur(), d.getSoumiseLe(), d.getVehiculeId(),

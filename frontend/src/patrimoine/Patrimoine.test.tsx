@@ -6,6 +6,7 @@ import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { BienConfie, FicheBien, RapportImport } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -13,6 +14,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -23,6 +25,7 @@ function afficher(chemin: string) {
   )
 }
 
+/** Ordinateur d'essai, confié à l'agent. */
 const portable: BienConfie = {
   id: 12,
   numeroInventaire: 'ARCA-INF-2026-0001',
@@ -33,6 +36,7 @@ const portable: BienConfie = {
   depuis: '2026-11-02',
 }
 
+/** Fiche complète du même ordinateur. */
 const fiche: FicheBien = {
   id: 12,
   numeroInventaire: 'ARCA-INF-2026-0001',

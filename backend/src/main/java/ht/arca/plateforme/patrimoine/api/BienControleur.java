@@ -49,6 +49,7 @@ public class BienControleur {
 
     // Biens -------------------------------------------------------------------------------------
 
+    /** Recherche de biens, page par page (100 lignes au plus), avec le bénéficiaire actuel de chacun. */
     @GetMapping("/biens")
     @PreAuthorize(LIRE)
     public PageBiens rechercher(@RequestParam(required = false) String q,
@@ -131,6 +132,7 @@ public class BienControleur {
 
     // Vues --------------------------------------------------------------------------------------
 
+    /** La fiche complète d'un bien, avec son affectation en cours et ses affectations passées. */
     private FicheBien fiche(Bien b) {
         List<AffectationVue> historique = affectations.historique(b.getId()).stream().map(this::vue).toList();
         AffectationVue enCours = historique.stream().filter(a -> a.dateFin() == null).findFirst().orElse(null);

@@ -10,6 +10,7 @@ const options = [
   { id: 3, libelle: 'Jean Absent', detail: 'Directeur', empechement: 'En congé' },
 ]
 
+/** Formulaire d'essai qui affiche la valeur choisie. */
 function Essai() {
   const [valeur, setValeur] = useState<number | null>(null)
   return (

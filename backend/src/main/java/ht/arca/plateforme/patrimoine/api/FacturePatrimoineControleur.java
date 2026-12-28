@@ -81,6 +81,7 @@ public class FacturePatrimoineControleur {
         service.retirer(objet(objet), id, factureId);
     }
 
+    /** Genre d'achat désigné par l'adresse : bien, licence ou maintenance. */
     private static ObjetFacture objet(String chemin) {
         return switch (chemin) {
             case "biens" -> ObjetFacture.BIEN;

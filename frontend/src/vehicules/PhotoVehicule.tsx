@@ -10,6 +10,7 @@ export default function PhotoVehicule({ vehicule: v, onChange }: { vehicule: Fic
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
   const url = `/api/vehicules/parc/${v.id}/photo`
+  // Exécute l'envoi ou le retrait de la photo et affiche l'erreur éventuelle.
   const agir = async (action: () => Promise<unknown>) => {
     setErreur(null)
     setEnvoi(true)

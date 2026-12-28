@@ -150,6 +150,7 @@ public class EcheanceVehicules {
                 .flatMap(agents::findById).map(Agent::getUtilisateurId).orElse(null);
     }
 
+    /** Date ou kilométrage prévu, en une phrase pour la notification. */
     private static String quand(Echeance e) {
         if (e.nature() == Nature.RELEVE) {
             return "Compteur relevé pour la dernière fois il y a plus d'un mois.";
@@ -159,6 +160,7 @@ public class EcheanceVehicules {
         return "Prévu " + date + (km.isEmpty() || date.isEmpty() ? "" : " ou ") + km + ".";
     }
 
+    /** Échéances de tous les véhicules qui ne sont pas réformés. */
     private List<Echeance> calculer() {
         ParametresVehicules p = parc.parametres();
         LocalDate jour = droits.aujourdhui();
@@ -172,6 +174,7 @@ public class EcheanceVehicules {
                 .thenComparing(Echeance::vehicule)).toList();
     }
 
+    /** Échéances d'un véhicule : entretiens, pièces, papiers, signalements, incidents et compteur. */
     private List<Echeance> calculer(Vehicule v, ParametresVehicules p, LocalDate jour) {
         if (v.getStatut() == StatutVehicule.REFORME) {
             return List.of();
@@ -270,6 +273,7 @@ public class EcheanceVehicules {
         return liste.stream().filter(x -> vus.add(genre.apply(x)));
     }
 
+    /** Crée l'échéance : dépassée ou proche dès que la date ou le kilométrage l'est. */
     private static Echeance echeance(Nature nature, Long objetId, Vehicule v, String libelle, LocalDate date, Integer km,
                                      int rappelJours, int rappelKm, LocalDate jour) {
         boolean depassee = (date != null && date.isBefore(jour)) || (km != null && v.getKilometrage() >= km);
@@ -279,6 +283,7 @@ public class EcheanceVehicules {
                 depassee ? Etat.DEPASSEE : proche ? Etat.PROCHE : Etat.A_VENIR);
     }
 
+    /** Nom du type d'entretien, en clair. */
     static String libelle(TypeEntretien t) {
         return switch (t) {
             case VIDANGE -> "Vidange";
@@ -288,6 +293,7 @@ public class EcheanceVehicules {
         };
     }
 
+    /** Rappel qui convient au type de papier. */
     private static String libelle(DocumentVehicule d) {
         return switch (d.getType()) {
             case ASSURANCE -> "Assurance à renouveler";

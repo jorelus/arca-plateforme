@@ -36,6 +36,7 @@ final class Saisies {
         return present(texte(s, max, champ), champ);
     }
 
+    /** Champ obligatoire. */
     static <T> T present(T valeur, String champ) {
         if (valeur == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", champ + " : à remplir.");
@@ -43,6 +44,7 @@ final class Saisies {
         return valeur;
     }
 
+    /** Nombre entre deux bornes ; un champ vide est accepté. */
     static Integer entre(Integer n, int min, int max, String champ) {
         if (n != null && (n < min || n > max)) {
             throw new ErreurMetier("NOMBRE_INVALIDE", champ + " : entre " + min + " et " + max + ".");
@@ -61,6 +63,7 @@ final class Saisies {
         return m;
     }
 
+    /** Date qui ne peut pas être dans le futur ; un champ vide est accepté. */
     static LocalDate pasFuture(LocalDate d, LocalDate aujourdhui, String champ) {
         if (d != null && d.isAfter(aujourdhui)) {
             throw new ErreurMetier("DATE_FUTURE", champ + " : pas après aujourd'hui.");

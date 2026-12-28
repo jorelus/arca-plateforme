@@ -91,6 +91,10 @@ function Reserve({ permission, children }: { permission: string | string[]; chil
   return permissions.some(aPermission) ? children : <PageIntrouvable />
 }
 
+/**
+ * Adresses de l'application. Sans session, seule la page de connexion s'affiche ; chaque page réservée exige sa
+ * permission.
+ */
 export default function App() {
   const { etat, chargement } = useAuth()
 
