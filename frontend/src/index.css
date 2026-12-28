@@ -213,6 +213,11 @@ a.bouton.secondaire { background: #fff; color: var(--arca-bleu); border: 1px sol
 .tableau td > button.lien { text-align: left; }
 .photos-incident { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 12px; }
 .photos-incident li { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.choix-agent ul { list-style: none; margin: -8px 0 12px; padding: 4px; max-height: 220px; overflow: auto; border: 1px solid var(--bordure-champ); border-radius: 8px; background: #fff; }
+.choix-agent li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.choix-agent li:is(:hover, .actif, [aria-selected='true']) { background: #e8f0fa; }
+.choix-agent li:is([aria-disabled='true'], [role='presentation']) { cursor: default; background: none; color: var(--texte-discret); }
+.choix-agent li.actif[aria-disabled='true'] { background: #f4f6f9; }
 .photo-vehicule { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; margin-bottom: 12px; }
 .photos-incident img { width: 150px; height: 110px; object-fit: cover; border-radius: 8px; border: 1px solid var(--bordure); display: block; }
 .ligne-echec td { background: #fff6f6; }
@@ -355,7 +360,7 @@ a.tdb-chiffre:hover { border-color: var(--lien); }
 /* Tout formulaire agrandi : champs sur deux colonnes (une seule sur petit écran) ; le reste
    (en-têtes, explications, récapitulatifs, boutons) garde toute la largeur. */
 .dialogue-plein-ecran:not(.dialogue-grande) > div > form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
-.dialogue-plein-ecran:not(.dialogue-grande) > div > form > :not(label) { grid-column: 1 / -1; }
+.dialogue-plein-ecran:not(.dialogue-grande) > div > form > :not(label, .choix-agent) { grid-column: 1 / -1; }
 .voile-reduit { position: fixed; right: 16px; bottom: 16px; z-index: 50; }
 .dialogue-barre { padding: 10px 16px; max-width: 420px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2); }
 .dialogue-barre .dialogue-entete { margin-bottom: 0; gap: 12px; }
