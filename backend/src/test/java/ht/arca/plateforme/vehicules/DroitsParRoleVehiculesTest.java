@@ -57,7 +57,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir le stock de bons", LECTEURS),
             ligne("contrôler le stock de bons", PARC),
             ligne("voir les accidents et pannes", LECTEURS),
-            ligne("déclarer une panne", PARC),
+            ligne("déclarer une panne", DA + " " + PARC),
             ligne("voir les factures", LECTEURS),
             ligne("joindre une facture", PARC),
             ligne("voir les permis", LECTEURS),

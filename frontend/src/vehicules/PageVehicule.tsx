@@ -458,7 +458,12 @@ export default function PageVehicule() {
         )}
 
         {onglet === 'incidents' && (
-          <IncidentsDuVehicule vehicule={{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }} gerer={gerer} onChange={recharger} />
+          <IncidentsDuVehicule
+            vehicule={{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }}
+            gerer={gerer}
+            reforme={v.statut === 'REFORME'}
+            onChange={recharger}
+          />
         )}
 
         {onglet === 'pieces' && (

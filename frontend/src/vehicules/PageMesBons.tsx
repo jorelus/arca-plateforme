@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
+import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
@@ -43,6 +44,8 @@ export default function PageMesBons() {
   const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
   const [probleme, setProbleme] = useState(false)
   const [incident, setIncident] = useState(false)
+  // La logistique et son directeur choisissent le chauffeur ; pour les autres, c'est celui qui déclare.
+  const { gerer, declarer = gerer } = useAccesVehicules()
   const suite = {
     onFermer: () => setFenetre(null),
     onFait: () => {
@@ -118,7 +121,7 @@ export default function PageMesBons() {
           <Recus dotations={m.personnels} />
         </>
       )}
-      {m && incident && <DialogueIncident vehicules={m.vehicules} onFermer={() => setIncident(false)} onFait={() => setIncident(false)} />}
+      {m && incident && <DialogueIncident vehicules={m.vehicules} toutLeParc={declarer} onFermer={() => setIncident(false)} onFait={() => setIncident(false)} />}
       {m && probleme && (
         <DialogueSignalement vehicules={m.vehicules} onFermer={() => setProbleme(false)} onFait={() => setProbleme(false)} />
       )}

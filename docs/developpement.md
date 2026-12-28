@@ -642,7 +642,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
 - **Accidents et pannes** (Orelus, 23 déc., V4_08), `/api/vehicules/incidents` : déclarés par celui qui utilise le
-  véhicule (`parc/{id}/incidents`) ou par la logistique, avec photos JPEG, PNG ou PDF sur le volume des pièces
+  véhicule (`parc/{id}/incidents`) ou, pour tout le parc, par la logistique et le directeur dont elle relève (Orelus, 28 déc.), avec photos JPEG, PNG ou PDF sur le volume des pièces
   (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation passe par une demande et devient un entretien lié :
   son coût reste là, et `cout` ne porte que les autres frais. Un accident non déclaré ou une panne sans réparation
   apparaît dans les échéances. Un dossier clos ne change plus, sauf s'il est rouvert.

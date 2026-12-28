@@ -480,6 +480,32 @@ test("le chauffeur déclare un accident ; si une photo échoue, le dossier n'est
   expect(essais).toBe(3)
 })
 
+test('le directeur dont relève la logistique déclare une panne pour tout le parc, sans suivre le dossier', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_DEMANDE_VALIDER']) }),
+    'GET /api/vehicules/acces': () => ({
+      corps: { gerer: false, consulter: true, demander: false, valider: true, diriger: true, declarer: true },
+    }),
+    'GET /api/vehicules/incidents': () => ({ corps: [incident] }),
+    'GET /api/vehicules/parc': () => ({ corps: [{ id: 3, immatriculation: 'SE-01', libelle: 'Toyota Hilux', statut: 'EN_SERVICE' }] }),
+    'GET /api/vehicules/agents?q=': () => ({ corps: [] }),
+    'POST /api/vehicules/parc/3/incidents': () => ({ statut: 201, corps: incident }),
+  })
+  afficher('/vehicules/incidents')
+  await userEvent.click(await screen.findByRole('button', { name: 'Accident du 20/12/2026' }))
+  expect(screen.queryByRole('button', { name: 'Assurance et frais' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Déclarer un accident ou une panne' }))
+  const dialogue = within(await screen.findByRole('dialog'))
+  expect(dialogue.getByText(/La logistique est prévenue/)).toBeInTheDocument()
+  expect(dialogue.getByLabelText(/^Chauffeur/)).toBeInTheDocument()
+  await userEvent.selectOptions(dialogue.getByLabelText(/passé/), 'PANNE')
+  await userEvent.type(dialogue.getByLabelText(/^Explication/), 'Ne démarre plus')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Déclarer' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/parc/3/incidents')?.corps).toMatchObject({ type: 'PANNE' })
+})
+
 test("la logistique déclare l'accident à l'assurance avant de pouvoir clore le dossier", async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),

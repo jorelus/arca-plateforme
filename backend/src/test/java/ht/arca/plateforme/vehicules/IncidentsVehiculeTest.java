@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,6 +100,56 @@ class IncidentsVehiculeTest extends TestVehiculesBase {
         refuse(envoyer(parc, fiche + "/incidents", demain), "DATE_FUTURE");
         // Devenue un accident, la panne se déclare à l'assurance.
         remplacer(parc, i, accident()).andExpect(status().isOk()).andExpect(jsonPath("$.assurance").value("A_DECLARER"));
+    }
+
+    /** Orelus, 28 déc. 2026 : la logistique relève de lui, il déclare donc pour tout le parc ; elle garde le suivi. */
+    @Test
+    void leDirecteurDeLaLogistiqueDeclarePourToutLeParcSansSuivreLeDossier() throws Exception {
+        mvc.perform(get("/api/vehicules/acces").with(en(directeurDa))).andExpect(jsonPath("$.declarer").value(true))
+                .andExpect(jsonPath("$.gerer").value(false));
+        mvc.perform(get("/api/vehicules/acces").with(en(directeurDj))).andExpect(jsonPath("$.declarer").value(false));
+        mvc.perform(get("/api/vehicules/agents").with(en(directeurDa))).andExpect(status().isOk());
+        mvc.perform(get("/api/vehicules/agents").with(en(directeurDj))).andExpect(status().isForbidden());
+
+        // Il ne conduisait pas : sans chauffeur indiqué, le dossier n'en porte aucun.
+        String i = "/api/vehicules/incidents/" + id(envoyer(directeurDa, fiche + "/incidents", accident()).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.conducteur").isEmpty()), "$.id");
+        assertThat(notifications(parc, "INCIDENT_VEHICULE")).isEqualTo(1);
+        joindre(directeurDa, i, "image/png").andExpect(status().isCreated());
+        remplacer(directeurDa, i, accident()).andExpect(status().isForbidden());
+        envoyer(directeurDa, i + "/cloture", Map.of("suite", "Réparé")).andExpect(status().isForbidden());
+        envoyer(directeurDj, fiche + "/incidents", accident()).andExpect(status().isNotFound());
+    }
+
+    /** Règle confirmée par Orelus le 28 déc. 2026 : hors logistique et son directeur, chacun déclare pour son entité. */
+    @Test
+    void lesAutresNeDeclarentQuePourLeurDirectionOuLeurService() throws Exception {
+        Utilisateur secretaire = avecRole("sec", "SECRETAIRE", autreDirection);
+        Utilisateur chefCompta = avecRole("cc", "CHEF_SERVICE", comptabilite);
+        // Véhicule d'une direction : son directeur, l'adjoint et le secrétaire, pas le chef de service d'une autre.
+        affecter(autreDirection.getId());
+        for (Utilisateur u : List.of(directeurDj, adjointDj, secretaire, directeurDa, parc)) {
+            envoyer(u, fiche + "/incidents", accident()).andExpect(status().isCreated());
+        }
+        envoyer(chefCompta, fiche + "/incidents", accident()).andExpect(status().isNotFound());
+        // Véhicule de la direction du chef de service : il ne déclare pas au-dessus de son service.
+        reaffecter(da.getId());
+        envoyer(chefCompta, fiche + "/incidents", accident()).andExpect(status().isNotFound());
+        // Véhicule de son service : lui, mais pas une autre direction.
+        reaffecter(comptabilite.getId());
+        envoyer(chefCompta, fiche + "/incidents", accident()).andExpect(status().isCreated());
+        for (Utilisateur u : List.of(directeurDj, adjointDj, secretaire)) {
+            envoyer(u, fiche + "/incidents", accident()).andExpect(status().isNotFound());
+        }
+    }
+
+    private void reaffecter(Long direction) throws Exception {
+        envoyer(parc, fiche + "/restitution", Map.of()).andExpect(status().isOk());
+        affecter(direction);
+    }
+
+    private void affecter(Long direction) throws Exception {
+        envoyer(parc, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", direction)).andExpect(status().isOk());
     }
 
     private Map<String, Object> accident() {

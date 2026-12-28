@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { dateFr, useDonnees } from '../composants/outils.ts'
+import { useAccesVehicules } from './acces.ts'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
 import { DialogueIncident, TableauIncidents } from './Incidents.tsx'
@@ -13,6 +14,8 @@ import type { Incident, MesVehicules, Permis } from './types.ts'
 /** Ouvert à tous : les missions que l'agent conduit et les véhicules qui lui sont affectés (D-48). */
 export default function PageMesMissions() {
   const { donnees, erreur, recharger } = useDonnees<MesVehicules>('/api/vehicules/mes-vehicules')
+  // La logistique et son directeur choisissent le chauffeur ; pour les autres, c'est celui qui déclare.
+  const { gerer, declarer = gerer } = useAccesVehicules()
   const [retour, setRetour] = useState<MesVehicules['missions'][number] | null>(null)
   const [releve, setReleve] = useState<MesVehicules['vehicules'][number] | null>(null)
   const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
@@ -127,7 +130,7 @@ export default function PageMesMissions() {
         </>
       )}
       {reparation && <DialogueDemandeReparation vehicules={[reparation]} onFermer={() => setReparation(null)} />}
-      {incident && <DialogueIncident vehicules={[incident]} onFermer={() => setIncident(null)} onFait={fait} />}
+      {incident && <DialogueIncident vehicules={[incident]} toutLeParc={declarer} onFermer={() => setIncident(null)} onFait={fait} />}
       {retour && (
         <DialogueRetour
           demandeId={retour.demande.id}

@@ -99,17 +99,17 @@ public class IncidentService {
         return incidents.isEmpty() ? List.of() : photos.findByIncidentIdInOrderById(incidents);
     }
 
-    /** Déclare un accident ou une panne, par la logistique ou par celui qui utilise le véhicule. */
+    /** Déclare un accident ou une panne, par la logistique, le directeur dont elle relève ou celui qui utilise le véhicule. */
     @Transactional
     public IncidentVehicule declarer(Long vehiculeId, SaisieIncident s) {
-        boolean gere = parc.peutGerer();
-        if (!gere && !signalements.utilise(vehiculeId)) {
+        boolean toutLeParc = parc.peutDeclarer();
+        if (!toutLeParc && !signalements.utilise(vehiculeId)) {
             throw ErreurMetier.introuvable("Véhicule introuvable.");
         }
         Vehicule v = vehicules.enUsage(vehiculeId);
         IncidentVehicule i = new IncidentVehicule(vehiculeId);
         remplir(i, s);
-        if (!gere) {
+        if (!toutLeParc) {
             // Celui qui déclare conduisait, sauf s'il donne un autre nom.
             Agent agent = vehicules.moi();
             i.setConducteurId(i.getConducteurNom() != null || agent == null ? null : agent.getId());
