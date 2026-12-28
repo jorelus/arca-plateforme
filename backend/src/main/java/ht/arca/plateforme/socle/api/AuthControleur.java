@@ -126,14 +126,14 @@ public class AuthControleur {
 
     /**
      * Pendant la connexion : remplace le mot de passe provisoire. Une fois connecté :
-     * changement volontaire, avec l'ancien mot de passe (SOC-13).
+     * changement volontaire, sans redemander le mot de passe actuel (SOC-13).
      */
     @PostMapping("/mot-de-passe")
     public EtatSession changerMotDePasse(@Valid @RequestBody DemandeChangementMotDePasse demande,
                                          HttpServletRequest requete, HttpServletResponse reponse) {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof UtilisateurConnecte u) {
-            connexions.changerMotDePasse(u.id(), demande.ancien(), demande.nouveau());
+            connexions.changerMotDePasse(u.id(), demande.nouveau());
             return EtatSession.connecte(u, dureeInactiviteMax);
         }
         ConnexionEnCours enCours = connexionEnCours(requete);
@@ -195,7 +195,6 @@ public class AuthControleur {
     }
 
     public record DemandeChangementMotDePasse(
-            String ancien,
             @NotBlank(message = "Le nouveau mot de passe est obligatoire.") String nouveau) {
     }
 
