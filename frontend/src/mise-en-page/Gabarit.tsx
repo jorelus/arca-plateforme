@@ -146,6 +146,7 @@ export default function Gabarit() {
     { lien: '/vehicules/demandes', libelle: 'Demandes de véhicule', visible: uneDes(ACCES_VEHICULES.demandes) },
     { lien: '/vehicules/parc', libelle: 'Parc de véhicules', visible: parc.consulter },
     { lien: '/vehicules/carburant', libelle: 'Bons et carburant', visible: parc.consulter },
+    { lien: '/vehicules/factures', libelle: 'Factures', visible: parc.consulter },
     { lien: '/vehicules/echeances', libelle: 'Échéances des véhicules', visible: parc.consulter },
     { lien: '/vehicules/incidents', libelle: 'Accidents et pannes', visible: parc.consulter },
     { lien: '/vehicules/permis', libelle: 'Permis des chauffeurs', visible: parc.consulter },

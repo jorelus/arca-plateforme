@@ -12,6 +12,7 @@ import ht.arca.plateforme.vehicules.domaine.NatureEtapeReparation;
 import ht.arca.plateforme.vehicules.domaine.StatutReparation;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
+import ht.arca.plateforme.vehicules.service.ConservationFactures;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import ht.arca.plateforme.vehicules.service.ReparationService;
 import java.io.IOException;
@@ -48,12 +49,15 @@ public class ReparationControleur {
     private final ReparationService service;
     private final VehiculeDepot vehicules;
     private final EntretienVehiculeDepot entretiens;
+    private final ConservationFactures conservation;
     private final NomsVehicules noms;
 
-    public ReparationControleur(ReparationService service, VehiculeDepot vehicules, EntretienVehiculeDepot entretiens, NomsVehicules noms) {
+    public ReparationControleur(ReparationService service, VehiculeDepot vehicules, EntretienVehiculeDepot entretiens,
+                                ConservationFactures conservation, NomsVehicules noms) {
         this.service = service;
         this.vehicules = vehicules;
         this.entretiens = entretiens;
+        this.conservation = conservation;
         this.noms = noms;
     }
 
@@ -168,7 +172,7 @@ public class ReparationControleur {
         Vehicule v = vehicules.findById(d.getVehiculeId()).orElseThrow();
         EntretienVehicule e = d.getEntretienId() == null ? null : entretiens.findById(d.getEntretienId()).orElseThrow();
         Map<CategorieFichierReparation, List<FichierVue>> pieces = service.fichiers(List.of(id)).stream()
-                .collect(Collectors.groupingBy(FichierReparation::getCategorie, Collectors.mapping(FichierVue::de, Collectors.toList())));
+                .collect(Collectors.groupingBy(FichierReparation::getCategorie, Collectors.mapping(this::vue, Collectors.toList())));
         return new FicheReparation(id, v.getId(), v.getLibelle(), v.getStatut(), v.getKilometrage(), d.getDate(), d.getProbleme(), d.isImmobilise(),
                 noms.compte(d.getDemandeurId()), d.getStatut(), d.getGarage(), d.getTravaux(), d.getDevis(), d.getReserveePar() != null,
                 e == null ? null : new Garage(e.getDateDebut(), e.getDateFinPrevue(), e.getDateFin(), e.getTravaux(), e.getCout()),
@@ -176,6 +180,11 @@ public class ReparationControleur {
                 pieces.getOrDefault(CategorieFichierReparation.FACTURE, List.of()),
                 d.getEtapes().stream().map(x -> new Etape(x.getNature(), noms.compte(x.getAuteurId()), x.getDate(), x.getCommentaire())).toList(),
                 service.actions(d), d.getVersion());
+    }
+
+    /** Seules les factures sont protégées contre un retrait tardif. */
+    private FichierVue vue(FichierReparation f) {
+        return FichierVue.de(f, f.getCategorie() != CategorieFichierReparation.FACTURE || conservation.retirable(f));
     }
 
     public record SaisieGarage(LocalDate sortiePrevue) {

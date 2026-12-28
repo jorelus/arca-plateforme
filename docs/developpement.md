@@ -692,6 +692,14 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   consultent le parc, sur 3 ans au plus : par véhicule, entité, personne, génératrice et mois, en gallons et en
   montant ; véhicules qui demandent un service (situation du jour) ; pièces changées, celles du Stock comprises.
   Les bons annulés ne comptent pas et chaque total dit combien de bons n'ont pas leurs gallons.
+- **Factures** (Orelus, 28 déc. 2026 : garder les factures de tous les achats et réparations, chaque module gérant ses
+  propres achats) : page « Factures », `FactureService`, table `vehicules.facture` (V4_13). Elle réunit l'achat des
+  véhicules, les paquets de bons, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
+  frais d'accident et les réparations, et montre ceux dont la facture manque. Les bons donnés pour un véhicule n'ont pas
+  de facture à eux : c'est celle du paquet. La facture d'une réparation reste jointe à sa demande (`fichier_reparation`).
+  La logistique joint, ceux qui voient le parc consultent. Une facture ne se retire que le jour de son ajout
+  (`FACTURE_CONSERVEE`) et un achat qui en a une ne se supprime plus (`FACTURE_ENREGISTREE`). Les fichiers sont dans le
+  répertoire `arca.fichiers`, sous `vehicules/factures` : à inclure dans la sauvegarde du serveur.
 - **Écrans** : `frontend/src/vehicules`, menu « Véhicules ».
 
 ## Module Évaluation du personnel

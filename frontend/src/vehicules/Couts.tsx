@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useDonnees } from '../composants/outils.ts'
 import { htg } from './formats.ts'
 import type { CoutVehicule } from './types.ts'
@@ -105,6 +106,9 @@ export function CoutsDuVehicule({ vehiculeId }: { vehiculeId: number }) {
     <>
       <TableauCouts titre="Année" lignes={donnees.map((a) => ({ cle: a.annee, libelle: a.annee, cout: a.cout }))} />
       <NoteCouts />
+      <p>
+        <Link to={`/vehicules/factures?vehicule=${vehiculeId}`}>Factures de ce véhicule</Link>
+      </p>
     </>
   )
 }

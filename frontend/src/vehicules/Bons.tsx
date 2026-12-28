@@ -11,6 +11,7 @@ import DialogueRetourBon from './DialogueRetourBon.tsx'
 import { detailBons, enCoupures, enNumeros, enSaisie, gallons, htg, km, nombre, retourAttendu, texte } from './formats.ts'
 import { useStockDisponible } from './stock.ts'
 import { NumerosDeBons } from './StockBons.tsx'
+import { useFacture } from './useFacture.tsx'
 import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
@@ -304,7 +305,7 @@ function useChampsBon(b?: Bon) {
 }
 
 const envoyerBon = (b: Bon | undefined, corps: Record<string, unknown>) =>
-  b ? api.put(`/api/vehicules/bons/${b.id}`, { ...corps, version: b.version }) : api.post('/api/vehicules/bons', corps)
+  b ? api.put<Bon>(`/api/vehicules/bons/${b.id}`, { ...corps, version: b.version }) : api.post<Bon>('/api/vehicules/bons', corps)
 
 function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicules: LigneVehicule[] } & Suite) {
   const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? ''))
@@ -378,15 +379,17 @@ function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { ge
   const libelles = Object.fromEntries(generatrices.map((g) => [String(g.id), `${g.numeroInventaire} · ${g.libelle}`]))
   // Un ancien bon peut concerner une génératrice réformée depuis.
   if (b?.bienId && !libelles[b.bienId]) libelles[b.bienId] = b.beneficiaire
+  const facture = useFacture('GENERATRICE')
   return (
     <FormulaireDialogue
       titre={b ? `Modifier le bon ${b.numero}` : 'Nouveau bon de carburant'}
       icone="carburant"
       teinte="ambre"
       intro={b ? 'Le numéro du bon ne change pas.' : 'Le numéro du bon est donné automatiquement.'}
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       envoyer={async () => {
-        await envoyerBon(b, {
+        const corps = {
           bienId: nombre(bienId),
           date: f.date,
           carburant,
@@ -395,18 +398,25 @@ function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { ge
           station: texte(f.station),
           retirePar: texte(f.retirePar),
           observations: texte(f.observations),
-        })
+        }
+        if (b) await envoyerBon(b, corps)
+        else await facture.envoyer(() => envoyerBon(undefined, corps))
         onFait()
       }}
     >
-      <Choix libelle="Génératrice" vide="— Choisir —" valeur={bienId} onChange={setBienId} libelles={libelles} />
-      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-      <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={{ DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }} />
-      <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
-      <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
-      <Champ libelle="Station" maxLength={150} {...champ('station')} />
-      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
-      <Texte libelle="Observations" {...champ('observations')} />
+      {facture.reste ?? (
+        <>
+          <Choix libelle="Génératrice" vide="— Choisir —" valeur={bienId} onChange={setBienId} libelles={libelles} />
+          <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+          <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={{ DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }} />
+          <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
+          <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
+          <Champ libelle="Station" maxLength={150} {...champ('station')} />
+          <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+          <Texte libelle="Observations" {...champ('observations')} />
+          {!b && facture.champ}
+        </>
+      )}
     </FormulaireDialogue>
   )
 }

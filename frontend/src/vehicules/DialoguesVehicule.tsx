@@ -9,6 +9,7 @@ import ChoixAgent from './ChoixAgent.tsx'
 import { envoyerFichiers } from './envoiFichiers.ts'
 import { ChoixFichiers } from './FichiersJoints.tsx'
 import { km, nombre, texte } from './formats.ts'
+import { useFacture } from './useFacture.tsx'
 import {
   LIBELLES_DOCUMENT,
   LIBELLES_ENTRETIEN,
@@ -238,40 +239,49 @@ export function DialogueFinEntretien({ vehicule: v, entretien: e, onFermer, onFa
   const [cout, setCout] = useState('')
   const [prochainKilometrage, setProchainKilometrage] = useState('')
   const [prochaineDate, setProchaineDate] = useState('')
+  const facture = useFacture('ENTRETIEN')
   return (
     <FormulaireDialogue
       titre={`${v.immatriculation} sort du garage`}
-      libelleEnvoi="Terminer l'entretien"
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : "Terminer l'entretien"}
       icone="valide"
       teinte="vert"
       intro="Reportez le prochain entretien fixé par le garage : vous serez prévenu avant l'échéance."
-      onFermer={onFermer}
+      onFermer={facture.reste ? onFait : onFermer}
       envoyer={async () => {
-        await api.post(`/api/vehicules/entretiens/${e.id}/fin`, {
-          dateFin,
-          kilometrage: nombre(kilometrage),
-          travaux,
-          cout: nombre(cout),
-          prochainKilometrage: nombre(prochainKilometrage),
-          prochaineDate: texte(prochaineDate),
+        await facture.envoyer(async () => {
+          await api.post(`/api/vehicules/entretiens/${e.id}/fin`, {
+            dateFin,
+            kilometrage: nombre(kilometrage),
+            travaux,
+            cout: nombre(cout),
+            prochainKilometrage: nombre(prochainKilometrage),
+            prochaineDate: texte(prochaineDate),
+          })
+          return e
         })
         onFait()
       }}
     >
-      <Champ libelle="Sorti le" type="date" required min={e.dateDebut} max={aujourdhuiIso()} valeur={dateFin} onChange={setDateFin} />
-      <Champ
-        libelle="Kilométrage au compteur"
-        type="number"
-        required
-        min={v.kilometrage}
-        aide={`Dernier connu : ${km(v.kilometrage)}`}
-        valeur={kilometrage}
-        onChange={setKilometrage}
-      />
-      <Texte libelle="Travaux faits" requis max={2000} valeur={travaux} onChange={setTravaux} />
-      <Champ libelle="Coût (HTG)" type="number" min={0} step="0.01" valeur={cout} onChange={setCout} />
-      <Champ libelle="Prochain entretien à (km)" type="number" min={0} valeur={prochainKilometrage} onChange={setProchainKilometrage} />
-      <Champ libelle="Ou avant le" type="date" min={dateFin} valeur={prochaineDate} onChange={setProchaineDate} />
+      {facture.reste ?? (
+        <>
+          <Champ libelle="Sorti le" type="date" required min={e.dateDebut} max={aujourdhuiIso()} valeur={dateFin} onChange={setDateFin} />
+          <Champ
+            libelle="Kilométrage au compteur"
+            type="number"
+            required
+            min={v.kilometrage}
+            aide={`Dernier connu : ${km(v.kilometrage)}`}
+            valeur={kilometrage}
+            onChange={setKilometrage}
+          />
+          <Texte libelle="Travaux faits" requis max={2000} valeur={travaux} onChange={setTravaux} />
+          <Champ libelle="Coût (HTG)" type="number" min={0} step="0.01" valeur={cout} onChange={setCout} />
+          <Champ libelle="Prochain entretien à (km)" type="number" min={0} valeur={prochainKilometrage} onChange={setProchainKilometrage} />
+          <Champ libelle="Ou avant le" type="date" min={dateFin} valeur={prochaineDate} onChange={setProchaineDate} />
+          {facture.champ}
+        </>
+      )}
     </FormulaireDialogue>
   )
 }
@@ -298,13 +308,15 @@ export function DialogueRemplacement({
   })
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   const precise = type !== 'BATTERIE' && type !== 'PNEU'
+  const facture = useFacture('PIECE')
   return (
     <FormulaireDialogue
       titre={r ? 'Modifier la pièce changée' : `Pièce changée sur ${v.immatriculation}`}
       icone="outil"
       teinte="violet"
       intro="Indiquez quand remplacer de nouveau la pièce pour être prévenu à temps."
-      onFermer={onFermer}
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
       envoyer={async () => {
         const corps = {
           type,
@@ -320,31 +332,35 @@ export function DialogueRemplacement({
           prochaineDate: texte(f.prochaineDate),
           version: r?.version,
         }
-        await (r
-          ? api.put(`/api/vehicules/remplacements/${r.id}`, corps)
-          : api.post(`/api/vehicules/parc/${v.id}/remplacements`, corps))
+        if (r) await api.put(`/api/vehicules/remplacements/${r.id}`, corps)
+        else await facture.envoyer(() => api.post<Remplacement>(`/api/vehicules/parc/${v.id}/remplacements`, corps))
         onFait()
       }}
     >
-      <Choix libelle="Pièce" valeur={type} onChange={setType} libelles={LIBELLES_REMPLACEMENT} />
-      {type === 'PNEU' && <Choix libelle="Position" valeur={position} onChange={setPosition} libelles={LIBELLES_POSITION} />}
-      {precise && (
-        <Champ
-          libelle={type === 'AUTRE' ? 'Nom de la pièce' : 'Précision'}
-          aide={type === 'AUTRE' ? undefined : 'Exemple : à huile, avant'}
-          required={type === 'AUTRE'}
-          maxLength={100}
-          {...champ('designation')}
-        />
+      {facture.reste ?? (
+        <>
+          <Choix libelle="Pièce" valeur={type} onChange={setType} libelles={LIBELLES_REMPLACEMENT} />
+          {type === 'PNEU' && <Choix libelle="Position" valeur={position} onChange={setPosition} libelles={LIBELLES_POSITION} />}
+          {precise && (
+            <Champ
+              libelle={type === 'AUTRE' ? 'Nom de la pièce' : 'Précision'}
+              aide={type === 'AUTRE' ? undefined : 'Exemple : à huile, avant'}
+              required={type === 'AUTRE'}
+              maxLength={100}
+              {...champ('designation')}
+            />
+          )}
+          {type !== 'PNEU' && <Champ libelle="Quantité" type="number" required min={1} max={100} {...champ('quantite')} />}
+          <Champ libelle="Changée le" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
+          <Champ libelle="Kilométrage ce jour-là" type="number" min={0} {...champ('kilometrage')} />
+          <Champ libelle="Marque et référence" maxLength={100} {...champ('reference')} />
+          <Champ libelle="Fournisseur" maxLength={150} {...champ('fournisseur')} />
+          <Champ libelle="Coût (HTG)" type="number" min={0} step="0.01" {...champ('cout')} />
+          <Champ libelle="À remplacer de nouveau à (km)" type="number" min={0} {...champ('prochainKilometrage')} />
+          <Champ libelle="Ou avant le" type="date" min={date} {...champ('prochaineDate')} />
+          {!r && facture.champ}
+        </>
       )}
-      {type !== 'PNEU' && <Champ libelle="Quantité" type="number" required min={1} max={100} {...champ('quantite')} />}
-      <Champ libelle="Changée le" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
-      <Champ libelle="Kilométrage ce jour-là" type="number" min={0} {...champ('kilometrage')} />
-      <Champ libelle="Marque et référence" maxLength={100} {...champ('reference')} />
-      <Champ libelle="Fournisseur" maxLength={150} {...champ('fournisseur')} />
-      <Champ libelle="Coût (HTG)" type="number" min={0} step="0.01" {...champ('cout')} />
-      <Champ libelle="À remplacer de nouveau à (km)" type="number" min={0} {...champ('prochainKilometrage')} />
-      <Champ libelle="Ou avant le" type="date" min={date} {...champ('prochaineDate')} />
     </FormulaireDialogue>
   )
 }

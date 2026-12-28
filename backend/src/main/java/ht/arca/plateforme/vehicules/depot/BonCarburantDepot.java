@@ -31,4 +31,7 @@ public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
             group by b.directionId, key(c)
             """)
     List<TotalBons> donnesParLesEntites();
+
+    /** Bons des génératrices, annulés compris. */
+    List<BonCarburant> findByBienIdIsNotNull();
 }

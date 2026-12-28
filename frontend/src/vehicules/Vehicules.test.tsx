@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
-import { DialogueDocument } from './DialoguesVehicule.tsx'
+import { DialogueDocument, DialogueRemplacement } from './DialoguesVehicule.tsx'
 import { TableauCouts } from './Couts.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { Bon, FicheDemande, FicheVehicule, LigneDemande } from './types.ts'
@@ -487,6 +487,56 @@ test("les permis expirés et les chauffeurs sans permis se voient, et la logisti
   await userEvent.type(fin, '2031-12-01')
   await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/permis/2')?.corps).toMatchObject({ agentId: 4, dateExpiration: '2031-12-01', version: 3 })
+})
+
+test('la page des factures montre ce qui manque et permet de joindre la facture', async () => {
+  const jour = '2026-12-10'
+  const achat = { nature: 'PIECE', objetId: 4, date: jour, vehiculeId: 3, pour: 'SE-01 Toyota', objet: 'Batterie', fournisseur: 'Pièces Plus', numero: null, montant: 9000, factures: [] as object[] }
+  const reparation = { ...achat, nature: 'REPARATION', objetId: 12, objet: 'Réparation : Freins', montant: 7500, factures: [{ id: 8, nom: 'garage.pdf', typeMime: 'application/pdf', taille: 10, retirable: false }] }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/factures?du=2026-12-01&au=2026-12-31': () => ({ corps: [achat, reparation] }),
+    'POST /api/vehicules/factures/PIECE/4': () => {
+      achat.factures = [{ id: 9, nom: 'batterie.pdf', typeMime: 'application/pdf', taille: 10, retirable: true }]
+      return { statut: 201, corps: {} }
+    },
+  })
+  afficher('/vehicules/factures?du=2026-12-01&au=2026-12-31')
+  expect(await screen.findByText('1 sans facture')).toBeInTheDocument()
+
+  // La facture d'une réparation vient de sa demande et, ajoutée un autre jour, ne se retire plus.
+  await userEvent.click(screen.getByRole('button', { name: 'Voir la facture' }))
+  expect(screen.getByRole('link', { name: 'garage.pdf' })).toHaveAttribute('href', '/api/vehicules/reparations/12/fichiers/8')
+  expect(screen.queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+
+  await userEvent.click(screen.getByLabelText('Sans facture seulement'))
+  expect(screen.queryByText('Réparation : Freins')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Joindre' }))
+  await userEvent.upload(screen.getByLabelText(/Ajouter la facture/), new File(['x'], 'batterie.pdf', { type: 'application/pdf' }))
+  expect(await screen.findByRole('link', { name: 'batterie.pdf' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Retirer' })).toBeInTheDocument()
+  expect(await screen.findByText('Aucune facture ne manque.')).toBeInTheDocument()
+  expect(appels.filter((a) => a.cle.startsWith('POST'))).toHaveLength(1)
+})
+
+test("une facture refusée se renvoie sans enregistrer la pièce une seconde fois", async () => {
+  let refuser = true
+  const appels = serveurFactice({
+    'POST /api/vehicules/parc/1/remplacements': () => ({ statut: 201, corps: { id: 5 } }),
+    'POST /api/vehicules/factures/PIECE/5': () => (refuser ? { statut: 422, corps: { detail: 'Le fichier est vide.' } } : { statut: 201, corps: {} }),
+  })
+  let fait = false
+  render(<DialogueRemplacement vehicule={{ id: 1, immatriculation: 'AA-1', kilometrage: 10 } as FicheVehicule} onFermer={() => {}} onFait={() => (fait = true)} />)
+  await userEvent.upload(screen.getByLabelText(/Facture, scan ou photo/), new File(['x'], 'f.pdf', { type: 'application/pdf' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  expect(await screen.findByText('Le fichier est vide.')).toBeInTheDocument()
+  refuser = false
+  await userEvent.click(screen.getByRole('button', { name: 'Envoyer la facture' }))
+  await waitFor(() => expect(fait).toBe(true))
+  expect(appels.filter((a) => a.cle === 'POST /api/vehicules/parc/1/remplacements')).toHaveLength(1)
 })
 
 test('le coût total additionne les années, sans déduire le remboursement', () => {

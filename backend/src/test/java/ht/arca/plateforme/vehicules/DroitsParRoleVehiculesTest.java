@@ -58,6 +58,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("contrôler le stock de bons", PARC),
             ligne("voir les accidents et pannes", LECTEURS),
             ligne("déclarer une panne", PARC),
+            ligne("voir les factures", LECTEURS),
+            ligne("joindre une facture", PARC),
             ligne("voir les permis", LECTEURS),
             ligne("enregistrer un permis", PARC),
             ligne("voir les paramètres", LECTEURS),
@@ -147,6 +149,11 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "contrôler le stock de bons" -> envoyer(u, "/api/vehicules/stock-bons/controle", Map.of("valeur", 500));
             case "voir les accidents et pannes" -> lire(u, "/api/vehicules/incidents");
             case "déclarer une panne" -> envoyer(u, fiche + "/incidents", Map.of("type", "PANNE", "date", jour, "circonstances", "Panne"));
+            case "voir les factures" -> lire(u, "/api/vehicules/factures?du=" + jour + "&au=" + jour);
+            case "joindre une facture" -> {
+                long piece = id(envoyer(parc, fiche + "/remplacements", Map.of("type", "BATTERIE", "date", jour, "cout", 100)), "$.id");
+                yield joindre(u, "/api/vehicules/factures/PIECE/" + piece);
+            }
             case "voir les permis" -> lire(u, "/api/vehicules/permis");
             case "enregistrer un permis" -> envoyer(u, "/api/vehicules/permis", Map.of("agentId", creerDossier(rh, logistique),
                     "numero", "P-1", "dateExpiration", aujourdhui().plusYears(1).toString()));

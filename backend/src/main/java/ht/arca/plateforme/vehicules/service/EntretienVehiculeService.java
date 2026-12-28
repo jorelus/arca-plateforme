@@ -16,6 +16,7 @@ import ht.arca.plateforme.vehicules.domaine.DemandeReparation;
 import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.NatureAchat;
 import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
 import ht.arca.plateforme.vehicules.domaine.PositionPneu;
 import ht.arca.plateforme.vehicules.domaine.RemplacementPiece;
@@ -55,6 +56,7 @@ public class EntretienVehiculeService {
     private final VehiculeService vehicules;
     private final ParcService parc;
     private final DroitsService droits;
+    private final ConservationFactures factures;
     private final JournalAudit audit;
     private final Clock horloge;
     private final ZoneId fuseau;
@@ -64,7 +66,7 @@ public class EntretienVehiculeService {
                                     ScanDocumentService scans,
                                     DemandeVehiculeDepot demandes, DemandeReparationDepot reparations,
                                     VehiculeService vehicules, ParcService parc,
-                                    DroitsService droits, JournalAudit audit, Clock horloge,
+                                    DroitsService droits, ConservationFactures factures, JournalAudit audit, Clock horloge,
                                     @Value("${arca.fuseau-affichage}") String fuseau) {
         this.entretiens = entretiens;
         this.pieces = pieces;
@@ -76,6 +78,7 @@ public class EntretienVehiculeService {
         this.vehicules = vehicules;
         this.parc = parc;
         this.droits = droits;
+        this.factures = factures;
         this.audit = audit;
         this.horloge = horloge;
         this.fuseau = ZoneId.of(fuseau);
@@ -323,6 +326,7 @@ public class EntretienVehiculeService {
     @Transactional
     public void supprimerRemplacement(Long id) {
         RemplacementPiece r = remplacement(id);
+        factures.exigerSansFacture(NatureAchat.PIECE, id);
         remplacements.delete(r);
         tracer(ActionAudit.ANNULATION, "Suppression : " + libelle(r), "remplacement_piece", id);
     }
@@ -387,6 +391,7 @@ public class EntretienVehiculeService {
     @Transactional
     public void supprimerDocument(Long id) {
         DocumentVehicule d = document(id);
+        factures.exigerSansFacture(NatureAchat.PAPIER, id);
         scans.retirerTous(id);
         documents.delete(d);
         tracer(ActionAudit.ANNULATION, "Suppression du document de véhicule : " + d.getType(), "document_vehicule", id);

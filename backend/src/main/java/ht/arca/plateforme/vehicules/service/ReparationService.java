@@ -70,6 +70,7 @@ public class ReparationService {
     private final DecisionDirectionGenerale directionGenerale;
     private final DroitsService droits;
     private final NotificationService notifications;
+    private final ConservationFactures factures;
     private final JournalAudit audit;
     private final Clock horloge;
 
@@ -77,7 +78,7 @@ public class ReparationService {
                              IncidentVehiculeDepot incidents, SignalementVehiculeDepot problemes, SignalementService signalements,
                              EntretienVehiculeService entretiens, VehiculeService vehicules, VehiculeDepot parVehicule, ParcService parc,
                              DecisionDirectionGenerale directionGenerale, DroitsService droits, NotificationService notifications,
-                             JournalAudit audit, Clock horloge) {
+                             ConservationFactures factures, JournalAudit audit, Clock horloge) {
         this.depot = depot;
         this.pieces = pieces;
         this.fichiers = fichiers;
@@ -91,6 +92,7 @@ public class ReparationService {
         this.directionGenerale = directionGenerale;
         this.droits = droits;
         this.notifications = notifications;
+        this.factures = factures;
         this.audit = audit;
         this.horloge = horloge;
     }
@@ -440,6 +442,10 @@ public class ReparationService {
         FichierReparation f = piece(id, fichierId);
         if (!peutJoindre(d, f.getCategorie())) {
             throw new ErreurMetier("FICHIER_IMPOSSIBLE", "Ce fichier ne peut plus être retiré, ou pas par vous.");
+        }
+        // Les photos et devis se retirent tant que l'étape le permet ; une facture, seulement le jour même.
+        if (f.getCategorie() == CategorieFichierReparation.FACTURE) {
+            factures.exigerRetirable(f);
         }
         pieces.delete(f);
         fichiers.supprimer(List.of(f));

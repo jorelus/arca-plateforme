@@ -14,6 +14,7 @@ import ht.arca.plateforme.vehicules.depot.BonsNumerotes.Total;
 import ht.arca.plateforme.vehicules.depot.DotationCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
+import ht.arca.plateforme.vehicules.domaine.NatureAchat;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -44,10 +45,12 @@ public class StockBonsService {
     private final NomsVehicules noms;
     private final ParcService parc;
     private final DroitsService droits;
+    private final ConservationFactures factures;
     private final JournalAudit audit;
 
     public StockBonsService(BonsNumerotes numeros, BonsEntiteService entites, DotationCarburantDepot dotations, VehiculeDepot vehicules,
-                            NomsVehicules noms, ParcService parc, DroitsService droits, JournalAudit audit) {
+                            NomsVehicules noms, ParcService parc, DroitsService droits, ConservationFactures factures,
+                            JournalAudit audit) {
         this.numeros = numeros;
         this.entites = entites;
         this.dotations = dotations;
@@ -55,6 +58,7 @@ public class StockBonsService {
         this.noms = noms;
         this.parc = parc;
         this.droits = droits;
+        this.factures = factures;
         this.audit = audit;
     }
 
@@ -151,6 +155,7 @@ public class StockBonsService {
     @Transactional
     public void supprimerLot(Long id) {
         parc.exigerGestion();
+        factures.exigerSansFacture(NatureAchat.BONS, id);
         entites.verrouillerSoldes();
         if (!numeros.supprimerLot(id)) {
             throw new ErreurMetier("LOT_UTILISE", "Des bons de cet achat ont déjà été remis ou déclarés perdus : il ne se supprime plus.");

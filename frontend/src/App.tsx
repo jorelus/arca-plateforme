@@ -69,6 +69,7 @@ import PageCarburant from './vehicules/PageCarburant.tsx'
 import PageDemandesVehicule from './vehicules/PageDemandesVehicule.tsx'
 import PageDemandeVehicule from './vehicules/PageDemandeVehicule.tsx'
 import PageEcheancesVehicules from './vehicules/PageEcheancesVehicules.tsx'
+import PageFactures from './vehicules/PageFactures.tsx'
 import PageIncidents from './vehicules/PageIncidents.tsx'
 import PageMesBons from './vehicules/PageMesBons.tsx'
 import PageMesMissions from './vehicules/PageMesMissions.tsx'
@@ -186,6 +187,7 @@ export default function App() {
           <Route path="vehicules/parc/:id" element={<Reserve permission={ACCES_VEHICULES.parc}><PageVehicule /></Reserve>} />
           <Route path="vehicules/carburant" element={<Reserve permission={ACCES_VEHICULES.parc}><PageCarburant /></Reserve>} />
           <Route path="vehicules/echeances" element={<Reserve permission={ACCES_VEHICULES.parc}><PageEcheancesVehicules /></Reserve>} />
+          <Route path="vehicules/factures" element={<Reserve permission={ACCES_VEHICULES.parc}><PageFactures /></Reserve>} />
           <Route path="vehicules/incidents" element={<Reserve permission={ACCES_VEHICULES.parc}><PageIncidents /></Reserve>} />
           <Route path="vehicules/permis" element={<Reserve permission={ACCES_VEHICULES.parc}><PagePermis /></Reserve>} />
           <Route path="vehicules/rapport" element={<Reserve permission={ACCES_VEHICULES.parc}><PageRapportVehicules /></Reserve>} />

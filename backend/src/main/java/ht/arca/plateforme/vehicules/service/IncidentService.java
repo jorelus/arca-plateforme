@@ -15,6 +15,7 @@ import ht.arca.plateforme.vehicules.depot.IncidentVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.PhotoIncidentDepot;
 import ht.arca.plateforme.vehicules.domaine.AssuranceIncident;
 import ht.arca.plateforme.vehicules.domaine.IncidentVehicule;
+import ht.arca.plateforme.vehicules.domaine.NatureAchat;
 import ht.arca.plateforme.vehicules.domaine.PhotoIncident;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.TypeIncident;
@@ -48,11 +49,12 @@ public class IncidentService {
     private final ParcService parc;
     private final DroitsService droits;
     private final NotificationService notifications;
+    private final ConservationFactures factures;
     private final JournalAudit audit;
 
     public IncidentService(IncidentVehiculeDepot depot, PhotoIncidentDepot photos, FichiersJoints fichiers, VehiculeService vehicules,
                            SignalementService signalements, AgentDepot agents, ParcService parc,
-                           DroitsService droits, NotificationService notifications, JournalAudit audit) {
+                           DroitsService droits, NotificationService notifications, ConservationFactures factures, JournalAudit audit) {
         this.depot = depot;
         this.photos = photos;
         this.fichiers = fichiers;
@@ -62,6 +64,7 @@ public class IncidentService {
         this.parc = parc;
         this.droits = droits;
         this.notifications = notifications;
+        this.factures = factures;
         this.audit = audit;
     }
 
@@ -185,6 +188,7 @@ public class IncidentService {
     @Transactional
     public void supprimer(Long id) {
         IncidentVehicule i = ouvert(id);
+        factures.exigerSansFacture(NatureAchat.ACCIDENT, id);
         List<PhotoIncident> jointes = photos(List.of(id));
         photos.deleteAll(jointes);
         photos.flush();
