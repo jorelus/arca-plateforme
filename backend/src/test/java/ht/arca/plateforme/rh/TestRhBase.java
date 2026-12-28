@@ -108,7 +108,7 @@ public abstract class TestRhBase extends TestSocleBase {
     }
 
     /** Cadre de signature, vide ou avec un trait. */
-    protected static String dessin(boolean trait) throws IOException {
+    public static String dessin(boolean trait) throws IOException {
         BufferedImage image = new BufferedImage(60, 20, BufferedImage.TYPE_INT_ARGB);
         if (trait) {
             for (int x = 5; x < 50; x++) {

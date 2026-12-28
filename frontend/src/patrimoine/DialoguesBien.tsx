@@ -12,6 +12,7 @@ import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import {
   LIBELLES_BENEFICIAIRE,
   LIBELLES_NATURE,
+  type AffectationVue,
   type FicheBien,
   type Intervention,
   type Lieu,
@@ -88,7 +89,7 @@ export function FormulaireDialogue({
 }
 
 /** Affecter le bien à un agent, une entité ou un lieu (RG-25). */
-export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBien; onFermer: () => void; onFait: () => void }) {
+export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBien; onFermer: () => void; onFait: (a: AffectationVue) => void }) {
   const [type, setType] = useState<TypeBeneficiaire>('AGENT')
   const [beneficiaireId, setBeneficiaireId] = useState<number | null>(null)
   const [dateDebut, setDateDebut] = useState(aujourdhuiIso())
@@ -104,13 +105,13 @@ export function DialogueAffectation({ bien, onFermer, onFait }: { bien: FicheBie
       teinte="bleu"
       intro={`${bien.designation} passe sous la responsabilité de son bénéficiaire, qui le restituera avant son départ.`}
       envoyer={async () => {
-        await api.post(`/api/patrimoine/biens/${bien.id}/affectations`, {
+        const a = await api.post<AffectationVue>(`/api/patrimoine/biens/${bien.id}/affectations`, {
           type,
           beneficiaireId,
           dateDebut,
           observations: vide(observations),
         })
-        onFait()
+        onFait(a)
       }}
     >
       <label>

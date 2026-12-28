@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import ReceptionObjet from '../composants/ReceptionObjet.tsx'
+import { useReceptions } from '../composants/receptions.ts'
 import { LIBELLES_ETAPE, LIBELLES_STATUT_DEMANDE, type DemandeDetail } from './types.ts'
 
 type Action = 'refus' | 'cloture' | 'annulation' | 'service' | null
@@ -11,6 +13,9 @@ type Action = 'refus' | 'cloture' | 'annulation' | 'service' | null
 export default function PageDemande() {
   const { id } = useParams()
   const { donnees: d, erreur, recharger } = useDonnees<DemandeDetail>(`/api/stock/demandes/${id}`)
+  const receptions = useReceptions('services', d?.etapes.filter((e) => e.nature === 'SERVICE').map((e) => e.id))
+  // Service qui vient d'être enregistré : la personne est là, on la fait signer tout de suite.
+  const [aFaireSigner, setAFaireSigner] = useState<number | null>(null)
   const [action, setAction] = useState<Action>(null)
   const [erreurAction, setErreurAction] = useState<string | null>(null)
 
@@ -95,11 +100,17 @@ export default function PageDemande() {
           <li key={i}>
             <strong>{LIBELLES_ETAPE[e.nature] ?? e.nature}</strong> — {e.auteur}, {dateHeureFr(e.date)}
             {e.commentaire && <div className="discret">{e.commentaire}</div>}
+            {e.nature === 'SERVICE' && (
+              <ReceptionObjet objet="services" etat={receptions.etat(e.id)} ouvrir={e.id === aFaireSigner} onFait={receptions.recharger} />
+            )}
           </li>
         ))}
       </ol>
 
-      {action === 'service' && <Service demande={d} onFermer={() => setAction(null)} onFait={termine} />}
+      {action === 'service' && <Service demande={d} onFermer={() => setAction(null)} onFait={(r) => {
+        setAFaireSigner(r.etapes.findLast((e) => e.nature === 'SERVICE')?.id ?? null)
+        termine()
+      }} />}
       {(action === 'refus' || action === 'cloture' || action === 'annulation') && (
         <Motif
           titre={action === 'refus' ? 'Refuser la demande' : action === 'cloture' ? 'Clore la demande' : 'Annuler la demande'}
@@ -167,7 +178,7 @@ function Motif({
 }
 
 /** Service de la demande : quantité remise pour chaque article qui reste à servir. */
-function Service({ demande, onFermer, onFait }: { demande: DemandeDetail; onFermer: () => void; onFait: () => void }) {
+function Service({ demande, onFermer, onFait }: { demande: DemandeDetail; onFermer: () => void; onFait: (d: DemandeDetail) => void }) {
   const aServir = demande.lignes.filter((l) => l.reste > 0)
   const [quantites, setQuantites] = useState<Record<number, string>>(
     Object.fromEntries(aServir.map((l) => [l.id, String(l.reste)])),
@@ -177,10 +188,10 @@ function Service({ demande, onFermer, onFait }: { demande: DemandeDetail; onFerm
     e.preventDefault()
     setErreur(null)
     try {
-      await api.post(`/api/stock/demandes/${demande.demande.id}/service`, {
+      const servie = await api.post<DemandeDetail>(`/api/stock/demandes/${demande.demande.id}/service`, {
         lignes: aServir.map((l) => ({ ligneId: l.id, quantite: Number(quantites[l.id] || 0) })),
       })
-      onFait()
+      onFait(servie)
     } catch (ex) {
       setErreur(messageErreur(ex))
     }

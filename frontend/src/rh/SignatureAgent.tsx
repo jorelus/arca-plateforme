@@ -78,7 +78,7 @@ function DialogueEnregistrer({ url, remplace, onFermer, onFait }: { url: string;
       titre={remplace ? 'Remplacer la signature' : 'Enregistrer la signature'}
       icone="document"
       teinte="ambre"
-      intro="L'agent signe lui-même, comme sur ses papiers. Cette signature servira à la réception des bons."
+      intro="L'agent signe lui-même, comme sur ses papiers. Cette signature servira à la réception des bons, des articles du stock et des biens."
       onFermer={onFermer}
       envoyer={async () => {
         await api.post(url, { image, motif: motif || null })

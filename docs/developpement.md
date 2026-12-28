@@ -458,6 +458,15 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   `RH_DOSSIER_MODIFIER` et une raison. L'ancienne reste avec ses dates, et la base refuse de la modifier ou de la supprimer.
   Appareil : tablette ou écran tactile, ou tablette à stylet branchée à l'ordinateur, vus par le navigateur comme un pointeur
   ordinaire. Les boîtiers de signature (Wacom STU) demandent leur propre bibliothèque (WebHID, Chrome ou Edge) : non pris en charge.
+- **Réceptions signées du Stock et du Patrimoine** (`ReceptionService`, table `rh.reception_signee`, V6_24, Orelus, 28 déc.),
+  `/api/receptions/{objet}` : mêmes règles que pour les bons (à l'écran avec comparaison, avec son compte, ou depuis sa session ;
+  celui qui remet ne signe jamais ; le reçu ne change plus). Le module RH ne connaît pas les autres : chaque module donne ses
+  remises et ses droits dans un composant `RemisesASigner`. Objets : `services` (chaque service d'une demande de fournitures ; ce
+  qui est remis est gardé dans `stock.etape_demande.articles_remis`, V3_08), `distributions` (dotation régulière remise) et
+  `affectations` (bien confié à un agent, un service ou une direction ; pas à un lieu). `GET ?ids=` donne l'état de plusieurs
+  remises en un appel. Les services d'avant V3_08 ne se signent pas ; les dotations déjà remises et les biens déjà confiés
+  apparaissent « À signer ». Un doute prévient le directeur dont relève le magasin ou le bien. Écran commun :
+  `composants/SignatureReception.tsx`, aussi utilisé par les bons ; reçu en pleine page : `/receptions/{objet}/{id}`.
 - **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
   agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
 - **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé

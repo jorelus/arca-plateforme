@@ -210,7 +210,7 @@ a.bouton {
 }
 a.bouton.secondaire { background: #fff; color: var(--arca-bleu); border: 1px solid var(--arca-bleu); }
 .bouton-filtre { align-self: flex-end; }
-.tableau td > button.lien { text-align: left; }
+.tableau td button.lien { text-align: left; }
 .photos-incident { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 12px; }
 .photos-incident li { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .choix-liste ul { list-style: none; margin: -8px 0 12px; padding: 4px; max-height: 220px; overflow: auto; border: 1px solid var(--bordure-champ); border-radius: 8px; background: #fff; }

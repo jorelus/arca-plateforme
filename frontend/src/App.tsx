@@ -26,6 +26,7 @@ import PageFicheEvaluation from './evaluation/PageFicheEvaluation.tsx'
 import PageQuestionnaires from './evaluation/PageQuestionnaires.tsx'
 import Gabarit from './mise-en-page/Gabarit.tsx'
 import Accueil from './pages/Accueil.tsx'
+import PageReception from './pages/PageReception.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageOrganigrammeArca from './organigramme/PageOrganigrammeArca.tsx'
 import PageProfil from './profil/PageProfil.tsx'
@@ -200,6 +201,7 @@ export default function App() {
           <Route path="vehicules/permis" element={<Reserve permission={ACCES_VEHICULES.parc}><PagePermis /></Reserve>} />
           <Route path="vehicules/rapport" element={<Reserve permission={ACCES_VEHICULES.parc}><PageRapportVehicules /></Reserve>} />
           <Route path="vehicules/parametres" element={<Reserve permission={ACCES_VEHICULES.parc}><PageParametresVehicules /></Reserve>} />
+          <Route path="receptions/:objet/:id" element={<PageReception />} />
           <Route path="profil" element={<PageProfil />} />
           <Route path="*" element={<PageIntrouvable />} />
         </Route>
