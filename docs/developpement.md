@@ -622,7 +622,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
 - **Accidents et pannes** (Orelus, 23 déc., V4_08), `/api/vehicules/incidents` : déclarés par celui qui utilise le
   véhicule (`parc/{id}/incidents`) ou par la logistique, avec photos JPEG, PNG ou PDF sur le volume des pièces
-  (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation est un entretien lié :
+  (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation passe par une demande et devient un entretien lié :
   son coût reste là, et `cout` ne porte que les autres frais. Un accident non déclaré ou une panne sans réparation
   apparaît dans les échéances. Un dossier clos ne change plus, sauf s'il est rouvert.
 - **Permis des chauffeurs** (Orelus, 23 déc., V4_09), `/api/vehicules/permis` : un permis par agent. La logistique et
@@ -655,6 +655,13 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
 - **Hors service** (Orelus, 23 déc., V4_11) : la logistique ou le directeur dont elle relève (DAB), avec motif et date. Le
   véhicule n'a plus ni mission ni bon. Une décision du directeur (`hors_service_dab`) ne se lève que par lui, même après
   une réparation.
+- **Demandes de réparation** (Orelus, 23 déc., V4_12), `/api/vehicules/reparations` : toute réparation passe par une
+  demande, faite par celui qui utilise le véhicule ou par la logistique, une seule ouverte par véhicule. La logistique
+  choisit le garage et saisit le devis. Deux montants, réglés par le seul directeur dont elle relève
+  (`PUT parametres/reparations`), disent qui accorde : la logistique seule jusqu'au premier, ce directeur (DAB)
+  ensuite, puis aussi le DG ou le DGA au-delà du second (`DecisionDirectionGenerale`). Vides, tout passe par le DAB.
+  Une demande garde les montants en vigueur à son dépôt. Au garage, elle ouvre un entretien, qu'elle seule termine : le
+  coût reste là, et les pièces changées s'ajoutent sans coût. Le retour règle le signalement lié.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,
   sur un an, à partir de 7 bons complets. Écart toléré réglable (25 % au départ). La logistique est prévenue.
 - **Pièces changées** (`remplacement_piece`) : batterie, pneu, filtre, freins, courroie, bougie, amortisseur ou

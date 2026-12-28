@@ -7,7 +7,7 @@ import type { EntiteVue } from '../rh/types.ts'
 import { useAccesVehicules } from './acces.ts'
 import { Champ } from './Champs.tsx'
 import ChampsFrequences from './ChampsFrequences.tsx'
-import { nombre } from './formats.ts'
+import { htg, nombre } from './formats.ts'
 import { enFrequences, enSaisieFrequences } from './frequences.ts'
 import type { Intervalle, ParametresParc } from './types.ts'
 
@@ -20,6 +20,7 @@ export default function PageParametresVehicules() {
       <h1>Paramètres des véhicules</h1>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees && <Formulaire key={donnees.version} parametres={donnees} onEnregistre={recharger} />}
+      {donnees?.limiteLogistique !== undefined && <Limites key={`limites-${donnees.version}`} parametres={donnees} onEnregistre={recharger} />}
       {intervalles && <Frequences intervalles={intervalles} />}
     </section>
   )
@@ -84,6 +85,65 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
         {gerer && (
           <div className="actions">
             <button type="submit">Enregistrer</button>
+          </div>
+        )}
+      </fieldset>
+    </form>
+  )
+}
+
+/** Qui accorde une réparation, selon le devis ; seul le directeur dont relève la logistique règle ces montants. */
+function Limites({ parametres: p, onEnregistre }: { parametres: ParametresParc; onEnregistre: () => void }) {
+  const [logistique, setLogistique] = useState(p.limiteLogistique?.toString() ?? '')
+  const [directeur, setDirecteur] = useState(p.limiteDab?.toString() ?? '')
+  const [erreur, setErreur] = useState<string | null>(null)
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setErreur(null)
+        try {
+          await api.put('/api/vehicules/parametres/reparations', {
+            limiteLogistique: nombre(logistique),
+            limiteDab: nombre(directeur),
+            version: p.version,
+          })
+          onEnregistre()
+        } catch (ex) {
+          setErreur(messageErreur(ex))
+        }
+      }}
+    >
+      <fieldset className="sans-cadre" disabled={!p.regleLimites}>
+        <Section
+          titre="Validation des réparations"
+          icone="argent"
+          teinte="brique"
+          description="Seul le directeur administratif change ces montants. Les demandes déjà déposées gardent les anciens."
+        >
+          <Champ
+            libelle="La logistique décide seule jusqu'à (HTG)"
+            aide={p.limiteLogistique == null ? 'Vide : toute réparation passe par le directeur administratif.' : `Aujourd'hui : ${htg(p.limiteLogistique)}`}
+            inputMode="decimal"
+            valeur={logistique}
+            onChange={setLogistique}
+          />
+          <Champ
+            libelle="Le DG ou le DGA valide aussi au-delà de (HTG)"
+            aide={p.limiteDab == null ? 'Vide : la Direction générale ne valide aucune réparation.' : `Aujourd'hui : ${htg(p.limiteDab)}`}
+            inputMode="decimal"
+            valeur={directeur}
+            onChange={setDirecteur}
+          />
+        </Section>
+        {erreur && (
+          <p className="alerte alerte-erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        {p.regleLimites && (
+          <div className="actions">
+            <button type="submit">Enregistrer les montants</button>
           </div>
         )}
       </fieldset>

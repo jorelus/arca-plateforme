@@ -1,13 +1,16 @@
 package ht.arca.plateforme.vehicules.api;
 
 import ht.arca.plateforme.vehicules.api.ReponseFichier.FichierVue;
+import ht.arca.plateforme.vehicules.depot.DemandeReparationDepot;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.AssuranceIncident;
+import ht.arca.plateforme.vehicules.domaine.DemandeReparation;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
 import ht.arca.plateforme.vehicules.domaine.IncidentVehicule;
 import ht.arca.plateforme.vehicules.domaine.PhotoIncident;
 import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
+import ht.arca.plateforme.vehicules.domaine.StatutReparation;
 import ht.arca.plateforme.vehicules.domaine.TypeIncident;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import ht.arca.plateforme.vehicules.service.IncidentService;
@@ -46,12 +49,15 @@ public class IncidentControleur {
     private final IncidentService service;
     private final VehiculeDepot vehicules;
     private final EntretienVehiculeDepot entretiens;
+    private final DemandeReparationDepot demandes;
     private final NomsVehicules noms;
 
-    public IncidentControleur(IncidentService service, VehiculeDepot vehicules, EntretienVehiculeDepot entretiens, NomsVehicules noms) {
+    public IncidentControleur(IncidentService service, VehiculeDepot vehicules, EntretienVehiculeDepot entretiens,
+                              DemandeReparationDepot demandes, NomsVehicules noms) {
         this.service = service;
         this.vehicules = vehicules;
         this.entretiens = entretiens;
+        this.demandes = demandes;
         this.noms = noms;
     }
 
@@ -80,11 +86,6 @@ public class IncidentControleur {
     @PutMapping("/incidents/{id}/suivi")
     public IncidentVue suivre(@PathVariable Long id, @RequestBody IncidentService.SaisieSuivi s) {
         return vue(service.suivre(id, s));
-    }
-
-    @PostMapping("/incidents/{id}/reparation")
-    public IncidentVue reparer(@PathVariable Long id, @RequestBody IncidentService.SaisieReparation s) {
-        return vue(service.reparer(id, s));
     }
 
     @PostMapping("/incidents/{id}/cloture")
@@ -135,7 +136,11 @@ public class IncidentControleur {
                 .collect(Collectors.toMap(EntretienVehicule::getId, Function.identity()));
         Map<Long, List<FichierVue>> photos = service.photos(liste.stream().map(IncidentVehicule::getId).toList()).stream()
                 .collect(Collectors.groupingBy(PhotoIncident::getIncidentId, Collectors.mapping(FichierVue::de, Collectors.toList())));
+        // La dernière demande compte : une première, refusée, peut être suivie d'une autre.
+        Map<Long, DemandeReparation> liees = demandes.findByIncidentIdInOrderById(liste.stream().map(IncidentVehicule::getId).toList()).stream()
+                .collect(Collectors.toMap(DemandeReparation::getIncidentId, Function.identity(), (a, b) -> b));
         return liste.stream().map(i -> {
+            DemandeReparation d = liees.get(i.getId());
             EntretienVehicule r = i.getEntretienId() == null ? null : reparations.get(i.getEntretienId());
             BigDecimal cout = r == null || r.getCout() == null ? i.getCout()
                     : i.getCout() == null ? r.getCout() : i.getCout().add(r.getCout());
@@ -144,7 +149,8 @@ public class IncidentControleur {
                     i.getCirconstances(), i.getDegats(), i.getTiers(), i.getAssurance(), i.getDeclareeLe(), i.getReferenceAssurance(),
                     i.getIndemnite(), i.getCout(), r == null ? null
                     : new ReparationVue(r.getId(), r.getStatut(), r.getDateDebut(), r.getDateFin(), r.getGarage(), r.getTravaux(), r.getCout()),
-                    cout, i.getSuite(), i.getClosLe(), noms.compte(i.getCreePar()), photos.getOrDefault(i.getId(), List.of()), i.getVersion());
+                    cout, i.getSuite(), i.getClosLe(), noms.compte(i.getCreePar()), photos.getOrDefault(i.getId(), List.of()),
+                    d == null ? null : new DemandeLiee(d.getId(), d.getStatut()), i.getVersion());
         }).toList();
     }
 
@@ -152,11 +158,14 @@ public class IncidentControleur {
                                 BigDecimal cout) {
     }
 
+    public record DemandeLiee(Long id, StatutReparation statut) {
+    }
+
     /** {@code conducteurNom} : saisi à la main ; {@code conducteur} : nom à afficher. {@code coutTotal} : frais et réparation. */
     public record IncidentVue(Long id, Long vehiculeId, String vehicule, TypeIncident type, LocalDate date, String lieu,
                               Long conducteurId, String conducteurNom, String conducteur, String circonstances, String degats, String tiers,
                               AssuranceIncident assurance, LocalDate declareeLe, String referenceAssurance, BigDecimal indemnite,
                               BigDecimal cout, ReparationVue reparation, BigDecimal coutTotal, String suite, LocalDate closLe,
-                              String auteur, List<FichierVue> photos, int version) {
+                              String auteur, List<FichierVue> photos, DemandeLiee demande, int version) {
     }
 }

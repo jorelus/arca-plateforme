@@ -13,6 +13,7 @@ import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.Perimetre;
 import ht.arca.plateforme.vehicules.depot.ParametresVehiculesDepot;
 import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
+import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -46,13 +47,18 @@ public class ParcService {
 
     /**
      * Ce que l'agent connecté peut ouvrir dans le module. {@code serviceDuParc} : rempli quand son rôle de gestionnaire
-     * porte sur une autre entité que celle qui gère le parc, pour lui dire pourquoi il ne voit rien.
+     * porte sur une autre entité que celle qui gère le parc, pour lui dire pourquoi il ne voit rien. {@code diriger} : directeur dont relève le parc.
      */
-    public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider, String serviceDuParc) {
+    public record Acces(boolean gerer, boolean consulter, boolean demander, boolean valider, String serviceDuParc,
+                        boolean diriger) {
     }
 
     public record SaisieParametres(Long serviceGestionnaireId, Integer rappelKm, Integer rappelJours,
                                    Integer echeanceJours, Integer ecartConsommation, Integer version) {
+    }
+
+    /** Montants vides : toute réparation passe par le directeur, et jamais par la Direction générale. */
+    public record SaisieLimites(BigDecimal limiteLogistique, BigDecimal limiteDab, Integer version) {
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +68,8 @@ public class ParcService {
         return new Acces(gerer, peutConsulter(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_CREER).estVide(),
                 !cloisonnement.perimetre(PermissionsVehicules.DEMANDE_VALIDER).estVide(),
-                ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null);
+                ailleurs ? directions.findById(parametres().getServiceGestionnaireId()).map(Direction::getLibelle).orElse(null) : null,
+                donneValidationFinale());
     }
 
     @Transactional(readOnly = true)
@@ -149,6 +156,34 @@ public class ParcService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Paramètres du parc de véhicules")
                 .entite("parametres_vehicules", 1L).avant(avant).apres(etat(p)).construire());
         return depot.saveAndFlush(p);
+    }
+
+    /** Seul le directeur dit ce que la logistique décide sans lui (Orelus, 23 déc. 2026) ; les demandes déposées gardent leurs limites. */
+    @Transactional
+    public ParametresVehicules modifierLimites(SaisieLimites s) {
+        if (!donneValidationFinale()) {
+            throw ErreurMetier.interdit("Seul le directeur dont relève la logistique règle ces montants.");
+        }
+        ParametresVehicules p = parametres();
+        Saisies.verifierVersion(ParametresVehicules.class, p.getVersion(), s.version());
+        BigDecimal seule = Saisies.montant(s.limiteLogistique(), "Limite de la logistique");
+        BigDecimal directeur = Saisies.montant(s.limiteDab(), "Limite du directeur");
+        if (seule != null && directeur != null && directeur.compareTo(seule) < 0) {
+            throw new ErreurMetier("LIMITES_INVALIDES", "La limite du directeur ne peut pas être plus basse que celle de la logistique.");
+        }
+        Map<String, Object> avant = limites(p);
+        p.setReparationLimiteLogistique(seule);
+        p.setReparationLimiteDab(directeur);
+        audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Montants de validation des réparations")
+                .entite("parametres_vehicules", 1L).avant(avant).apres(limites(p)).construire());
+        return depot.saveAndFlush(p);
+    }
+
+    private static Map<String, Object> limites(ParametresVehicules p) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("reparation_limite_logistique", p.getReparationLimiteLogistique());
+        m.put("reparation_limite_dab", p.getReparationLimiteDab());
+        return m;
     }
 
     private static Map<String, Object> etat(ParametresVehicules p) {

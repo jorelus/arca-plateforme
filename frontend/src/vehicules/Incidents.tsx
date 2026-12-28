@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { CarteFiche, Ligne } from '../composants/Fiche.tsx'
@@ -7,13 +8,16 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
 import { envoyerFichiers } from './envoiFichiers.ts'
 import { ChoixFichiers, FichiersJoints } from './FichiersJoints.tsx'
 import { htg, nombre, texte } from './formats.ts'
+import { PastilleReparation } from './Pastilles.tsx'
 import {
   LIBELLES_ASSURANCE,
   LIBELLES_INCIDENT,
   LIBELLES_STATUT_ENTRETIEN,
+  REPARATION_FINIE,
   type AssuranceIncident,
   type Incident,
   type LigneVehicule,
@@ -173,41 +177,6 @@ function DialogueSuivi({ incident: i, onFermer, onFait }: { incident: Incident }
   )
 }
 
-function DialogueReparation({ incident: i, onFermer, onFait }: { incident: Incident } & Suite) {
-  const [enCours, setEnCours] = useState(true)
-  const [date, setDate] = useState(aujourdhuiIso())
-  const [garage, setGarage] = useState('')
-  const [travaux, setTravaux] = useState(i.degats ?? i.circonstances)
-  return (
-    <FormulaireDialogue
-      titre="Envoyer en réparation"
-      icone="outil"
-      teinte="ambre"
-      intro="La réparation s'ajoute aux entretiens du véhicule. Son coût se note à la sortie du garage."
-      onFermer={onFermer}
-      envoyer={async () => {
-        await api.post(`/api/vehicules/incidents/${i.id}/reparation`, { date, garage: texte(garage), travaux, enCours })
-        onFait()
-      }}
-    >
-      <label className="case">
-        <input type="checkbox" checked={enCours} onChange={(e) => setEnCours(e.target.checked)} />
-        Le véhicule est déjà au garage
-      </label>
-      <Champ
-        libelle={enCours ? 'Entré au garage le' : 'Prévu le'}
-        type="date"
-        required
-        max={enCours ? aujourdhuiIso() : undefined}
-        valeur={date}
-        onChange={setDate}
-      />
-      <Champ libelle="Garage" maxLength={150} valeur={garage} onChange={setGarage} />
-      <Texte libelle="Travaux à faire" requis max={2000} valeur={travaux} onChange={setTravaux} />
-    </FormulaireDialogue>
-  )
-}
-
 function DialogueCloture({ incident: i, onFermer, onFait }: { incident: Incident } & Suite) {
   const [suite, setSuite] = useState('')
   return (
@@ -252,7 +221,16 @@ function Dossier({ incident: i, gerer, onFermer, onChange }: { incident: Inciden
   }
   if (action === 'modifier') return <DialogueIncident vehicules={[{ id: i.vehiculeId, libelle: i.vehicule }]} incident={i} gerer {...suite} />
   if (action === 'suivi') return <DialogueSuivi incident={i} {...suite} />
-  if (action === 'reparation') return <DialogueReparation incident={i} {...suite} />
+  if (action === 'reparation') {
+    return (
+      <DialogueDemandeReparation
+        vehicules={[{ id: i.vehiculeId, libelle: i.vehicule }]}
+        incidentId={i.id}
+        probleme={i.degats ?? i.circonstances}
+        onFermer={suite.onFermer}
+      />
+    )
+  }
   if (action === 'cloture') return <DialogueCloture incident={i} {...suite} />
   if (action === 'suppression') {
     return (
@@ -270,6 +248,7 @@ function Dossier({ incident: i, gerer, onFermer, onChange }: { incident: Inciden
       />
     )
   }
+  const demandeOuverte = i.demande && !REPARATION_FINIE.includes(i.demande.statut)
   const bouton = (libelle: string, a: Action, classe = 'secondaire') => (
     <button type="button" className={classe} onClick={() => setAction(a)}>
       {libelle}
@@ -301,7 +280,7 @@ function Dossier({ incident: i, gerer, onFermer, onChange }: { incident: Inciden
           ) : (
             <>
               {bouton(i.type === 'ACCIDENT' ? 'Assurance et frais' : 'Frais', 'suivi')}
-              {!i.reparation && bouton('Envoyer en réparation', 'reparation')}
+              {!i.reparation && !demandeOuverte && bouton('Demander une réparation', 'reparation')}
               {i.assurance !== 'A_DECLARER' && bouton('Clore le dossier', 'cloture')}
               {bouton('Modifier', 'modifier')}
               {bouton('Supprimer', 'suppression', 'lien')}
@@ -345,6 +324,11 @@ function Dossier({ incident: i, gerer, onFermer, onChange }: { incident: Inciden
                 .filter(Boolean)
                 .join(', ')}
           </Ligne>
+          {i.demande && (
+            <Ligne libelle="Demande de réparation">
+              <Link to={`/vehicules/reparations/${i.demande.id}`}>n° {i.demande.id}</Link> <PastilleReparation statut={i.demande.statut} />
+            </Ligne>
+          )}
           <Ligne libelle="Coût de la réparation">{htg(i.reparation?.cout)}</Ligne>
           <Ligne libelle="Autres frais">{htg(i.cout)}</Ligne>
           <Ligne libelle="Coût total">{i.coutTotal != null && <strong>{htg(i.coutTotal)}</strong>}</Ligne>

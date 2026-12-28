@@ -42,6 +42,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             Map.of("operation", "VIDANGE", "kilometres", 5000, "mois", 6), Map.of("operation", "FREINS", "kilometres", 20000, "mois", 12),
             Map.of("operation", "PNEUS", "kilometres", 40000, "mois", 48), Map.of("operation", "BATTERIE", "mois", 36));
 
+    static final Map<String, Object> DEVIS = Map.of("garage", "Garage Central", "travaux", "Freins", "devis", 5000);
+
     static final List<MatriceDroits.Ligne> MATRICE = List.of(
             ligne("voir ses missions et véhicules", String.join(" ", ROLES)),
             ligne("voir l'accueil", LECTEURS),
@@ -74,6 +76,13 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("donner des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
             ligne("modifier les paramètres", PARC),
             ligne("régler les entretiens", PARC),
+            ligne("voir les demandes de réparation", String.join(" ", ROLES)),
+            ligne("demander une réparation pour un véhicule de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
+            ligne("ouvrir la demande de réparation d'un autre", LECTEURS),
+            ligne("chiffrer une réparation", PARC),
+            ligne("valider une réparation", DA),
+            ligne("valider une réparation en dernier", "DIRECTION_GENERALE"),
+            ligne("régler les montants des réparations", DA),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
             ligne("servir une pièce", "GESTIONNAIRE_STOCK"),
@@ -170,6 +179,26 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "régler les entretiens" -> remplacer(u, "/api/vehicules/intervalles", INTERVALLES);
             case "modifier les paramètres" -> remplacer(u, "/api/vehicules/parametres", Map.of("serviceGestionnaireId",
                     logistique.getId(), "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30));
+            case "voir les demandes de réparation" -> lire(u, "/api/vehicules/reparations");
+            case "demander une réparation pour un véhicule de son entité" -> {
+                envoyer(parc, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()));
+                yield envoyer(u, fiche + "/reparations", Map.of("probleme", "Freins"));
+            }
+            case "ouvrir la demande de réparation d'un autre" -> lire(u, reparation());
+            case "chiffrer une réparation" -> remplacer(u, reparation() + "/devis", DEVIS);
+            case "valider une réparation", "valider une réparation en dernier" -> {
+                boolean finale = action.endsWith("en dernier");
+                if (finale) {
+                    remplacer(directeurDa, "/api/vehicules/parametres/reparations", Map.of("limiteDab", 100));
+                }
+                String d = reparation();
+                remplacer(parc, d + "/devis", DEVIS);
+                if (finale) {
+                    envoyer(directeurDa, d + "/validation", Map.of());
+                }
+                yield envoyer(u, d + "/validation", Map.of());
+            }
+            case "régler les montants des réparations" -> remplacer(u, "/api/vehicules/parametres/reparations", Map.of("limiteLogistique", 1000));
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");
             case "attribuer un véhicule" -> envoyer(u, "/api/vehicules/demandes/" + demandeValidee(j1, j2) + "/attribution",
                     Map.of("vehiculeId", vehicule));
@@ -178,6 +207,10 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "valider en dernier" -> envoyer(u, "/api/vehicules/demandes/" + demander(directeurDj, j1, j2) + "/validation", Map.of());
             default -> throw new IllegalArgumentException(action);
         };
+    }
+
+    private String reparation() throws Exception {
+        return "/api/vehicules/reparations/" + id(envoyer(parc, "/api/vehicules/parc/" + vehicule + "/reparations", Map.of("probleme", "Freins")), "$.id");
     }
 
     private ResultActions joindre(Utilisateur u, String url) throws Exception {

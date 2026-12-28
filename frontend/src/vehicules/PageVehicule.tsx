@@ -9,6 +9,7 @@ import { BonsDuVehicule } from './Bons.tsx'
 import { CoutsDuVehicule } from './Couts.tsx'
 import { DialogueFrequences } from './ChampsFrequences.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
 import { DialogueSignalement, DialogueTraitement } from './DialogueSignalement.tsx'
 import {
   DialogueAffectation,
@@ -49,6 +50,7 @@ type Onglet = 'fiche' | 'missions' | 'affectations' | 'entretiens' | 'incidents'
 type Fenetre =
   | { nom: 'horsService' | 'enService' | 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'releve' | 'correction' | 'frequences' | 'signaler' }
   | { nom: 'traiter'; objet: Signalement }
+  | { nom: 'reparation'; objet?: Signalement }
   | { nom: 'entretien'; objet?: Entretien }
   | { nom: 'fin' | 'piecesStock'; objet: Entretien }
   | { nom: 'remplacement'; objet?: Remplacement }
@@ -333,6 +335,9 @@ export default function PageVehicule() {
               {ajouter('Nouvel entretien', { nom: 'entretien' })}
               {gerer && (
                 <>
+                  <button className="secondaire" onClick={() => setFenetre({ nom: 'reparation' })}>
+                    Demander une réparation
+                  </button>
                   <button className="secondaire" onClick={() => setFenetre({ nom: 'signaler' })}>
                     Signaler un problème
                   </button>
@@ -382,9 +387,14 @@ export default function PageVehicule() {
                       </td>
                       <td>
                         {gerer && !s.traiteLe && (
-                          <button className="lien" onClick={() => setFenetre({ nom: 'traiter', objet: s })}>
-                            Marquer comme traité
-                          </button>
+                          <>
+                            <button className="lien" onClick={() => setFenetre({ nom: 'reparation', objet: s })}>
+                              Demander une réparation
+                            </button>
+                            <button className="lien" onClick={() => setFenetre({ nom: 'traiter', objet: s })}>
+                              Marquer comme traité
+                            </button>
+                          </>
                         )}
                       </td>
                     </tr>
@@ -399,6 +409,7 @@ export default function PageVehicule() {
                   <td>
                     {LIBELLES_ENTRETIEN[e.type]}
                     <div className="discret">{e.travaux}</div>
+                    {e.reparationId && <Link to={`/vehicules/reparations/${e.reparationId}`}>Demande n° {e.reparationId}</Link>}
                   </td>
                   <td>
                     {dateFr(e.dateDebut)}
@@ -422,7 +433,7 @@ export default function PageVehicule() {
                         Entré au garage
                       </button>
                     )}
-                    {gerer && e.statut === 'EN_COURS' && (
+                    {gerer && e.statut === 'EN_COURS' && !e.reparationId && (
                       <>
                         <button className="lien" onClick={() => setFenetre({ nom: 'fin', objet: e })}>
                           Terminer
@@ -563,6 +574,14 @@ export default function PageVehicule() {
       {fenetre?.nom === 'frequences' && <DialogueFrequences vehicule={v} {...suite} />}
       {fenetre?.nom === 'signaler' && (
         <DialogueSignalement vehicules={[{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }]} {...suite} />
+      )}
+      {fenetre?.nom === 'reparation' && (
+        <DialogueDemandeReparation
+          vehicules={[{ id: v.id, libelle: `${v.immatriculation} · ${v.marque} ${v.modele}` }]}
+          signalementId={fenetre.objet?.id}
+          probleme={fenetre.objet?.description}
+          onFermer={fermer}
+        />
       )}
       {fenetre?.nom === 'traiter' && <DialogueTraitement signalement={fenetre.objet} {...suite} />}
       {fenetre?.nom === 'fin' && <DialogueFinEntretien vehicule={v} entretien={fenetre.objet} {...suite} />}

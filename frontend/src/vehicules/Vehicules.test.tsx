@@ -515,3 +515,52 @@ test("un scan refusé se renvoie sans créer le papier une seconde fois", async 
   await waitFor(() => expect(fait).toBe(true))
   expect(appels.filter((a) => a.cle === 'POST /api/vehicules/parc/1/documents')).toHaveLength(1)
 })
+
+const reparation = {
+  id: 12, vehiculeId: 3, vehicule: 'SE-01 Toyota', statutVehicule: 'HORS_SERVICE', kilometrage: 100, date: '2026-12-23', probleme: 'Freins', immobilise: true,
+  demandeur: 'Jean Louis', statut: 'DEMANDEE', garage: null, travaux: null, devis: null, reservee: false, auGarage: null, photos: [], scansDevis: [],
+  factures: [], etapes: [{ nature: 'DEMANDE', auteur: 'Jean Louis', date: '2026-12-23T15:00:00Z', commentaire: null }],
+  actions: {
+    modifier: false, annuler: true, chiffrer: true, valider: false, refuser: true, reserver: false, leverReserve: false, reviser: false, demarrer: false,
+    terminer: false, joindre: ['PHOTO', 'DEVIS'],
+  },
+  version: 0,
+}
+
+test('le chauffeur demande une réparation, puis suit sa demande', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/reparations': () => ({ corps: [] }),
+    'GET /api/vehicules/reparations/vehicules': () => ({ corps: [{ id: 3, libelle: 'SE-01 Toyota' }] }),
+    'POST /api/vehicules/parc/3/reparations': () => ({ statut: 201, corps: reparation }),
+    'GET /api/vehicules/reparations/12': () => ({ corps: reparation }),
+  })
+  afficher('/vehicules/reparations')
+  expect(await screen.findByText('Aucune demande en cours.')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Demander une réparation' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.type(dialogue.getByLabelText(/^Problème/), 'Freins')
+  await userEvent.click(dialogue.getByLabelText(/ne peut plus rouler/))
+  await userEvent.click(dialogue.getByRole('button', { name: 'Envoyer la demande' }))
+  expect(await screen.findByText('Demande de réparation n° 12')).toBeInTheDocument()
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/parc/3/reparations')?.corps).toMatchObject({ probleme: 'Freins', immobilise: true })
+})
+
+test('la logistique enregistre le devis ; seuls les boutons permis sont montrés', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/reparations/12': () => ({ corps: reparation }),
+    'PUT /api/vehicules/reparations/12/devis': () => ({ corps: reparation }),
+  })
+  afficher('/vehicules/reparations/12')
+  await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer le devis' }))
+  expect(screen.queryByRole('button', { name: 'Accorder' })).not.toBeInTheDocument()
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.type(dialogue.getByLabelText(/^Garage/), 'Garage Central')
+  await userEvent.type(dialogue.getByLabelText(/^Montant du devis/), '12500,50')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'PUT /api/vehicules/reparations/12/devis')?.corps).toMatchObject({
+    garage: 'Garage Central', travaux: 'Freins', devis: 12500.5, version: 0,
+  })
+})

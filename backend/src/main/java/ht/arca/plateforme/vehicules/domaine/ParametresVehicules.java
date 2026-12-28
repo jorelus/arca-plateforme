@@ -5,6 +5,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 
 /** Réglages du parc, une seule ligne : service gestionnaire et délais de rappel (D-49). */
 @Entity
@@ -32,6 +33,14 @@ public class ParametresVehicules extends EntiteSuivie {
     @Column(name = "ecart_consommation", nullable = false)
     private int ecartConsommation;
 
+    /** Devis que la logistique accorde seule ; vide : le directeur valide toute réparation. */
+    @Column(name = "reparation_limite_logistique")
+    private BigDecimal reparationLimiteLogistique;
+
+    /** Devis au-delà duquel la Direction générale décide après le directeur ; vide : jamais. */
+    @Column(name = "reparation_limite_dab")
+    private BigDecimal reparationLimiteDab;
+
     protected ParametresVehicules() {
     }
 
@@ -43,6 +52,10 @@ public class ParametresVehicules extends EntiteSuivie {
     public void setRappelJours(int rappelJours) { this.rappelJours = rappelJours; }
     public int getEcartConsommation() { return ecartConsommation; }
     public void setEcartConsommation(int ecartConsommation) { this.ecartConsommation = ecartConsommation; }
+    public BigDecimal getReparationLimiteLogistique() { return reparationLimiteLogistique; }
+    public void setReparationLimiteLogistique(BigDecimal reparationLimiteLogistique) { this.reparationLimiteLogistique = reparationLimiteLogistique; }
+    public BigDecimal getReparationLimiteDab() { return reparationLimiteDab; }
+    public void setReparationLimiteDab(BigDecimal reparationLimiteDab) { this.reparationLimiteDab = reparationLimiteDab; }
     public int getEcheanceJours() { return echeanceJours; }
     public void setEcheanceJours(int echeanceJours) { this.echeanceJours = echeanceJours; }
 }

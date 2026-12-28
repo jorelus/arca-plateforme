@@ -107,8 +107,7 @@ class RapportVehiculesTest extends TestVehiculesBase {
                 "kilometrage", 9_000, "prochainKilometrage", 10_000)).andExpect(status().isCreated());
         envoyer(parc, fiche + "/remplacements", Map.of("type", "BOUGIE", "quantite", 4, "date", jour, "cout", 2000))
                 .andExpect(status().isCreated());
-        long e = id(envoyer(parc, fiche + "/entretiens", Map.of("type", "REPARATION", "dateDebut", jour, "travaux", "Changer les freins",
-                "enCours", true)).andExpect(status().isCreated()), "$.id");
+        String d = auGarage(v, Map.of("probleme", "Freins usés"), "Changer les freins");
 
         String r = lire();
         assertThat(texte(r, service + ".besoin")).containsExactly("Changer les freins", "Filtre (à huile) : à remplacer");
@@ -117,9 +116,13 @@ class RapportVehiculesTest extends TestVehiculesBase {
         assertThat(texte(r, piece + ".piece")).containsExactlyInAnyOrder("Filtre (à huile)", "Bougie");
         assertThat(nombre(r, "$.pieces[?(@.vehiculeId == " + v + " && @.piece == 'Bougie')].quantite")).isEqualTo(4);
 
-        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 10_010, "cout", 5000,
+        envoyer(parc, d + "/retour", Map.of("dateFin", jour, "kilometrage", 10_010, "travaux", "Freins changés", "cout", 5000,
                 "prochainKilometrage", 10_200)).andExpect(status().isOk());
         r = lire();
+        String demande = "$.reparations[?(@.vehiculeId == " + v + ")]";
+        assertThat(texte(r, demande + ".statut")).containsExactly("TERMINEE");
+        assertThat(nombre(r, demande + ".devis")).isEqualTo(50_000);
+        assertThat(nombre(r, demande + ".cout")).isEqualTo(5000);
         assertThat(texte(r, service + ".etat")).containsExactlyInAnyOrder("DEPASSE", "PROCHE");
         assertThat(nombre(r, "$.parVehicule[?(@.id == " + v + ")].entretien")).isEqualTo(8500);
     }
@@ -143,9 +146,9 @@ class RapportVehiculesTest extends TestVehiculesBase {
                 "circonstances", "Choc", "degats", "Phare")).andExpect(status().isCreated()), "$.id");
         remplacer(parc, i + "/suivi", Map.of("assurance", "DECLAREE", "declareeLe", jour, "indemnite", 9_000, "cout", 3_000))
                 .andExpect(status().isOk());
-        long e = id(envoyer(parc, i + "/reparation", Map.of("date", jour, "travaux", "Phare", "enCours", true)).andExpect(status().isOk()),
-                "$.reparation.id");
-        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 10_010, "cout", 12_000))
+        String d = auGarage(v, Map.of("probleme", "Phare", "incidentId", Long.parseLong(i.substring(i.lastIndexOf('/') + 1))), "Phare");
+        envoyer(parc, d + "/retour", Map.of("dateFin", jour, "kilometrage", 10_010, "travaux", "Phare changé", "cout", 12_000,
+                "pieces", List.of(Map.of("type", "AUTRE", "designation", "Phare avant", "quantite", 1))))
                 .andExpect(status().isOk());
 
         String r = lire();
@@ -238,7 +241,7 @@ class RapportVehiculesTest extends TestVehiculesBase {
         byte[] fichier = mvc.perform(get(url.replace("rapport?", "rapport/excel?")).with(en(directeurDa))).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(fichier))) {
-            assertThat(wb.getNumberOfSheets()).isEqualTo(12);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(13);
             assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
             assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
         }

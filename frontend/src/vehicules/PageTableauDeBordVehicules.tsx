@@ -60,6 +60,8 @@ export default function PageTableauDeBordVehicules() {
         <Chiffre valeur={t.horsService} libelle="Hors service" lien="/vehicules/parc?statut=HORS_SERVICE" alerte />
         <Chiffre valeur={t.aValider} libelle="Demandes à valider par vous" lien="/vehicules/demandes?vue=A_VALIDER" alerte />
         <Chiffre valeur={t.aAttribuer} libelle="Véhicules à attribuer" lien="/vehicules/demandes?vue=TOUTES&statut=VALIDEE" alerte />
+        <Chiffre valeur={t.reparationsADecider ?? 0} libelle="Réparations à traiter par vous" lien="/vehicules/reparations?etat=a-traiter" alerte />
+        <Chiffre valeur={t.reparations ?? 0} libelle="Demandes de réparation en cours" lien="/vehicules/reparations" />
         <Chiffre valeur={t.echeancesDepassees} libelle="Échéances dépassées" lien="/vehicules/echeances" alerte />
         <Chiffre valeur={t.compteursARelever} libelle="Compteurs non relevés depuis un mois" lien="/vehicules/echeances" alerte />
         <Chiffre valeur={t.permisARenouveler ?? 0} libelle="Permis expirés ou à renouveler" lien="/vehicules/permis" alerte />

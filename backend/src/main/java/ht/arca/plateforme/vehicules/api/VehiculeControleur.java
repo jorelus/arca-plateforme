@@ -119,6 +119,11 @@ public class VehiculeControleur {
         return vue(parc.modifier(s));
     }
 
+    @PutMapping("/parametres/reparations")
+    public ParametresVue modifierLimites(@RequestBody ParcService.SaisieLimites s) {
+        return vue(parc.modifierLimites(s));
+    }
+
     @GetMapping("/agents")
     public List<AgentChoix> agents(@RequestParam(required = false) String q) {
         return service.agents(q).stream()
@@ -351,7 +356,7 @@ public class VehiculeControleur {
                 v.getDateReforme(), v.getDecisionReforme(), v.getMotifReforme(), v.getVersion(),
                 parc.peutGerer() && v.getStatut() != StatutVehicule.REFORME,
                 historique.stream().filter(a -> a.dateFin() == null).findFirst().orElse(null), historique, missions,
-                suivi.entretiens(v.getId()).stream().map(VehiculeControleur::vue).toList(),
+                entretiens(v.getId()),
                 suivi.remplacements(v.getId()).stream().map(VehiculeControleur::vue).toList(),
                 documents(suivi.documents(v.getId())),
                 service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v),
@@ -363,7 +368,8 @@ public class VehiculeControleur {
 
     private ParametresVue vue(ParametresVehicules p) {
         return new ParametresVue(p.getServiceGestionnaireId(), noms.direction(p.getServiceGestionnaireId()), p.getRappelKm(),
-                p.getRappelJours(), p.getEcheanceJours(), p.getEcartConsommation(), p.getVersion());
+                p.getRappelJours(), p.getEcheanceJours(), p.getEcartConsommation(), p.getReparationLimiteLogistique(),
+                p.getReparationLimiteDab(), parc.donneValidationFinale(), p.getVersion());
     }
 
     private SignalementVue vue(SignalementVehicule s) {
@@ -375,10 +381,19 @@ public class VehiculeControleur {
         return new ReleveVue(r.getId(), r.getDate(), r.getKilometrage(), r.getOrigine(), r.getMotif(), noms.compte(r.getCreePar()));
     }
 
+    private List<EntretienVue> entretiens(Long vehiculeId) {
+        Map<Long, Long> demandees = suivi.demandesDeReparation(vehiculeId);
+        return suivi.entretiens(vehiculeId).stream().map(e -> vue(e, demandees.get(e.getId()))).toList();
+    }
+
     private static EntretienVue vue(EntretienVehicule e) {
+        return vue(e, null);
+    }
+
+    private static EntretienVue vue(EntretienVehicule e, Long reparationId) {
         return new EntretienVue(e.getId(), e.getVehiculeId(), e.getType(), e.getStatut(), e.getDateDebut(), e.getDateFinPrevue(),
                 e.getDateFin(), e.getGarage(), e.getTravaux(), e.getKilometrage(), e.getCout(), e.getProchainKilometrage(),
-                e.getProchaineDate(), e.getVersion());
+                e.getProchaineDate(), reparationId, e.getVersion());
     }
 
     private static RemplacementVue vue(RemplacementPiece r) {
@@ -416,8 +431,10 @@ public class VehiculeControleur {
     public record SaisieReleve(Integer kilometrage, LocalDate date, String motif) {
     }
 
+    /** {@code regleLimites} : l'agent connecté fixe qui accorde une réparation selon le montant du devis. */
     public record ParametresVue(Long serviceGestionnaireId, String serviceGestionnaire, int rappelKm, int rappelJours,
-                                int echeanceJours, int ecartConsommation, int version) {
+                                int echeanceJours, int ecartConsommation, BigDecimal limiteLogistique, BigDecimal limiteDab,
+                                boolean regleLimites, int version) {
     }
 
     public record AgentChoix(Long id, String matricule, String nomComplet, String direction) {
@@ -437,9 +454,10 @@ public class VehiculeControleur {
                              Instant retourEffectif, String probleme) {
     }
 
+    /** {@code reparationId} : demande qui suit cet entretien ; elle seule le termine. */
     public record EntretienVue(Long id, Long vehiculeId, TypeEntretien type, StatutEntretien statut, LocalDate dateDebut,
                                LocalDate dateFinPrevue, LocalDate dateFin, String garage, String travaux, Integer kilometrage,
-                               BigDecimal cout, Integer prochainKilometrage, LocalDate prochaineDate, int version) {
+                               BigDecimal cout, Integer prochainKilometrage, LocalDate prochaineDate, Long reparationId, int version) {
     }
 
     public record RemplacementVue(Long id, TypeRemplacement type, PositionPneu position, String designation, int quantite, String libelle, LocalDate date, Integer kilometrage,

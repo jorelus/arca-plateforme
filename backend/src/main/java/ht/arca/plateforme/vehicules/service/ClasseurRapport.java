@@ -85,6 +85,9 @@ final class ClasseurRapport {
         feuille("Papiers", new String[] {"Véhicule", "Assurance jusqu'au", "Vignette jusqu'au", "Plaque jusqu'au", "Vitres teintées jusqu'au"},
                 r.papiers().stream().map(p -> new Object[] {p.vehicule(), expiration(p.assurance()), expiration(p.vignette()),
                         expiration(p.plaque()), expiration(p.vitresTeintees())}).toList());
+        feuille("Réparations", new String[] {"Véhicule", "Demandée le", "Problème", "Demandée par", "État", "Garage", "Devis (HTG)", "Coût réel (HTG)"},
+                r.reparations().stream().map(d -> new Object[] {d.vehicule(), d.date(), d.probleme(), d.demandeur(), d.statut().getLibelle(),
+                        d.garage(), d.devis(), d.cout()}).toList());
         feuille("Pièces changées", new String[] {"Véhicule", "Date", "Pièce", "Quantité", "Compteur (km)", "Référence", "Fournisseur",
                         "Coût (HTG)"},
                 r.pieces().stream().map(p -> new Object[] {p.vehicule(), p.date(), p.piece(), p.quantite(), p.kilometrage(),
