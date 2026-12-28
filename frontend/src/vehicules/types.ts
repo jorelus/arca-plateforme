@@ -195,6 +195,7 @@ export interface FichierJoint {
 export const LIBELLES_ACHAT = {
   VEHICULE: 'Achat de véhicule',
   BONS: 'Paquet de bons',
+  PLEIN: 'Plein payé directement',
   GENERATRICE: 'Carburant de génératrice',
   ENTRETIEN: 'Entretien',
   REPARATION: 'Réparation',
@@ -603,6 +604,8 @@ export interface Bon {
   coupures: Record<string, number>
   /** Absents tant que le serveur n'est pas à jour. */
   numeros?: PlageBons[]
+  /** Plein d'un véhicule payé à la station, sans bons. */
+  achatDirect?: boolean
   station: string | null
   retirePar: string | null
   observations: string | null

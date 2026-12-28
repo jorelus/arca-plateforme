@@ -203,6 +203,8 @@ public class FactureService {
                 l.nombre() + " bons de " + l.valeur() + " gourdes, n° " + l.premier() + " à " + l.dernier(), l.fournisseur(), l.facture(),
                 BigDecimal.valueOf((long) l.nombre() * l.valeur()), jointes.getOrDefault(new Cle(NatureAchat.BONS, l.id()), List.of()))));
         ajouterGeneratrices(liste, jointes);
+        // Les bons sont déjà payés par la facture de leur paquet : seul un plein payé sans bons a la sienne.
+        ajouterCarburant(liste, jointes, NatureAchat.PLEIN, bons.findByAchatDirectTrue(), b -> noms.get(b.getVehiculeId()));
         ajouterEntretiens(liste, jointes, noms);
         pieces.findAll().forEach(p -> liste.add(new Achat(NatureAchat.PIECE, p.getId(), p.getDate(), p.getVehiculeId(),
                 noms.get(p.getVehiculeId()), p.getLibelle(), p.getFournisseur(), null, p.getCout(),
@@ -221,12 +223,18 @@ public class FactureService {
         List<BonCarburant> deGeneratrice = bons.findByBienIdIsNotNull();
         Map<Long, String> generatrices = biens.findAllById(deGeneratrice.stream().map(BonCarburant::getBienId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Bien::getId, b -> b.getNumeroInventaire() + " " + b.getDesignation()));
-        deGeneratrice.forEach(b -> {
-            List<Facture> factures = jointes.getOrDefault(new Cle(NatureAchat.GENERATRICE, b.getId()), List.of());
+        ajouterCarburant(liste, jointes, NatureAchat.GENERATRICE, deGeneratrice, b -> generatrices.get(b.getBienId()));
+    }
+
+    /** Carburant payé à la station, avec ou sans facture. */
+    private static void ajouterCarburant(List<Achat> liste, Map<Cle, List<Facture>> jointes, NatureAchat nature,
+                                         List<BonCarburant> achetes, Function<BonCarburant, String> pour) {
+        achetes.forEach(b -> {
+            List<Facture> factures = jointes.getOrDefault(new Cle(nature, b.getId()), List.of());
             // Un bon annulé n'attend plus de facture ; celle qui y est jointe reste.
             if (!b.isAnnule() || !factures.isEmpty()) {
-                liste.add(new Achat(NatureAchat.GENERATRICE, b.getId(), b.getDate(), null, generatrices.get(b.getBienId()),
-                        "Carburant, bon " + b.getNumero() + (b.isAnnule() ? " annulé" : ""), b.getStation(), null, b.getMontant(), factures));
+                liste.add(new Achat(nature, b.getId(), b.getDate(), b.getVehiculeId(), pour.apply(b),
+                        (nature == NatureAchat.PLEIN ? "Plein " : "Carburant, bon ") + b.getNumero() + (b.isAnnule() ? " annulé" : ""), b.getStation(), null, b.getMontant(), factures));
             }
         });
     }

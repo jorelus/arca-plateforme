@@ -36,4 +36,7 @@ public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
 
     /** Bons des génératrices, annulés compris. */
     List<BonCarburant> findByBienIdIsNotNull();
+
+    /** Pleins des véhicules payés sans bons, annulés compris. */
+    List<BonCarburant> findByAchatDirectTrue();
 }

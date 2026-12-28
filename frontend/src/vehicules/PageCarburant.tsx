@@ -21,7 +21,7 @@ import type { Dotation } from './types.ts'
 /** Onglets de la page. */
 const ONGLETS = [
   { cle: 'fiches', libelle: 'Distribution des bons' },
-  { cle: 'vehicules', libelle: 'Bons des véhicules' },
+  { cle: 'vehicules', libelle: 'Carburant des véhicules' },
   { cle: 'bons', libelle: 'Bons des génératrices' },
   { cle: 'stock', libelle: 'Stock de bons' },
 ]

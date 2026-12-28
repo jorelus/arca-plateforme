@@ -46,6 +46,7 @@ export default function PageFactures() {
       <h1>Factures</h1>
       <p className="aide">
         Achats et réparations du parc. Les bons donnés pour un véhicule n'ont pas de facture à eux : c'est celle de l'achat du paquet de bons.
+        Un plein payé directement à la station a la sienne.
       </p>
       <div className="filtres">
         <Champ libelle="Du" type="date" max={au} valeur={du} onChange={(v) => changer('du', v)} />

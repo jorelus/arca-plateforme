@@ -45,6 +45,10 @@ public class BonCarburant extends EntiteSuivie {
     @Column(name = "direction_id")
     private Long directionId;
 
+    /** Plein d'un véhicule payé à la station, sans bons de valeur : il a sa propre facture. */
+    @Column(name = "achat_direct", nullable = false)
+    private boolean achatDirect;
+
     /** Compteur du véhicule au moment du plein. */
     private Integer kilometrage;
 
@@ -104,6 +108,13 @@ public class BonCarburant extends EntiteSuivie {
         return b;
     }
 
+    /** Plein d'un véhicule payé directement ; le compteur est connu, puisque le plein est fait. */
+    public static BonCarburant pleinPaye(String numero, Long vehiculeId, Integer kilometrage) {
+        BonCarburant b = pourVehicule(numero, vehiculeId, null, kilometrage);
+        b.achatDirect = true;
+        return b;
+    }
+
     /** Le chauffeur est revenu : ce qu'il a pris et ce qu'indiquait le compteur. */
     public void completer(Integer kilometrage, BigDecimal gallons) {
         this.kilometrage = kilometrage;
@@ -124,6 +135,7 @@ public class BonCarburant extends EntiteSuivie {
     public void setBienId(Long bienId) { this.bienId = bienId; }
     public Long getVehiculeId() { return vehiculeId; }
     public Long getDirectionId() { return directionId; }
+    public boolean isAchatDirect() { return achatDirect; }
     public Integer getKilometrage() { return kilometrage; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }

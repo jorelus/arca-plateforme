@@ -707,6 +707,9 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
     chauffeur** (Orelus, 23 déc.) : `POST .../bons/{id}/retour`, s'ils n'étaient pas connus à la remise. Tant
     qu'ils manquent, le véhicule ne reçoit pas d'autre bon (`RETOUR_A_SAISIR`). Le kilométrage fait avancer
     le compteur et ne se modifie plus ensuite. Le carburant doit être celui du véhicule.
+  - Plein payé à la station, sans bons (`achatDirect`, V4_14, Orelus, 28 déc.) : montant libre, gallons et kilométrage
+    obligatoires, saisi par la logistique seule. Il a sa facture (`PLEIN`) et compte dans le coût, la consommation et
+    le rapport, à part des bons remis.
   - Génératrice (`bienId`) : montant libre et gallons obligatoires. Une génératrice est un **bien du
     Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
 - **Rapport** (Orelus, 23 déc.), `GET /api/vehicules/rapport?du=&au=` et `.../rapport/excel`, pour ceux qui
@@ -715,7 +718,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   Les bons annulés ne comptent pas et chaque total dit combien de bons n'ont pas leurs gallons.
 - **Factures** (Orelus, 28 déc. 2026 : garder les factures de tous les achats et réparations, chaque module gérant ses
   propres achats) : page « Factures », `FactureService`, table `vehicules.facture` (V4_13). Elle réunit l'achat des
-  véhicules, les paquets de bons, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
+  véhicules, les paquets de bons, les pleins payés sans bons, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
   frais d'accident et les réparations, et montre ceux dont la facture manque. Les bons donnés pour un véhicule n'ont pas
   de facture à eux : c'est celle du paquet. La facture d'une réparation reste jointe à sa demande (`fichier_reparation`).
   La logistique joint, ceux qui voient le parc consultent. Une facture ne se retire que le jour de son ajout
