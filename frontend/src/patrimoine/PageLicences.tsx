@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import ChoixListe from '../composants/ChoixListe.tsx'
 import { DialogueFactures, EtatFacture } from '../composants/Factures.tsx'
 import { useEnvoiFactures } from '../composants/useEnvoiFactures.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
-import { LIBELLES_TYPE_LICENCE, type Licence, type Logiciel, type TypeLicence } from './types.ts'
+import { LIBELLES_TYPE_LICENCE, type Licence, type Logiciel, type PageBiens, type TypeLicence } from './types.ts'
 
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
@@ -289,12 +290,10 @@ function DialogueLicence({
 }
 
 function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFermer: () => void; onFait: () => void }) {
-  const [numero, setNumero] = useState('')
-  const [agentId, setAgentId] = useState<number | null>(null)
-  const { donnees: biens } = useDonnees<{ elements: { id: number; numeroInventaire: string; libelle: string }[] }>(
-    numero.trim().length >= 2 ? `/api/patrimoine/biens?q=${encodeURIComponent(numero.trim())}&taille=10` : null,
-  )
+  const [recherche, setRecherche] = useState('')
   const [bienId, setBienId] = useState<number | null>(null)
+  const [agentId, setAgentId] = useState<number | null>(null)
+  const { donnees: biens } = useDonnees<PageBiens>(`/api/patrimoine/biens?q=${encodeURIComponent(recherche)}&taille=20`)
   return (
     <FormulaireDialogue
       titre={`Attribuer un poste de ${licence.logiciel}`}
@@ -307,23 +306,16 @@ function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFerm
         onFait()
       }}
     >
-      <label>
-        Ordinateur (numéro d'inventaire)
-        <input type="search" value={numero} onChange={(e) => setNumero(e.target.value)} />
-      </label>
-      {biens && (
-        <label>
-          Bien
-          <select value={bienId ?? ''} onChange={(e) => setBienId(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">—</option>
-            {biens.elements.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.numeroInventaire} – {b.libelle}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <ChoixListe
+        libelle="Ordinateur"
+        options={biens?.elements.map((b) => ({ id: b.id, libelle: `${b.numeroInventaire} – ${b.libelle}`, detail: b.affecteA })) ?? null}
+        valeur={bienId}
+        onChange={setBienId}
+        onRecherche={setRecherche}
+        requis={false}
+        consigne="Choisissez un ordinateur dans la liste."
+        vide="Aucun ordinateur trouvé."
+      />
       <ChoixAgent libelle="Ou un agent" valeur={agentId} onChange={setAgentId} requis={false} url="/api/patrimoine/agents" />
     </FormulaireDialogue>
   )
