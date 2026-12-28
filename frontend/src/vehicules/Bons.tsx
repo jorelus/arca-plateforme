@@ -12,12 +12,14 @@ import { detailBons, enCoupures, enNumeros, enSaisie, gallons, htg, km, nombre, 
 import { useStockDisponible } from './stock.ts'
 import { NumerosDeBons } from './StockBons.tsx'
 import { useFacture } from './useFacture.tsx'
-import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
+import { CARBURANTS_POMPE, type CarburantPompe, LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
 /** Premier jour du mois en cours. */
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
 /** Arrondit à deux décimales. */
 const arrondi = (n: number) => Math.round(n * 100) / 100
+/** Comment le carburant est payé : bons remis par valeur, argent à la station, ou réserve. */
+const detailPaiement = (b: Bon) => (b.deReserve ? 'Pris dans la réserve' : b.achatDirect ? 'Payé directement' : detailBons(b.coupures))
 /** Vide quand aucun bon ne porte ses gallons : zéro serait faux. */
 const totalGallons = (bons: Bon[]) => gallons(arrondi(bons.reduce((s, b) => s + (b.gallons ?? 0), 0)) || null)
 
@@ -51,7 +53,9 @@ export function BonsVehicules() {
           </label>
         }
         creer={gerer && enService.length > 0}
-        formulaire={(suite) => <DialogueBonVehicule vehicules={enService} {...suite} />}
+        formulaire={({ direct, ...suite }) =>
+          direct ? <DialoguePleinPaye vehicules={enService} {...suite} /> : <DialogueBonVehicule vehicules={enService} {...suite} />
+        }
       />
     </>
   )
@@ -88,7 +92,9 @@ export function BonsGeneratrices() {
           </label>
         }
         creer={gerer && enService.length > 0}
-        formulaire={(suite) => <DialogueBonGeneratrice generatrices={enService} {...suite} />}
+        formulaire={({ bon, onFermer, onFait }) => (
+          <DialogueBonGeneratrice generatrices={enService} bon={bon} onFermer={onFermer} onFait={onFait} />
+        )}
       />
     </>
   )
@@ -112,13 +118,14 @@ function ListeBons({
   filtre: string
   choix: React.ReactNode
   creer: boolean
-  formulaire: (suite: Suite) => React.ReactNode
+  /** {@code direct} : plein payé à la station, sans bons. */
+  formulaire: (suite: Suite & { direct: boolean }) => React.ReactNode
 }) {
   const { gerer } = useAccesVehicules()
   const [du, setDu] = useState(debutDuMois)
   const [au, setAu] = useState(aujourdhuiIso)
   const { donnees, erreur, recharger } = useDonnees<Bon[]>(du && au ? `/api/vehicules/bons?du=${du}&au=${au}${filtre}` : null)
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean; direct?: boolean } | null>(null)
   const vehicule = genre === 'vehicule'
   const bons = donnees?.filter((b) => (b.vehiculeId != null) === vehicule)
   const valables = bons?.filter((b) => !b.annule) ?? []
@@ -137,7 +144,16 @@ function ListeBons({
           <Champ libelle="Au" type="date" min={du} valeur={au} onChange={setAu} />
           {choix}
         </div>
-        {creer && <button onClick={() => setFenetre({})}>{vehicule ? 'Remettre des bons' : 'Nouveau bon'}</button>}
+        {creer && (
+          <div className="barre-actions">
+            {vehicule && (
+              <button className="secondaire" onClick={() => setFenetre({ direct: true })}>
+                Enregistrer un plein payé
+              </button>
+            )}
+            <button onClick={() => setFenetre({})}>{vehicule ? 'Remettre des bons' : 'Nouveau bon'}</button>
+          </div>
+        )}
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {bons?.length === 0 && (
@@ -186,7 +202,7 @@ function ListeBons({
                 <td>{gallons(b.gallons)}</td>
                 <td>
                   {htg(b.montant)}
-                  {vehicule && <div className="discret">{detailBons(b.coupures)}</div>}
+                  {(vehicule || b.deReserve) && <div className="discret">{detailPaiement(b)}</div>}
                   <NumerosDeBons plages={b.numeros} />
                 </td>
                 <td>
@@ -227,12 +243,19 @@ function ListeBons({
         </table>
       )}
       {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
-      {fenetre && !fenetre.annuler && !fenetre.retour && formulaire({ bon: fenetre.bon, ...suite })}
+      {fenetre &&
+        !fenetre.annuler &&
+        !fenetre.retour &&
+        (fenetre.bon?.deReserve ? (
+          <DialogueSortieReserve bon={fenetre.bon} vehicules={[]} generatrices={[]} {...suite} />
+        ) : (
+          formulaire({ bon: fenetre.bon, direct: fenetre.direct ?? fenetre.bon?.achatDirect ?? false, ...suite })
+        ))}
       {fenetre?.annuler && fenetre.bon && (
         <DialogueConfirmation
           titre={`Annuler ${fenetre.bon.numero}`}
           message="Le numéro est gardé et ne compte plus dans les totaux."
-          bouton="Annuler le bon"
+          bouton={fenetre.bon.deReserve ? 'Annuler la sortie' : fenetre.bon.achatDirect ? 'Annuler le plein' : 'Annuler le bon'}
           url={`/api/vehicules/bons/${fenetre.bon.id}/annulation`}
           motif="obligatoire"
           {...suite}
@@ -251,7 +274,7 @@ export function BonsDuVehicule({ vehiculeId }: { vehiculeId: number }) {
   return (
     <>
       <p className="aide">
-        Bons remis depuis le {dateFr(du)}. <Link to="/vehicules/carburant?onglet=vehicules">Remettre des bons</Link>
+        Bons et pleins depuis le {dateFr(du)}. <Link to="/vehicules/carburant?onglet=vehicules">Remettre des bons ou enregistrer un plein</Link>
       </p>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
       {donnees && valables.length === 0 && <p className="discret">Aucun bon.</p>}
@@ -275,7 +298,7 @@ export function BonsDuVehicule({ vehiculeId }: { vehiculeId: number }) {
                 <td>{gallons(b.gallons)}</td>
                 <td>
                   {htg(b.montant)}
-                  <div className="discret">{detailBons(b.coupures)}</div>
+                  <div className="discret">{detailPaiement(b)}</div>
                 </td>
               </tr>
             ))}
@@ -378,6 +401,139 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
   )
 }
 
+/** Plein d'un véhicule payé à la station, sans bons, avec sa facture (Orelus, 28 déc. 2026). */
+function DialoguePleinPaye({ vehicules, bon: b, onFermer, onFait }: { vehicules: LigneVehicule[] } & Suite) {
+  const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? ''))
+  // Le carburant est celui du véhicule : la fiche le donne.
+  const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId ? `/api/vehicules/parc/${vehiculeId}` : null)
+  const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
+  const { f, champ } = useChampsBon(b)
+  const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
+  const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
+  const facture = useFacture('PLEIN')
+  return (
+    <FormulaireDialogue
+      titre={b ? `Modifier ${b.numero}` : 'Enregistrer un plein payé'}
+      icone="carburant"
+      teinte="ambre"
+      intro={
+        b
+          ? `${b.beneficiaire}. Le véhicule et le kilométrage ne changent pas.`
+          : 'Pour un plein payé à la station, sans bons. Si le chauffeur a payé avec des bons, utilisez « Remettre des bons ».'
+      }
+      libelleEnvoi={facture.reste ? 'Envoyer la facture' : undefined}
+      onFermer={facture.reste ? onFait : onFermer}
+      envoyer={async () => {
+        const corps = {
+          achatDirect: true,
+          vehiculeId: nombre(vehiculeId),
+          kilometrage: nombre(kilometrage),
+          date: f.date,
+          carburant: b?.carburant ?? carburant,
+          gallons: nombre(f.gallons),
+          montant: nombre(f.montant),
+          station: texte(f.station),
+          retirePar: texte(f.retirePar),
+          observations: texte(f.observations),
+        }
+        if (b) await envoyerBon(b, corps)
+        else await facture.envoyer(() => envoyerBon(undefined, corps))
+        onFait()
+      }}
+    >
+      {facture.reste ?? (
+        <>
+          {!b && <Choix libelle="Véhicule" vide="— Choisir —" valeur={vehiculeId} onChange={setVehiculeId} libelles={libelles} />}
+          <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+          <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
+          <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
+          {!b && (
+            <Champ
+              libelle="Kilométrage au compteur"
+              type="number"
+              required
+              min={0}
+              valeur={kilometrage}
+              onChange={setKilometrage}
+              aide={v ? `Dernier relevé : ${km(v.kilometrage)}.` : undefined}
+            />
+          )}
+          <Champ libelle="Station" maxLength={150} {...champ('station')} />
+          <Champ libelle="Chauffeur" maxLength={150} {...champ('retirePar')} />
+          <Texte libelle="Observations" {...champ('observations')} />
+          {!b && facture.champ}
+        </>
+      )}
+    </FormulaireDialogue>
+  )
+}
+
+/** Carburant pris dans la réserve, pour un véhicule ou une génératrice ; SIGA calcule son prix (Orelus, 28 déc. 2026). */
+export function DialogueSortieReserve({
+  vehicules,
+  generatrices,
+  bon: b,
+  onFermer,
+  onFait,
+}: { vehicules: LigneVehicule[]; generatrices: Generatrice[] } & Suite) {
+  // Une seule liste : « v3 » est le véhicule 3, « g9 » la génératrice 9.
+  const [pour, setPour] = useState(b ? (b.vehiculeId != null ? `v${b.vehiculeId}` : `g${b.bienId}`) : '')
+  const vehiculeId = pour.startsWith('v') ? Number(pour.slice(1)) : null
+  const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId != null && !b ? `/api/vehicules/parc/${vehiculeId}` : null)
+  const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
+  const [duGenerateur, setDuGenerateur] = useState<CarburantPompe>('DIESEL')
+  const { f, champ } = useChampsBon(b)
+  const libelles = Object.fromEntries([
+    ...vehicules.map((x) => [`v${x.id}`, `Véhicule ${x.immatriculation} · ${x.libelle}`]),
+    ...generatrices.map((g) => [`g${g.id}`, `Génératrice ${g.numeroInventaire} · ${g.libelle}`]),
+  ])
+  // Le carburant d'un véhicule est donné par sa fiche ; celui d'une génératrice se choisit.
+  const carburant = b?.carburant ?? (vehiculeId == null ? duGenerateur : v?.id === vehiculeId ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null)
+  return (
+    <FormulaireDialogue
+      titre={b ? `Modifier ${b.numero}` : 'Sortir du carburant'}
+      icone="carburant"
+      teinte="ambre"
+      intro={b ? `${b.beneficiaire}. Le montant suit les gallons.` : "Le montant se calcule tout seul, d'après le prix d'achat."}
+      onFermer={onFermer}
+      envoyer={async () => {
+        await envoyerBon(b, {
+          deReserve: true,
+          vehiculeId,
+          bienId: vehiculeId == null ? Number(pour.slice(1)) : null,
+          kilometrage: vehiculeId == null ? null : nombre(kilometrage),
+          date: f.date,
+          carburant,
+          gallons: nombre(f.gallons),
+          retirePar: texte(f.retirePar),
+          observations: texte(f.observations),
+        })
+        onFait()
+      }}
+    >
+      {!b && <Choix libelle="Pour" vide="— Choisir —" valeur={pour} onChange={setPour} libelles={libelles} />}
+      {!b && pour.startsWith('g') && (
+        <Choix libelle="Carburant" valeur={duGenerateur} onChange={setDuGenerateur} libelles={CARBURANTS_POMPE} />
+      )}
+      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+      <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
+      {!b && vehiculeId != null && (
+        <Champ
+          libelle="Kilométrage au compteur"
+          type="number"
+          required
+          min={0}
+          valeur={kilometrage}
+          onChange={setKilometrage}
+          aide={v ? `Dernier relevé : ${km(v.kilometrage)}.` : undefined}
+        />
+      )}
+      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+      <Texte libelle="Observations" {...champ('observations')} />
+    </FormulaireDialogue>
+  )
+}
+
 /** Formulaire d'un bon remis pour une génératrice. */
 function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { generatrices: Generatrice[] } & Suite) {
   const [bienId, setBienId] = useState(String(b?.bienId ?? (generatrices.length === 1 ? generatrices[0].id : '')))
@@ -415,7 +571,7 @@ function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { ge
         <>
           <Choix libelle="Génératrice" vide="— Choisir —" valeur={bienId} onChange={setBienId} libelles={libelles} />
           <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-          <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={{ DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }} />
+          <Choix libelle="Carburant" valeur={carburant} onChange={setCarburant} libelles={CARBURANTS_POMPE} />
           <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
           <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
           <Champ libelle="Station" maxLength={150} {...champ('station')} />

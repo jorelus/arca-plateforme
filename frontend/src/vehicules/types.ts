@@ -195,6 +195,8 @@ export interface FichierJoint {
 export const LIBELLES_ACHAT = {
   VEHICULE: 'Achat de véhicule',
   BONS: 'Paquet de bons',
+  PLEIN: 'Plein payé directement',
+  RESERVE: 'Carburant pour la réserve',
   GENERATRICE: 'Carburant de génératrice',
   ENTRETIEN: 'Entretien',
   REPARATION: 'Réparation',
@@ -584,6 +586,31 @@ export interface ControleBons {
   inconnus: string[]
 }
 
+/** Carburants que l'on achète ; un véhicule hybride prend de la gazoline. */
+export const CARBURANTS_POMPE = { DIESEL: 'Diesel', GAZOLINE: 'Gazoline' }
+export type CarburantPompe = keyof typeof CARBURANTS_POMPE
+
+/** Achat en gros ou contrôle de la réserve ; `gallons` est l'écart pour un contrôle. */
+export interface MouvementReserve {
+  id: number
+  type: 'ACHAT' | 'CONTROLE'
+  date: string
+  carburant: CarburantPompe
+  gallons: number
+  montant: number
+  /** Gallons mesurés, pour un contrôle. */
+  mesure: number | null
+  fournisseur: string | null
+  facture: string | null
+  observations: string | null
+  version: number
+}
+
+export interface SituationReserve {
+  restes: { carburant: CarburantPompe; gallons: number; montant: number }[]
+  mouvements: MouvementReserve[]
+}
+
 export interface Bon {
   id: number
   numero: string
@@ -603,6 +630,10 @@ export interface Bon {
   coupures: Record<string, number>
   /** Absents tant que le serveur n'est pas à jour. */
   numeros?: PlageBons[]
+  /** Plein d'un véhicule payé à la station, sans bons. */
+  achatDirect?: boolean
+  /** Carburant pris dans la réserve. */
+  deReserve?: boolean
   station: string | null
   retirePar: string | null
   observations: string | null

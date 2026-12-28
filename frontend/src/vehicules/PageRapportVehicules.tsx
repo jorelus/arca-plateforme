@@ -167,7 +167,7 @@ function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionI
       )}
       <div className="tdb-chiffres">
         <Tuile valeur={gallons(r.total.gallons)} libelle="Carburant au total" />
-        <Tuile valeur={htg(r.total.montant)} libelle={`Montant de ${r.total.bons} bons`} />
+        <Tuile valeur={htg(r.total.montant)} libelle={`Montant de ${r.total.bons} bons et pleins`} />
         <Tuile valeur={gallons(r.vehicules.gallons)} libelle={`Véhicules, pour ${htg(r.vehicules.montant)}`} />
         {generatrices && <Tuile valeur={gallons(r.generatrices.gallons)} libelle={`Génératrices, pour ${htg(r.generatrices.montant)}`} />}
         <Tuile valeur={String(aFaire)} libelle="Véhicules qui demandent un service" alerte={aFaire > 0} />
@@ -346,12 +346,12 @@ function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionI
       </Bloc>
 
       <Bloc
-        titre="Bons par direction et service"
+        titre="Bons par direction et service, et pleins payés"
         colonnes={['Direction ou service', '#Montant reçu', '#Bons donnés', '#Gallons', '#Montant donné', "#Reste aujourd'hui"]}
         vide="Aucun bon sur cette période."
       >
         {r.parEntite.map((e) => (
-          <tr key={e.directionId ?? 'logistique'}>
+          <tr key={e.directionId ?? e.libelle}>
             <td>{e.libelle}</td>
             <td className="nombre">{e.directionId != null && htg(e.montantRecu)}</td>
             <Cellules conso={e.donnes} />

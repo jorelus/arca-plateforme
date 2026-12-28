@@ -5,6 +5,7 @@ import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { DialogueDocument, DialogueRemplacement } from './DialoguesVehicule.tsx'
 import { TableauCouts } from './Couts.tsx'
+import { aujourdhuiIso } from '../composants/outils.ts'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { Bon, FicheDemande, FicheVehicule, LigneDemande } from './types.ts'
 
@@ -227,6 +228,65 @@ test('le chauffeur enregistre le kilométrage au retour de sa mission', async ()
   await userEvent.type(within(dialogue).getByLabelText(/Kilométrage au retour/), '42310')
   await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le retour' }))
   expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/retour')?.corps).toMatchObject({ kilometrage: 42310, probleme: null })
+})
+
+test("la logistique enregistre un plein payé à la station avec sa facture", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/parc': () => ({ corps: [{ id: 3, immatriculation: 'SE-01', libelle: 'Toyota Hilux', statut: 'EN_SERVICE' }] }),
+    'GET /api/vehicules/parc/3': () => ({ corps: { id: 3, carburant: 'DIESEL', kilometrage: 42000 } }),
+    [`GET /api/vehicules/bons?du=${aujourdhuiIso().slice(0, 7)}-01&au=${aujourdhuiIso()}`]: () => ({ corps: [] }),
+    'POST /api/vehicules/bons': () => ({ statut: 201, corps: { id: 12 } }),
+    'POST /api/vehicules/factures/PLEIN/12': () => ({ statut: 201, corps: { id: 1 } }),
+  })
+  afficher('/vehicules/carburant?onglet=vehicules')
+  await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer un plein payé' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Véhicule/), '3')
+  expect(await dialogue.findByText(/Dernier relevé/)).toBeInTheDocument()
+  await userEvent.type(dialogue.getByLabelText(/^Gallons/), '12.5')
+  await userEvent.type(dialogue.getByLabelText(/^Montant/), '8437.5')
+  await userEvent.type(dialogue.getByLabelText(/^Kilométrage/), '42100')
+  await userEvent.upload(dialogue.getByLabelText(/^Facture/), new File(['x'], 'facture.png', { type: 'image/png' }))
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({
+    achatDirect: true, vehiculeId: 3, carburant: 'DIESEL', gallons: 12.5, montant: 8437.5, kilometrage: 42100,
+  })
+  expect(appels.some((a) => a.cle === 'POST /api/vehicules/factures/PLEIN/12')).toBe(true)
+})
+
+test('la logistique sort du carburant de la réserve pour une génératrice', async () => {
+  const periode = `?du=${aujourdhuiIso().slice(0, 7)}-01&au=${aujourdhuiIso()}`
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    [`GET /api/vehicules/reserve${periode}`]: () => ({
+      corps: {
+        restes: [{ carburant: 'DIESEL', gallons: 140, montant: 98000 }, { carburant: 'GAZOLINE', gallons: 0, montant: 0 }],
+        mouvements: [
+          { id: 1, type: 'ACHAT', date: aujourdhuiIso(), carburant: 'DIESEL', gallons: 140, montant: 98000, mesure: null, fournisseur: 'Total', facture: 'F-7', observations: null, version: 0 },
+        ],
+      },
+    }),
+    [`GET /api/vehicules/bons${periode}`]: () => ({ corps: [] }),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/generatrices': () => ({ corps: [{ id: 9, numeroInventaire: 'ARCA-GEN-1', libelle: 'Génératrice', reformee: false }] }),
+    'POST /api/vehicules/bons': () => ({ statut: 201, corps: { id: 12 } }),
+  })
+  afficher('/vehicules/carburant?onglet=reserve')
+  expect(await screen.findByText('Facture F-7')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Sortir du carburant' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Pour/), 'g9')
+  expect(dialogue.queryByLabelText(/^Kilométrage/)).not.toBeInTheDocument()
+  await userEvent.type(dialogue.getByLabelText(/^Gallons/), '20')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({
+    deReserve: true, bienId: 9, vehiculeId: null, carburant: 'DIESEL', gallons: 20,
+  })
 })
 
 test('le total des bons remis pour un véhicule se calcule par valeur', async () => {

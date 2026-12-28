@@ -61,6 +61,7 @@ public class CarburantService {
     private final NomsVehicules noms;
     private final BonsEntiteService entites;
     private final StockBonsService stock;
+    private final ReserveCarburantService reserve;
     private final ConsommationVehicules consommation;
     private final NotificationService notifications;
     private final DroitsService droits;
@@ -69,6 +70,7 @@ public class CarburantService {
     public CarburantService(DotationCarburantDepot dotations, BonCarburantDepot bons, RegistreVehicules registre,
                             BienDepot biens, DirectionDepot directions, VehiculeDepot vehicules,
                             VehiculeService compteurs, ParcService parc, NomsVehicules noms, BonsEntiteService entites, StockBonsService stock,
+                            ReserveCarburantService reserve,
                             ConsommationVehicules consommation,
                             NotificationService notifications, DroitsService droits, JournalAudit audit) {
         this.dotations = dotations;
@@ -82,6 +84,7 @@ public class CarburantService {
         this.noms = noms;
         this.entites = entites;
         this.stock = stock;
+        this.reserve = reserve;
         this.consommation = consommation;
         this.notifications = notifications;
         this.droits = droits;
@@ -100,11 +103,13 @@ public class CarburantService {
     /**
      * {@code bienId} pour une génératrice, avec gallons et montant ; {@code vehiculeId} pour un véhicule, avec le
      * nombre de bons remis par valeur ({@code coupures}), dont le montant est le total ; {@code directionId} quand
-     * ces bons sont pris sur ceux que l'entité a reçus.
+     * ces bons sont pris sur ceux que l'entité a reçus ; {@code achatDirect} pour le plein d'un véhicule payé à la
+     * station, sans bons, avec gallons, montant et kilométrage ; {@code deReserve} pour du carburant pris dans la réserve,
+     * dont SIGA calcule le montant.
      */
     public record SaisieBon(Long bienId, Long vehiculeId, Long directionId, Integer kilometrage, LocalDate date, Carburant carburant,
                             BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, Map<Integer, String> numeros, String station, String retirePar, String observations,
-                            Integer version) {
+                            Boolean achatDirect, Boolean deReserve, Integer version) {
     }
 
     /** Retour du chauffeur : {@code date} est celle du plein ; gallons et kilométrage sont obligatoires. */
@@ -324,6 +329,17 @@ public class CarburantService {
         if (s.directionId() != null && s.vehiculeId() == null) {
             throw new ErreurMetier("VEHICULE_HORS_ENTITE", "Les bons d'une entité servent à ses véhicules.");
         }
+        boolean direct = Boolean.TRUE.equals(s.achatDirect());
+        if (direct && (s.vehiculeId() == null || s.directionId() != null)) {
+            throw new ErreurMetier("ACHAT_DIRECT_INVALIDE", "Un plein payé directement est celui d'un véhicule, enregistré par la logistique.");
+        }
+        boolean deReserve = Boolean.TRUE.equals(s.deReserve());
+        if (deReserve && (direct || s.directionId() != null)) {
+            throw new ErreurMetier("SORTIE_INVALIDE", "Le carburant de la réserve est sorti par la logistique, sans bons.");
+        }
+        if (direct || deReserve && s.vehiculeId() != null) {
+            Saisies.present(s.kilometrage(), "Kilométrage");
+        }
         BonCarburant b;
         String pour;
         if (s.vehiculeId() != null) {
@@ -338,19 +354,26 @@ public class CarburantService {
             if (s.kilometrage() != null) {
                 compteurs.compteurDuPlein(v, s.kilometrage(), date);
             }
-            b = BonCarburant.pourVehicule(numero(date), v.getId(), s.directionId(), s.kilometrage());
+            b = direct ? BonCarburant.pleinPaye(numero(date), v.getId(), s.kilometrage())
+                    : BonCarburant.pourVehicule(numero(date), v.getId(), s.directionId(), s.kilometrage());
             pour = "le véhicule " + v.getLibelle();
         } else {
             Bien g = generatrice(s.bienId());
             b = BonCarburant.pourGeneratrice(numero(date), g.getId());
             pour = "la génératrice " + g.getNumeroInventaire();
         }
+        if (deReserve) {
+            b.prendreDansLaReserve();
+        }
         remplir(b, s, date);
+        if (deReserve) {
+            b.setMontant(reserve.prixDeSortie(b.getCarburant(), b.getGallons(), null));
+        }
         b = bons.saveAndFlush(b);
         stock.donner(b.getId(), b.getDirectionId(), Map.of(), b.getCoupures(), s.numeros());
         entites.verifierSolde(b.getDirectionId());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.CREATION,
-                        "Bon de carburant " + b.getNumero() + " pour " + pour)
+                        (direct ? "Plein payé directement " : deReserve ? "Sortie de la réserve " : "Bon de carburant ") + b.getNumero() + " pour " + pour)
                 .entite("bon_carburant", b.getId()).apres(etat(b)).construire());
         verifierConsommation(b);
         return b;
@@ -383,6 +406,9 @@ public class CarburantService {
         if (b.getGallons() != null) {
             Saisies.present(s.gallons(), "Gallons");
         }
+        if (b.isDeReserve()) {
+            corrigerSortie(b, s);
+        }
         remplir(b, s, date);
         if (b.getDirectionId() != null) {
             Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
@@ -393,6 +419,17 @@ public class CarburantService {
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Bon de carburant " + b.getNumero())
                 .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
         return b;
+    }
+
+    /** Sortie de la réserve corrigée : le prix suit les gallons, s'il en reste assez ; le carburant ne change pas. */
+    private void corrigerSortie(BonCarburant b, SaisieBon s) {
+        if (s.carburant() != b.getCarburant()) {
+            throw new ErreurMetier("BON_FIGE", "Le carburant d'une sortie ne change pas : annulez-la et faites-en une autre.");
+        }
+        BigDecimal gallons = positif(s.gallons(), "Gallons", new BigDecimal("999999"));
+        if (gallons.compareTo(b.getGallons()) != 0) {
+            b.setMontant(reserve.prixDeSortie(b.getCarburant(), gallons, b));
+        }
     }
 
     /**
@@ -436,7 +473,7 @@ public class CarburantService {
     /** Un plein fait avant la mise hors service peut encore être saisi. */
     private static void exigerEnService(Vehicule v, LocalDate date) {
         if (v.getStatut() == StatutVehicule.HORS_SERVICE && (v.getHorsServiceLe() == null || !date.isBefore(v.getHorsServiceLe()))) {
-            throw new ErreurMetier("VEHICULE_HORS_SERVICE", "Ce véhicule est hors service : il ne peut pas recevoir de bons.");
+            throw new ErreurMetier("VEHICULE_HORS_SERVICE", "Ce véhicule est hors service : il ne peut pas recevoir de carburant.");
         }
     }
 
@@ -501,7 +538,7 @@ public class CarburantService {
         return Saisies.pasFuture(Saisies.present(s.date(), "Date"), droits.aujourdhui(), "Date");
     }
 
-    /** Reporte la saisie sur le bon. Pour un véhicule, le montant se calcule d'après les bons remis. */
+    /** Reporte la saisie sur le bon. Le montant est libre, sauf pour des bons remis, dont c'est le total, et pour la réserve, qui a son prix. */
     private static void remplir(BonCarburant b, SaisieBon s, LocalDate date) {
         b.setDate(date);
         Carburant c = Saisies.present(s.carburant(), "Carburant");
@@ -509,12 +546,12 @@ public class CarburantService {
             throw new ErreurMetier("CARBURANT_INVALIDE", "Choisissez diesel ou gazoline.");
         }
         b.setCarburant(c);
-        boolean vehicule = b.getVehiculeId() != null;
-        b.setGallons(vehicule && s.gallons() == null ? null : positif(s.gallons(), "Gallons", new BigDecimal("999999")));
-        if (vehicule) {
+        boolean parBons = b.getVehiculeId() != null && !b.isAchatDirect() && !b.isDeReserve();
+        b.setGallons(parBons && s.gallons() == null ? null : positif(s.gallons(), "Gallons", new BigDecimal("999999")));
+        if (parBons) {
             b.setCoupures(coupures(s.coupures()));
             b.setMontant(BigDecimal.valueOf(montant(b.getCoupures())));
-        } else {
+        } else if (!b.isDeReserve()) {
             b.setMontant(positif(s.montant(), "Montant", new BigDecimal("999999999999")));
         }
         b.setStation(Saisies.texte(s.station(), 150, "Station"));
@@ -544,7 +581,7 @@ public class CarburantService {
     }
 
     /** Contrôle un nombre obligatoire, plus grand que zéro et sous le maximum. */
-    private static BigDecimal positif(BigDecimal n, String champ, BigDecimal max) {
+    static BigDecimal positif(BigDecimal n, String champ, BigDecimal max) {
         Saisies.montant(Saisies.present(n, champ), champ);
         if (n.signum() == 0 || n.compareTo(max) > 0) {
             throw new ErreurMetier("MONTANT_INVALIDE", champ + " : un nombre plus grand que zéro.");
@@ -563,7 +600,7 @@ public class CarburantService {
         m.put("montant", b.getMontant());
         m.put("kilometrage", b.getKilometrage());
         if (b.getVehiculeId() != null) {
-            m.put("bons", b.getCoupures().toString());
+            m.put("bons", b.isAchatDirect() ? "payé directement" : b.isDeReserve() ? "réserve" : b.getCoupures().toString());
         }
         return m;
     }

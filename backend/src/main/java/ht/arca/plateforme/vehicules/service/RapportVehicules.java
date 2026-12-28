@@ -71,6 +71,9 @@ public class RapportVehicules {
     private final RemplacementPieceDepot remplacements;
     private final DocumentVehiculeDepot documents;
     private final ReleveKilometrageDepot releves;
+    private static final String PAYE_DIRECTEMENT = "Payé directement à la station";
+    private static final String DE_LA_RESERVE = "Pris dans la réserve";
+
     private final BonCarburantDepot bons;
     private final DotationCarburantDepot dotations;
     private final PieceEntretienDepot pieces;
@@ -243,7 +246,7 @@ public class RapportVehicules {
                 valables.stream().map(b -> new DetailBon(b.getNumero(), b.getDate(),
                         b.getVehiculeId() != null ? parId.get(b.getVehiculeId()).getLibelle()
                                 : generatrices.getOrDefault(b.getBienId(), "Génératrice"),
-                        noms.direction(b.getDirectionId()), b.getCarburant(), b.getGallons(), b.getMontant(), b.getKilometrage(),
+                        b.isAchatDirect() ? PAYE_DIRECTEMENT : b.isDeReserve() ? DE_LA_RESERVE : noms.direction(b.getDirectionId()), b.getCarburant(), b.getGallons(), b.getMontant(), b.getKilometrage(),
                         b.getStation(), b.getRetirePar())).toList());
     }
 
@@ -383,9 +386,18 @@ public class RapportVehicules {
                 conso(donnes.getOrDefault(id, List.of())),
                 remises == null ? null : (Long) soldes.getOrDefault(id, Map.of()).entrySet().stream().mapToLong(e -> e.getKey() * e.getValue()).sum()))
                 .sorted(Comparator.comparing(LigneEntite::libelle, String.CASE_INSENSITIVE_ORDER)).toList());
-        List<BonCarburant> directs = duParc.stream().filter(b -> b.getDirectionId() == null).toList();
+        List<BonCarburant> directs = duParc.stream().filter(b -> b.getDirectionId() == null && !b.isAchatDirect() && !b.isDeReserve()).toList();
         if (!directs.isEmpty()) {
             lignes.add(new LigneEntite(null, "Remis par la logistique", 0, 0L, conso(directs), null));
+        }
+        // Payés sans bons : à part, pour que le total des bons remis reste juste.
+        List<BonCarburant> payes = duParc.stream().filter(BonCarburant::isAchatDirect).toList();
+        if (!payes.isEmpty()) {
+            lignes.add(new LigneEntite(null, PAYE_DIRECTEMENT, 0, 0L, conso(payes), null));
+        }
+        List<BonCarburant> sorties = duParc.stream().filter(BonCarburant::isDeReserve).toList();
+        if (!sorties.isEmpty()) {
+            lignes.add(new LigneEntite(null, DE_LA_RESERVE, 0, 0L, conso(sorties), null));
         }
         return lignes;
     }

@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -136,6 +137,33 @@ class FacturesTest extends TestVehiculesBase {
         envoyer(parc, "/api/vehicules/bons/" + bon + "/annulation", Map.of("texte", "Erreur")).andExpect(status().isOk());
         lire(parc, tout).andExpect(jsonPath("$[?(@.nature == 'GENERATRICE' && @.objetId == " + bon + ")]").isEmpty());
         refuseIntrouvable(joindre(parc, "GENERATRICE", bon));
+    }
+
+    /** Orelus, 28 déc. 2026 : un plein payé à la station, sans bons, a sa facture et compte une seule fois. */
+    @Test
+    void unPleinPayeDirectementASaFactureEtCompteDansLeCout() throws Exception {
+        Map<String, Object> s = new HashMap<>(Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "achatDirect", true,
+                "gallons", 12.5, "montant", 8_437.5, "station", "Station Delmas"));
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "CHAMP_OBLIGATOIRE");
+        s.put("kilometrage", 10_400);
+        s.put("directionId", da.getId());
+        refuse(envoyer(parc, "/api/vehicules/bons", s), "ACHAT_DIRECT_INVALIDE");
+        s.remove("directionId");
+        envoyer(directeurDj, "/api/vehicules/bons", s).andExpect(status().isForbidden());
+        long plein = id(envoyer(parc, "/api/vehicules/bons", s).andExpect(status().isCreated()).andExpect(jsonPath("$.montant").value(8_437.5))
+                .andExpect(jsonPath("$.achatDirect").value(true)).andExpect(jsonPath("$.coupures").isEmpty()), "$.id");
+        lire(parc, fiche).andExpect(jsonPath("$.kilometrage").value(10_400));
+        String ligne = "$[?(@.nature == 'PLEIN' && @.objetId == " + plein + ")]";
+        lire(parc, registre()).andExpect(jsonPath(ligne + ".montant").value(8_437.5)).andExpect(jsonPath(ligne + ".fournisseur").value("Station Delmas"));
+        joindre(parc, "PLEIN", plein).andExpect(status().isCreated());
+        lire(parc, registre()).andExpect(jsonPath(ligne + ".factures.length()").value(1));
+        // Le montant se corrige, mais il faut toujours les gallons.
+        s.put("version", 0);
+        s.put("montant", 8_500);
+        remplacer(parc, "/api/vehicules/bons/" + plein, s).andExpect(status().isOk()).andExpect(jsonPath("$.montant").value(8_500));
+        lire(parc, "/api/vehicules/rapport?du=" + jour + "&au=" + jour)
+                .andExpect(jsonPath("$.parVehicule[?(@.id == " + v + ")].carburant.montant").value(8_500.0))
+                .andExpect(jsonPath("$.parEntite[?(@.libelle == 'Payé directement à la station')].donnes.montant").isNotEmpty());
     }
 
     private String registre() {

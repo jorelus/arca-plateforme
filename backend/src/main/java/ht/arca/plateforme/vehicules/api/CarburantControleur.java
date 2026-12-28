@@ -227,7 +227,7 @@ public class CarburantControleur {
         return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getDirectionId(),
                 noms.direction(b.getDirectionId()), b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(),
                 b.getCoupures(), plages, b.getStation(), b.getRetirePar(), b.getObservations(),
-                b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
+                b.isAchatDirect(), b.isDeReserve(), b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
     }
 
     private static PieceVue vue(PieceEntretienService.Ligne l) {
@@ -275,7 +275,7 @@ public class CarburantControleur {
     public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Long directionId, String direction, Integer kilometrage,
                          LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
                          Map<Integer, Integer> coupures, List<Plage> numeros, String station, String retirePar, String observations,
-                         boolean annule, String motifAnnulation, int version) {
+                         boolean achatDirect, boolean deReserve, boolean annule, String motifAnnulation, int version) {
     }
 
     public record ArticleChoix(Long id, String code, String libelle, String unite) {
