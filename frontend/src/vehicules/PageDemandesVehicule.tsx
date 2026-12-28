@@ -17,8 +17,9 @@ export default function PageDemandesVehicule() {
   const { gerer } = useAccesVehicules()
   const naviguer = useNavigate()
   const [params, setParams] = useSearchParams()
-  const demande = ACCES_VEHICULES.demander.some((p) => aPermission(p))
-  const [creation, setCreation] = useState(demande && params.get('nouvelle') === '1')
+  // Le gestionnaire du parc demande aussi, pour lui-même ou au nom d'un service.
+  const demande = gerer || ACCES_VEHICULES.demander.some((p) => aPermission(p))
+  const [creation, setCreation] = useState(params.get('nouvelle') === '1')
   const onglets: { vue: Vue; libelle: string; visible: boolean }[] = [
     { vue: 'A_VALIDER', libelle: 'À valider', visible: aPermission('VEHICULES_DEMANDE_VALIDER') },
     { vue: 'A_ATTRIBUER', libelle: 'À attribuer', visible: gerer },
@@ -123,8 +124,9 @@ export default function PageDemandesVehicule() {
           </button>
         </div>
       )}
-      {creation && (
+      {creation && demande && (
         <FormulaireDemande
+          auNomDe={gerer}
           onFermer={() => setCreation(false)}
           onEnregistre={(d) => naviguer(`/vehicules/demandes/${d.demande.id}`)}
         />

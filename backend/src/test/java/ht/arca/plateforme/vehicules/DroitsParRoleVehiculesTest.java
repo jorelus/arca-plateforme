@@ -88,7 +88,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
             ligne("servir une pièce", "GESTIONNAIRE_STOCK"),
-            ligne("demander un véhicule", "CHEF_SERVICE DIRECTEUR_ADJOINT " + DA + " " + AUTRE),
+            ligne("demander un véhicule", "CHEF_SERVICE DIRECTEUR_ADJOINT " + DA + " " + AUTRE + " " + PARC),
             ligne("valider pour sa direction", AUTRE),
             ligne("valider en dernier", DA));
 
