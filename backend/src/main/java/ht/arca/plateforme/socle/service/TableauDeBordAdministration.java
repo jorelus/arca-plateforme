@@ -31,13 +31,15 @@ public class TableauDeBordAdministration {
     private final CloisonnementService cloisonnement;
     private final DroitsService droits;
     private final Clock horloge;
+    private final PorteEntreeAgents porteEntree;
 
     public TableauDeBordAdministration(JdbcClient jdbc, CloisonnementService cloisonnement, DroitsService droits,
-                                       Clock horloge) {
+                                       Clock horloge, PorteEntreeAgents porteEntree) {
         this.jdbc = jdbc;
         this.cloisonnement = cloisonnement;
         this.droits = droits;
         this.horloge = horloge;
+        this.porteEntree = porteEntree;
     }
 
     /** Un compte ou une attribution à regarder ; {@code utilisateurId} mène à la fiche du compte. */
@@ -60,7 +62,7 @@ public class TableauDeBordAdministration {
 
     public record TableauDeBord(LocalDate date, int actifs, int suspendus, int desactives,
                                 Liste verrouilles, Liste motsDePasseProvisoires, Liste jamaisConnectes,
-                                Liste dormants, Liste sansRole, Liste rolesAEcheance,
+                                Liste dormants, Liste sansRole, Liste rolesAEcheance, Liste sansDossier,
                                 List<Administrateur> administrateurs, List<Repartition> titulairesParRole,
                                 List<Repartition> parSource) {
     }
@@ -76,7 +78,7 @@ public class TableauDeBordAdministration {
         Perimetre perimetre = cloisonnement.perimetre(Permissions.UTILISATEUR_LIRE);
         if (perimetre.estVide()) {
             Liste vide = new Liste(0, List.of());
-            return new TableauDeBord(aujourdhui, 0, 0, 0, vide, vide, vide, vide, vide, vide,
+            return new TableauDeBord(aujourdhui, 0, 0, 0, vide, vide, vide, vide, vide, vide, vide,
                     List.of(), List.of(), List.of());
         }
         Requete p = portee(perimetre);
@@ -120,6 +122,9 @@ public class TableauDeBordAdministration {
                 ORDER BY a.date_fin, u.nom""",
                 avec(p.params, aujourdhui, aujourdhui, aujourdhui.plusDays(JOURS_ECHEANCE))));
 
+        Liste sansDossier = Liste.de(porteEntree.comptesSansDossier(perimetre).stream()
+                .map(u -> new Ligne(u.getId(), u.getNomComplet(), u.getIdentifiant())).toList());
+
         List<Object> pRoles = avec(p.params, aujourdhui, aujourdhui);
         String rolesDuJour = """
                  AND a.retiree_le IS NULL AND a.date_debut <= ? AND (a.date_fin IS NULL OR a.date_fin >= ?)""";
@@ -144,7 +149,7 @@ public class TableauDeBordAdministration {
                 FROM socle.utilisateur u""" + actif + " GROUP BY u.source_auth ORDER BY u.source_auth", p.params);
 
         return new TableauDeBord(aujourdhui, actifs, nombre(statuts, "SUSPENDU"), nombre(statuts, "DESACTIVE"),
-                verrouilles, provisoires, jamais, dormants, sansRole, echeances, admins, parRole, parSource);
+                verrouilles, provisoires, jamais, dormants, sansRole, echeances, sansDossier, admins, parRole, parSource);
     }
 
     /** Hors portée « toute l'ARCA », seuls les comptes rattachés aux directions couvertes. */

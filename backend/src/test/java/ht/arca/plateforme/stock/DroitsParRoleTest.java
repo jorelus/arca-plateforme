@@ -107,10 +107,10 @@ class DroitsParRoleTest extends TestStockBase {
             case "modifier l'organigramme" -> envoyer(u, "/api/directions", Map.of(
                     "code", code("S"), "libelle", "Nouveau service", "type", "SERVICE", "parentId", daf.getId()));
             case "consulter les comptes" -> mvc.perform(get("/api/utilisateurs").with(en(u)));
-            case "créer un compte" -> envoyer(u, "/api/utilisateurs", Map.of(
-                    "identifiant", identifiantUnique("nouv"), "nom", "Nouveau", "prenom", "Agent",
-                    "directionId", comptabilite.getId()));
-            case "attribuer un rôle" -> envoyer(u, "/api/utilisateurs/" + agent("cible", comptabilite).getId() + "/roles",
+            case "créer un compte" -> envoyer(u,
+                    "/api/rh/comptes/agents/" + dossierSansCompte("Nouveau", "Agent", comptabilite),
+                    Map.of("identifiant", identifiantUnique("nouv")));
+            case "attribuer un rôle" -> envoyer(u, "/api/utilisateurs/" + avecDossier(agent("cible", comptabilite)).getId() + "/roles",
                     Map.of("roleId", roles.findByCode("DEMANDEUR_FOURNITURES").orElseThrow().getId(),
                             "directionId", comptabilite.getId()));
             case "voir la plateforme comme un agent" -> envoyer(u,

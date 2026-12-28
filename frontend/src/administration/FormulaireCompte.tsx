@@ -19,7 +19,10 @@ interface AgentSansCompte {
   telephone: string | null
 }
 
-/** Création ou modification d'un compte. À la création, l'agent peut être choisi dans les dossiers du personnel. */
+/**
+ * Création ou modification d'un compte. Un compte s'ouvre toujours à partir du dossier du personnel (Orelus, 28 déc.) ;
+ * la saisie à la main n'est proposée qu'à la mise en service, pour le premier compte de la RH.
+ */
 export default function FormulaireCompte({
   directions,
   compte,
@@ -46,6 +49,7 @@ export default function FormulaireCompte({
   const [agents, setAgents] = useState<AgentSansCompte[] | null>(null)
   const [agentId, setAgentId] = useState<number | null>(null)
   const [sansDossier, setSansDossier] = useState(false)
+  const [sansDossierPermis, setSansDossierPermis] = useState(false)
   const [enCours, setEnCours] = useState(false)
 
   useEffect(() => {
@@ -54,12 +58,16 @@ export default function FormulaireCompte({
       .get<AgentSansCompte[]>('/api/rh/comptes/agents-sans-compte')
       .then(setAgents)
       .catch(() => setAgents([]))
+    api
+      .get<{ sansDossierPermis: boolean }>('/api/utilisateurs/mise-en-service')
+      .then((r) => setSansDossierPermis(r?.sansDossierPermis === true))
+      .catch(() => setSansDossierPermis(false))
   }, [compte])
 
   const choisi = agents?.find((a) => a.id === agentId) ?? null
   const depuisDossier = !compte && !sansDossier
 
-  // Trois cas : compte ouvert depuis un dossier, compte modifié, ou compte créé sans dossier.
+  // Trois cas : compte ouvert depuis un dossier, compte modifié, ou compte saisi à la main (mise en service).
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)
@@ -102,7 +110,7 @@ export default function FormulaireCompte({
         <NoteRequis />
         {!compte && (
           <Section titre="Agent" icone="personne" teinte="bleu" colonnes={false}>
-            <div className="choix-origine" role="radiogroup" aria-label="Origine du compte">
+            {sansDossierPermis && <div className="choix-origine" role="radiogroup" aria-label="Origine du compte">
               <label className={`carte-choix${!sansDossier ? ' carte-choix-active' : ''}`}>
                 <input type="radio" name="origine" checked={!sansDossier} onChange={() => setSansDossier(false)} />
                 <strong>Agent de l'ARCA</strong>
@@ -110,10 +118,10 @@ export default function FormulaireCompte({
               </label>
               <label className={`carte-choix${sansDossier ? ' carte-choix-active' : ''}`}>
                 <input type="radio" name="origine" checked={sansDossier} onChange={() => setSansDossier(true)} />
-                <strong>Compte sans dossier du personnel</strong>
-                <span className="aide">Compte technique ou de démonstration</span>
+                <strong>Premier compte de la RH</strong>
+                <span className="aide">Sans dossier, seulement à la mise en service</span>
               </label>
-            </div>
+            </div>}
             {!sansDossier && (
               <>
                 <label>
@@ -139,6 +147,9 @@ export default function FormulaireCompte({
                     <dt>Téléphone</dt><dd>{choisi.telephone ?? '—'}</dd>
                   </dl>
                 )}
+                <p className="aide">
+                  L'agent n'est pas dans la liste ? La RH doit d'abord enregistrer son dossier du personnel.
+                </p>
                 <p className="aide">
                   Ces informations viennent du dossier du personnel et se modifient là-bas, par la RH ; le compte suit.
                 </p>

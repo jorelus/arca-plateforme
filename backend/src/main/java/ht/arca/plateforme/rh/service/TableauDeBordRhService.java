@@ -14,6 +14,7 @@ import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.Perimetre;
+import ht.arca.plateforme.socle.service.PorteEntreeAgents;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -51,10 +52,11 @@ public class TableauDeBordRhService {
     private final CloisonnementService cloisonnement;
     private final JdbcClient jdbc;
     private final Clock horloge;
+    private final PorteEntreeAgents porteEntree;
 
     public TableauDeBordRhService(AgentDepot agents, DemandeCongeDepot conges, PresenceDepot presences,
                                   DirectionDepot directions, CloisonnementService cloisonnement, JdbcClient jdbc,
-                                  Clock horloge) {
+                                  Clock horloge, PorteEntreeAgents porteEntree) {
         this.agents = agents;
         this.conges = conges;
         this.presences = presences;
@@ -62,6 +64,7 @@ public class TableauDeBordRhService {
         this.cloisonnement = cloisonnement;
         this.jdbc = jdbc;
         this.horloge = horloge;
+        this.porteEntree = porteEntree;
     }
 
     public record Ligne(Long agentId, String nom, String detail) {
@@ -79,7 +82,7 @@ public class TableauDeBordRhService {
     public record TableauDeBord(LocalDate date, int effectif, int departsEnCours, List<Repartition> parStatutEmploi,
                                 List<Repartition> parSexe, List<Repartition> parEntite, int presencesSaisies,
                                 Liste enCongeAujourdhui, Liste congesAVenir, int demandesEnCours,
-                                Liste departs, Liste dossiersACompleter, Liste anniversaires) {
+                                Liste departs, Liste dossiersACompleter, Liste anniversaires, Liste comptesSansDossier) {
     }
 
     /** Calcule les chiffres de l'accueil RH, limités aux entités que la personne connectée peut consulter. */
@@ -166,9 +169,13 @@ public class TableauDeBordRhService {
                         + (MonthDay.from(a.getDateNaissance()).equals(MonthDay.from(aujourdhui)) ? " (aujourd'hui)" : "")))
                 .toList();
 
+        // Comptes ouverts avant que le dossier soit obligatoire : la RH enregistre le dossier et le relie au compte.
+        List<Ligne> sansDossier = porteEntree.comptesSansDossier(p).stream()
+                .map(u -> new Ligne(null, u.getNomComplet(), u.getIdentifiant())).toList();
+
         return new TableauDeBord(aujourdhui, actifs.size(), departs.size(), parStatut, parSexe, parEntite, saisies,
                 Liste.de(enConge), Liste.de(aVenir), enCours, Liste.de(departs), Liste.de(aCompleter),
-                Liste.de(anniversaires));
+                Liste.de(anniversaires), Liste.de(sansDossier));
     }
 
     /** Parmi ces agents, ceux que renvoie la requête (évite une requête avec une liste vide). */

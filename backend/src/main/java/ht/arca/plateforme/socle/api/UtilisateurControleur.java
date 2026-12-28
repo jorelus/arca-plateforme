@@ -5,6 +5,7 @@ import ht.arca.plateforme.socle.domaine.SourceAuth;
 import ht.arca.plateforme.socle.domaine.StatutUtilisateur;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.socle.service.CompteService;
+import ht.arca.plateforme.socle.service.PorteEntreeAgents;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -37,7 +38,11 @@ public class UtilisateurControleur {
 
     private final ht.arca.plateforme.socle.service.PhotoService photos;
 
-    public UtilisateurControleur(CompteService service, ht.arca.plateforme.socle.service.PhotoService photos) {
+    private final PorteEntreeAgents porteEntree;
+
+    public UtilisateurControleur(CompteService service, ht.arca.plateforme.socle.service.PhotoService photos,
+                                 PorteEntreeAgents porteEntree) {
+        this.porteEntree = porteEntree;
         this.service = service;
         this.photos = photos;
     }
@@ -54,6 +59,16 @@ public class UtilisateurControleur {
                 PageRequest.of(Math.max(page, 0), Math.min(Math.max(taille, 1), 100), Sort.by("nom", "prenom")));
         return new PageVue<>(resultat.map(UtilisateurVue::de).getContent(), resultat.getTotalElements(),
                 resultat.getNumber(), resultat.getTotalPages());
+    }
+
+    /** Dit au formulaire si un compte peut encore s'ouvrir sans dossier du personnel (mise en service seulement). */
+    @GetMapping("/mise-en-service")
+    @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_GERER')")
+    public MiseEnService miseEnService() {
+        return new MiseEnService(porteEntree.miseEnService());
+    }
+
+    public record MiseEnService(boolean sansDossierPermis) {
     }
 
     @GetMapping("/{id}")

@@ -42,10 +42,10 @@ class ComptesTest extends TestSocleBase {
         return mvc.perform(r.with(en(auteur)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corps));
     }
 
-    private ResultActions creerCompte(String identifiant, Direction d, String roles) throws Exception {
-        return envoyer(post("/api/utilisateurs"), admin, """
-                {"identifiant":"%s","nom":"Pierre","prenom":"Marie","fonction":"Comptable",
-                 "directionId":%d,"roles":%s}""".formatted(identifiant, d.getId(), roles));
+    /** Ouvre le compte d'un agent à partir de son dossier du personnel. */
+    private ResultActions creerCompte(String identifiant, Direction d) throws Exception {
+        long dossier = dossierSansCompte("Pierre", "Marie", d);
+        return envoyer(post("/api/rh/comptes/agents/" + dossier), admin, "{\"identifiant\":\"%s\"}".formatted(identifiant));
     }
 
     private long idRole(String code) {
@@ -55,11 +55,15 @@ class ComptesTest extends TestSocleBase {
     @Test
     void lAdministrateurCreeUnComptePuisLAgentChoisitSonMotDePasse() throws Exception {
         String id = identifiantUnique("mpierre");
-        String reponse = creerCompte(id, daf, "[{\"roleId\":%d,\"directionId\":%d}]".formatted(idRole("DIRECTION_GENERALE"), daf.getId()))
+        String reponse = creerCompte(id, daf)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.utilisateur.doitChangerMotDePasse").value(true))
                 .andExpect(jsonPath("$.motDePasseProvisoire").isString())
                 .andReturn().getResponse().getContentAsString();
+        Utilisateur cree = utilisateurs.trouverParIdentifiant(id).orElseThrow();
+        assertThat(cree.isDoitChangerMotDePasse()).isTrue();
+        envoyer(post("/api/utilisateurs/" + cree.getId() + "/roles"), admin,
+                "{\"roleId\":%d,\"directionId\":%d}".formatted(idRole("DIRECTION_GENERALE"), daf.getId()))
+                .andExpect(status().isCreated());
         String provisoire = reponse.replaceAll(".*\"motDePasseProvisoire\":\"([^\"]+)\".*", "$1");
 
         // Le mot de passe provisoire n'est jamais écrit dans le journal.
@@ -77,9 +81,9 @@ class ComptesTest extends TestSocleBase {
     @Test
     void identifiantDejaPrisOuInvalide() throws Exception {
         String id = identifiantUnique("double");
-        creerCompte(id, daf, "[]").andExpect(status().isCreated());
-        creerCompte(id.toUpperCase(), daf, "[]").andExpect(jsonPath("$.code").value("IDENTIFIANT_PRIS"));
-        creerCompte("jean pierre", daf, "[]").andExpect(jsonPath("$.code").value("IDENTIFIANT_INVALIDE"));
+        creerCompte(id, daf).andExpect(status().isCreated());
+        creerCompte(id.toUpperCase(), daf).andExpect(jsonPath("$.code").value("IDENTIFIANT_PRIS"));
+        creerCompte("jean pierre", daf).andExpect(jsonPath("$.code").value("IDENTIFIANT_INVALIDE"));
     }
 
     @Test
@@ -118,7 +122,7 @@ class ComptesTest extends TestSocleBase {
 
     @Test
     void attributionAvecPorteeEtPeriodeSansChevauchement() throws Exception {
-        Utilisateur agent = creerUtilisateur(identifiantUnique("interim"), "MotDePasse-2026", false);
+        Utilisateur agent = avecDossier(creerUtilisateur(identifiantUnique("interim"), "MotDePasse-2026", false));
         String corps = """
                 {"roleId":%d,"directionId":%d,"dateDebut":"%s","dateFin":"%s","motif":"Intérim du directeur"}"""
                 .formatted(idRole("DIRECTION_GENERALE"), daf.getId(), LocalDate.now(), LocalDate.now().plusDays(30));
@@ -131,7 +135,7 @@ class ComptesTest extends TestSocleBase {
 
     @Test
     void retraitImmediatConserveLHistorique() throws Exception {
-        Utilisateur agent = creerUtilisateur(identifiantUnique("retrait"), "MotDePasse-2026", false);
+        Utilisateur agent = avecDossier(creerUtilisateur(identifiantUnique("retrait"), "MotDePasse-2026", false));
         AttributionRole a = attribuer(agent, "AUDITEUR_INTERNE", null, LocalDate.now(), null);
 
         envoyer(post("/api/utilisateurs/%d/roles/%d/retrait".formatted(agent.getId(), a.getId())), admin,

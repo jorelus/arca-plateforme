@@ -224,7 +224,7 @@ public class DossierService {
         if (a.getUtilisateurId() != null) {
             throw new ErreurMetier("COMPTE_DEJA_RELIE", "Cet agent a déjà un compte.");
         }
-        CompteService.CompteCree cree = comptes.creer(ficheDuCompte(a, identifiant), List.of());
+        CompteService.CompteCree cree = comptes.creerDepuisDossier(ficheDuCompte(a, identifiant));
         a.setUtilisateurId(cree.utilisateur().getId());
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION,
                         "Compte « " + cree.utilisateur().getIdentifiant() + " » ouvert depuis le dossier " + a.getMatricule())
