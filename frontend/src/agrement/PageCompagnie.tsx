@@ -20,9 +20,11 @@ export default function PageCompagnie() {
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!fiche) return <p className="chargement">Chargement…</p>
   const c = fiche.compagnie
+  // Le serveur dit quelles actions sont permises ; la page n'affiche que celles-là.
   const peut = (a: FicheCompagnie['actions'][number]) => fiche.actions.includes(a)
   const certificats = fiche.complements.certificats ?? []
 
+  // Génère le certificat et ouvre le PDF.
   const generer = async () => {
     setErreurAction(null)
     setMessage(null)
@@ -35,6 +37,7 @@ export default function PageCompagnie() {
     }
   }
 
+  // Marque la fiche comme contrôlée.
   const controler = async () => {
     setErreurAction(null)
     try {
@@ -163,6 +166,9 @@ function naturesPossibles(fiche: FicheCompagnie): NatureDecision[] {
   }
 }
 
+/**
+ * Enregistre une décision (approbation, suspension, levée, retrait) ; seules les décisions possibles sont proposées.
+ */
 function DialogueDecision({ fiche, onFermer, onFait }: { fiche: FicheCompagnie; onFermer: () => void; onFait: () => void }) {
   const natures = naturesPossibles(fiche)
   const [nature, setNature] = useState<NatureDecision>(natures[0])
@@ -221,6 +227,7 @@ function DialogueDecision({ fiche, onFermer, onFait }: { fiche: FicheCompagnie; 
   )
 }
 
+/** Petite fenêtre qui demande un motif avant une action. */
 export function DialogueMotif({
   titre, aide, bouton, onFermer, onEnvoyer,
 }: {

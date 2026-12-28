@@ -69,6 +69,7 @@ public class EvaluationControleur {
         return vue(evaluations.repondre(id, versService(s.reponses()), s.envoyer()));
     }
 
+    /** Enregistre l'évaluation du supérieur ; la rendre demande une signature (mot de passe ou code). */
     @PutMapping("/{id:\\d+}/evaluation")
     public EvaluationVue evaluer(@PathVariable Long id, @Valid @RequestBody SaisieEvaluation s) {
         if (s.rendre()) {
@@ -136,6 +137,7 @@ public class EvaluationControleur {
                 .map(r -> new EvaluationService.Reponse(r.questionId(), r.valeur(), r.texte())).toList();
     }
 
+    /** L'évaluation à afficher ; la partie du supérieur est vide tant que l'agent connecté n'a pas à la voir. */
     private EvaluationVue vue(EvaluationService.Detail d) {
         Evaluation e = d.evaluation();
         boolean sup = d.voitSuperieur();

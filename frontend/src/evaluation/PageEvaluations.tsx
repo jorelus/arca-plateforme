@@ -37,6 +37,7 @@ export default function PageEvaluations() {
   )
 }
 
+/** Liste d'évaluations ; la colonne de l'agent ne sert qu'au supérieur. */
 function Tableau({
   lignes,
   attendues,

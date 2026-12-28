@@ -38,6 +38,7 @@ public class PhotoService {
     public record Photo(byte[] contenu, String typeMime, long version) {
     }
 
+    /** La photo d'un compte ; sa version (date de modification) sert à renouveler le cache du navigateur. */
     @Transactional(readOnly = true)
     public Optional<Photo> lire(Long utilisateurId) {
         return jdbc.sql("""
@@ -99,6 +100,7 @@ public class PhotoService {
         }
     }
 
+    /** Contrôle la photo (taille, vrai format de l'image) puis la crée ou la remplace. */
     private void enregistrer(Utilisateur u, byte[] contenu) {
         if (contenu == null || contenu.length == 0) {
             throw new ErreurMetier("PHOTO_VIDE", "Choisissez une photo.");
@@ -125,6 +127,7 @@ public class PhotoService {
                 .construire());
     }
 
+    /** Retire la photo ; rien n'est tracé s'il n'y en avait pas. */
     private void retirer(Utilisateur u) {
         int n = jdbc.sql("DELETE FROM socle.utilisateur_photo WHERE utilisateur_id = :id").param("id", u.getId()).update();
         if (n > 0) {
@@ -145,6 +148,7 @@ public class PhotoService {
         return utilisateurs.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Compte introuvable."));
     }
 
+    /** L'agent connecté, ou une erreur 401. */
     private static UtilisateurConnecte moi() {
         UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
         if (u == null) {

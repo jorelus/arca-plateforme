@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Accès aux présences saisies. */
 public interface PresenceDepot extends JpaRepository<Presence, Long> {
 
     Optional<Presence> findByAgentIdAndDate(Long agentId, LocalDate date);

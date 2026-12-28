@@ -55,6 +55,7 @@ export default function PageCompte() {
   // Personne ne modifie ses propres rôles : un autre administrateur doit le faire.
   const modifierRoles = attribuer && !soiMeme
 
+  // Exécute une action sur le compte, affiche le résultat et recharge la fiche.
   const agir = async (action: () => Promise<unknown>, succes: string) => {
     setMessage(null)
     setErreurAction(null)
@@ -392,6 +393,7 @@ export default function PageCompte() {
   )
 }
 
+/** Attribution d'un rôle au compte, sur une entité ou sur toute l'ARCA, avec des dates. */
 function AttributionRole({
   utilisateurId,
   directions,

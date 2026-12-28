@@ -49,6 +49,9 @@ public class DroitsService {
         return attributionsActives(utilisateurId).stream().anyMatch(a -> a.getRole().isExige2fa());
     }
 
+    /**
+     * Rassemble les droits d'un compte au jour courant : rôles en vigueur, portée de chacun et permissions réunies.
+     */
     @Transactional(readOnly = true)
     public UtilisateurConnecte charger(Utilisateur u) {
         LocalDate jour = aujourdhui();

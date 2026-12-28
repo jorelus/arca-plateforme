@@ -12,6 +12,7 @@ export interface SaisieCompagnie {
   representant: string
 }
 
+/** Valeurs de départ du formulaire : la fiche existante, ou des champs vides. */
 export function saisieDe(c?: Compagnie): SaisieCompagnie {
   return {
     raisonSociale: c?.raisonSociale ?? '',
@@ -25,6 +26,7 @@ export function saisieDe(c?: Compagnie): SaisieCompagnie {
   }
 }
 
+/** Prépare la saisie pour le serveur : un champ vide devient null. */
 export function versApi(s: SaisieCompagnie) {
   const vide = (v: string) => (v.trim() === '' ? null : v.trim())
   return {

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { INDICATIFS, decouperTelephone, formaterNumero } from './formats.ts'
 
+/** Téléphone en deux parties : l'indicatif du pays et le numéro. */
 export default function ChampTelephone({
   libelle,
   valeur,

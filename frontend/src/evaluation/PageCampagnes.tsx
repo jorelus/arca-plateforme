@@ -75,6 +75,7 @@ export default function PageCampagnes() {
 
 const STATUTS = Object.keys(LIBELLES_STATUT_EMPLOI) as StatutEmploi[]
 
+/** Création ou modification d'une campagne d'évaluation. */
 export function DialogueCampagne({
   campagne: c,
   onFermer,

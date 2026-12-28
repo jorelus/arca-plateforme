@@ -44,6 +44,9 @@ public class ApercuControleur {
         return AuthControleur.EtatSession.connecte(vue, dureeInactiviteMax);
     }
 
+    /**
+     * Quitte l'aperçu et rend sa session à l'administrateur ; si elle ne peut pas être rendue, la session est fermée.
+     */
     @PostMapping("/api/apercu/fin")
     public AuthControleur.EtatSession terminer(HttpServletRequest requete, HttpServletResponse reponse) {
         UtilisateurConnecte vue = CloisonnementService.utilisateurCourant();

@@ -128,6 +128,7 @@ public class PieceService {
         return new Fichier(p, stockage.lire(p.getChemin()));
     }
 
+    /** Retire une pièce du dossier, avec un motif ; elle est marquée retirée, pas effacée. */
     @Transactional
     public PieceJointe retirer(Long agentId, Long pieceId, String motif) {
         Agent a = dossiers.gerable(agentId);

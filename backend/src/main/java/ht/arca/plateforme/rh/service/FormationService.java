@@ -41,6 +41,7 @@ public class FormationService {
         return formations.findByAgentIdOrderByDateDebutDescIdDesc(dossiers.visible(agentId).getId());
     }
 
+    /** Ajoute une formation au dossier. */
     @Transactional
     public FormationSuivie ajouter(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
@@ -52,6 +53,7 @@ public class FormationService {
         return f;
     }
 
+    /** Modifie une formation du dossier. */
     @Transactional
     public FormationSuivie modifier(Long agentId, Long formationId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -64,6 +66,7 @@ public class FormationService {
         return f;
     }
 
+    /** Retire une formation du dossier ; le retrait reste au journal d'audit. */
     @Transactional
     public void supprimer(Long agentId, Long formationId) {
         Agent a = dossiers.gerable(agentId);
@@ -77,6 +80,7 @@ public class FormationService {
                 .orElseThrow(() -> ErreurMetier.introuvable("Formation introuvable."));
     }
 
+    /** Contrôle la saisie : un certificat ne s'obtient qu'une fois la formation finie. */
     void valider(Saisie s) {
         if (Textes.nettoyer(s.intitule()) == null || s.dateDebut() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "L'intitulé et la date de début sont obligatoires.");
@@ -90,6 +94,7 @@ public class FormationService {
         }
     }
 
+    /** Reporte la saisie sur la formation. */
     private static void appliquer(FormationSuivie f, Saisie s) {
         f.setIntitule(s.intitule().trim());
         f.setOrganisme(Textes.nettoyer(s.organisme()));

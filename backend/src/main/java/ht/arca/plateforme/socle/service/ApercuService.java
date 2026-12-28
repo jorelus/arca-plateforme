@@ -94,6 +94,7 @@ public class ApercuService {
                 .construire());
     }
 
+    /** Trace la fin de l'aperçu, avec sa durée, au nom de l'administrateur. */
     private void tracerFin(UtilisateurConnecte vue, String precision) {
         UtilisateurConnecte.Apercu a = vue.apercu();
         long minutes = Duration.between(a.debut(), horloge.instant()).toMinutes();

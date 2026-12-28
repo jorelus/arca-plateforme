@@ -137,6 +137,7 @@ export default function OngletDiscipline({
   )
 }
 
+/** Ajout ou modification d'une sanction ; les choix dépendent du statut d'emploi de l'agent. */
 function FormulaireSanction({
   url,
   agent,
@@ -168,6 +169,7 @@ function FormulaireSanction({
   const periode = aUnePeriode(type)
   const suspension = periode && type !== 'PREVUE_AU_CONTRAT'
 
+  // Envoie la sanction, ou une demande de modification si l'agent connecté ne peut pas modifier lui-même.
   const envoyer = async (motifDemande: string | null) => {
     const saisie = {
       type,

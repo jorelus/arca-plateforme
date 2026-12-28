@@ -24,6 +24,7 @@ export function FormulaireRubrique({
   const [motif, setMotif] = useState('')
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
+  // Envoie la saisie ; en cas d'erreur, la fenêtre reste ouverte avec la saisie.
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

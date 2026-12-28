@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class SourceCompagniesConfig {
 
+    /**
+     * Choisit la source selon la configuration : SYSADEC, ou des données d'exemple si son adresse n'est pas réglée.
+     */
     @Bean
     SourceCompagnies sourceCompagnies(@Value("${arca.agrement.sysadec.url:}") String url,
                                       @Value("${arca.agrement.sysadec.utilisateur:}") String utilisateur,

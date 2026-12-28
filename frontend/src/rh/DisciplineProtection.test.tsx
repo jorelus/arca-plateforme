@@ -6,6 +6,7 @@ import type { DroitsDossier } from './familleCarriere.ts'
 import FicheDossier from './FicheDossier.tsx'
 import type { DossierVue } from './types.ts'
 
+/** Dossier d'essai : un fonctionnaire en activité. */
 const dossier = {
   agent: {
     id: 5, matricule: 'PIEM-00012', nom: 'Pierre', prenom: 'Marie', statut: 'ACTIF', statutEmploi: 'FONCTIONNAIRE',
@@ -24,6 +25,7 @@ const blame = {
   effacementPrevu: '2102-01-10', version: 0,
 }
 const echeances = { retraiteAnticipeeLe: '2040-04-12', retraiteNormaleLe: '2043-04-12', cinqAnsLe: '2029-10-01' }
+/** Carrière d'essai, avec une disponibilité de nature disciplinaire. */
 const carriere = {
   evenements: [
     { id: 8, type: 'DISPONIBILITE', dateEffet: '2025-01-01', dateFin: '2025-02-28', motifDisponibilite: 'DISCIPLINE',
@@ -31,6 +33,7 @@ const carriere = {
   ],
   position: null,
 }
+/** Réponses simulées du serveur pour les rubriques du dossier. */
 const lecture = {
   'GET /api/rh/agents/5/carriere': () => ({ corps: carriere }),
   'GET /api/rh/agents/5/proches': () => ({ corps: [] }),

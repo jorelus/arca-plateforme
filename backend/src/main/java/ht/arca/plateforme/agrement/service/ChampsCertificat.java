@@ -73,6 +73,7 @@ public final class ChampsCertificat {
         return remplacer(sansVides.toString(), valeurs);
     }
 
+    /** Remplace chaque champ du texte par sa valeur ; un champ sans valeur devient vide. */
     private static String remplacer(String texte, Map<String, String> valeurs) {
         Matcher m = CHAMP.matcher(texte);
         StringBuilder sb = new StringBuilder();

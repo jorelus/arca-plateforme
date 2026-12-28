@@ -45,6 +45,7 @@ public final class Totp {
         return code(Base32.decoder(secretBase32), pas);
     }
 
+    /** Code attendu pour un pas de temps donné (HMAC-SHA1 puis troncature dynamique, RFC 4226). */
     static String code(byte[] secret, long pas) {
         try {
             Mac mac = Mac.getInstance("HmacSHA1");

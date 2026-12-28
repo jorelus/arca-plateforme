@@ -26,6 +26,7 @@ export default function PageConnexion() {
   )
 }
 
+/** Envoi commun aux étapes de la connexion : erreur, attente et état de session reçu en réponse. */
 function useEnvoi() {
   const { mettreAJour } = useAuth()
   const [erreur, setErreur] = useState<string | null>(null)
@@ -44,6 +45,7 @@ function useEnvoi() {
   return { erreur, enCours, envoyer }
 }
 
+/** Première étape : identifiant et mot de passe. */
 function FormulaireConnexion() {
   const [identifiant, setIdentifiant] = useState('')
   const [motDePasse, setMotDePasse] = useState('')
@@ -85,6 +87,7 @@ function FormulaireConnexion() {
   )
 }
 
+/** Remplacement du mot de passe provisoire, saisi deux fois. */
 function ChangementMotDePasse() {
   const [nouveau, setNouveau] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -136,6 +139,7 @@ function ChangementMotDePasse() {
   )
 }
 
+/** Champ du code à 6 chiffres ; tout autre caractère est ignoré. */
 function ChampCode({ code, setCode }: { code: string; setCode: (c: string) => void }) {
   return (
     <label>
@@ -153,6 +157,7 @@ function ChampCode({ code, setCode }: { code: string; setCode: (c: string) => vo
   )
 }
 
+/** Saisie du code ; « se souvenir de cet appareil » n'apparaît que si le serveur le permet. */
 function SaisieCode({ jours }: { jours: number | null }) {
   const [code, setCode] = useState('')
   const [seSouvenir, setSeSouvenir] = useState(false)
@@ -180,6 +185,7 @@ function SaisieCode({ jours }: { jours: number | null }) {
   )
 }
 
+/** Première activation de la double authentification : QR code à scanner, puis code à confirmer. */
 function ConfigurationTotp() {
   const [config, setConfig] = useState<{ secret: string; uri: string } | null>(null)
   const [image, setImage] = useState<string | null>(null)

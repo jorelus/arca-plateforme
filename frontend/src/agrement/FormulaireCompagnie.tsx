@@ -30,6 +30,7 @@ export default function FormulaireCompagnie({
   const [erreur, setErreur] = useState<string | null>(null)
   const [doublons, setDoublons] = useState<Doublon[]>([])
 
+  // Champ de texte lié à la saisie.
   const champ = (nom: keyof SaisieCompagnie, libelle: string, max: number, requis = false) => (
     <label>
       {libelle}
@@ -42,6 +43,7 @@ export default function FormulaireCompagnie({
     </label>
   )
 
+  // Envoie la fiche ; si le serveur trouve des doublons, ils sont affichés sous le formulaire.
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

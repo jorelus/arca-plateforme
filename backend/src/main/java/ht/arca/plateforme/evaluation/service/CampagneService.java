@@ -81,6 +81,7 @@ public class CampagneService {
         return campagnes.findById(id).orElseThrow(Outils::introuvable);
     }
 
+    /** Crée une campagne, à l'état de brouillon. */
     @Transactional
     public Campagne creer(Saisie s) {
         exigerTouteLArca(PermissionsEvaluation.GERER);
@@ -111,6 +112,7 @@ public class CampagneService {
         return c;
     }
 
+    /** Supprime une campagne encore en brouillon ; une campagne ouverte se clôture. */
     @Transactional
     public void supprimer(Long id) {
         exigerTouteLArca(PermissionsEvaluation.SUPPRIMER);
@@ -228,6 +230,7 @@ public class CampagneService {
         }
     }
 
+    /** Fait passer la campagne d'un état à un autre ; refuse si elle n'est pas dans l'état de départ. */
     private void changerStatut(Long id, StatutCampagne depuis, StatutCampagne vers, String action) {
         exigerTouteLArca(PermissionsEvaluation.GERER);
         Campagne c = une(id);
@@ -238,6 +241,7 @@ public class CampagneService {
         tracer(c, ActionAudit.MODIFICATION, action + " de la campagne d'évaluation « " + c.getLibelle() + " »");
     }
 
+    /** Contrôle puis reporte la saisie. L'exercice et le questionnaire ne se contrôlent que sur un brouillon. */
     private void appliquer(Campagne c, Saisie s) {
         int courant = calendrier.exercice(droits.aujourdhui());
         if (c.getStatut() == StatutCampagne.BROUILLON && (s.exercice() > courant || s.exercice() < courant - 1)) {
@@ -265,6 +269,7 @@ public class CampagneService {
         }
     }
 
+    /** Trace l'action dans le journal d'audit. */
     private void tracer(Campagne c, ActionAudit action, String resume) {
         audit.enregistrer(EvenementAudit.de(Module.EVALUATION, action, resume).entite("campagne_evaluation", c.getId())
                 .apres(Map.of("exercice", c.getExercice(), "statut", c.getStatut().name(),

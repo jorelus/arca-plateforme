@@ -57,6 +57,7 @@ export interface SaisieQuestion {
   repondant: Repondant
   obligatoire: boolean
 }
+/** Question vierge, ajoutée par le bouton « Ajouter une question ». */
 export const QUESTION_VIDE: SaisieQuestion = {
   rubrique: 'ENTRETIEN',
   libelle: '',

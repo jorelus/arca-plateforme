@@ -124,6 +124,7 @@ public class DossierService {
 
     // Création et mise à jour -------------------------------------------------------------------
 
+    /** Crée le dossier d'un agent ; son matricule est attribué à ce moment et ne change plus ensuite. */
     @Transactional
     public Agent creer(Saisie s) {
         valider(s, null);
@@ -141,6 +142,7 @@ public class DossierService {
         return a;
     }
 
+    /** Modifie le dossier. Un changement de rattachement exige le droit de gérer l'ancienne entité et la nouvelle. */
     @Transactional
     public Agent modifier(Long id, Saisie s, Integer version) {
         Agent a = agents.findById(id).orElseThrow(DossierService::introuvable);
@@ -234,6 +236,7 @@ public class DossierService {
 
     // Consultation ------------------------------------------------------------------------------
 
+    /** Recherche d'agents, limitée aux entités que la personne connectée peut consulter. */
     @Transactional(readOnly = true)
     public Page<Agent> rechercher(String texte, Collection<StatutAgent> statuts, Long directionId, Pageable page) {
         Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_LIRE);
@@ -289,6 +292,7 @@ public class DossierService {
 
     // Compte de la plateforme (RH-05) -------------------------------------------------------------
 
+    /** Relie le dossier à un compte de la plateforme, ou l'en détache ; un compte ne sert qu'à un seul dossier. */
     @Transactional
     public Agent relierCompte(Long id, Long utilisateurId) {
         Agent a = gerable(id);
@@ -332,6 +336,7 @@ public class DossierService {
 
     // Carrière ----------------------------------------------------------------------------------
 
+    /** Ajoute une période de service au dossier. */
     @Transactional
     public PeriodeService ajouterPeriode(Long agentId, SaisiePeriode s) {
         Agent a = gerable(agentId);
@@ -348,6 +353,7 @@ public class DossierService {
         return p;
     }
 
+    /** Modifie une période de service du dossier. */
     @Transactional
     public PeriodeService modifierPeriode(Long agentId, Long periodeId, SaisiePeriode s, Integer version) {
         Agent a = gerable(agentId);
@@ -388,6 +394,7 @@ public class DossierService {
         return dossier(a);
     }
 
+    /** Le dossier complet : fiche, périodes de service, ancienneté au jour courant et droit de modifier. */
     Dossier dossier(Agent a) {
         List<PeriodeService> liste = periodes.findByAgentIdOrderByDateDebutAscIdAsc(a.getId());
         Anciennete anc = Anciennete.calculer(a.getDateEntree(), a.getDateDepart(), liste, LocalDate.now(horloge));
@@ -409,6 +416,10 @@ public class DossierService {
         return agents.enActivite(p.touteLArca(), p.directions().isEmpty() ? List.of(-1L) : p.directions());
     }
 
+    /**
+     * Refuse l'accès si la personne connectée ne gère pas cette entité ; hors de son périmètre, le dossier est dit
+     * introuvable.
+     */
     void exigerGestion(Long directionId) {
         Perimetre p = cloisonnement.perimetre(PermissionsRh.DOSSIER_GERER);
         if (p.estVide()) {
@@ -443,6 +454,7 @@ public class DossierService {
         return (n.isEmpty() ? "X" : n.substring(0, Math.min(3, n.length()))) + (lettres(prenom) + "X").substring(0, 1);
     }
 
+    /** Garde les lettres d'un texte, sans accents et en majuscules (pour former le matricule). */
     private static String lettres(String texte) {
         if (texte == null) {
             return "";
@@ -451,6 +463,10 @@ public class DossierService {
                 .replaceAll("[^A-Za-z]", "").toUpperCase(java.util.Locale.ROOT);
     }
 
+    /**
+     * Contrôle la saisie du dossier. {@code saufId} est le dossier modifié, exclu de la recherche des doublons ; vide
+     * à la création.
+     */
     void valider(Saisie s, Long saufId) {
         String matricule = Textes.nettoyer(s.matricule());
         if (saufId == null && matricule != null) {
@@ -528,6 +544,7 @@ public class DossierService {
         }
     }
 
+    /** Contrôle une période de service : statut et début obligatoires, fin après le début. */
     static void validerPeriode(SaisiePeriode s) {
         if (s.statutEmploi() == null || s.dateDebut() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le statut d'emploi et la date de début sont obligatoires.");
@@ -558,6 +575,7 @@ public class DossierService {
         return numero == null ? null : Textes.nettoyer(numero.replaceAll("[\\s-]", ""));
     }
 
+    /** Contrôle les primes : intitulé, périodicité et montant de chacune, et nombre maximal. */
     private static void controlerPrimes(List<Prime> primes) {
         if (primes == null) {
             return;
@@ -582,6 +600,7 @@ public class DossierService {
         return m == null ? null : m.setScale(2, RoundingMode.HALF_UP);
     }
 
+    /** Contrôle un numéro de téléphone facultatif, avec l'indicatif du pays. */
     static void controlerTelephone(String valeur, String libelle) {
         String t = Textes.nettoyer(valeur);
         if (t != null && !TELEPHONE.matcher(t).matches()) {
@@ -590,6 +609,7 @@ public class DossierService {
         }
     }
 
+    /** Reporte la saisie sur le dossier, textes nettoyés. */
     private static void appliquer(Agent a, Saisie s) {
         a.setSexe(Textes.nettoyer(s.sexe()));
         a.setDateNaissance(s.dateNaissance());
@@ -624,6 +644,7 @@ public class DossierService {
         a.setDateContrat(s.statutEmploi() == StatutEmploi.CONTRACTUEL ? s.dateContrat() : null);
     }
 
+    /** Reporte la saisie sur la période de service. */
     private static void appliquer(PeriodeService p, SaisiePeriode s) {
         p.setDateFin(s.dateFin());
         p.setPoste(Textes.nettoyer(s.poste()));
@@ -632,6 +653,7 @@ public class DossierService {
         p.setObservations(Textes.nettoyer(s.observations()));
     }
 
+    /** État du dossier gardé dans le journal d'audit ; sert aussi à savoir ce qui a changé. */
     private static Map<String, Object> instantane(Agent a) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("matricule", a.getMatricule());
@@ -693,6 +715,7 @@ public class DossierService {
         return connecte().enApercu();
     }
 
+    /** L'agent connecté, ou un refus. */
     static UtilisateurConnecte connecte() {
         UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
         if (u == null) {

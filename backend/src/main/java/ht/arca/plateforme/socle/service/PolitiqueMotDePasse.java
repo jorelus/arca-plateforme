@@ -13,6 +13,7 @@ public class PolitiqueMotDePasse {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final SecureRandom ALEATOIRE = new SecureRandom();
 
+    /** Refuse un mot de passe trop court, trop long, sans lettre ou sans chiffre, ou qui contient l'identifiant. */
     public void verifier(String motDePasse, String identifiant) {
         if (motDePasse == null || motDePasse.length() < LONGUEUR_MIN) {
             throw new ErreurMetier("MDP_TROP_COURT",

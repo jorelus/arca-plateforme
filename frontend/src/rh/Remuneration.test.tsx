@@ -7,6 +7,7 @@ import { serveurFactice } from '../test/serveurFactice.ts'
 import { CarteRemuneration } from './Remuneration.tsx'
 import type { AgentDetail } from './types.ts'
 
+/** Rémunération d'essai. */
 const agent = {
   salaireMensuel: 45000,
   carteNumero: '4000123412341234',

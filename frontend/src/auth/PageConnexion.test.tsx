@@ -6,6 +6,7 @@ import { serveurFactice } from '../test/serveurFactice.ts'
 import { FournisseurAuth } from './ContexteAuth.tsx'
 
 const DECONNECTE = { connecte: false, etape: null, utilisateur: null, dureeInactiviteMax: null }
+/** Réponse du serveur quand il reste une étape à franchir. */
 const etape = (e: string) => ({ connecte: false, etape: e, utilisateur: null, dureeInactiviteMax: null })
 const CONNECTE = {
   connecte: true,
@@ -14,6 +15,7 @@ const CONNECTE = {
   dureeInactiviteMax: 1800,
 }
 
+/** Affiche la page de connexion. */
 function afficher() {
   render(
     <MemoryRouter>

@@ -10,6 +10,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+/** Vérifie que l'application démarre et répond. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

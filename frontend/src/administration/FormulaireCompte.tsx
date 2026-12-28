@@ -19,6 +19,7 @@ interface AgentSansCompte {
   telephone: string | null
 }
 
+/** Création ou modification d'un compte. À la création, l'agent peut être choisi dans les dossiers du personnel. */
 export default function FormulaireCompte({
   directions,
   compte,
@@ -58,6 +59,7 @@ export default function FormulaireCompte({
   const choisi = agents?.find((a) => a.id === agentId) ?? null
   const depuisDossier = !compte && !sansDossier
 
+  // Trois cas : compte ouvert depuis un dossier, compte modifié, ou compte créé sans dossier.
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

@@ -69,6 +69,7 @@ public class PretControleur {
     public record PretsVue(boolean masquee, boolean peutDemander, PretService.Retenue retenue, List<PretVue> prets) {
     }
 
+    /** Les prêts d'un agent ; liste vide si la rémunération est masquée. */
     @GetMapping
     public PretsVue lister(@PathVariable Long id) {
         List<Pret> tous = prets.lister(id);
@@ -114,6 +115,7 @@ public class PretControleur {
         prets.supprimer(id, pretId);
     }
 
+    /** Un prêt, avec son solde restant et sa fin prévue. */
     private PretVue vue(Pret p) {
         String banque = p.getBanqueCode() == null ? null
                 : banques.findById(p.getBanqueCode()).map(Banque::getLibelle).orElse(p.getBanqueCode());

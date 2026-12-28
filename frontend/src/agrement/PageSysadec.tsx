@@ -32,6 +32,7 @@ export default function PageSysadec() {
     setChoix(new Set())
   }
 
+  // Exécute une action, affiche son résultat et recharge la liste.
   const agir = async (action: () => Promise<string>) => {
     setErreur(null)
     setMessage(null)
@@ -60,6 +61,7 @@ export default function PageSysadec() {
     return 'Écart accepté : le registre est à jour.'
   })
 
+  // Rejette un écart, après saisie d'un motif.
   const rejeter = (e: EcartSysadec) => {
     const motif = window.prompt('Motif du rejet')
     if (!motif) return

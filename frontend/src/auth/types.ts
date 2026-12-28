@@ -20,6 +20,7 @@ export interface EtatSession {
   appareilConfianceJours?: number | null
 }
 
+/** État de départ : personne n'est connecté. */
 export const DECONNECTE: EtatSession = {
   connecte: false,
   etape: null,

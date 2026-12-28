@@ -9,10 +9,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux dossiers du personnel. */
 public interface AgentDepot extends JpaRepository<Agent, Long> {
 
     Optional<Agent> findByUtilisateurId(Long utilisateurId);
 
+    /** Vrai si un autre dossier que {@code saufId} porte ce matricule, sans tenir compte des majuscules. */
     @Query("select count(a) > 0 from Agent a where lower(a.matricule) = lower(?1) and (?2 is null or a.id <> ?2)")
     boolean matriculePris(String matricule, Long saufId);
 

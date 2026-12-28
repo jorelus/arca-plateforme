@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+/** Page affichée pour une adresse inconnue. */
 export default function PageIntrouvable() {
   return (
     <section>

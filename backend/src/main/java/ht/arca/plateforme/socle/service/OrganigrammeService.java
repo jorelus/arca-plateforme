@@ -50,6 +50,7 @@ public class OrganigrammeService {
         return directions.toutes();
     }
 
+    /** Crée une entité, après contrôle du code et du niveau ; la Direction générale est unique. */
     @Transactional
     public Direction creer(Saisie s) {
         String code = normaliserCode(s.code());
@@ -268,6 +269,7 @@ public class OrganigrammeService {
                 .map(Direction::getId).collect(Collectors.toSet());
     }
 
+    /** Remonte jusqu'à l'entité de rang direction dont dépend l'entité donnée. */
     private static Long directionDeRapport(Direction entite) {
         Direction d = entite;
         while (!d.getType().estDeRangDirection() && !d.getType().estFixe() && d.getParent() != null) {
@@ -276,6 +278,7 @@ public class OrganigrammeService {
         return d.getId();
     }
 
+    /** Vérifie que le responsable existe et que ce niveau peut en avoir un (pas le Conseil d'administration). */
     private Long responsableValide(TypeDirection type, Long responsableId) {
         if (responsableId != null && type != null && !type.accueilleDesComptes()) {
             throw new ErreurMetier("SANS_COMPTE",
@@ -332,6 +335,9 @@ public class OrganigrammeService {
         return genererCode(type, libelle, sigle, parent, null);
     }
 
+    /**
+     * Premier code libre pour ce niveau (DIR-01, UNI-01, DIR-01-S01…), raccourci s'il dépasse la longueur permise.
+     */
     String genererCode(TypeDirection type, String libelle, String sigle, Direction parent, Long exclu) {
         String prefixe = switch (type == null ? TypeDirection.DIRECTION : type) {
             case DIRECTION -> "DIR-";
@@ -386,6 +392,7 @@ public class OrganigrammeService {
         return resultat;
     }
 
+    /** Vrai si le candidat est la racine ou l'un de ses descendants (évite de rattacher une entité à elle-même). */
     private static boolean estDansLeSousArbre(Direction candidat, Direction racine) {
         for (Direction x = candidat; x != null; x = x.getParent()) {
             if (x.getId().equals(racine.getId())) {
@@ -399,6 +406,7 @@ public class OrganigrammeService {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
+    /** État de l'entité gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Direction d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("code", d.getCode());

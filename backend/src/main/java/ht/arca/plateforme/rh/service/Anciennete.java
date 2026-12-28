@@ -14,6 +14,10 @@ import java.util.List;
  */
 public record Anciennete(int annees, int mois) {
 
+    /**
+     * Calcule l'ancienneté à une date. Les périodes de service qui se chevauchent sont fusionnées, pour ne pas
+     * compter deux fois les mêmes jours ; sans période, on compte depuis l'entrée.
+     */
     public static Anciennete calculer(LocalDate dateEntree, LocalDate dateSortie, List<PeriodeService> periodes,
                                       LocalDate reference) {
         LocalDate fin = dateSortie != null && dateSortie.isBefore(reference) ? dateSortie : reference;

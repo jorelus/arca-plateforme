@@ -114,6 +114,7 @@ function plusJours(iso: string, n: number): string {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
+/** Le jour d'avant. */
 const veille = (iso: string) => plusJours(iso, -1)
 
 /** « 3 jours de traitement » ou « du 03/02/2025 au 09/02/2025 ». */

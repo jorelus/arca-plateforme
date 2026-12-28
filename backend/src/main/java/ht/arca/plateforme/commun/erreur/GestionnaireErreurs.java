@@ -19,6 +19,7 @@ public class GestionnaireErreurs {
 
     private static final Logger LOG = LoggerFactory.getLogger(GestionnaireErreurs.class);
 
+    /** Refus prévu par une règle de gestion : le statut, le code et les détails viennent de l'exception. */
     @ExceptionHandler(ErreurMetier.class)
     ProblemDetail erreurMetier(ErreurMetier e) {
         ProblemDetail pb = ProblemDetail.forStatusAndDetail(e.getStatut(), e.getMessage());
@@ -27,6 +28,7 @@ public class GestionnaireErreurs {
         return pb;
     }
 
+    /** Saisie invalide : renvoie, champ par champ, le premier message à afficher à côté du champ. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail validation(MethodArgumentNotValidException e) {
         Map<String, String> champs = new LinkedHashMap<>();
@@ -39,6 +41,7 @@ public class GestionnaireErreurs {
         return pb;
     }
 
+    /** Permission manquante : même message partout, sans dire laquelle manque. */
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail accesRefuse(AccessDeniedException e) {
         ProblemDetail pb = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
@@ -47,6 +50,7 @@ public class GestionnaireErreurs {
         return pb;
     }
 
+    /** Deux personnes ont modifié la même fiche en même temps : la seconde doit recharger la page. */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail conflit(OptimisticLockingFailureException e) {
         ProblemDetail pb = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
@@ -55,6 +59,10 @@ public class GestionnaireErreurs {
         return pb;
     }
 
+    /**
+     * Contrainte de la base refusée (doublon, chevauchement) : le détail technique va au journal du serveur
+     * seulement.
+     */
     @ExceptionHandler(DataIntegrityViolationException.class)
     ProblemDetail integrite(DataIntegrityViolationException e) {
         LOG.warn("Contrainte de base de données refusée : {}", e.getMostSpecificCause().getMessage());

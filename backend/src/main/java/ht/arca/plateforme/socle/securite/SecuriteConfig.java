@@ -36,6 +36,10 @@ import org.springframework.security.web.context.SecurityContextRepository;
 @EnableConfigurationProperties(ParametresSecurite.class)
 public class SecuriteConfig {
 
+    /**
+     * Règles d'accès HTTP : l'API exige une session, sauf la connexion, la documentation et l'état du serveur ; toute
+     * autre adresse est refusée.
+     */
     @Bean
     SecurityFilterChain filtreSecurite(HttpSecurity http, RafraichissementDroitsFiltre rafraichissement,
                                        ApercuLectureSeuleFiltre lectureSeule)

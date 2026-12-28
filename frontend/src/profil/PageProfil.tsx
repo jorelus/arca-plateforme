@@ -83,6 +83,7 @@ export default function PageProfil() {
   )
 }
 
+/** Changement du mot de passe par l'agent lui-même. */
 function ChangementMotDePasse() {
   const [ancien, setAncien] = useState('')
   const [nouveau, setNouveau] = useState('')

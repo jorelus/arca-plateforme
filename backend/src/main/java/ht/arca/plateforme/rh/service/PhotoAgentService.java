@@ -35,6 +35,7 @@ public class PhotoAgentService {
     public record Photo(byte[] contenu, String typeMime) {
     }
 
+    /** La photo d'un agent, pour qui peut voir son dossier. */
     @Transactional(readOnly = true)
     public Optional<Photo> lire(Long agentId) {
         Agent a = dossiers.visible(agentId);
@@ -51,6 +52,7 @@ public class PhotoAgentService {
                 .param("id", agentId).query(Long.class).optional().orElse(null);
     }
 
+    /** Contrôle la photo (taille, vrai format de l'image) puis la crée ou la remplace. */
     @Transactional
     public void poser(Long agentId, byte[] contenu) {
         Agent a = dossiers.gerable(agentId);
@@ -86,6 +88,7 @@ public class PhotoAgentService {
         dossiers.agentRelie(agentId).ifPresent(this::recopierVersCompte);
     }
 
+    /** Recopie la photo du dossier sur le compte relié, pour que les deux restent identiques. */
     private void recopierVersCompte(Agent a) {
         if (a.getUtilisateurId() == null) {
             return;
@@ -95,6 +98,7 @@ public class PhotoAgentService {
         photosComptes.recopier(a.getUtilisateurId(), contenu);
     }
 
+    /** Retire la photo du dossier et celle du compte relié. */
     @Transactional
     public void retirer(Long agentId) {
         Agent a = dossiers.gerable(agentId);

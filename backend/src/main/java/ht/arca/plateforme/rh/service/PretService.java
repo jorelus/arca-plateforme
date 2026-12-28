@@ -79,6 +79,7 @@ public class PretService {
         return ReglesPret.au(LocalDate.now(horloge), p);
     }
 
+    /** Ajoute un prêt au dossier, après contrôle de la retenue mensuelle. */
     @Transactional
     public Pret ajouter(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
@@ -91,6 +92,7 @@ public class PretService {
         return p;
     }
 
+    /** Modifie un prêt. Ce que la Direction générale a décidé (type, montant, mensualité) ne change pas. */
     @Transactional
     public Pret modifier(Long agentId, Long pretId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -111,6 +113,7 @@ public class PretService {
         return p;
     }
 
+    /** Retire un prêt du dossier, sauf s'il a été décidé par la Direction générale. */
     @Transactional
     public void supprimer(Long agentId, Long pretId) {
         Agent a = dossiers.gerable(agentId);
@@ -181,6 +184,7 @@ public class PretService {
     public record Actions(boolean decider, boolean reserver, boolean leverReserve) {
     }
 
+    /** Ce que l'agent connecté peut faire sur ce prêt : l'interface n'affiche que ces boutons. */
     @Transactional(readOnly = true)
     public Actions actions(Pret p) {
         Agent a = agents.getReferenceById(p.getAgentId());
@@ -254,6 +258,7 @@ public class PretService {
         conclure(a, p, "Décision du DGA revue par le DG, prêt interne ");
     }
 
+    /** La demande de prêt, pour qui peut la viser ou la décider ; introuvable pour les autres. */
     private Pret demande(Long pretId) {
         Pret p = prets.findById(pretId).orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
         Agent a = agents.getReferenceById(p.getAgentId());
@@ -263,6 +268,7 @@ public class PretService {
         return p;
     }
 
+    /** Vérifie qu'un motif est saisi (500 caractères au plus). */
     private static String motif(String saisi, String message) {
         String m = Textes.nettoyer(saisi);
         if (m == null || m.length() > 500) {
@@ -369,6 +375,7 @@ public class PretService {
         }
     }
 
+    /** Le dossier de l'agent connecté : personne ne demande un prêt pour un autre. */
     private Agent sonDossier(Long agentId) {
         Agent a = dossiers.visible(agentId);
         if (!DossierService.estLuiMeme(a, DossierService.connecte())) {
@@ -436,6 +443,7 @@ public class PretService {
         return a == null ? b == null : b != null && DossierService.montant(a).compareTo(b) == 0;
     }
 
+    /** Reporte la saisie sur le prêt ; la banque n'est gardée que pour un prêt bancaire. */
     private static void appliquer(Pret p, Saisie s) {
         p.setType(s.type());
         p.setBanqueCode(s.type() == TypePret.BANQUE ? s.banqueCode().trim() : null);

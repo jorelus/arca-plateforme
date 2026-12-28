@@ -27,6 +27,7 @@ public class JournalControleur {
         this.consultation = consultation;
     }
 
+    /** Une page du journal d'audit, selon les filtres fournis (tous facultatifs). */
     @GetMapping
     @PreAuthorize("hasAuthority('SOCLE_AUDIT_LIRE')")
     public ConsultationJournal.Page rechercher(
@@ -45,6 +46,7 @@ public class JournalControleur {
                 Math.max(page, 0), Math.min(Math.max(taille, 1), 200));
     }
 
+    /** Exporte le journal filtré dans un fichier. */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('SOCLE_AUDIT_EXPORTER')")
     public void exporter(

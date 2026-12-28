@@ -36,6 +36,7 @@ public class OrganigrammeArcaControleur {
         this.photos = photos;
     }
 
+    /** Entités actives avec leur responsable et leur adjoint ; un compte désactivé n'est pas montré. */
     @GetMapping("/api/organigramme")
     @Transactional(readOnly = true)
     public List<EntiteVue> schema() {

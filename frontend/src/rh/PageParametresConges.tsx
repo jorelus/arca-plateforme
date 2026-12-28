@@ -24,6 +24,7 @@ export default function PageParametresConges() {
   const [ferieModifie, setFerieModifie] = useState<FerieVue | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
 
+  // Exécute une action, puis la suite prévue si elle réussit.
   const agir = async (appel: () => Promise<unknown>, apres: () => void) => {
     setErreur(null)
     try {
@@ -319,6 +320,7 @@ function EditionType({ type, onFermer, onFait }: { type?: TypeConge; onFermer: (
   )
 }
 
+/** Échelle des droits annuels, selon le statut d'emploi et les années de service. */
 function EchelleDroits({
   types,
   droits,

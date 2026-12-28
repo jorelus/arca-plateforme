@@ -48,6 +48,7 @@ export default function PageOrganigrammeArca() {
     (enfants.get(id) ?? []).sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
   const racines = donnees.filter((e) => e.parentId === null || !ids.has(e.parentId))
 
+  // Une entité et ce qui en dépend : directions, unités et cellules en arbre, services et sections empilés dessous.
   const branche = (e: EntiteVue) => {
     const dessous = sousEntites(e.id)
     const enArbre = dessous.filter((d) => EN_ARBRE.includes(d.type))
@@ -65,6 +66,7 @@ export default function PageOrganigrammeArca() {
     )
   }
 
+  // Entités empilées sous leur entité de rattachement.
   const pile = (e: EntiteVue) => {
     const dessous = sousEntites(e.id)
     return (
@@ -90,6 +92,7 @@ export default function PageOrganigrammeArca() {
   )
 }
 
+/** Carte d'une entité, avec la photo et le nom de son responsable. */
 function Carte({ entite: e, compacte }: { entite: EntiteVue; compacte?: boolean }) {
   const r = e.responsable
   const conseil = e.type === 'CONSEIL_ADMINISTRATION'

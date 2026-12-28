@@ -45,6 +45,7 @@ public class ProtectionService {
         return new Protection(protections.findByAgentId(a.getId()), ReglesRetraite.de(a));
     }
 
+    /** Remplit la fiche assurance et retraite pour la première fois ; il n'y en a qu'une par dossier. */
     @Transactional
     public void remplir(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
@@ -58,6 +59,7 @@ public class ProtectionService {
         tracer(ActionAudit.CREATION, "Assurance et retraite saisies au dossier ", a, p);
     }
 
+    /** Modifie la fiche assurance et retraite. */
     @Transactional
     public void modifier(Long agentId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -74,6 +76,7 @@ public class ProtectionService {
                 .orElseThrow(() -> ErreurMetier.introuvable("L'assurance et la retraite ne sont pas encore saisies."));
     }
 
+    /** Contrôle la saisie : dates cohérentes et assureur indiqué avec le numéro. */
     void valider(Agent a, Saisie s) {
         if (s.assuranceDebut() != null && s.assuranceFin() != null && s.assuranceFin().isBefore(s.assuranceDebut())) {
             throw new ErreurMetier("DATES_INCOHERENTES", "La fin de l'assurance précède son début.");
@@ -86,6 +89,7 @@ public class ProtectionService {
         }
     }
 
+    /** Reporte la saisie sur la fiche. */
     private static void appliquer(ProtectionSociale p, Saisie s) {
         p.setAssureur(Textes.nettoyer(s.assureur()));
         p.setNumeroAssurance(Textes.nettoyer(s.numeroAssurance()));

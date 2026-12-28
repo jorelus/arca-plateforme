@@ -44,6 +44,7 @@ function ilYASeptJours(): string {
   return new Date(Date.now() - 7 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Port-au-Prince' })
 }
 
+/** Dernières lignes du journal d'audit, pour l'adresse donnée. */
 function ActiviteRecente({ url, titre, vide }: { url: string; titre: string; vide: string }) {
   const { donnees, erreur } = useDonnees<PageJournal>(url)
   return (

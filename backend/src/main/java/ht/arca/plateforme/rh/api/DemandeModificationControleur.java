@@ -166,6 +166,10 @@ public class DemandeModificationControleur {
         return vue(service.decider(id, d.accepter(), d.motifRefus(), d.champs()));
     }
 
+    /**
+     * Compare la demande au dossier actuel et ne montre que les champs qui changent ; la rémunération est masquée à
+     * qui n'a pas à la voir.
+     */
     private DemandeVue vue(DemandeModification d) {
         Agent a = agents.findById(d.getAgentId()).orElseThrow();
         List<Changement> changements = new ArrayList<>();

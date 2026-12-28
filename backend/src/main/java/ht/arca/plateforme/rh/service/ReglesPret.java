@@ -23,6 +23,10 @@ public final class ReglesPret {
     public record Suivi(BigDecimal solde, LocalDate fin) {
     }
 
+    /**
+     * Solde restant et fin prévue d'un prêt à une date. Pour un prêt interne, on déduit une mensualité par mois
+     * écoulé depuis le dernier relevé ou, à défaut, depuis le prêt.
+     */
     public static Suivi au(LocalDate jour, Pret p) {
         if (p.getRembourseLe() != null) {
             return new Suivi(BigDecimal.ZERO, p.getRembourseLe());

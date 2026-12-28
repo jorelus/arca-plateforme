@@ -68,6 +68,7 @@ public class TableauDeBordAdministration {
     private record Requete(String where, List<Object> params) {
     }
 
+    /** Calcule les chiffres de l'accueil de l'administrateur, limités aux entités qu'il peut consulter. */
     @Transactional(readOnly = true)
     public TableauDeBord calculer() {
         Instant maintenant = horloge.instant();

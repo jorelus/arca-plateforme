@@ -105,6 +105,7 @@ export default function RubriqueFormations({
   )
 }
 
+/** Ajout ou modification d'une formation, ou demande de modification. */
 function FormulaireFormation({
   url,
   formation,

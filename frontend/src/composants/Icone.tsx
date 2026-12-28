@@ -37,6 +37,7 @@ const TRACES = {
 
 export type NomIcone = keyof typeof TRACES
 
+/** Icône au trait, de la couleur du texte ; cachée aux lecteurs d'écran, car toujours à côté d'un libellé. */
 export default function Icone({ nom, taille = 20 }: { nom: NomIcone; taille?: number }) {
   return (
     <svg

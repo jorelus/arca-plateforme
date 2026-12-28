@@ -32,6 +32,9 @@ public class JournalAudit {
         this.json = json;
     }
 
+    /**
+     * Ajoute une ligne au journal. Sans auteur indiqué, c'est l'agent connecté ; en aperçu, c'est l'administrateur.
+     */
     @Transactional
     public void enregistrer(EvenementAudit e) {
         Long utilisateurId = e.utilisateurId();

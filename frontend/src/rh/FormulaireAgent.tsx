@@ -53,6 +53,7 @@ type Saisie = Record<
   string
 >
 
+/** Valeurs de départ du formulaire : le dossier existant, ou des champs vides. */
 function initiale(a?: AgentDetail): Saisie {
   return {
     matricule: a?.matricule ?? '',

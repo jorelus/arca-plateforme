@@ -65,6 +65,7 @@ public class DisciplineService {
                 .filter(i -> i.effacement() == null || i.effacement().isAfter(jour)).toList();
     }
 
+    /** Ajoute une sanction au dossier. */
     @Transactional
     public Sanction ajouter(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
@@ -76,6 +77,7 @@ public class DisciplineService {
         return x;
     }
 
+    /** Modifie une sanction du dossier. */
     @Transactional
     public Sanction modifier(Long agentId, Long sanctionId, Saisie s, Integer version) {
         Agent a = dossiers.gerable(agentId);
@@ -88,6 +90,7 @@ public class DisciplineService {
         return x;
     }
 
+    /** Retire une sanction du dossier ; le retrait reste au journal d'audit. */
     @Transactional
     public void supprimer(Long agentId, Long sanctionId) {
         Agent a = dossiers.gerable(agentId);
@@ -101,6 +104,9 @@ public class DisciplineService {
                 .orElseThrow(() -> ErreurMetier.introuvable("Sanction introuvable."));
     }
 
+    /**
+     * Contrôle la saisie : sanction motivée, dates cohérentes, et type permis par le statut de l'agent (art. 188).
+     */
     void valider(Agent a, Saisie s) {
         if (s.type() == null || s.dateDecision() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "La sanction et la date de la décision sont obligatoires.");

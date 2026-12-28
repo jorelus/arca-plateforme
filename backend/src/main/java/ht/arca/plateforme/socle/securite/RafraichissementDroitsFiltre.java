@@ -44,6 +44,10 @@ public class RafraichissementDroitsFiltre extends OncePerRequestFilter {
         this.horloge = horloge;
     }
 
+    /**
+     * Relit le compte et ses droits à intervalle régulier et à chaque nouveau jour ; un compte désactivé perd sa
+     * session.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest requete, HttpServletResponse reponse, FilterChain chaine)
             throws ServletException, IOException {

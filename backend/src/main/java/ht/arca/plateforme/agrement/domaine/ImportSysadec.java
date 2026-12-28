@@ -58,6 +58,7 @@ public class ImportSysadec {
         this.message = message == null || message.length() <= 1000 ? message : message.substring(0, 1000);
     }
 
+    /** Enregistre le bilan du lot. */
     public void compter(int lues, int nouveautes, int changements, int disparues) {
         this.lues = lues;
         this.nouveautes = nouveautes;

@@ -6,8 +6,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux comptes de la plateforme. */
 public interface UtilisateurDepot extends JpaRepository<Utilisateur, Long>, JpaSpecificationExecutor<Utilisateur> {
 
+    /** Recherche par identifiant, sans tenir compte des majuscules. */
     @Query("select u from Utilisateur u where lower(u.identifiant) = lower(?1)")
     Optional<Utilisateur> trouverParIdentifiant(String identifiant);
 

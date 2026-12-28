@@ -16,6 +16,7 @@ final class ReglesDiscipline {
     private ReglesDiscipline() {
     }
 
+    /** Vérifie la durée selon la sanction, dans les limites de l'art. 188 du décret. */
     static void verifierDuree(DisciplineService.Saisie s) {
         switch (s.type()) {
             case RETENUE_TRAITEMENT -> {

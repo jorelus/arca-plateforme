@@ -221,6 +221,7 @@ public class Agent extends EntiteSuivie {
     public BigDecimal getCarteMontant() { return carteMontant; }
     public void setCarteMontant(BigDecimal carteMontant) { this.carteMontant = carteMontant; }
     public List<Prime> getPrimes() { return List.copyOf(primes); }
+    /** Remplace les primes, seulement si elles ont changé (évite une modification inutile en base). */
     public void setPrimes(List<Prime> nouvelles) {
         if (!getPrimes().equals(nouvelles)) {
             primes.clear();

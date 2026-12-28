@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux fiches des compagnies. */
 public interface CompagnieDepot extends JpaRepository<Compagnie, Long> {
 
     /** Fiches qui portent ce nom normalisé et le bloquent encore (RG-08, D-26). */

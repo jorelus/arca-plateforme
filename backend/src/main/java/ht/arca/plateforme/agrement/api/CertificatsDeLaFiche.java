@@ -17,6 +17,10 @@ class CertificatsDeLaFiche implements CompagnieControleur.ComplementFiche {
         this.certificats = certificats;
     }
 
+    /**
+     * Ajoute les certificats à la fiche de la compagnie, et l'action de générer si l'approbation en vigueur n'a pas
+     * encore le sien.
+     */
     @Override
     public void completer(Compagnie c, CompagnieControleur.FicheVue fiche) {
         var liste = certificats.deLaCompagnie(c.getId()).stream().map(CertificatControleur.CertificatVue::de).toList();

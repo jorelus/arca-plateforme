@@ -48,6 +48,7 @@ public class QuestionnaireService {
         return questionnaires.tous();
     }
 
+    /** Crée un questionnaire. */
     @Transactional
     public Questionnaire creer(Saisie s) {
         Questionnaire q = new Questionnaire();
@@ -57,6 +58,7 @@ public class QuestionnaireService {
         return q;
     }
 
+    /** Modifie un questionnaire. */
     @Transactional
     public Questionnaire modifier(Long id, Saisie s) {
         Questionnaire q = questionnaires.findById(id).orElseThrow(Outils::introuvable);
@@ -67,6 +69,7 @@ public class QuestionnaireService {
         return q;
     }
 
+    /** Supprime un questionnaire, sauf si une campagne l'utilise. */
     @Transactional
     public void supprimer(Long id) {
         Questionnaire q = questionnaires.findById(id).orElseThrow(Outils::introuvable);
@@ -78,6 +81,7 @@ public class QuestionnaireService {
         questionnaires.delete(q);
     }
 
+    /** Contrôle puis reporte la saisie ; il faut au moins une question notée par le supérieur. */
     private void appliquer(Questionnaire q, Saisie s) {
         String intitule = Outils.nettoyer(s.intitule());
         if (questionnaires.intitulePris(intitule, q.getId())) {

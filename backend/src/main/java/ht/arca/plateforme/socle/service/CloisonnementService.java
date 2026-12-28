@@ -31,6 +31,10 @@ public class CloisonnementService {
         return perimetre(utilisateurCourant(), permission);
     }
 
+    /**
+     * Entités sur lesquelles l'agent exerce la permission : union de ses rôles qui la portent, avec les sous-entités
+     * quand le rôle les inclut. Un rôle sans portée couvre toute l'ARCA.
+     */
     public Perimetre perimetre(UtilisateurConnecte u, String permission) {
         if (u == null) {
             return Perimetre.VIDE;

@@ -47,6 +47,7 @@ public class CompagnieControleur {
         this.complements = complements;
     }
 
+    /** Recherche de compagnies, page par page, triée par raison sociale. */
     @GetMapping
     @PreAuthorize(LIRE)
     public PageVue<CompagnieVue> rechercher(@RequestParam(required = false) String q,
@@ -99,6 +100,7 @@ public class CompagnieControleur {
         return fiche(service.annulerFiche(id, s.motif(), s.version()));
     }
 
+    /** La fiche complète : décisions, approbation en vigueur et actions permises à l'agent connecté. */
     private FicheVue fiche(Compagnie c) {
         List<String> actions = new ArrayList<>();
         if (cloisonnement.perimetre(PermissionsAgrement.COMPAGNIE_GERER).couvre(c.getDirectionId())

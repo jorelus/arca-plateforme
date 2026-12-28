@@ -110,6 +110,7 @@ public class Certificat extends EntiteSuivie {
         this.directionId = compagnie.getDirectionId();
     }
 
+    /** Annule le certificat ; il reste au registre avec le motif, la date et l'auteur. */
     public void annuler(String motif, Instant le, Long par) {
         this.statut = StatutCertificat.ANNULE;
         this.motifAnnulation = motif;

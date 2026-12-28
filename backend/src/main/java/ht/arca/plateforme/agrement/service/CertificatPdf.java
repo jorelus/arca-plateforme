@@ -145,6 +145,7 @@ public class CertificatPdf {
         }
     }
 
+    /** Écrit « DUPLICATA » en travers de la page, en gris transparent. */
     private static void filigrane(PDPageContentStream cs, float largeur, float hauteur) throws IOException {
         PDExtendedGraphicsState transparence = new PDExtendedGraphicsState();
         transparence.setNonStrokingAlphaConstant(0.12f);
@@ -159,6 +160,7 @@ public class CertificatPdf {
         cs.restoreGraphicsState();
     }
 
+    /** Écrit une ligne centrée et renvoie la hauteur de la ligne suivante. */
     private static float centrer(PDPageContentStream cs, PDFont police, float taille, String texte, float largeur, float y)
             throws IOException {
         String t = propre(texte, police);
@@ -166,6 +168,7 @@ public class CertificatPdf {
         return y - taille - 4;
     }
 
+    /** Écrit un texte à une position donnée. */
     private static void ecrire(PDPageContentStream cs, PDFont police, float taille, String texte, float x, float y)
             throws IOException {
         cs.beginText();
@@ -179,6 +182,7 @@ public class CertificatPdf {
         return police.getStringWidth(propre(texte, police)) / 1000 * taille;
     }
 
+    /** Coupe un texte en lignes qui tiennent dans la largeur ; un mot trop long reste seul sur sa ligne. */
     static List<String> couper(String texte, PDFont police, float taille, float largeurMax) throws IOException {
         List<String> lignes = new ArrayList<>();
         StringBuilder ligne = new StringBuilder();

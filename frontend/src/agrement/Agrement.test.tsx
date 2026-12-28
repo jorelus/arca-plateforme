@@ -6,6 +6,7 @@ import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { FicheCompagnie } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -18,6 +19,7 @@ const AGENT = [
   'AGREMENT_CERTIFICAT_GENERER', 'AGREMENT_CERTIFICAT_REIMPRIMER', 'AGREMENT_CERTIFICAT_ANNULER',
 ]
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -30,6 +32,7 @@ function afficher(chemin: string) {
 
 const types = [{ id: 1, code: 'ASSUREUR', libelle: "Compagnie d'assurance", actif: true, version: 0 }]
 
+/** Fiche d'une compagnie agréée, avec les actions voulues. */
 const fiche = (actions: FicheCompagnie['actions']): FicheCompagnie => ({
   compagnie: {
     id: 5, raisonSociale: 'Alliance Assurances S.A.', nomNormalise: 'ALLIANCE ASSURANCES', sigle: 'AA', typeId: 1,

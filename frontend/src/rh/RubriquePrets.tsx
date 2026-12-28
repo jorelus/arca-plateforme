@@ -343,6 +343,7 @@ function FormulaireAgentPret({
   )
 }
 
+/** Ajout ou modification d'un prêt ; la banque n'est demandée que pour un prêt bancaire. */
 function FormulairePret({
   url,
   pret,

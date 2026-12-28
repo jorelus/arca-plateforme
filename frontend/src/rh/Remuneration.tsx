@@ -14,6 +14,7 @@ export interface PrimeSaisie {
 
 /** Primes d'un agent dans le formulaire du dossier : une ligne par prime. */
 export function ChampPrimes({ primes, onChange }: { primes: PrimeSaisie[]; onChange: (p: PrimeSaisie[]) => void }) {
+  // Modifie une prime de la liste.
   const changer = (cle: number, valeurs: Partial<PrimeSaisie>) =>
     onChange(primes.map((p) => (p.cle === cle ? { ...p, ...valeurs } : p)))
   return (

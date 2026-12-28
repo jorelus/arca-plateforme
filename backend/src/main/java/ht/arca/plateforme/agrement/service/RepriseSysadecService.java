@@ -122,6 +122,9 @@ public class RepriseSysadecService {
         }
     }
 
+    /**
+     * Compare les compagnies lues dans SYSADEC au registre et enregistre les écarts : nouvelles, changées, disparues.
+     */
     private ImportSysadec comparer(Long lotId, List<CompagnieSysadec> lues) {
         ImportSysadec lot = imports.findById(lotId).orElseThrow();
         Instant maintenant = horloge.instant();
@@ -195,6 +198,7 @@ public class RepriseSysadecService {
 
     private enum Suite { CREE, ACTUALISE, AUCUN }
 
+    /** Crée ou actualise l'écart d'une compagnie ; un écart en attente qui n'existe plus est clos. */
     private Suite enregistrer(Long lotId, String sysadecId, EcartSysadec.Nature nature, Long compagnieId,
                               Map<String, Object> donnees, Map<String, Object> differences, Instant le) {
         Optional<EcartSysadec> enAttente = ecarts.findBySysadecIdAndStatut(sysadecId, EcartSysadec.Statut.EN_ATTENTE);
@@ -218,6 +222,7 @@ public class RepriseSysadecService {
         return Suite.CREE;
     }
 
+    /** Champs qui diffèrent entre la fiche du registre et SYSADEC. */
     private Map<String, Object> differences(Compagnie c, CompagnieSysadec s) {
         Map<String, Object> d = new LinkedHashMap<>();
         comparer(d, "raison_sociale", c.getRaisonSociale(), s.raisonSociale());
@@ -231,6 +236,7 @@ public class RepriseSysadecService {
         return d;
     }
 
+    /** Note l'écart d'un champ, espaces mis à part ; une valeur absente de SYSADEC n'en est pas un. */
     private static void comparer(Map<String, Object> d, String champ, String registre, String sysadec) {
         String a = registre == null ? null : registre.trim().replaceAll("\\s+", " ");
         String b = sysadec == null ? null : sysadec.trim().replaceAll("\\s+", " ");
@@ -331,6 +337,7 @@ public class RepriseSysadecService {
         return e;
     }
 
+    /** Rejette un écart, avec un motif : la fiche du registre ne change pas. */
     @Transactional
     public EcartSysadec rejeter(Long id, String motif, Integer version) {
         EcartSysadec e = enAttente(id, version);
@@ -372,6 +379,7 @@ public class RepriseSysadecService {
         return new ResultatGroupe(acceptes, refus);
     }
 
+    /** L'écart demandé, s'il attend encore une décision. */
     private EcartSysadec enAttente(Long id, Integer version) {
         EcartSysadec e = ecarts.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Écart introuvable."));
         ParametrageService.verifierVersion(EcartSysadec.class, e.getVersion(), version);

@@ -34,6 +34,7 @@ export default function ChoixPhoto({
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
 
+  // Exécute l'envoi ou le retrait, puis prévient la page que la photo a changé.
   const agir = async (action: () => Promise<unknown>) => {
     setErreur(null)
     setEnvoi(true)

@@ -36,6 +36,7 @@ public class StockageFichiers {
         this.racine = Path.of(repertoire).toAbsolutePath().normalize();
     }
 
+    /** Écrit un fichier sous un nom tiré au hasard et calcule son empreinte SHA-256 pendant la copie. */
     public Ecrit ecrire(String sousDossier, InputStream contenu) {
         String relatif = sousDossier + "/" + LocalDate.now().getYear() + "/" + UUID.randomUUID();
         Path cible = resoudre(relatif);
@@ -54,6 +55,7 @@ public class StockageFichiers {
         }
     }
 
+    /** Ouvre un fichier enregistré. */
     public Resource lire(String relatif) {
         Path p = resoudre(relatif);
         if (!Files.isRegularFile(p)) {
@@ -62,6 +64,7 @@ public class StockageFichiers {
         return new FileSystemResource(p);
     }
 
+    /** Efface un fichier ; sans effet s'il n'existe plus. */
     public void supprimer(String relatif) {
         try {
             Files.deleteIfExists(resoudre(relatif));
@@ -70,6 +73,7 @@ public class StockageFichiers {
         }
     }
 
+    /** Chemin complet d'un fichier ; refuse un chemin qui sortirait du répertoire de stockage. */
     private Path resoudre(String relatif) {
         Path p = racine.resolve(relatif).normalize();
         if (!p.startsWith(racine)) {

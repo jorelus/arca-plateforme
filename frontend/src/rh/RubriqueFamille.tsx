@@ -149,6 +149,7 @@ export function FormulaireProche({
   const [beneficiairePension, setBeneficiaire] = useState(beneficiaire || (proche?.beneficiairePension ?? false))
   const [observations, setObservations] = useState(proche?.observations ?? '')
 
+  // Envoie le proche, ou une demande de modification si l'agent connecté ne peut pas modifier lui-même.
   const envoyer = async (motif: string | null) => {
     const saisie = {
       lien,

@@ -420,6 +420,7 @@ public class CongeControleur {
                                 CongeService.Actions actions, String reserveePar, String decisionTitre) {
     }
 
+    /** Une ligne de la liste des demandes. */
     private DemandeResume resume(DemandeConge d) {
         Agent a = conges.agent(d);
         return new DemandeResume(d.getId(), a.getId(), a.getNomComplet(), a.getMatricule(), a.getPoste(),
@@ -430,6 +431,7 @@ public class CongeControleur {
                 d.getSoumiseLe(), conges.repartition(d));
     }
 
+    /** Le détail d'une demande : noms des auteurs, historique et solde de l'agent. */
     private DemandeDetail detail(DemandeConge d) {
         Map<String, String> libelles = new HashMap<>();
         parametres.circuit().forEach(e -> libelles.put(e.getCode(), e.getLibelle()));

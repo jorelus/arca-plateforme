@@ -216,6 +216,7 @@ function FormulaireBeneficiaire({
   )
 }
 
+/** Assurance et retraite de l'agent ; la date de retraite calculée sert de repère. */
 function FormulaireProtection({
   url,
   fiche,

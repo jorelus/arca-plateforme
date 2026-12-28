@@ -3,6 +3,7 @@ import { api, EVENEMENT_SESSION_EXPIREE } from '../api/client.ts'
 import { ContexteAuth } from './contexte.ts'
 import { DECONNECTE, type EtatSession } from './types.ts'
 
+/** Garde l'état de la session pour toute l'application ; il est lu au démarrage. */
 export function FournisseurAuth({ children }: { children: ReactNode }) {
   const [etat, setEtat] = useState<EtatSession>(DECONNECTE)
   const [chargement, setChargement] = useState(true)
@@ -21,6 +22,7 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
     setEtat(nouvel)
   }, [])
 
+  // Ferme la session ; le message éventuel s'affiche sur la page de connexion.
   const deconnecter = useCallback(async (msg?: string) => {
     try {
       await api.post('/api/auth/deconnexion')

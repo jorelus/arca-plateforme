@@ -30,6 +30,7 @@ public class BadgeService {
                         String codeBarreSvg) {
     }
 
+    /** Les données à imprimer sur le badge, avec le code-barres du matricule. */
     @Transactional(readOnly = true)
     public Badge badge(Long agentId) {
         Agent a = dossiers.gerable(agentId);

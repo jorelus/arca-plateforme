@@ -41,6 +41,7 @@ public class ProfilControleur {
         this.notifications = notifications;
     }
 
+    /** Fiche de l'agent connecté, ses rôles non retirés et non échus, ses permissions et sa photo. */
     @GetMapping("/api/profil")
     @Transactional(readOnly = true)
     public Profil profil() {
@@ -75,6 +76,7 @@ public class ProfilControleur {
         notifications.marquerToutesLues(moi().id());
     }
 
+    /** L'agent connecté, ou une erreur 401. */
     private static UtilisateurConnecte moi() {
         UtilisateurConnecte u = CloisonnementService.utilisateurCourant();
         if (u == null) {

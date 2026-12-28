@@ -185,6 +185,10 @@ public class CongeService {
                         joursExerciceSuivant(a, t, s.dateDebut(), s.dateFin(), partAncienne)));
     }
 
+    /**
+     * Dépose une demande de congé, pour soi ou pour le compte d'un agent, après contrôle de la période, des jours
+     * ouvrables et des chevauchements.
+     */
     @Transactional
     public DemandeConge soumettre(Saisie s) {
         UtilisateurConnecte moi = connecte();
@@ -382,6 +386,10 @@ public class CongeService {
         return charge(d);
     }
 
+    /**
+     * Vrai si la DRH peut corriger la demande : jamais la sienne, jamais celle d'un directeur, jamais après la
+     * décision.
+     */
     private boolean peutCorriger(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         if (demandeDeDirecteur(d, a)) {
             // Pour un directeur, la DRH contrôle seulement les jours pris : elle ne change pas la demande
@@ -585,6 +593,7 @@ public class CongeService {
     public record Feuille(DemandeConge demande, Agent agent, List<PeriodeService> carriere, Anciennete anciennete) {
     }
 
+    /** Tout ce qu'il faut pour imprimer la feuille de congé ; l'ancienneté est calculée au premier jour du congé. */
     @Transactional(readOnly = true)
     public Feuille feuille(Long id) {
         DemandeConge d = consulter(id);
@@ -603,6 +612,7 @@ public class CongeService {
         return pieceService.ouvrir(agent(d), d.getPieceJointeId());
     }
 
+    /** Demandes de la vue choisie, limitées à ce que l'agent connecté a le droit de voir. */
     @Transactional(readOnly = true)
     public List<DemandeConge> lister(Vue vue) {
         UtilisateurConnecte moi = connecte();
@@ -626,6 +636,7 @@ public class CongeService {
         return liste;
     }
 
+    /** Ce que l'agent connecté peut faire sur cette demande : l'interface n'affiche que ces boutons. */
     @Transactional(readOnly = true)
     public Actions actions(DemandeConge d) {
         UtilisateurConnecte moi = connecte();
@@ -779,6 +790,7 @@ public class CongeService {
         return charge(d);
     }
 
+    /** Vrai si la Direction générale peut rétablir ce congé : il a été annulé après avoir été accordé. */
     private boolean peutRetablir(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi).isPresent()
                 && !DossierService.estLuiMeme(a, moi)
@@ -791,6 +803,7 @@ public class CongeService {
                 && etapeCourante(d).getNature() == NatureEtapeCircuit.DECISION;
     }
 
+    /** Vrai si la décision peut encore être revue : le congé n'a pas commencé et le titre de l'agent le permet. */
     private boolean peutReviser(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         if ((d.getStatut() != StatutConge.ACCORDEE && d.getStatut() != StatutConge.REFUSEE)
                 || !d.getDateDebut().isAfter(droits.aujourdhui()) || d.getDecisionTitre() == null) {
@@ -857,6 +870,7 @@ public class CongeService {
         cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
     }
 
+    /** Termine la demande et prévient l'agent concerné, ainsi que la personne qui l'a saisie pour lui. */
     private void cloreEtPrevenir(DemandeConge d, Agent a, StatutConge statut, String fin) {
         d.clore(statut, horloge.instant());
         tracer(d, "Demande de congé n° " + d.getId() + " " + fin);
@@ -873,6 +887,7 @@ public class CongeService {
                         + (statut == StatutConge.ACCORDEE ? " Reprise le " + d.getDateReprise() + "." : ""), lien(d));
     }
 
+    /** Vrai si l'agent connecté peut traiter l'étape : il en a la permission et ce n'est pas sa propre demande. */
     private boolean peutAgir(DemandeConge d, Agent a, EtapeCircuitConge e, UtilisateurConnecte moi) {
         if (DossierService.estLuiMeme(a, moi)) {
             return false;
@@ -885,6 +900,7 @@ public class CongeService {
         return cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d));
     }
 
+    /** Vrai si l'agent connecté peut annuler un congé déjà accordé. */
     private boolean peutAnnuler(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         if (d.getStatut() == StatutConge.EN_COURS) {
             // Avant tout avis, le demandeur supprime sa demande ; ensuite, seule la DRH l'arrête (contrôle).
@@ -1001,6 +1017,7 @@ public class CongeService {
         return position(etapes, e) == etapes.size() - 1;
     }
 
+    /** Rang de l'étape dans le circuit, ou -1 si elle n'y figure plus. */
     private static int position(List<EtapeCircuitConge> etapes, EtapeCircuitConge e) {
         for (int i = 0; i < etapes.size(); i++) {
             if (etapes.get(i).getOrdre() == e.getOrdre()) {
@@ -1024,6 +1041,10 @@ public class CongeService {
 
     private static final String ALPHABET_CODE = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
+    /**
+     * Code de vérification d'une signature : empreinte de la demande et de l'avis signé. Si l'un change, le code
+     * change.
+     */
     static String codeVerification(DemandeConge d, HistoriqueConge h) {
         String contenu = String.join("|", String.valueOf(d.getAgentId()), d.getType().getCode(),
                 String.valueOf(d.getDateDebut()), String.valueOf(d.getDateFin()), String.valueOf(d.getJoursOuvrables()),
@@ -1087,6 +1108,10 @@ public class CongeService {
                 typeMime, contenu);
     }
 
+    /**
+     * L'agent pour qui la demande est faite. Sans précision, c'est l'agent connecté ; pour un autre, il faut le droit
+     * de saisir à sa place.
+     */
     private Agent agentDemandeur(Long agentId, UtilisateurConnecte moi) {
         if (agentId == null) {
             return agents.findByUtilisateurId(moi.id()).orElseThrow(() -> new ErreurMetier("SANS_DOSSIER",
@@ -1168,6 +1193,7 @@ public class CongeService {
                 calendrier.chevauchement(d.getDateDebut(), d.getDateFin()), d.getJoursExerciceSuivant());
     }
 
+    /** Partage des jours entre deux exercices ; {@code null} si tout tombe dans un seul. */
     private CalendrierConges.Chevauchement repartition(int exercice, int jours, CalendrierConges.Chevauchement c,
                                                        int suivant) {
         if (c == null && suivant == 0) {
@@ -1252,6 +1278,7 @@ public class CongeService {
                 .orElseThrow(() -> new ErreurMetier("TYPE_INCONNU", "Type de congé inconnu."));
     }
 
+    /** Contrôle les dates : présentes, dans le bon ordre et sur un an au plus. */
     private static void verifierPeriode(Saisie s) {
         if (s.dateDebut() == null || s.dateFin() == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Les dates de début et de fin sont obligatoires.");
@@ -1264,6 +1291,10 @@ public class CongeService {
         }
     }
 
+    /**
+     * Vrai si l'agent connecté peut voir la demande : il l'a saisie, elle le concerne, il traite une étape ou il
+     * relève de la RH.
+     */
     private boolean visible(DemandeConge d, UtilisateurConnecte moi) {
         if (d.getSaisiePar().equals(moi.id())) {
             return true;
@@ -1287,6 +1318,7 @@ public class CongeService {
         }
     }
 
+    /** Trace l'action dans le journal d'audit. */
     private void tracer(DemandeConge d, String resume) {
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.MODIFICATION, resume)
                 .entite("demande_conge", d.getId())

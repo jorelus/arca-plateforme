@@ -6,6 +6,8 @@ import { FournisseurAuth } from './auth/ContexteAuth.tsx'
 import '@fontsource-variable/inter'
 import './index.css'
 
+/** Point d'entrée : monte l'application dans la page. */
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

@@ -55,6 +55,7 @@ public class NotificationService {
         return notifications.countByDestinataireIdAndLueLeIsNull(utilisateurId);
     }
 
+    /** Marque une notification comme lue ; celle d'un autre agent est traitée comme introuvable. */
     @Transactional
     public void marquerLue(Long utilisateurId, Long notificationId) {
         Notification n = notifications.findById(notificationId)

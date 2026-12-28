@@ -97,6 +97,7 @@ const CHAMPS: Record<string, string> = {
   numeroPension: 'Numéro de pension',
   dateRetraitePrevue: 'Date de retraite fixée par la RH',
 }
+/** Rubrique du dossier visée par la demande. */
 const NATURES = {
   DOSSIER: "Fiche d'identité",
   PERIODE: 'Période de service',
@@ -111,6 +112,7 @@ const STATUTS = { EN_ATTENTE: 'En attente', ACCEPTEE: 'Acceptée', REFUSEE: 'Ref
 
 const MONTANTS = ['salaireMensuel', 'carteMontant', 'montant', 'mensualite', 'soldeReleve']
 
+/** Valeur d'un champ, mise en forme pour la comparaison avant / après. */
 function valeur(champ: string, v: unknown): string {
   if (v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) return '—'
   if (MONTANTS.includes(champ)) return montantGourdes(Number(v))
@@ -205,6 +207,7 @@ const LIES: string[][] = [
   ['communeNaissanceId', 'lieuNaissance'],
   ['modePaiement', 'banqueCode', 'numeroCompte'],
 ]
+/** Champs qui changent ensemble : accepter ou écarter l'un vaut pour tout le groupe. */
 const avecLies = (champ: string) => LIES.find((g) => g.includes(champ)) ?? [champ]
 
 /** File des demandes à trancher (DRH et chefs de service RH). */
@@ -224,6 +227,7 @@ export default function PageModifications() {
     document.getElementById(hash.slice(1))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }, [donnees, hash])
 
+  // Écarte ou reprend un changement, avec les champs qui lui sont liés.
   const basculer = (d: DemandeModificationVue, champ: string) =>
     setEcartes((e) => {
       const actuel = new Set(e[d.id] ?? [])
@@ -233,6 +237,7 @@ export default function PageModifications() {
       return { ...e, [d.id]: actuel }
     })
 
+  // Envoie la décision ; une acceptation partielle ne transmet que les champs retenus.
   const decider = async (d: DemandeModificationVue, accepter: boolean, motifRefus?: string) => {
     setEchec(null)
     setEnCours(d.id)

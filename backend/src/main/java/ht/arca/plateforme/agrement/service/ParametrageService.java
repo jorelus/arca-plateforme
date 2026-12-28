@@ -83,6 +83,7 @@ public class ParametrageService {
         return t;
     }
 
+    /** Modifie un type de compagnie ; son code reste unique. */
     @Transactional
     public TypeCompagnie modifierType(Long id, SaisieType s, Integer version) {
         TypeCompagnie t = type(id);
@@ -141,6 +142,7 @@ public class ParametrageService {
         return parametres.findById(ParametresAgrement.ID).orElseThrow();
     }
 
+    /** Modifie les paramètres du module (signataire, seuil de ressemblance, format du numéro). */
     @Transactional
     public ParametresAgrement modifierParametres(SaisieParametres s, Integer version) {
         ParametresAgrement p = parametres();
@@ -165,6 +167,7 @@ public class ParametrageService {
 
     // Outils -----------------------------------------------------------------------------------
 
+    /** Vérifie le texte d'un modèle : obligatoire, et sans champ inconnu. */
     private static String texte(String texte) {
         String t = obligatoire(texte, "Le texte du certificat");
         Set<String> inconnus = ChampsCertificat.inconnus(t);
@@ -185,6 +188,7 @@ public class ParametrageService {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
+    /** Texte nettoyé d'un champ obligatoire, ou une erreur qui nomme le champ. */
     static String obligatoire(String s, String champ) {
         if (s == null || s.isBlank()) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", champ + " est obligatoire.");
@@ -192,6 +196,7 @@ public class ParametrageService {
         return s.trim();
     }
 
+    /** Code nettoyé et mis en majuscules, ou une erreur s'il est mal formé. */
     private static String code(String code) {
         String c = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         if (!c.matches("[A-Z0-9][A-Z0-9_-]{0,29}")) {
@@ -200,6 +205,7 @@ public class ParametrageService {
         return c;
     }
 
+    /** État du type gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(TypeCompagnie t) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("code", t.getCode());
@@ -208,6 +214,7 @@ public class ParametrageService {
         return v;
     }
 
+    /** État du modèle gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(ModeleCertificat m) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("type", m.getType().getCode());
@@ -217,6 +224,7 @@ public class ParametrageService {
         return v;
     }
 
+    /** État des paramètres gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(ParametresAgrement p) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("signataire_nom", p.getSignataireNom());

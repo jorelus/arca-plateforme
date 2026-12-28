@@ -73,6 +73,7 @@ public class CertificatControleur {
         return detail(service.annuler(id, s.motif(), s.version()));
     }
 
+    /** Recherche dans le registre, page par page, du certificat le plus récent au plus ancien. */
     @GetMapping
     @PreAuthorize(LIRE)
     public PageVue<CertificatVue> rechercher(@RequestParam(required = false) String q,
@@ -114,6 +115,7 @@ public class CertificatControleur {
         return detail(service.consulter(id));
     }
 
+    /** Le certificat, ses impressions et les actions permises à l'agent connecté. */
     private DetailVue detail(Certificat c) {
         List<String> actions = new ArrayList<>();
         if (c.getStatut() == StatutCertificat.VALIDE
@@ -129,6 +131,7 @@ public class CertificatControleur {
                 service.impressions(c.getId()).stream().map(ImpressionVue::de).toList(), actions);
     }
 
+    /** Envoie le PDF, à ouvrir dans le navigateur ; le numéro et l'identifiant passent dans les en-têtes. */
     private static ResponseEntity<byte[]> pdf(CertificatService.Imprime i, HttpStatus statut) {
         Certificat c = i.certificat();
         String fichier = "certificat-" + c.getNumero().replaceAll("[^A-Za-z0-9-]", "-")

@@ -18,6 +18,7 @@ import {
   type TypeDirection,
 } from './types.ts'
 
+/** Texte sans accents ni majuscules, pour la recherche. */
 const sansAccents = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
@@ -81,6 +82,7 @@ export default function PageOrganigramme() {
   }
   const lignes = arbre.filter(({ direction }) => !estMasquee(direction))
 
+  // Replie ou déplie une branche de l'arbre.
   const basculer = (id: number) =>
     setReplies((r) => {
       const n = new Set(r)
@@ -92,6 +94,7 @@ export default function PageOrganigramme() {
   const toutReplie = avecEnfants.length > 0 && avecEnfants.every((id) => replies.has(id))
 
   const actives = toutes.filter((d) => d.actif)
+  // Nombre d'entités actives des niveaux donnés.
   const compter = (...types: TypeDirection[]) => actives.filter((d) => types.includes(d.type)).length
   const sansResponsable = actives.filter((d) => accueilleDesComptes(d.type) && d.responsableId === null).length
 

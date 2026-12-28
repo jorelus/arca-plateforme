@@ -31,6 +31,7 @@ public class PhotoControleur {
         this.photos = photos;
     }
 
+    /** La photo d'un agent, à garder en cache par le navigateur seulement (cache privé). */
     @GetMapping("/api/utilisateurs/{id}/photo")
     public ResponseEntity<byte[]> lire(@PathVariable Long id) {
         PhotoService.Photo p = photos.lire(id).orElseThrow(() -> ErreurMetier.introuvable("Pas de photo."));

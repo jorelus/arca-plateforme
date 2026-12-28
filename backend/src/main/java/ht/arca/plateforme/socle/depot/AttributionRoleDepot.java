@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux rôles attribués aux comptes. */
 public interface AttributionRoleDepot extends JpaRepository<AttributionRole, Long> {
 
     /** Attributions en vigueur à la date donnée, pour des rôles actifs, avec leurs permissions. */
