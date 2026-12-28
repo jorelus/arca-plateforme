@@ -124,6 +124,11 @@ public class VehiculeControleur {
         return vue(parc.modifierLimites(s));
     }
 
+    @PutMapping("/parametres/reserve")
+    public ParametresVue modifierEcartReserve(@RequestBody ParcService.SaisieEcartReserve s) {
+        return vue(parc.modifierEcartReserve(s));
+    }
+
     @GetMapping("/agents")
     public List<AgentChoix> agents(@RequestParam(required = false) String q) {
         return service.agents(q).stream()
@@ -371,7 +376,7 @@ public class VehiculeControleur {
     private ParametresVue vue(ParametresVehicules p) {
         return new ParametresVue(p.getServiceGestionnaireId(), noms.direction(p.getServiceGestionnaireId()), p.getRappelKm(),
                 p.getRappelJours(), p.getEcheanceJours(), p.getEcartConsommation(), p.getReparationLimiteLogistique(),
-                p.getReparationLimiteDab(), parc.donneValidationFinale(), p.getVersion());
+                p.getReparationLimiteDab(), p.getReserveEcartPourcent(), p.getReserveEcartGallons(), parc.donneValidationFinale(), p.getVersion());
     }
 
     private SignalementVue vue(SignalementVehicule s) {
@@ -434,10 +439,10 @@ public class VehiculeControleur {
     public record SaisieReleve(Integer kilometrage, LocalDate date, String motif) {
     }
 
-    /** {@code regleLimites} : l'agent connecté fixe qui accorde une réparation selon le montant du devis. */
+    /** {@code regleLimites} : l'agent connecté fixe les montants des réparations et l'écart accepté dans la réserve. */
     public record ParametresVue(Long serviceGestionnaireId, String serviceGestionnaire, int rappelKm, int rappelJours,
                                 int echeanceJours, int ecartConsommation, BigDecimal limiteLogistique, BigDecimal limiteDab,
-                                boolean regleLimites, int version) {
+                                BigDecimal reservePourcent, BigDecimal reserveGallons, boolean regleLimites, int version) {
     }
 
     public record AgentChoix(Long id, String matricule, String nomComplet, String direction) {

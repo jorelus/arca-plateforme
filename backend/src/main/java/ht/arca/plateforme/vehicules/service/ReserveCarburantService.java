@@ -6,6 +6,7 @@ import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
+import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.vehicules.depot.BonCarburantDepot;
 import ht.arca.plateforme.vehicules.depot.MouvementReserveDepot;
 import ht.arca.plateforme.vehicules.depot.TotalReserve;
@@ -13,11 +14,14 @@ import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.MouvementReserve;
 import ht.arca.plateforme.vehicules.domaine.NatureAchat;
+import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
 import ht.arca.plateforme.vehicules.domaine.TypeMouvementReserve;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +36,8 @@ public class ReserveCarburantService {
 
     private static final BigDecimal GALLONS_MAX = new BigDecimal("999999");
     private static final BigDecimal MONTANT_MAX = new BigDecimal("999999999999");
+    /** Période sur laquelle un écart se juge : un mois, comme la règle américaine 40 CFR 280.43(a). */
+    static final int JOURS = 30;
     private static final BigDecimal CENTIME = new BigDecimal("0.01");
 
     private final MouvementReserveDepot depot;
@@ -39,15 +45,17 @@ public class ReserveCarburantService {
     private final ParcService parc;
     private final DroitsService droits;
     private final ConservationFactures factures;
+    private final NotificationService notifications;
     private final JournalAudit audit;
 
     public ReserveCarburantService(MouvementReserveDepot depot, BonCarburantDepot bons, ParcService parc, DroitsService droits,
-                                   ConservationFactures factures, JournalAudit audit) {
+                                   ConservationFactures factures, NotificationService notifications, JournalAudit audit) {
         this.depot = depot;
         this.bons = bons;
         this.parc = parc;
         this.droits = droits;
         this.factures = factures;
+        this.notifications = notifications;
         this.audit = audit;
     }
 
@@ -55,7 +63,11 @@ public class ReserveCarburantService {
     public record Reste(Carburant carburant, BigDecimal gallons, BigDecimal montant) {
     }
 
-    public record Situation(List<Reste> restes, List<MouvementReserve> mouvements) {
+    /** Ce qui reste, et de quoi juger un contrôle fait aujourd'hui : écarts déjà trouvés sur 30 jours et écart accepté. */
+    public record Jauge(Carburant carburant, BigDecimal gallons, BigDecimal montant, BigDecimal ecarts, BigDecimal accepte) {
+    }
+
+    public record Situation(List<Jauge> restes, List<MouvementReserve> mouvements) {
     }
 
     /** {@code facture} : numéro de la facture. Le carburant d'un achat ne change pas. */
@@ -71,7 +83,7 @@ public class ReserveCarburantService {
     @Transactional(readOnly = true)
     public Situation situation(LocalDate du, LocalDate au) {
         parc.exigerConsultation();
-        return new Situation(Stream.of(Carburant.DIESEL, Carburant.GAZOLINE).map(this::reste).toList(),
+        return new Situation(Stream.of(Carburant.DIESEL, Carburant.GAZOLINE).map(this::jauge).toList(),
                 depot.findByDateBetweenOrderByDateDescIdDesc(du, au));
     }
 
@@ -112,7 +124,10 @@ public class ReserveCarburantService {
         tracer(ActionAudit.ANNULATION, "Suppression d'un achat de carburant pour la réserve", m);
     }
 
-    /** Compare la jauge à SIGA et garde l'écart : SIGA repart de ce qui est mesuré. */
+    /**
+     * Compare la jauge à SIGA et garde l'écart : SIGA repart de ce qui est mesuré. Les écarts s'additionnent sur
+     * {@value #JOURS} jours, pour qu'une perte répartie sur plusieurs contrôles se voie aussi.
+     */
     @Transactional
     public MouvementReserve controler(SaisieControleReserve s) {
         parc.exigerGestion();
@@ -130,7 +145,15 @@ public class ReserveCarburantService {
         // Ce qui manque emporte sa part du prix : le prix du gallon ne change pas pour les sorties suivantes.
         m.setMontant(part(avant, m.getGallons()));
         m.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
+        BigDecimal cumul = ecarts(c, m.getDate()).add(m.getGallons());
+        BigDecimal accepte = accepte(c, m.getDate());
+        // Un contrôle juste, ou qui réduit l'écart, ne répète pas une alerte déjà donnée.
+        boolean anormal = cumul.abs().compareTo(accepte) > 0 && m.getGallons().signum() == cumul.signum();
+        m.juger(cumul, accepte, anormal);
         m = depot.saveAndFlush(m);
+        if (anormal) {
+            prevenir(m);
+        }
         tracer(ActionAudit.CREATION, "Contrôle de la réserve : " + mesure.toPlainString() + " gallons mesurés, "
                 + avant.gallons().toPlainString() + " selon SIGA", m);
         return m;
@@ -146,10 +169,45 @@ public class ReserveCarburantService {
             r = new Reste(c, r.gallons().add(ancien.getGallons()), r.montant().add(ancien.getMontant()));
         }
         if (gallons.compareTo(r.gallons()) > 0) {
-            throw new ErreurMetier("RESERVE_INSUFFISANTE", "Il reste " + r.gallons().stripTrailingZeros().toPlainString().replace('.', ',')
-                    + " gallons dans la réserve de " + (c == Carburant.DIESEL ? "diesel" : "gazoline") + ".");
+            throw new ErreurMetier("RESERVE_INSUFFISANTE", "Il reste " + texte(r.gallons()) + " gallons dans la réserve de " + nom(c) + ".");
         }
         return part(r, gallons).max(CENTIME);
+    }
+
+    /** La logistique et son directeur sont prévenus d'un écart trop grand. */
+    private void prevenir(MouvementReserve m) {
+        Set<Long> comptes = new LinkedHashSet<>(parc.gestionnaires());
+        comptes.addAll(parc.directeurs());
+        notifications.notifierTous(comptes, Module.VEHICULES, "ECART_RESERVE", "Écart anormal dans la réserve de " + nom(m.getCarburant()),
+                (m.getEcartCumule().signum() < 0 ? "Il manque " : "Il y a en trop ") + texte(m.getEcartCumule().abs()) + " gallons sur "
+                        + JOURS + " jours, pour " + texte(m.getEcartAccepte())
+                        + " acceptés. Vérifiez la mesure, les sorties non enregistrées et une fuite possible.",
+                "/vehicules/carburant?onglet=reserve");
+    }
+
+    private Jauge jauge(Carburant c) {
+        Reste r = reste(c);
+        return new Jauge(c, r.gallons(), r.montant(), ecarts(c, droits.aujourdhui()), accepte(c, droits.aujourdhui()));
+    }
+
+    /** Écarts des contrôles déjà faits, sur les {@value #JOURS} jours qui finissent à cette date. */
+    private BigDecimal ecarts(Carburant c, LocalDate au) {
+        return zero(depot.ecarts(c, au.minusDays(JOURS - 1), au));
+    }
+
+    /** Part des gallons sortis en {@value #JOURS} jours, plus les gallons fixes ; les deux se règlent dans les paramètres. */
+    private BigDecimal accepte(Carburant c, LocalDate au) {
+        ParametresVehicules p = parc.parametres();
+        return zero(bons.gallonsSortis(c, au.minusDays(JOURS - 1), au)).multiply(p.getReserveEcartPourcent()).movePointLeft(2)
+                .add(p.getReserveEcartGallons()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static String texte(BigDecimal gallons) {
+        return gallons.stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+
+    private static String nom(Carburant c) {
+        return c == Carburant.DIESEL ? "diesel" : "gazoline";
     }
 
     /** Achats et contrôles, moins les sorties non annulées. */

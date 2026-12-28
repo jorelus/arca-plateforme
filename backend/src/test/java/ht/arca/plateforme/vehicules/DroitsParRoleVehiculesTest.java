@@ -87,6 +87,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("valider une réparation", DA),
             ligne("valider une réparation en dernier", "DIRECTION_GENERALE"),
             ligne("régler les montants des réparations", DA),
+            ligne("régler l'écart accepté dans la réserve", DA),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
             ligne("servir une pièce", "GESTIONNAIRE_STOCK"),
@@ -211,6 +212,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
                 yield envoyer(u, d + "/validation", Map.of());
             }
             case "régler les montants des réparations" -> remplacer(u, "/api/vehicules/parametres/reparations", Map.of("limiteLogistique", 1000));
+            case "régler l'écart accepté dans la réserve" -> remplacer(u, "/api/vehicules/parametres/reserve", Map.of("pourcent", 1, "gallons", 5));
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");
             case "attribuer un véhicule" -> envoyer(u, "/api/vehicules/demandes/" + demandeValidee(j1, j2) + "/attribution",
                     Map.of("vehiculeId", vehicule));

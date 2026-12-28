@@ -600,6 +600,10 @@ export interface MouvementReserve {
   montant: number
   /** Gallons mesurés, pour un contrôle. */
   mesure: number | null
+  /** Contrôle : écarts additionnés sur 30 jours et écart accepté ce jour-là. */
+  ecartCumule?: number | null
+  ecartAccepte?: number | null
+  anormal?: boolean
   fournisseur: string | null
   facture: string | null
   observations: string | null
@@ -607,7 +611,8 @@ export interface MouvementReserve {
 }
 
 export interface SituationReserve {
-  restes: { carburant: CarburantPompe; gallons: number; montant: number }[]
+  /** `ecarts` : écarts déjà trouvés sur 30 jours ; `accepte` : écart accepté aujourd'hui. */
+  restes: { carburant: CarburantPompe; gallons: number; montant: number; ecarts?: number; accepte?: number }[]
   mouvements: MouvementReserve[]
 }
 
@@ -667,6 +672,9 @@ export interface ParametresParc {
   /** Absents tant que le serveur n'est pas à jour ; un montant vide veut dire « pas de limite fixée ». */
   limiteLogistique?: number | null
   limiteDab?: number | null
+  /** Écart accepté dans la réserve : pour cent des gallons sortis en 30 jours, plus des gallons. */
+  reservePourcent?: number
+  reserveGallons?: number
   regleLimites?: boolean
   version: number
 }

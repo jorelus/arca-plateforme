@@ -289,6 +289,31 @@ test('la logistique sort du carburant de la réserve pour une génératrice', as
   })
 })
 
+test('un contrôle de la réserve prévient quand la perte sur 30 jours dépasse ce qui est accepté', async () => {
+  const periode = `?du=${aujourdhuiIso().slice(0, 7)}-01&au=${aujourdhuiIso()}`
+  serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    [`GET /api/vehicules/reserve${periode}`]: () => ({
+      corps: { restes: [{ carburant: 'DIESEL', gallons: 100, montant: 70000, ecarts: -4, accepte: 7 }], mouvements: [] },
+    }),
+    [`GET /api/vehicules/bons${periode}`]: () => ({ corps: [] }),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/generatrices': () => ({ corps: [] }),
+  })
+  afficher('/vehicules/carburant?onglet=reserve')
+  await userEvent.click(await screen.findByRole('button', { name: 'Contrôler la réserve' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  const mesure = dialogue.getByLabelText(/^Gallons mesurés/)
+  await userEvent.type(mesure, '97')
+  expect(dialogue.getByRole('status')).toHaveTextContent("C'est dans l'écart accepté")
+  expect(dialogue.queryByRole('alert')).not.toBeInTheDocument()
+  // Déjà 4 gallons perdus ce mois : 5 de plus font 9, au-dessus de 7.
+  await userEvent.clear(mesure)
+  await userEvent.type(mesure, '95')
+  expect(dialogue.getByRole('alert')).toHaveTextContent('Écart anormal')
+})
+
 test('le total des bons remis pour un véhicule se calcule par valeur', async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
