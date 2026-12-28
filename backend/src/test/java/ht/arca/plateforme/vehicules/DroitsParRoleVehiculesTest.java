@@ -74,6 +74,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("doter une direction", PARC),
             ligne("faire un bon de génératrice", PARC),
             ligne("remettre des bons pour un véhicule", PARC),
+            ligne("acheter du carburant pour la réserve", PARC),
+            ligne("voir la réserve de carburant", LECTEURS),
             ligne("voir ses bons", String.join(" ", ROLES)),
             ligne("donner des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
             ligne("modifier les paramètres", PARC),
@@ -175,6 +177,9 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
                     "carburant", "DIESEL", "gallons", 10, "montant", 6750));
             case "remettre des bons pour un véhicule" -> envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule,
                     "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2)));
+            case "acheter du carburant pour la réserve" -> envoyer(u, "/api/vehicules/reserve/achats",
+                    Map.of("date", jour, "carburant", "DIESEL", "gallons", 10, "montant", 7_000));
+            case "voir la réserve de carburant" -> lire(u, "/api/vehicules/reserve?du=" + jour + "&au=" + jour);
             case "voir ses bons" -> lire(u, "/api/vehicules/mes-bons");
             case "donner des bons de son entité" -> {
                 envoyer(parc, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", autreDirection.getId()));

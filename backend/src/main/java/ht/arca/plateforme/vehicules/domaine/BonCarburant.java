@@ -49,6 +49,10 @@ public class BonCarburant extends EntiteSuivie {
     @Column(name = "achat_direct", nullable = false)
     private boolean achatDirect;
 
+    /** Pris dans la réserve de carburant : la facture est celle de l'achat en gros. */
+    @Column(name = "de_reserve", nullable = false)
+    private boolean deReserve;
+
     /** Compteur du véhicule au moment du plein. */
     private Integer kilometrage;
 
@@ -115,6 +119,9 @@ public class BonCarburant extends EntiteSuivie {
         return b;
     }
 
+    /** Ce bon sort de la réserve de carburant ; à dire avant de l'enregistrer. */
+    public void prendreDansLaReserve() { deReserve = true; }
+
     /** Le chauffeur est revenu : ce qu'il a pris et ce qu'indiquait le compteur. */
     public void completer(Integer kilometrage, BigDecimal gallons) {
         this.kilometrage = kilometrage;
@@ -135,6 +142,7 @@ public class BonCarburant extends EntiteSuivie {
     public void setBienId(Long bienId) { this.bienId = bienId; }
     public Long getVehiculeId() { return vehiculeId; }
     public Long getDirectionId() { return directionId; }
+    public boolean isDeReserve() { return deReserve; }
     public boolean isAchatDirect() { return achatDirect; }
     public Integer getKilometrage() { return kilometrage; }
     public LocalDate getDate() { return date; }

@@ -122,7 +122,7 @@ export default function PageTableauDeBordVehicules() {
           </p>
         </section>
         <Barres
-          titre="Bons des véhicules, en gourdes, 6 derniers mois"
+          titre="Carburant des véhicules, en gourdes, 6 derniers mois"
           vide="Aucun bon."
           total={bonsVehicules.reduce((s, m) => s + m.montant, 0)}
           lignes={bonsVehicules.filter((m) => m.montant > 0).map((m) => ({ cle: m.mois, libelle: moisFr(m.mois), nombre: m.montant }))}

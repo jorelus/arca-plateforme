@@ -14,6 +14,7 @@ import ChoixAgent from './ChoixAgent.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { enCoupures, enNumeros, enSaisie, htg, moisFr, montantBons, texte } from './formats.ts'
 import { BonsDotes, DetailSolde } from './PageMesBons.tsx'
+import ReserveCarburant from './ReserveCarburant.tsx'
 import StockBons, { NumerosDeBons } from './StockBons.tsx'
 import { useStockDisponible } from './stock.ts'
 import type { Dotation } from './types.ts'
@@ -24,9 +25,10 @@ const ONGLETS = [
   { cle: 'vehicules', libelle: 'Carburant des véhicules' },
   { cle: 'bons', libelle: 'Bons des génératrices' },
   { cle: 'stock', libelle: 'Stock de bons' },
+  { cle: 'reserve', libelle: 'Réserve de carburant' },
 ]
 
-/** Carburant : bons dotés aux entités et aux personnes, bons des véhicules et bons des génératrices. */
+/** Carburant : bons dotés aux entités et aux personnes, bons des véhicules et des génératrices, stock de bons et réserve. */
 export default function PageCarburant() {
   const [params, setParams] = useSearchParams()
   const onglet = ONGLETS.find((o) => o.cle === params.get('onglet'))?.cle ?? 'fiches'
@@ -50,6 +52,7 @@ export default function PageCarburant() {
       {onglet === 'vehicules' && <BonsVehicules />}
       {onglet === 'bons' && <BonsGeneratrices />}
       {onglet === 'stock' && <StockBons />}
+      {onglet === 'reserve' && <ReserveCarburant />}
     </section>
   )
 }

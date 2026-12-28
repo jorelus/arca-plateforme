@@ -641,6 +641,10 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   suivent, et `bon_numerote` garde une ligne par bon : au stock, remis (dotation), donné (bon du chauffeur) ou perdu.
   Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
+- **Réserve de carburant** (Orelus, 28 déc., V4_15), `/api/vehicules/reserve` : carburant acheté en gros, avec sa facture
+  (`RESERVE`). `mouvement_reserve` garde les achats et les contrôles à la jauge (l'écart, avec sa part du prix) ; les
+  sorties sont des bons `de_reserve`. Une sortie prend le prix moyen de ce qui reste et ne dépasse jamais le reste : la
+  dépense compte une seule fois, sur le véhicule ou la génératrice, et la facture reste celle de l'achat.
 - **Accidents et pannes** (Orelus, 23 déc., V4_08), `/api/vehicules/incidents` : déclarés par celui qui utilise le
   véhicule (`parc/{id}/incidents`) ou, pour tout le parc, par la logistique et le directeur dont elle relève (Orelus, 28 déc.), avec photos JPEG, PNG ou PDF sur le volume des pièces
   (`StockageFichiers`). Un accident se déclare à l'assurance avant la clôture. La réparation passe par une demande et devient un entretien lié :
@@ -710,6 +714,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   - Plein payé à la station, sans bons (`achatDirect`, V4_14, Orelus, 28 déc.) : montant libre, gallons et kilométrage
     obligatoires, saisi par la logistique seule. Il a sa facture (`PLEIN`) et compte dans le coût, la consommation et
     le rapport, à part des bons remis.
+  - Pris dans la réserve (`deReserve`) : pour un véhicule ou une génératrice, au prix moyen des achats.
   - Génératrice (`bienId`) : montant libre et gallons obligatoires. Une génératrice est un **bien du
     Patrimoine** de la catégorie `GEN` (V5_05) : elle n'est pas ressaisie ici.
 - **Rapport** (Orelus, 23 déc.), `GET /api/vehicules/rapport?du=&au=` et `.../rapport/excel`, pour ceux qui
@@ -718,7 +723,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   Les bons annulés ne comptent pas et chaque total dit combien de bons n'ont pas leurs gallons.
 - **Factures** (Orelus, 28 déc. 2026 : garder les factures de tous les achats et réparations, chaque module gérant ses
   propres achats) : page « Factures », `FactureService`, table `vehicules.facture` (V4_13). Elle réunit l'achat des
-  véhicules, les paquets de bons, les pleins payés sans bons, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
+  véhicules, les paquets de bons, les pleins payés sans bons, le carburant de la réserve, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
   frais d'accident et les réparations, et montre ceux dont la facture manque. Les bons donnés pour un véhicule n'ont pas
   de facture à eux : c'est celle du paquet. La facture d'une réparation reste jointe à sa demande (`fichier_reparation`).
   La logistique joint, ceux qui voient le parc consultent. Une facture ne se retire que le jour de son ajout

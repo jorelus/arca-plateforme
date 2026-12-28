@@ -17,9 +17,11 @@ import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
 import ht.arca.plateforme.vehicules.depot.FactureDepot;
 import ht.arca.plateforme.vehicules.depot.FichierReparationDepot;
 import ht.arca.plateforme.vehicules.depot.IncidentVehiculeDepot;
+import ht.arca.plateforme.vehicules.depot.MouvementReserveDepot;
 import ht.arca.plateforme.vehicules.depot.RemplacementPieceDepot;
 import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
+import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.CategorieFichierReparation;
 import ht.arca.plateforme.vehicules.domaine.DemandeReparation;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
@@ -31,6 +33,7 @@ import ht.arca.plateforme.vehicules.domaine.StatutEntretien;
 import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.TypeEntretien;
 import ht.arca.plateforme.vehicules.domaine.TypeIncident;
+import ht.arca.plateforme.vehicules.domaine.TypeMouvementReserve;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -67,6 +70,7 @@ public class FactureService {
     private final VehiculeDepot vehicules;
     private final BonsNumerotes lots;
     private final BonCarburantDepot bons;
+    private final MouvementReserveDepot reserve;
     private final BienDepot biens;
     private final EntretienVehiculeDepot entretiens;
     private final RemplacementPieceDepot pieces;
@@ -79,7 +83,7 @@ public class FactureService {
 
     public FactureService(FactureDepot depot, ConservationFactures conservation, FichiersJoints fichiers,
                           FichierReparationDepot fichiersReparation, DemandeReparationDepot reparations, VehiculeDepot vehicules,
-                          BonsNumerotes lots, BonCarburantDepot bons, BienDepot biens, EntretienVehiculeDepot entretiens,
+                          BonsNumerotes lots, BonCarburantDepot bons, MouvementReserveDepot reserve, BienDepot biens, EntretienVehiculeDepot entretiens,
                           RemplacementPieceDepot pieces, DocumentVehiculeDepot documents, IncidentVehiculeDepot incidents,
                           ParcService parc, DroitsService droits, JournalAudit audit,
                           @Value("${arca.fuseau-affichage}") String fuseau) {
@@ -91,6 +95,7 @@ public class FactureService {
         this.vehicules = vehicules;
         this.lots = lots;
         this.bons = bons;
+        this.reserve = reserve;
         this.biens = biens;
         this.entretiens = entretiens;
         this.pieces = pieces;
@@ -205,6 +210,11 @@ public class FactureService {
         ajouterGeneratrices(liste, jointes);
         // Les bons sont déjà payés par la facture de leur paquet : seul un plein payé sans bons a la sienne.
         ajouterCarburant(liste, jointes, NatureAchat.PLEIN, bons.findByAchatDirectTrue(), b -> noms.get(b.getVehiculeId()));
+        // Le carburant acheté en gros ; ses sorties n'ont pas de facture à elles.
+        reserve.findByType(TypeMouvementReserve.ACHAT).forEach(m -> liste.add(new Achat(NatureAchat.RESERVE, m.getId(), m.getDate(), null, null,
+                m.getGallons().stripTrailingZeros().toPlainString().replace('.', ',') + " gallons de "
+                        + (m.getCarburant() == Carburant.DIESEL ? "diesel" : "gazoline") + " pour la réserve",
+                m.getFournisseur(), m.getFacture(), m.getMontant(), jointes.getOrDefault(new Cle(NatureAchat.RESERVE, m.getId()), List.of()))));
         ajouterEntretiens(liste, jointes, noms);
         pieces.findAll().forEach(p -> liste.add(new Achat(NatureAchat.PIECE, p.getId(), p.getDate(), p.getVehiculeId(),
                 noms.get(p.getVehiculeId()), p.getLibelle(), p.getFournisseur(), null, p.getCout(),
@@ -220,7 +230,7 @@ public class FactureService {
 
     /** Bons de carburant des génératrices. */
     private void ajouterGeneratrices(List<Achat> liste, Map<Cle, List<Facture>> jointes) {
-        List<BonCarburant> deGeneratrice = bons.findByBienIdIsNotNull();
+        List<BonCarburant> deGeneratrice = bons.findByBienIdIsNotNull().stream().filter(b -> !b.isDeReserve()).toList();
         Map<Long, String> generatrices = biens.findAllById(deGeneratrice.stream().map(BonCarburant::getBienId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Bien::getId, b -> b.getNumeroInventaire() + " " + b.getDesignation()));
         ajouterCarburant(liste, jointes, NatureAchat.GENERATRICE, deGeneratrice, b -> generatrices.get(b.getBienId()));

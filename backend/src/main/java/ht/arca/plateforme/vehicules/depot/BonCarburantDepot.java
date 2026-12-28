@@ -1,6 +1,7 @@
 package ht.arca.plateforme.vehicules.depot;
 
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
+import ht.arca.plateforme.vehicules.domaine.Carburant;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -36,6 +37,13 @@ public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
 
     /** Bons des génératrices, annulés compris. */
     List<BonCarburant> findByBienIdIsNotNull();
+
+    /** Carburant sorti de la réserve depuis le début, bons annulés exclus. */
+    @Query("""
+            select new ht.arca.plateforme.vehicules.depot.TotalReserve(sum(b.gallons), sum(b.montant))
+            from BonCarburant b where b.deReserve = true and b.statut = 'EMIS' and b.carburant = ?1
+            """)
+    TotalReserve sortiesDeReserve(Carburant carburant);
 
     /** Pleins des véhicules payés sans bons, annulés compris. */
     List<BonCarburant> findByAchatDirectTrue();

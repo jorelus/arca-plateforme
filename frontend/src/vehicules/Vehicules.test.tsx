@@ -257,6 +257,38 @@ test("la logistique enregistre un plein payé à la station avec sa facture", as
   expect(appels.some((a) => a.cle === 'POST /api/vehicules/factures/PLEIN/12')).toBe(true)
 })
 
+test('la logistique sort du carburant de la réserve pour une génératrice', async () => {
+  const periode = `?du=${aujourdhuiIso().slice(0, 7)}-01&au=${aujourdhuiIso()}`
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    [`GET /api/vehicules/reserve${periode}`]: () => ({
+      corps: {
+        restes: [{ carburant: 'DIESEL', gallons: 140, montant: 98000 }, { carburant: 'GAZOLINE', gallons: 0, montant: 0 }],
+        mouvements: [
+          { id: 1, type: 'ACHAT', date: aujourdhuiIso(), carburant: 'DIESEL', gallons: 140, montant: 98000, mesure: null, fournisseur: 'Total', facture: 'F-7', observations: null, version: 0 },
+        ],
+      },
+    }),
+    [`GET /api/vehicules/bons${periode}`]: () => ({ corps: [] }),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/generatrices': () => ({ corps: [{ id: 9, numeroInventaire: 'ARCA-GEN-1', libelle: 'Génératrice', reformee: false }] }),
+    'POST /api/vehicules/bons': () => ({ statut: 201, corps: { id: 12 } }),
+  })
+  afficher('/vehicules/carburant?onglet=reserve')
+  expect(await screen.findByText('Facture F-7')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Sortir du carburant' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  await userEvent.selectOptions(dialogue.getByLabelText(/^Pour/), 'g9')
+  expect(dialogue.queryByLabelText(/^Kilométrage/)).not.toBeInTheDocument()
+  await userEvent.type(dialogue.getByLabelText(/^Gallons/), '20')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons')?.corps).toMatchObject({
+    deReserve: true, bienId: 9, vehiculeId: null, carburant: 'DIESEL', gallons: 20,
+  })
+})
+
 test('le total des bons remis pour un véhicule se calcule par valeur', async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
