@@ -15,11 +15,14 @@ type Fenetre = { nom: 'permis'; permis?: Permis; agent?: PermisDuParc['manquants
 function DialoguePermis({
   permis: p,
   agent,
+  enregistres,
   onFermer,
   onFait,
 }: {
   permis?: Permis
   agent?: PermisDuParc['manquants'][number]
+  /** Un agent n'a qu'un permis : ceux déjà enregistrés se modifient. */
+  enregistres: Permis[]
   onFermer: () => void
   onFait: () => void
 }) {
@@ -51,7 +54,15 @@ function DialoguePermis({
         onFait()
       }}
     >
-      {!nom && <ChoixAgent libelle="Chauffeur" valeur={agentId} onChange={setAgentId} requis />}
+      {!nom && (
+        <ChoixAgent
+          libelle="Chauffeur"
+          valeur={agentId}
+          onChange={setAgentId}
+          requis
+          empechement={(id) => (enregistres.some((e) => e.agentId === id) ? 'Permis déjà enregistré' : undefined)}
+        />
+      )}
       <Champ libelle="Numéro du permis" required maxLength={50} valeur={numero} onChange={setNumero} />
       <Champ libelle="Catégorie" maxLength={50} valeur={categorie} onChange={setCategorie} />
       <Champ libelle="Délivré le" type="date" max={aujourdhuiIso()} valeur={dateDelivrance} onChange={setDateDelivrance} />
@@ -146,7 +157,7 @@ export default function PagePermis() {
           </tbody>
         </table>
       )}
-      {fenetre?.nom === 'permis' && <DialoguePermis permis={fenetre.permis} agent={fenetre.agent} {...suite} />}
+      {fenetre?.nom === 'permis' && <DialoguePermis permis={fenetre.permis} agent={fenetre.agent} enregistres={donnees?.permis ?? []} {...suite} />}
       {fenetre?.nom === 'suppression' && (
         <DialogueConfirmation
           titre="Confirmer la suppression"

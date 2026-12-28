@@ -109,6 +109,7 @@ test('le gestionnaire attribue un véhicule libre et un chauffeur', async () => 
         { id: 2, libelle: 'AA-2 Nissan Patrol', places: 5, empechement: 'Au garage', avertissement: null },
       ],
     }),
+    'GET /api/vehicules/agents?q=': () => ({ corps: [] }),
     'GET /api/vehicules/agents?q=jean': () => ({
       corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Jean Louis', direction: 'Logistique' }],
     }),
@@ -120,8 +121,8 @@ test('le gestionnaire attribue un véhicule libre et un chauffeur', async () => 
   await userEvent.click(await within(dialogue).findByRole('radio', { name: /Toyota Hilux/ }))
   expect(within(dialogue).queryByRole('radio', { name: /Nissan/ })).not.toBeInTheDocument()
   expect(within(dialogue).getByText(/Au garage/)).toBeInTheDocument()
-  await userEvent.type(within(dialogue).getByRole('searchbox'), 'jean')
-  await userEvent.selectOptions(await within(dialogue).findByRole('combobox'), '30')
+  await userEvent.type(within(dialogue).getByRole('combobox', { name: /Chauffeur/ }), 'jean')
+  await userEvent.click(await within(dialogue).findByRole('option', { name: /Jean Louis/ }))
   await userEvent.click(within(dialogue).getByRole('button', { name: 'Attribuer' }))
   expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/attribution')?.corps).toEqual({
     vehiculeId: 1,
@@ -487,6 +488,35 @@ test("les permis expirés et les chauffeurs sans permis se voient, et la logisti
   await userEvent.type(fin, '2031-12-01')
   await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/permis/2')?.corps).toMatchObject({ agentId: 4, dateExpiration: '2031-12-01', version: 3 })
+})
+
+test("le chauffeur se choisit dans un seul champ, sauf s'il a déjà un permis", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/permis': () => ({ corps: { permis: [{ id: 2, agentId: 4, agent: 'Jean Louis', numero: 'P-1', etat: 'A_VENIR' }], manquants: [] } }),
+    'GET /api/vehicules/agents?q=': () => ({
+      corps: [
+        { id: 4, matricule: 'M-4', nomComplet: 'Jean Louis', direction: null },
+        { id: 5, matricule: 'M-5', nomComplet: 'Marie Paul', direction: 'Logistique' },
+      ],
+    }),
+    'POST /api/vehicules/permis': () => ({ statut: 201, corps: {} }),
+  })
+  afficher('/vehicules/permis')
+  await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer un permis' }))
+  const dialogue = within(screen.getByRole('dialog'))
+  const champ = dialogue.getByRole<HTMLInputElement>('combobox', { name: /Chauffeur/ })
+  await userEvent.click(champ)
+  await userEvent.click(await dialogue.findByRole('option', { name: /Permis déjà enregistré/ }))
+  expect(champ).toHaveValue('')
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  expect(champ).toHaveValue('Marie Paul (M-5)')
+  expect(champ.validationMessage).toBe('')
+  await userEvent.type(dialogue.getByLabelText(/^Numéro/), 'P-9')
+  await userEvent.type(dialogue.getByLabelText(/^Expire le/), '2031-12-01')
+  await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/permis')?.corps).toMatchObject({ agentId: 5, numero: 'P-9' })
 })
 
 test('le coût total additionne les années, sans déduire le remboursement', () => {
