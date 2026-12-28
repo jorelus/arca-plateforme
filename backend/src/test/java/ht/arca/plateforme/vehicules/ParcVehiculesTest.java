@@ -287,6 +287,56 @@ class ParcVehiculesTest extends TestVehiculesBase {
     }
 
     @Test
+    void laReceptionEstCompleteEtGardeSesPapiers() throws Exception {
+        for (String champ : List.of("modeAcquisition", "dateReception", "etatReception", "recuParId")) {
+            Map<String, Object> s = saisieVehicule(120);
+            s.remove(champ);
+            refuse(envoyer(parc, "/api/vehicules/parc", s), "CHAMP_OBLIGATOIRE");
+        }
+        Map<String, Object> s = saisieVehicule(120);
+        s.put("modeAcquisition", "DON");
+        s.put("dateAcquisition", aujourdhui().toString());
+        s.put("dateReception", aujourdhui().minusDays(1).toString());
+        refuse(envoyer(parc, "/api/vehicules/parc", s), "DATES_INVALIDES");
+        s.remove("dateAcquisition");
+        String fiche = "/api/vehicules/parc/" + id(envoyer(parc, "/api/vehicules/parc", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reception.mode").value("DON")).andExpect(jsonPath("$.reception.kilometrage").value(120))
+                .andExpect(jsonPath("$.reception.recuPar").isNotEmpty()), "$.id");
+        String papiers = fiche + "/reception/fichiers";
+        envoyerFichier(directeurDa, papiers, "application/pdf").andExpect(status().isCreated());
+        String papier = papiers + "/" + id(envoyerFichier(parc, papiers, "application/pdf").andExpect(status().isCreated()), "$.id");
+        mvc.perform(get(papier).with(en(directeurDa))).andExpect(status().isOk());
+        mvc.perform(get(papier).with(en(directeurDj))).andExpect(status().isForbidden());
+        supprimer(parc, papier).andExpect(status().isNoContent());
+
+        // La logistique ou son directeur enregistre, l'un comme l'autre ; pas un autre directeur.
+        envoyer(directeurDa, "/api/vehicules/parc", saisieVehicule(10)).andExpect(status().isCreated());
+        envoyer(directeurDj, "/api/vehicules/parc", saisieVehicule(10)).andExpect(status().isForbidden());
+
+        // Un véhicule d'avant SIGA s'enregistre même si personne ne connaît sa réception.
+        Map<String, Object> ancien = saisieVehicule(90_000);
+        List.of("dateReception", "etatReception", "recuParId").forEach(ancien::remove);
+        ancien.put("modeAcquisition", "DEJA_AU_PARC");
+        envoyer(parc, "/api/vehicules/parc", ancien).andExpect(status().isCreated()).andExpect(jsonPath("$.reception.kilometrage").isEmpty());
+    }
+
+    @Test
+    void unVehiculeRecuSansPlaqueSEnregistreAvecSonChassis() throws Exception {
+        Map<String, Object> s = saisieVehicule(5);
+        s.put("plaqueEnAttente", true);
+        refuse(envoyer(parc, "/api/vehicules/parc", s), "CHAMP_OBLIGATOIRE");
+        String chassis = "JT" + UUID.randomUUID().toString().substring(0, 13);
+        s.put("numeroChassis", chassis);
+        String fiche = "/api/vehicules/parc/" + id(envoyer(parc, "/api/vehicules/parc", s).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.plaqueEnAttente").value(true))
+                .andExpect(jsonPath("$.immatriculation").value("ATTENTE " + chassis.substring(7).toUpperCase())), "$.id");
+        s.put("plaqueEnAttente", false);
+        s.put("version", 0);
+        remplacer(parc, fiche, s).andExpect(status().isOk()).andExpect(jsonPath("$.plaqueEnAttente").value(false))
+                .andExpect(jsonPath("$.immatriculation").value(String.valueOf(s.get("immatriculation")).toUpperCase()));
+    }
+
+    @Test
     void laReformeFigeLaFiche() throws Exception {
         envoyer(parc, url + "/reforme", Map.of("date", aujourdhui().toString(), "decision", "Note 12", "motif", "Accident"))
                 .andExpect(jsonPath("$.statut").value("REFORME")).andExpect(jsonPath("$.modifiable").value(false));

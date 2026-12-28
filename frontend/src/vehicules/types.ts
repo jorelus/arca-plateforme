@@ -374,6 +374,25 @@ export interface Consommation {
   anormale: boolean
 }
 
+export const LIBELLES_ACQUISITION = { ACHAT: 'Achat', DON: 'Don', TRANSFERT: "Transfert d'une autre institution", DEJA_AU_PARC: 'Déjà au parc avant SIGA' }
+export type ModeAcquisition = keyof typeof LIBELLES_ACQUISITION
+
+export const LIBELLES_ETAT_RECEPTION = { NEUF: 'Neuf', BON: 'Bon', MOYEN: 'Moyen', MAUVAIS: 'Mauvais' }
+export type EtatReception = keyof typeof LIBELLES_ETAT_RECEPTION
+
+/** Arrivée d'un véhicule à l'ARCA ; `kilometrage` : compteur ce jour-là. */
+export interface Reception {
+  mode: ModeAcquisition | null
+  date: string | null
+  etat: EtatReception | null
+  kilometrage: number | null
+  recuParId: number | null
+  recuPar: string | null
+  fichiers: FichierJoint[]
+  /** L'agent connecté peut ajouter et retirer des papiers. */
+  modifiable: boolean
+}
+
 export interface FicheVehicule {
   /** Absents tant que le serveur n'est pas à jour. */
   horsService?: { date: string; motif: string; parLeDirecteur: boolean } | null
@@ -412,6 +431,8 @@ export interface FicheVehicule {
   intervalles?: Intervalle[]
   signalements?: Signalement[]
   photo?: FichierJoint | null
+  reception?: Reception
+  plaqueEnAttente?: boolean
 }
 
 export interface LigneDemande {

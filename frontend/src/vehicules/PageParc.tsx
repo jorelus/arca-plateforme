@@ -9,7 +9,7 @@ import { LIBELLES_STATUT, LIBELLES_TYPE, type LigneVehicule, type StatutVehicule
 
 /** Liste des véhicules du parc. Les véhicules réformés ne s'affichent que sur demande. */
 export default function PageParc() {
-  const { gerer } = useAccesVehicules()
+  const { gerer, enregistrer = gerer } = useAccesVehicules()
   const naviguer = useNavigate()
   const [params, setParams] = useSearchParams()
   const statut = params.get('statut') as StatutVehicule | null
@@ -24,7 +24,7 @@ export default function PageParc() {
     <section>
       <div className="titre-page">
         <h1>Parc de véhicules</h1>
-        {gerer && <button onClick={() => setCreation(true)}>Nouveau véhicule</button>}
+        {enregistrer && <button onClick={() => setCreation(true)}>Nouveau véhicule</button>}
       </div>
       <div className="filtres">
         <label>
@@ -52,7 +52,7 @@ export default function PageParc() {
       {lignes?.length === 0 && (
         <div className="etat-vide">
           <strong>{donnees?.length === 0 ? "Aucun véhicule n'est encore enregistré." : 'Aucun véhicule ne correspond.'}</strong>
-          {donnees?.length === 0 && gerer && <span className="discret">Ajoutez le premier avec « Nouveau véhicule ».</span>}
+          {donnees?.length === 0 && enregistrer && <span className="discret">Ajoutez le premier avec « Nouveau véhicule ».</span>}
         </div>
       )}
       {lignes && lignes.length > 0 && (

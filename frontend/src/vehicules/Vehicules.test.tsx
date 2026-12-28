@@ -314,6 +314,39 @@ test('un contrôle de la réserve prévient quand la perte sur 30 jours dépasse
   expect(dialogue.getByRole('alert')).toHaveTextContent('Écart anormal')
 })
 
+test("un véhicule reçu sans plaque s'enregistre avec son châssis et sa réception", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/agents?q=': () => ({ corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Paul Pierre', direction: 'Logistique' }] }),
+    'GET /api/vehicules/agents?q=Paul': () => ({ corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Paul Pierre', direction: 'Logistique' }] }),
+    'POST /api/vehicules/parc': () => ({ statut: 201, corps: { id: 3 } }),
+  })
+  afficher('/vehicules/parc')
+  await userEvent.click(await screen.findByRole('button', { name: 'Nouveau véhicule' }))
+  const d = within(screen.getByRole('dialog'))
+  await userEvent.click(d.getByLabelText("La plaque n'est pas encore reçue"))
+  expect(d.queryByLabelText(/^Plaque d'immatriculation/)).not.toBeInTheDocument()
+  await userEvent.type(d.getByLabelText(/^Numéro de châssis/), 'JTEBU5JR8')
+  await userEvent.selectOptions(d.getByLabelText(/^Type/), 'PICK_UP')
+  await userEvent.type(d.getByLabelText(/^Marque/), 'Toyota')
+  await userEvent.type(d.getByLabelText(/^Modèle/), 'Hilux')
+  await userEvent.selectOptions(d.getByLabelText(/^Carburant/), 'DIESEL')
+  await userEvent.selectOptions(d.getByLabelText(/^Arrivé par/), 'DON')
+  expect(d.getByLabelText(/^Donateur/)).toBeInTheDocument()
+  await userEvent.type(d.getByLabelText(/^Kilométrage à la réception/), '12')
+  await userEvent.selectOptions(d.getByLabelText(/^État à la réception/), 'NEUF')
+  await userEvent.type(d.getByRole('combobox', { name: /^Reçu par/ }), 'Paul')
+  await userEvent.click(await d.findByRole('option', { name: /Paul Pierre/ }))
+  await userEvent.click(d.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/vehicules/parc')).toBe(true))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/parc')?.corps).toMatchObject({
+    immatriculation: null, plaqueEnAttente: true, numeroChassis: 'JTEBU5JR8', modeAcquisition: 'DON', kilometrage: 12, etatReception: 'NEUF',
+    dateReception: aujourdhuiIso(), recuParId: 30,
+  })
+})
+
 test('le total des bons remis pour un véhicule se calcule par valeur', async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),

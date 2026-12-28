@@ -23,6 +23,8 @@ export interface AccesVehicules {
   diriger?: boolean
   /** Peut déclarer un accident ou une panne pour tout véhicule du parc : la logistique et le directeur dont elle relève. */
   declarer?: boolean
+  /** Peut enregistrer un véhicule : la logistique ou le directeur dont elle relève. */
+  enregistrer?: boolean
 }
 
 const AUCUN: AccesVehicules = { gerer: false, consulter: false, demander: false, valider: false }
