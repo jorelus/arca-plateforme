@@ -22,6 +22,7 @@ export default function ChoixListe({
   erreur,
   consigne = 'Choisissez une ligne dans la liste.',
   vide = 'Aucun résultat.',
+  saisieInitiale = '',
 }: {
   libelle: string
   /** `null` pendant le chargement. */
@@ -36,8 +37,10 @@ export default function ChoixListe({
   consigne?: string
   /** Message quand rien ne correspond. */
   vide?: string
+  /** Texte affiché quand une valeur est déjà choisie à l'ouverture. */
+  saisieInitiale?: string
 }) {
-  const [saisie, setSaisie] = useState('')
+  const [saisie, setSaisie] = useState(saisieInitiale)
   const [ouvert, setOuvert] = useState(false)
   const [actif, setActif] = useState(-1)
   const champ = useRef<HTMLInputElement>(null)

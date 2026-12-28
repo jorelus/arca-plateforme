@@ -8,14 +8,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.patrimoine.TestPatrimoineBase;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -163,6 +168,19 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
 
     protected ResultActions supprimer(Utilisateur u, String url) throws Exception {
         return mvc.perform(delete(url).with(en(u)).with(csrf()));
+    }
+
+    /** Cadre de signature, vide ou avec un trait. */
+    protected static String dessin(boolean trait) throws IOException {
+        BufferedImage image = new BufferedImage(60, 20, BufferedImage.TYPE_INT_ARGB);
+        if (trait) {
+            for (int x = 5; x < 50; x++) {
+                image.setRGB(x, 10, 0xFF102030);
+            }
+        }
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", png);
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray());
     }
 
     protected ResultActions refuse(ResultActions r, String code) throws Exception {

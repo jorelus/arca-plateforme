@@ -547,8 +547,27 @@ export interface Dotation {
   solde: Record<string, number> | null
   dateRemise: string | null
   recuPar: string | null
+  /** Remise faite, signature attendue ; absents tant que le serveur n'est pas à jour. */
+  aSigner?: boolean
+  signee?: boolean
+  /** L'agent connecté a reçu ces bons et peut le confirmer avec son compte. */
+  peutConfirmer?: boolean
   observations: string | null
   version: number
+}
+
+/** Reçu signé d'une remise de bons. */
+export interface RecuSigne {
+  signataire: string
+  avecCompte: boolean
+  exterieur: boolean
+  /** Absente quand la personne a confirmé avec son compte. */
+  image: string | null
+  beneficiaire: string
+  bons: string
+  montant: number
+  remisPar: string
+  signeLe: string
 }
 
 export interface VehiculeEntite {
@@ -566,6 +585,8 @@ export interface MesBons {
   recus: Dotation[]
   donnes: Bon[]
   personnels: Dotation[]
+  /** Bons reçus comme chauffeur, encore à signer. */
+  aConfirmer?: Bon[]
 }
 
 export interface Generatrice {
@@ -662,6 +683,12 @@ export interface Bon {
   deReserve?: boolean
   station: string | null
   retirePar: string | null
+  /** Dossier RH du chauffeur ; vide pour une personne extérieure ou un ancien bon. */
+  retireParId?: number | null
+  /** Bons remis, signature attendue. */
+  aSigner?: boolean
+  signee?: boolean
+  peutConfirmer?: boolean
   observations: string | null
   annule: boolean
   motifAnnulation: string | null

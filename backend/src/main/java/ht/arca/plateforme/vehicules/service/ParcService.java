@@ -114,6 +114,12 @@ public class ParcService {
         return peutGerer() || donneValidationFinale();
     }
 
+    /** Secrétariat ou responsable qui suit les bons d'au moins une entité. */
+    @Transactional(readOnly = true)
+    public boolean suitDesBons() {
+        return !cloisonnement.perimetre(PermissionsVehicules.BONS_ENTITE).estVide();
+    }
+
     /** L'enregistrement est la porte d'entrée d'un véhicule : la logistique ou son directeur, l'un comme l'autre (Orelus, 28 déc. 2026). */
     @Transactional(readOnly = true)
     public boolean peutEnregistrer() {

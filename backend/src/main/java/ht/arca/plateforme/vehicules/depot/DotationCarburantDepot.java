@@ -25,6 +25,13 @@ public interface DotationCarburantDepot extends JpaRepository<DotationCarburant,
             """)
     boolean dejaDotee(LocalDate mois, Long directionId, Long agentId, String membreConseil);
 
+    /** Vrai si ce bénéficiaire a déjà, pour ce mois, une dotation encore modifiable : pas encore signée. */
+    @Query("""
+            select count(d) > 0 from DotationCarburant d
+            where d.mois = ?1 and d.signee = false and (d.directionId = ?2 or d.agentId = ?3 or lower(d.membreConseil) = lower(?4))
+            """)
+    boolean dotationEnCours(LocalDate mois, Long directionId, Long agentId, String membreConseil);
+
     /** Bons effectivement remis aux entités, toutes périodes confondues. */
     @Query("""
             select new ht.arca.plateforme.vehicules.depot.TotalBons(d.directionId, key(c), sum(value(c)))

@@ -15,6 +15,8 @@ import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { enCoupures, enNumeros, enSaisie, htg, moisFr, montantBons, texte } from './formats.ts'
 import { BonsDotes, DetailSolde } from './PageMesBons.tsx'
 import ReserveCarburant from './ReserveCarburant.tsx'
+import { remiseDotation } from './remises.ts'
+import { DialogueSignature, EtatSignature } from './SignatureBons.tsx'
 import StockBons, { NumerosDeBons } from './StockBons.tsx'
 import { useStockDisponible } from './stock.ts'
 import type { Dotation } from './types.ts'
@@ -62,12 +64,13 @@ function Dotations() {
   const { gerer } = useAccesVehicules()
   const [mois, setMois] = useState(aujourdhuiIso().slice(0, 7))
   const { donnees, erreur, recharger } = useDonnees<Dotation[]>(`/api/vehicules/dotations?mois=${mois}`)
-  const [fenetre, setFenetre] = useState<{ dotation?: Dotation; supprimer?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ dotation?: Dotation; supprimer?: boolean; signer?: boolean } | null>(null)
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
   const [recherche, setRecherche] = useState('')
   const visibles = donnees?.filter((d) => correspond(recherche, d.beneficiaire)) ?? []
-  const fait = () => {
-    setFenetre(null)
+  // Des bons qui viennent d'être remis se font signer tout de suite, tant que la personne est là.
+  const fait = (aSigner?: Dotation) => {
+    setFenetre(aSigner ? { dotation: aSigner, signer: true } : null)
     recharger()
   }
   // Reprend les dotations du mois précédent.
@@ -135,16 +138,23 @@ function Dotations() {
                 </td>
                 <td>{d.solde && <DetailSolde solde={d.solde} />}</td>
                 <td>{d.dateRemise ? dateFr(d.dateRemise) : <span className="pastille pastille-ambre">À remettre</span>}</td>
-                <td>{d.recuPar}</td>
+                <td>
+                  {d.recuPar}
+                  <EtatSignature remise={remiseDotation(d)} remettre={gerer} onFait={recharger} />
+                </td>
                 <td>{d.observations}</td>
                 {gerer && (
                   <td>
-                    <button className="lien" onClick={() => setFenetre({ dotation: d })}>
-                      Modifier
-                    </button>
-                    <button className="lien" onClick={() => setFenetre({ dotation: d, supprimer: true })}>
-                      Supprimer
-                    </button>
+                    {!d.signee && (
+                      <>
+                        <button className="lien" onClick={() => setFenetre({ dotation: d })}>
+                          Modifier
+                        </button>
+                        <button className="lien" onClick={() => setFenetre({ dotation: d, supprimer: true })}>
+                          Supprimer
+                        </button>
+                      </>
+                    )}
                   </td>
                 )}
               </tr>
@@ -161,7 +171,10 @@ function Dotations() {
           </tfoot>
         </table>
       )}
-      {fenetre && !fenetre.supprimer && (
+      {fenetre?.signer && fenetre.dotation && (
+        <DialogueSignature remise={remiseDotation(fenetre.dotation)} onFermer={() => setFenetre(null)} onFait={() => fait()} />
+      )}
+      {fenetre && !fenetre.supprimer && !fenetre.signer && (
         <DialogueDotation mois={mois} dotation={fenetre.dotation} onFermer={() => setFenetre(null)} onFait={fait} />
       )}
       {fenetre?.supprimer && fenetre.dotation && (
@@ -172,7 +185,7 @@ function Dotations() {
           url={`/api/vehicules/dotations/${fenetre.dotation.id}`}
           suppression
           onFermer={() => setFenetre(null)}
-          onFait={fait}
+          onFait={() => fait()}
         />
       )}
     </>
@@ -187,7 +200,7 @@ const GENRES: Record<Genre, string> = {
 }
 
 /** Création ou correction d'une dotation. */
-function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: string; dotation?: Dotation; onFermer: () => void; onFait: () => void }) {
+function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: string; dotation?: Dotation; onFermer: () => void; onFait: (aSigner?: Dotation) => void }) {
   const { donnees: entites } = useDonnees<EntiteVue[]>(d ? null : '/api/organigramme')
   const [genre, setGenre] = useState<Genre>('ENTITE')
   const [directionId, setDirectionId] = useState<number | null>(null)
@@ -197,14 +210,13 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
   const [numeros, setNumeros] = useState<Record<string, string>>({})
   const [dateRemise, setDateRemise] = useState(d ? (d.dateRemise ?? '') : aujourdhuiIso())
   const stock = useStockDisponible(d?.dateRemise ? d.coupures : undefined)
-  const [recuPar, setRecuPar] = useState(d?.recuPar ?? '')
   const [observations, setObservations] = useState(d?.observations ?? '')
   return (
     <FormulaireDialogue
       titre={d ? `Dotation de ${d.beneficiaire}` : 'Distribuer des bons'}
       icone="carburant"
       teinte="ambre"
-      intro={`Bons de carburant pour ${moisFr(mois)}. Sans date de remise, ils sont seulement prévus et ne sortent pas du stock.`}
+      intro={`Bons de carburant pour ${moisFr(mois)}. Sans date de remise, ils sont seulement prévus et ne sortent pas du stock. La personne qui les reçoit signe à l'étape suivante.`}
       onFermer={onFermer}
       envoyer={async () => {
         const corps = {
@@ -215,12 +227,11 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
           coupures: enCoupures(nombres),
           numeros: enNumeros(numeros),
           dateRemise: texte(dateRemise),
-          recuPar: texte(recuPar),
           observations: texte(observations),
           version: d?.version,
         }
-        await (d ? api.put(`/api/vehicules/dotations/${d.id}`, corps) : api.post('/api/vehicules/dotations', corps))
-        onFait()
+        const remise = await (d ? api.put<Dotation>(`/api/vehicules/dotations/${d.id}`, corps) : api.post<Dotation>('/api/vehicules/dotations', corps))
+        onFait(remise?.aSigner && !d?.dateRemise ? remise : undefined)
       }}
     >
       {!d && <Choix libelle="Bénéficiaire" valeur={genre} onChange={setGenre} libelles={GENRES} />}
@@ -245,7 +256,6 @@ function DialogueDotation({ mois, dotation: d, onFermer, onFait }: { mois: strin
         onNumeros={dateRemise && stock ? setNumeros : undefined}
       />
       <Champ libelle="Remis le" type="date" max={aujourdhuiIso()} valeur={dateRemise} onChange={setDateRemise} />
-      <Champ libelle="Reçus par" maxLength={150} valeur={recuPar} onChange={setRecuPar} />
       <Texte libelle="Observations" valeur={observations} onChange={setObservations} />
     </FormulaireDialogue>
   )

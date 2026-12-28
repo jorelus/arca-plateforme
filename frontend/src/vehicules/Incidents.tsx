@@ -5,15 +5,17 @@ import Dialogue from '../composants/Dialogue.tsx'
 import { CarteFiche, Ligne } from '../composants/Fiche.tsx'
 import { aujourdhuiIso, dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
+import { useAuth } from '../auth/useAuth.ts'
 import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
-import ChoixAgent from './ChoixAgent.tsx'
+import ChoixPersonne from './ChoixPersonne.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
 import { envoyerFichiers } from './envoiFichiers.ts'
 import { ChoixFichiers, FichiersJoints } from './FichiersJoints.tsx'
 import { htg, nombre, texte } from './formats.ts'
 import { PastilleReparation } from './Pastilles.tsx'
+import { agentDe, nomDe, personne } from './personne.ts'
 import {
   LIBELLES_ASSURANCE,
   LIBELLES_INCIDENT,
@@ -50,8 +52,10 @@ export function DialogueIncident({
   const [type, setType] = useState<TypeIncident | ''>(i?.type ?? '')
   const [date, setDate] = useState(i?.date ?? aujourdhuiIso())
   const [lieu, setLieu] = useState(i?.lieu ?? '')
-  const [conducteurId, setConducteurId] = useState<number | null>(i?.conducteurId ?? null)
-  const [conducteurNom, setConducteurNom] = useState(i?.conducteurNom ?? '')
+  const [conducteur, setConducteur] = useState(() => personne(i?.conducteurId, i?.conducteurId != null ? i.conducteur : i?.conducteurNom))
+  // Un agent sans responsabilité ne voit pas la liste des agents : il tape le nom si ce n'est pas lui.
+  const { aPermission } = useAuth()
+  const choisir = toutLeParc || aPermission('VEHICULES_BONS_ENTITE')
   const [circonstances, setCirconstances] = useState(i?.circonstances ?? '')
   const [degats, setDegats] = useState(i?.degats ?? '')
   const [tiers, setTiers] = useState(i?.tiers ?? '')
@@ -74,8 +78,8 @@ export function DialogueIncident({
           type,
           date,
           lieu: texte(lieu),
-          conducteurId,
-          conducteurNom: texte(conducteurNom),
+          conducteurId: agentDe(conducteur),
+          conducteurNom: nomDe(conducteur),
           circonstances,
           degats: texte(degats),
           tiers: accident ? texte(tiers) : null,
@@ -115,14 +119,16 @@ export function DialogueIncident({
           <Choix libelle="Que s'est-il passé ?" vide="— Choisir —" valeur={type} onChange={setType} libelles={LIBELLES_INCIDENT} />
           <Champ libelle="Date" type="date" required max={aujourdhuiIso()} valeur={date} onChange={setDate} />
           <Champ libelle="Lieu" maxLength={200} valeur={lieu} onChange={setLieu} />
-          {toutLeParc && !conducteurNom && <ChoixAgent libelle="Chauffeur" valeur={conducteurId} onChange={setConducteurId} requis={false} />}
-          {i?.conducteurId != null && conducteurId === i.conducteurId && <p className="aide">Chauffeur enregistré : {i.conducteur}</p>}
-          <Champ
-            libelle={toutLeParc ? "Nom du chauffeur, s'il n'est pas dans la liste" : 'Nom du chauffeur, si ce n’est pas vous'}
-            maxLength={150}
-            valeur={conducteurNom}
-            onChange={setConducteurNom}
-          />
+          {choisir ? (
+            <ChoixPersonne libelle={toutLeParc ? 'Chauffeur' : 'Chauffeur, si ce n’est pas vous'} valeur={conducteur} onChange={setConducteur} />
+          ) : (
+            <Champ
+              libelle="Nom du chauffeur, si ce n’est pas vous"
+              maxLength={150}
+              valeur={conducteur.nom}
+              onChange={(nom) => setConducteur({ agentId: null, nom, exterieure: nom !== '' })}
+            />
+          )}
           <Texte libelle="Explication" requis max={2000} valeur={circonstances} onChange={setCirconstances} />
           <Texte libelle="Dégâts" requis={accident} max={2000} valeur={degats} onChange={setDegats} />
           {accident && <Texte libelle="Autre véhicule ou personne (plaque, nom, téléphone, assurance)" valeur={tiers} onChange={setTiers} />}

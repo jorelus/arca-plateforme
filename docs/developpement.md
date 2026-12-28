@@ -711,6 +711,17 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   `POST /api/vehicules/bons` avec `directionId`. Le véhicule doit être affecté à l'entité, ou à une entité de la
   même direction au-dessus ou au-dessous d'elle. Le solde se calcule par valeur (bons remis moins bons donnés),
   se reporte d'un mois à l'autre et ne passe jamais sous zéro. Les bons personnels sont seulement affichés.
+- **Réception signée des bons** (`SignatureBonsService`, V4_18, Orelus, 28 déc.) : la personne qui reçoit une
+  dotation ou des bons pour un véhicule signe, quelle qu'elle soit. Trois façons : dans le cadre à l'écran de celui
+  qui remet (`POST .../{dotations|bons}/{id}/signature`, image PNG) ; sur ce même écran avec son propre compte
+  (`.../signature/compte`, `ConnexionService.confirmerIdentite` : mot de passe, plus le code si le compte a la double
+  authentification ; échecs comptés, aucune session ouverte, mot de passe provisoire refusé) ; depuis sa session
+  (`.../confirmation`). Celui qui remet ne signe jamais. `signature_bons` garde le signataire, l'heure, les bons, leurs
+  numéros et qui les a remis ; la base refuse de modifier ou de supprimer une signature. Une dotation signée ne change
+  plus (`REMISE_SIGNEE`) : d'autres bons le même mois sont une nouvelle dotation. Un bon signé garde ses bons, sa date et
+  son chauffeur ; il s'annule avec un motif et sa signature reste. Sans signature, la remise est marquée « À signer ».
+- **Personnes nommées** : chauffeur d'un bon et d'un accident, choisis dans les dossiers RH (`ChoixPersonne`) ; le nom
+  libre est réservé à une personne sans dossier du personnel. Les anciens noms restent affichés.
 - **Bons** (Orelus, 22 déc.),
   `/api/vehicules/bons`, numéro `BC-2026-0001` sans trou ; un bon s'annule avec un motif, il ne se
   supprime pas.
