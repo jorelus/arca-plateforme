@@ -97,6 +97,7 @@ export default function PageDemandes() {
   )
 }
 
+/** Nouvelle demande de fournitures. */
 function NouvelleDemande({ onFermer, onCree }: { onFermer: () => void; onCree: (id: number) => void }) {
   const [objet, setObjet] = useState('')
   const [lignes, setLignes] = useState<LigneSaisie[]>([])

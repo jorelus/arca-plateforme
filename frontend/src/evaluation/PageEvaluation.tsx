@@ -24,6 +24,7 @@ import {
 type Reponse = { valeur: number | null; texte: string }
 type Dialogues = 'envoyer' | 'rendre' | 'question' | 'signer' | 'constat' | 'renvoi' | 'designer'
 
+/** Texte nettoyé ; un texte vide devient null. */
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
 /** Une évaluation : réponses de l'agent, évaluation du supérieur, signatures. */
@@ -32,6 +33,7 @@ export default function PageEvaluation() {
   return <Contenu key={id} id={id!} />
 }
 
+/** Contenu de la page : questions, réponses, conclusion et signatures, selon ce que l'agent connecté peut faire. */
 function Contenu({ id }: { id: string }) {
   const { donnees, erreur } = useDonnees<Evaluation>(`/api/evaluations/${id}`)
   // Chaque action renvoie l'évaluation à jour : pas de second chargement.
@@ -56,14 +58,18 @@ function Contenu({ id }: { id: string }) {
   const a = e.actions
   const url = `/api/evaluations/${id}`
   const saisit = a.repondre || a.evaluer
+  // Vrai si l'agent connecté doit répondre à cette question.
   const concernee = (q: QuestionPosee) => (a.repondre ? q.repondant !== 'SUPERIEUR' : a.evaluer && q.repondant !== 'AGENT')
+  // Réponse à afficher : la saisie en cours, sinon celle déjà enregistrée.
   const reponse = (q: QuestionPosee): Reponse =>
     saisies[q.id] ??
     (a.repondre
       ? { valeur: q.agentValeur, texte: q.agentTexte ?? '' }
       : { valeur: q.superieurValeur, texte: q.superieurTexte ?? '' })
+  // Valeur d'un champ de la conclusion : la saisie en cours, sinon celle déjà enregistrée.
   const champ = (c: 'entretienLe' | 'appreciation' | 'objectifs' | 'besoinsFormation') => bilan[c] ?? e[c] ?? ''
 
+  // Après une action réussie : évaluation à jour, message, et champs du dialogue vidés.
   const reussi = (n: Evaluation, texteMessage: string) => {
     setAJour(n)
     setMessage(texteMessage)
@@ -84,6 +90,7 @@ function Contenu({ id }: { id: string }) {
       throw ex
     }
   }
+  // Enregistre un brouillon ou, si c'est définitif, envoie les réponses ou rend l'évaluation signée.
   const envoyer = async (definitif: boolean) => {
     const reponses = e.questions.filter(concernee).map((q) => {
       const x = reponse(q)
@@ -392,6 +399,7 @@ function Contenu({ id }: { id: string }) {
   )
 }
 
+/** Champ de réponse adapté au type de question : texte libre, note de 1 à 5, ou oui/non. */
 function Saisie({
   q,
   reponse,
@@ -449,6 +457,7 @@ function Saisie({
   )
 }
 
+/** Réponse en lecture seule, de l'agent ou du supérieur. */
 function Lecture({ qui, q, valeur, texte, attente }: { qui: string; q: QuestionPosee; valeur: number | null; texte: string | null; attente: boolean }) {
   const reponse = valeur === null ? null : q.type === 'NOTE' ? `${valeur} / 5, ${ECHELLE[valeur - 1].toLowerCase()}` : valeur === 1 ? 'Oui' : 'Non'
   return (
@@ -464,6 +473,7 @@ function Lecture({ qui, q, valeur, texte, attente }: { qui: string; q: QuestionP
   )
 }
 
+/** Conclusion du supérieur et signatures, avec leur code de vérification. */
 function Conclusion({ e }: { e: Evaluation }) {
   return (
     <CarteFiche titre="Conclusion et signatures" icone="document" teinte="brique" className="carte-circuit">
@@ -497,6 +507,7 @@ function Conclusion({ e }: { e: Evaluation }) {
   )
 }
 
+/** Désignation de l'évaluateur par la DRH. */
 function DialogueEvaluateur({ e, onFermer, onFait }: { e: Evaluation; onFermer: () => void; onFait: (n: Evaluation) => void }) {
   const { donnees, erreur } = useDonnees<{ id: number; nom: string; fonction: string | null }[]>('/api/evaluations/evaluateurs')
   const [choix, setChoix] = useState<number | null>(null)

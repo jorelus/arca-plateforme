@@ -11,6 +11,7 @@ import { LIBELLES_DEMANDE, LIBELLES_ETAPE, type FicheDemande, type StatutDemande
 
 type Fenetre = 'modifier' | 'valider' | 'refuser' | 'annuler' | 'attribuer' | 'retour' | null
 
+/** Couleur de la fiche selon l'état de la demande. */
 const TEINTE: Record<StatutDemande, Teinte> = {
   SOUMISE: 'ambre',
   VALIDEE_DIRECTION: 'ambre',

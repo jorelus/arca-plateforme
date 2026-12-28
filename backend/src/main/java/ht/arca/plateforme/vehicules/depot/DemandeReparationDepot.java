@@ -11,8 +11,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/** Demandes de réparation. */
 public interface DemandeReparationDepot extends JpaRepository<DemandeReparation, Long> {
 
+    /** Lit la demande en la verrouillant : deux décisions ne se croisent pas. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from DemandeReparation d where d.id = ?1")
     Optional<DemandeReparation> verrouiller(Long id);

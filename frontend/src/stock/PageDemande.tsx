@@ -17,6 +17,7 @@ export default function PageDemande() {
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!d) return <p className="chargement">Chargement…</p>
 
+  // Valide l'étape en cours, puis recharge la demande.
   const valider = async () => {
     setErreurAction(null)
     try {
@@ -119,6 +120,7 @@ export default function PageDemande() {
   )
 }
 
+/** Petite fenêtre qui demande un motif avant une action. */
 function Motif({
   titre,
   aide,
@@ -164,6 +166,7 @@ function Motif({
   )
 }
 
+/** Service de la demande : quantité remise pour chaque article qui reste à servir. */
 function Service({ demande, onFermer, onFait }: { demande: DemandeDetail; onFermer: () => void; onFait: () => void }) {
   const aServir = demande.lignes.filter((l) => l.reste > 0)
   const [quantites, setQuantites] = useState<Record<number, string>>(

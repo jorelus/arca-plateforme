@@ -23,6 +23,7 @@ export function Champ({
   )
 }
 
+/** Champ de texte sur plusieurs lignes. */
 export function Texte({
   libelle,
   valeur,

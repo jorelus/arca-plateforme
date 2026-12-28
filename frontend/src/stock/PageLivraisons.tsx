@@ -11,6 +11,7 @@ export default function PageLivraisons() {
   return <MagasinCourant>{(m) => <Livraisons key={m.id} magasin={m} />}</MagasinCourant>
 }
 
+/** Livraisons d'un magasin et leurs factures, avec le filtre « Sans facture seulement ». */
 function Livraisons({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const gerer = aPermission('STOCK_GERER')

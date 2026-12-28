@@ -7,6 +7,7 @@ import { serveurFactice } from '../test/serveurFactice.ts'
 import { DemandesDuDossier } from './DemandesModification.tsx'
 import type { DemandeDetail, FeuilleConge, LignePresence, Simulation, TypeConge } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -14,6 +15,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -29,6 +31,7 @@ const types: TypeConge[] = [
   { id: 2, code: 'MALADIE', libelle: 'Congé de maladie', decompteSolde: false, joursParExercice: null, justificatifRequis: true, actif: true, imputeSur: null, plafondJours: 22, plafondParExercice: true },
 ]
 
+/** Simulation d'essai : une semaine de congé, solde complet. */
 const simulation: Simulation = {
   joursOuvrables: 5,
   dateReprise: '2027-01-18',
@@ -37,6 +40,7 @@ const simulation: Simulation = {
   solde: { typeId: 1, type: 'Congé annuel', exercice: 2026, libelleExercice: '2026-2027', acquis: 15, report: 0, pris: 0, enAttente: 0, restant: 15, anneesService: 2, ouverture: '2026-10-01' },
 }
 
+/** Demande d'essai au contrôle de la DRH, avec les actions voulues. */
 const demande = (
   actions: Omit<DemandeDetail['actions'], 'modifier' | 'corriger'> & { modifier?: boolean; corriger?: boolean },
   joursOuvrables = 5,

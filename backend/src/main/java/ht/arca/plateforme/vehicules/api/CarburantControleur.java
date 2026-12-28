@@ -210,6 +210,10 @@ public class CarburantControleur {
         return vues(List.of(b)).getFirst();
     }
 
+    /**
+     * Prépare les bons pour l'affichage : véhicules, génératrices et numéros sont lus en une fois pour toute la
+     * liste.
+     */
     private List<BonVue> vues(List<BonCarburant> liste) {
         Map<Long, Bien> biens = service.biensDes(liste);
         Map<Long, Vehicule> vehicules = service.vehiculesDes(liste);

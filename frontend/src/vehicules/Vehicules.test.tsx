@@ -8,6 +8,7 @@ import { TableauCouts } from './Couts.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import type { Bon, FicheDemande, FicheVehicule, LigneDemande } from './types.ts'
 
+/** Session simulée, avec les permissions voulues. */
 const session = (permissions: string[]) => ({
   connecte: true,
   etape: null,
@@ -15,6 +16,7 @@ const session = (permissions: string[]) => ({
   dureeInactiviteMax: 1800,
 })
 
+/** Affiche l'application à l'adresse donnée. */
 function afficher(chemin: string) {
   render(
     <MemoryRouter initialEntries={[chemin]}>
@@ -29,6 +31,7 @@ const acces = (gerer: boolean, consulter: boolean) => ({
   'GET /api/vehicules/acces': () => ({ corps: { gerer, consulter, demander: false, valider: false } }),
 })
 
+/** Demande d'essai, telle que dans la liste. */
 const ligne: LigneDemande = {
   id: 5,
   destination: 'Les Cayes',
@@ -41,6 +44,7 @@ const ligne: LigneDemande = {
   vehicule: null,
   conducteur: null,
 }
+/** Fiche complète de la demande d'essai. */
 const demande: FicheDemande = {
   demande: ligne,
   directionId: 4,
@@ -303,6 +307,7 @@ test('au retour du chauffeur, les gallons et le kilométrage sont demandés', as
 })
 
 test('le rapport donne gallons et montant, et signale les bons sans gallons', async () => {
+  // Consommation d'essai.
   const conso = (gallons: number, montant: number, sansGallons = 0) => ({ bons: 3, gallons, montant, sansGallons })
   const cout = { carburant: 9000, entretien: 1500, pieces: 0, assurance: 0, papiers: 0, accidents: 0, total: 10500, rembourse: 0 }
   const rapport = {

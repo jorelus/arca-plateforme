@@ -24,6 +24,7 @@ export default function ChoixArticles({
     : null
   const { donnees } = useDonnees<PageVue<ArticleVue>>(url)
   const dejaPris = new Set(lignes.map((l) => l.article.id))
+  // Modifie la quantité ou le prix d'une ligne.
   const modifier = (i: number, champ: 'quantite' | 'prixUnitaire', valeur: string) =>
     onChange(lignes.map((l, j) => (j === i ? { ...l, [champ]: valeur } : l)))
 

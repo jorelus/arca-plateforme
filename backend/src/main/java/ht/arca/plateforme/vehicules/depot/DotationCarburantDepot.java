@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Dotations mensuelles de bons de carburant. */
 public interface DotationCarburantDepot extends JpaRepository<DotationCarburant, Long> {
 
     List<DotationCarburant> findByMois(LocalDate mois);
@@ -17,6 +18,7 @@ public interface DotationCarburantDepot extends JpaRepository<DotationCarburant,
 
     List<DotationCarburant> findByMoisGreaterThanEqualAndAgentIdOrderByMoisDesc(LocalDate mois, Long agentId);
 
+    /** Vrai si ce bénéficiaire a déjà une dotation pour ce mois. */
     @Query("""
             select count(d) > 0 from DotationCarburant d
             where d.mois = ?1 and (d.directionId = ?2 or d.agentId = ?3 or lower(d.membreConseil) = lower(?4))

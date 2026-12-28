@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+/** Entretiens prévus, en cours et terminés. */
 public interface EntretienVehiculeDepot extends JpaRepository<EntretienVehicule, Long> {
 
     List<EntretienVehicule> findByVehiculeIdOrderByDateDebutDescIdDesc(Long vehiculeId);

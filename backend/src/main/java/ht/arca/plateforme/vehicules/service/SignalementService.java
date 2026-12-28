@@ -54,6 +54,7 @@ public class SignalementService {
         this.audit = audit;
     }
 
+    /** Signale un problème, par la logistique ou celui qui utilise le véhicule. */
     @Transactional
     public SignalementVehicule signaler(Long vehiculeId, TypeSignalement type, String description) {
         if (!parc.peutGerer() && !utilise(vehiculeId)) {

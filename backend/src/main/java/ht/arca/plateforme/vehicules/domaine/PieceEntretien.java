@@ -41,6 +41,7 @@ public class PieceEntretien extends EntiteSuivie {
         this.quantite = quantite;
     }
 
+    /** Note la pièce servie : quantité, magasin, auteur et date. */
     public void servir(int quantite, Long magasinId, Long par, Instant quand) {
         this.quantiteServie = quantite;
         this.magasinId = magasinId;
@@ -49,6 +50,7 @@ public class PieceEntretien extends EntiteSuivie {
         this.traiteeLe = quand;
     }
 
+    /** Note le refus de la pièce et son motif. */
     public void refuser(String motif, Long par, Instant quand) {
         this.statut = REFUSEE;
         this.motifRefus = motif;

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux biens. */
 public interface BienDepot extends JpaRepository<Bien, Long> {
 
     /** Biens en usage dont la garantie finit au plus tard à la date donnée (INF-04). */
@@ -22,6 +23,7 @@ public interface BienDepot extends JpaRepository<Bien, Long> {
     /** Biens d'une catégorie, réformés compris (le module Véhicules y lit les génératrices). */
     java.util.List<Bien> findByCategorieCodeOrderByNumeroInventaire(String code);
 
+    /** Vrai si ce numéro d'inventaire est déjà attribué. */
     @Query("select count(b) > 0 from Bien b where upper(b.numeroInventaire) = upper(?1)")
     boolean numeroPris(String numero);
 

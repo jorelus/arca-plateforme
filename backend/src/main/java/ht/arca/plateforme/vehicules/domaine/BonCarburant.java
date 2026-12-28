@@ -86,6 +86,7 @@ public class BonCarburant extends EntiteSuivie {
     protected BonCarburant() {
     }
 
+    /** Nouveau bon pour une génératrice, qui est un bien du Patrimoine. */
     public static BonCarburant pourGeneratrice(String numero, Long bienId) {
         BonCarburant b = new BonCarburant();
         b.numero = numero;
@@ -93,6 +94,7 @@ public class BonCarburant extends EntiteSuivie {
         return b;
     }
 
+    /** Nouveau bon pour un véhicule ; la direction est donnée quand le bon vient de sa dotation. */
     public static BonCarburant pourVehicule(String numero, Long vehiculeId, Long directionId, Integer kilometrage) {
         BonCarburant b = new BonCarburant();
         b.numero = numero;

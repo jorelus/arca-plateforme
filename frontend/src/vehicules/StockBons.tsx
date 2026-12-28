@@ -9,7 +9,9 @@ import { enPlage, htg, nombreDeBons, texte } from './formats.ts'
 import { useFacture } from './useFacture.tsx'
 import { VALEURS_BONS, type BonSitue, type ControleBons, type PlageBons, type SituationBons } from './types.ts'
 
+/** Valeurs des bons, pour la liste de choix. */
 const VALEURS = Object.fromEntries(VALEURS_BONS.map((v) => [String(v), htg(v)]))
+/** Libellé et couleur de l'état d'un bon. */
 const ETATS = {
   AU_STOCK: { libelle: 'Au stock', teinte: 'pastille-verte' },
   REMIS: { libelle: 'Remis', teinte: 'pastille-bleue' },
@@ -198,6 +200,7 @@ export function NumerosDeBons({ plages }: { plages?: PlageBons[] }) {
   ))
 }
 
+/** Recherche d'un bon par son numéro. */
 function Recherche({ gerer, ouvrir }: { gerer: boolean; ouvrir: (f: Fenetre) => void }) {
   const [q, setQ] = useState('')
   const [cherche, setCherche] = useState('')
@@ -221,6 +224,7 @@ function Recherche({ gerer, ouvrir }: { gerer: boolean; ouvrir: (f: Fenetre) => 
   )
 }
 
+/** Bons trouvés, avec l'endroit où ils sont. */
 function ListeSitues({ bons, gerer, ouvrir }: { bons: BonSitue[]; gerer: boolean; ouvrir: (f: Fenetre) => void }) {
   return (
     <table className="tableau">
@@ -267,9 +271,11 @@ interface Suite {
   onFait: () => void
 }
 
+/** Enregistrement d'un achat de bons. */
 function DialogueAchat({ onFermer, onFait }: Suite) {
   const [valeur, setValeur] = useState('')
   const [f, setF] = useState({ premier: '', dernier: '', dateAchat: aujourdhuiIso(), fournisseur: '', facture: '', observations: '' })
+  // Relie un champ du formulaire à sa valeur.
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   const facture = useFacture('BONS')
   const n = nombreDeBons(f.premier, f.dernier)
@@ -320,6 +326,7 @@ function DialogueAchat({ onFermer, onFait }: Suite) {
   )
 }
 
+/** Déclaration d'un bon perdu. */
 function DialoguePerte({ bon: b, onFermer, onFait }: { bon: BonSitue } & Suite) {
   const [date, setDate] = useState(aujourdhuiIso())
   const [motif, setMotif] = useState('')
@@ -347,6 +354,7 @@ function DialogueControle({ onFermer, onFait }: Suite) {
   const [numeros, setNumeros] = useState('')
   const [resultat, setResultat] = useState<ControleBons | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Déclare perdus tous les bons absents du coffre au contrôle.
   const declarer = async () => {
     setErreur(null)
     try {

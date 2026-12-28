@@ -21,6 +21,7 @@ public class EtatStockRequetes {
         }
     }
 
+    /** Quantité de chaque article actif dans un magasin ; un article jamais reçu compte pour zéro. */
     public List<Ligne> etat(Long magasinId, String motif, Long categorieId, boolean sousSeuilSeulement) {
         return jdbc.sql("""
                 SELECT a.id, a.code, a.libelle, c.libelle AS categorie, a.unite, a.seuil_alerte,

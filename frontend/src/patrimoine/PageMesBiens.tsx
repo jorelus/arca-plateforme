@@ -106,6 +106,7 @@ export default function PageMesBiens() {
   )
 }
 
+/** Demande d'intervention, sur un bien confié à l'agent ou sans bien précis. */
 function DialogueDemande({ bien, onFermer, onFait }: { bien: BienConfie | null; onFermer: () => void; onFait: () => void }) {
   const [domaine, setDomaine] = useState<Domaine>('INFORMATIQUE')
   const [objet, setObjet] = useState('')

@@ -138,6 +138,7 @@ public class ReparationService {
                 .filter(d -> d.getDemandeurId().equals(moi()) || utilises.computeIfAbsent(d.getVehiculeId(), signalements::utilise)).toList();
     }
 
+    /** Donne la demande si l'utilisateur peut la voir ; sinon elle est dite introuvable. */
     @Transactional(readOnly = true)
     public DemandeReparation visible(Long id) {
         DemandeReparation d = depot.findById(id).orElseThrow(ReparationService::introuvable);
@@ -162,6 +163,7 @@ public class ReparationService {
         return demandes.isEmpty() ? List.of() : pieces.findByDemandeIdInOrderById(demandes);
     }
 
+    /** Actions permises sur la demande, selon son état et le rôle de l'utilisateur. */
     @Transactional(readOnly = true)
     public Actions actions(DemandeReparation d) {
         StatutReparation s = d.getStatut();
@@ -190,6 +192,7 @@ public class ReparationService {
 
     // Demande ------------------------------------------------------------------------------------
 
+    /** Demande de réparation, par la logistique ou celui qui utilise le véhicule. */
     @Transactional
     public DemandeReparation demander(Long vehiculeId, SaisieDemande s) {
         boolean gere = parc.peutGerer();
@@ -216,6 +219,7 @@ public class ReparationService {
         return d;
     }
 
+    /** Le demandeur corrige sa demande avant l'avis de la logistique. */
     @Transactional
     public DemandeReparation modifier(Long id, SaisieDemande s) {
         DemandeReparation d = verrouiller(id);
@@ -229,6 +233,7 @@ public class ReparationService {
         return depot.saveAndFlush(d);
     }
 
+    /** Annule la demande et prévient le demandeur et la logistique. */
     @Transactional
     public DemandeReparation annuler(Long id, String motif) {
         DemandeReparation d = verrouiller(id);
@@ -274,6 +279,9 @@ public class ReparationService {
 
     // Décisions ----------------------------------------------------------------------------------
 
+    /**
+     * Accord du directeur ou de la Direction générale ; au-delà de la limite du directeur, la demande monte à la DG.
+     */
     @Transactional
     public DemandeReparation valider(Long id, String commentaire) {
         DemandeReparation d = verrouiller(id);
@@ -294,6 +302,7 @@ public class ReparationService {
         return depot.saveAndFlush(d);
     }
 
+    /** Refuse la demande avec un motif. */
     @Transactional
     public DemandeReparation refuser(Long id, String motif) {
         DemandeReparation d = verrouiller(id);
@@ -413,6 +422,7 @@ public class ReparationService {
 
     // Fichiers -----------------------------------------------------------------------------------
 
+    /** Ajoute une photo, un devis ou une facture, selon l'étape. */
     @Transactional
     public FichierReparation joindre(Long id, CategorieFichierReparation categorie, String nom, String typeMime, InputStream contenu) {
         DemandeReparation d = visible(id);
@@ -436,6 +446,7 @@ public class ReparationService {
         return new Fichier(f, fichiers.lire(f));
     }
 
+    /** Retire un fichier, tant que l'étape le permet ; une facture ne se retire que le jour de son ajout. */
     @Transactional
     public void retirer(Long id, Long fichierId) {
         DemandeReparation d = visible(id);
@@ -463,6 +474,7 @@ public class ReparationService {
         };
     }
 
+    /** Genre du fichier, en clair. */
     private static String libelle(CategorieFichierReparation c) {
         return switch (c) {
             case PHOTO -> "Photo";
@@ -477,6 +489,7 @@ public class ReparationService {
         return parc.peutConsulter() || directionGenerale.titre(CloisonnementService.utilisateurCourant()).isPresent();
     }
 
+    /** Dit si l'utilisateur peut décider à cette étape. */
     private boolean peutValider(DemandeReparation d) {
         return switch (d.getStatut()) {
             case A_VALIDER_DAB -> !d.getDemandeurId().equals(moi()) && parc.donneValidationFinale();
@@ -490,6 +503,7 @@ public class ReparationService {
                 && directionGenerale.peutReviser(CloisonnementService.utilisateurCourant(), d.getDemandeurId(), Titre.DGA);
     }
 
+    /** Refuse la décision, en disant pourquoi. */
     private void exigerDecision(DemandeReparation d) {
         if (d.getStatut() != StatutReparation.A_VALIDER_DAB && d.getStatut() != StatutReparation.A_VALIDER_DG) {
             throw new ErreurMetier("DEJA_TRAITEE", "Cette demande n'attend pas de décision.");
@@ -513,6 +527,7 @@ public class ReparationService {
         avertir(directionGenerale.decideurs(d.getDemandeurId()), "REPARATION_A_VALIDER", "Réparation à valider : " + v.getLibelle(), resume(d), d);
     }
 
+    /** Note l'accord et prévient le demandeur et la logistique. */
     private void accorder(DemandeReparation d, Vehicule v, NatureEtapeReparation nature, String commentaire) {
         d.setStatut(StatutReparation.VALIDEE);
         d.etape(nature, moi(), horloge.instant(), commentaire);

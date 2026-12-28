@@ -14,6 +14,7 @@ import type { Permis, PermisDuParc } from './types.ts'
 
 type Fenetre = { nom: 'permis'; permis?: Permis; agent?: PermisDuParc['manquants'][number] } | { nom: 'suppression'; permis: Permis }
 
+/** Enregistrement ou correction d'un permis de conduire. */
 function DialoguePermis({
   permis: p,
   agent,

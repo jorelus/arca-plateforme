@@ -26,6 +26,7 @@ import {
 
 type Fenetre = 'modifier' | 'affecter' | 'restituer' | 'reformer' | 'maintenance' | null
 
+/** Montant en gourdes ; vide si inconnu. */
 const montant = (n: number | null) => (n == null ? '' : `${n.toLocaleString('fr-FR')} HTG`)
 
 /** Couleur du bandeau selon l'état du bien. */

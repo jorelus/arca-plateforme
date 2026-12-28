@@ -133,6 +133,7 @@ public class VehiculeControleur {
 
     // Véhicules ----------------------------------------------------------------------------------
 
+    /** Liste du parc, avec pour chaque véhicule son affectation, sa mission en cours et ses échéances. */
     @GetMapping("/parc")
     public List<LigneVehicule> lister() {
         List<Vehicule> tous = service.tous();
@@ -342,6 +343,7 @@ public class VehiculeControleur {
 
     // Vues ---------------------------------------------------------------------------------------
 
+    /** Fiche complète d'un véhicule : affectations, missions, entretiens, papiers et échéances. */
     private FicheVehicule fiche(Vehicule v) {
         List<AffectationVue> historique = service.historique(v.getId()).stream()
                 .map(a -> new AffectationVue(a.getId(), a.getTypeBeneficiaire(), noms.affectataire(a), a.getDateDebut(),
@@ -401,6 +403,7 @@ public class VehiculeControleur {
                 r.getFournisseur(), r.getCout(), r.getProchainKilometrage(), r.getProchaineDate(), r.getVersion());
     }
 
+    /** Papiers du véhicule, chacun avec ses scans. */
     private List<DocumentVue> documents(List<DocumentVehicule> liste) {
         Map<Long, List<FichierVue>> parDocument = scans.lister(liste.stream().map(DocumentVehicule::getId).toList()).stream()
                 .collect(Collectors.groupingBy(ScanDocument::getDocumentId, Collectors.mapping(FichierVue::de, Collectors.toList())));

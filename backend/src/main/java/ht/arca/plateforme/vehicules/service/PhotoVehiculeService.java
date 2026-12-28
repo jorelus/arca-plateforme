@@ -70,6 +70,7 @@ public class PhotoVehiculeService {
         tracer("Photo retirée : " + v.getLibelle(), vehiculeId);
     }
 
+    /** Efface l'ancienne photo, avec son fichier. */
     private void effacer(Long vehiculeId) {
         depot.findByVehiculeId(vehiculeId).ifPresent(p -> {
             depot.delete(p);

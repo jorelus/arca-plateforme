@@ -4,6 +4,7 @@ import { requete } from '../api/client.ts'
 import { messageErreur } from '../composants/outils.ts'
 import type { RapportImport } from './types.ts'
 
+/** Nombre suivi du mot accordé. */
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
 /** Reprise d'un inventaire Excel (INF-10, D-23) : vérification d'abord, puis import tout ou rien. */
@@ -13,6 +14,7 @@ export default function PageImport() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
 
+  // Envoie le fichier : en simulation pour le vérifier, puis pour de bon.
   const envoyer = async (simulation: boolean) => {
     if (!fichier) return
     setErreur(null)

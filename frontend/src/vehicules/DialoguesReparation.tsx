@@ -14,6 +14,7 @@ interface Suite {
   onFait: () => void
 }
 
+/** Adresse de la demande sur le serveur. */
 const adresse = (id: number) => `/api/vehicules/reparations/${id}`
 
 /** Demande faite par celui qui utilise le véhicule ou par la logistique ; elle s'ouvre une fois envoyée. */
@@ -37,6 +38,7 @@ export function DialogueDemandeReparation({
   const [photos, setPhotos] = useState<File[]>([])
   // Si une photo ne passe pas, un nouvel envoi reprend la demande déjà créée.
   const [cree, setCree] = useState<{ id: number; envoyees: Set<File> } | null>(null)
+  // Ouvre la fiche de la demande.
   const ouvrir = (id: number) => aller(`/vehicules/reparations/${id}`)
   return (
     <FormulaireDialogue
@@ -84,6 +86,7 @@ export function DialogueDemandeReparation({
   )
 }
 
+/** Case « Le véhicule ne peut plus rouler ». */
 const Immobilise = ({ valeur, onChange }: { valeur: boolean; onChange: (v: boolean) => void }) => (
   <label className="case">
     <input type="checkbox" checked={valeur} onChange={(e) => onChange(e.target.checked)} />
@@ -91,6 +94,7 @@ const Immobilise = ({ valeur, onChange }: { valeur: boolean; onChange: (v: boole
   </label>
 )
 
+/** Correction de la demande par le demandeur. */
 export function DialogueModification({ reparation: r, onFermer, onFait }: { reparation: FicheReparation } & Suite) {
   const [probleme, setProbleme] = useState(r.probleme)
   const [immobilise, setImmobilise] = useState(r.immobilise)
@@ -141,6 +145,7 @@ export function DialogueDevis({ reparation: r, onFermer, onFait }: { reparation:
   )
 }
 
+/** Entrée du véhicule au garage. */
 export function DialogueGarage({ reparation: r, onFermer, onFait }: { reparation: FicheReparation } & Suite) {
   const [sortie, setSortie] = useState('')
   return (
@@ -182,7 +187,9 @@ export function DialogueRetourGarage({ reparation: r, onFermer, onFait }: { repa
   const [pieces, setPieces] = useState<Piece[]>([])
   const [factures, setFactures] = useState<File[]>([])
   const [envoyees] = useState(() => new Set<File>())
+  // Relie un champ du formulaire à sa valeur.
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
+  // Change une ligne de la liste des pièces.
   const changer = (cle: number, valeurs: Partial<Piece>) => setPieces(pieces.map((p) => (p.cle === cle ? { ...p, ...valeurs } : p)))
   return (
     <FormulaireDialogue

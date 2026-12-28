@@ -52,6 +52,7 @@ public class ScanDocumentService {
         return documentIds.isEmpty() ? List.of() : depot.findByDocumentIdInOrderById(documentIds);
     }
 
+    /** Ajoute un scan au papier, dans la limite du nombre permis. */
     @Transactional
     public ScanDocument joindre(Long documentId, String nom, String typeMime, InputStream contenu) {
         DocumentVehicule d = modifiable(documentId);
@@ -72,6 +73,7 @@ public class ScanDocumentService {
         return new Fichier(s, fichiers.lire(s));
     }
 
+    /** Retire un scan et son fichier. */
     @Transactional
     public void retirer(Long documentId, Long scanId) {
         modifiable(documentId);
@@ -89,6 +91,7 @@ public class ScanDocumentService {
         fichiers.supprimer(scans);
     }
 
+    /** Papier, si l'utilisateur gère le parc et si le véhicule n'est pas réformé. */
     private DocumentVehicule modifiable(Long id) {
         parc.exigerGestion();
         DocumentVehicule d = documents.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Document introuvable."));

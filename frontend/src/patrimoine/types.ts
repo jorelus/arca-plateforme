@@ -1,3 +1,5 @@
+/** Types et libellés du module Patrimoine, alignés sur les réponses du serveur. */
+
 export type Domaine = 'INFORMATIQUE' | 'LOGISTIQUE'
 export type StatutBien = 'EN_SERVICE' | 'EN_REPARATION' | 'REFORME'
 export type TypeBeneficiaire = 'AGENT' | 'DIRECTION' | 'LIEU'

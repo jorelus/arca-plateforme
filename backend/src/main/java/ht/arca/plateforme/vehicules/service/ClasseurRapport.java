@@ -46,6 +46,7 @@ final class ClasseurRapport {
         }
     }
 
+    /** Remplit les feuilles du classeur, une par tableau du rapport. */
     private void remplir(Rapport r) {
         List<Object[]> resume = new ArrayList<>(List.of(ligne("Véhicules", r.vehicules()), ligne("Génératrices", r.generatrices()),
                 ligne("Total", r.total())));
@@ -103,6 +104,7 @@ final class ClasseurRapport {
         return p == null ? null : p.expiration();
     }
 
+    /** État d'un entretien, en clair. */
     private static String etat(RapportVehicules.EtatService e) {
         return switch (e) {
             case AU_GARAGE -> "Au garage";
@@ -113,6 +115,7 @@ final class ClasseurRapport {
         };
     }
 
+    /** Ajoute une feuille avec sa ligne de titres, qui reste visible au défilement. */
     private void feuille(String nom, String[] colonnes, List<Object[]> lignes) {
         Sheet f = classeur.createSheet(nom);
         ecrire(f.createRow(0), colonnes);
@@ -126,6 +129,7 @@ final class ClasseurRapport {
         }
     }
 
+    /** Écrit une ligne ; nombres et dates gardent leur type pour que le tableur puisse calculer. */
     private void ecrire(Row ligne, Object[] valeurs) {
         for (int i = 0; i < valeurs.length; i++) {
             if (valeurs[i] == null) {
@@ -151,6 +155,7 @@ final class ClasseurRapport {
         return valeurs(new Object[] {libelle}, c);
     }
 
+    /** Assemble une ligne : premières colonnes, consommation, puis dernières colonnes. */
     private static Object[] valeurs(Object[] debut, Conso c, Object... fin) {
         List<Object> v = new ArrayList<>(Arrays.asList(debut));
         v.addAll(Arrays.asList(c.bons(), c.gallons(), c.montant(), c.sansGallons()));
@@ -158,6 +163,7 @@ final class ClasseurRapport {
         return v.toArray();
     }
 
+    /** Assemble les titres dans le même ordre que les valeurs. */
     private static String[] colonnes(String[] debut, String[] conso, String... fin) {
         List<String> c = new ArrayList<>(List.of(debut));
         c.addAll(List.of(conso));

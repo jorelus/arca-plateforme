@@ -27,6 +27,7 @@ final class Saisies {
         return t;
     }
 
+    /** Texte nettoyé d'un champ obligatoire, ou une erreur qui nomme le champ. */
     static String obligatoire(String s, int max, String champ) {
         String t = texte(s, max, champ);
         if (t == null) {

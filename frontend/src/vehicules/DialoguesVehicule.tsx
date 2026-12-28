@@ -68,6 +68,7 @@ export function DialogueAffectation({ vehicule: v, onFermer, onFait }: { vehicul
   )
 }
 
+/** Restitution du véhicule par celui qui l'utilisait. */
 export function DialogueRestitution({ vehicule: v, onFermer, onFait }: { vehicule: FicheVehicule } & Suite) {
   const [date, setDate] = useState(aujourdhuiIso())
   const [observations, setObservations] = useState('')
@@ -133,6 +134,7 @@ export function DialogueReleve({
   )
 }
 
+/** Réforme : le véhicule sort définitivement du parc. */
 export function DialogueReforme({ vehicule: v, onFermer, onFait }: { vehicule: FicheVehicule } & Suite) {
   const [date, setDate] = useState(aujourdhuiIso())
   const [decision, setDecision] = useState('')
@@ -306,6 +308,7 @@ export function DialogueRemplacement({
     prochainKilometrage: s(r?.prochainKilometrage),
     prochaineDate: s(r?.prochaineDate),
   })
+  // Relie un champ du formulaire à sa valeur.
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   const precise = type !== 'BATTERIE' && type !== 'PNEU'
   const facture = useFacture('PIECE')
@@ -384,6 +387,7 @@ export function DialogueDocument({
     montant: s(d?.montant),
     observations: s(d?.observations),
   })
+  // Relie un champ du formulaire à sa valeur.
   const champ = (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) })
   return (
     <FormulaireDialogue

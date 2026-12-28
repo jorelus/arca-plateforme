@@ -58,6 +58,7 @@ public class FactureEntreeService {
         return depot.findByEntreeIdInAndRetireeLeIsNullOrderById(List.of(entreeId));
     }
 
+    /** Ajoute une facture à une livraison. */
     @Transactional
     public FactureEntree joindre(Long entreeId, String nom, String typeMime, InputStream contenu) {
         Entree e = modifiable(entreeId);

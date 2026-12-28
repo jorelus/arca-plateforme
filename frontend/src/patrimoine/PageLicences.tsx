@@ -9,6 +9,7 @@ import ChoixAgent from '../vehicules/ChoixAgent.tsx'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
 import { LIBELLES_TYPE_LICENCE, type Licence, type Logiciel, type PageBiens, type TypeLicence } from './types.ts'
 
+/** Texte nettoyé ; un texte vide devient null. */
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
 /** Logiciels et licences (INF-04, RG-23) : postes attribués et libérés, échéances des abonnements. */
@@ -29,6 +30,7 @@ export default function PageLicences() {
     setPoste(null)
     setVersion((v) => v + 1)
   }
+  // Libère un poste de licence.
   const liberer = async (id: number) => {
     setErreurAction(null)
     try {
@@ -140,6 +142,7 @@ export default function PageLicences() {
   )
 }
 
+/** Ajout d'un logiciel au catalogue. */
 function DialogueLogiciel({ onFermer, onFait }: { onFermer: () => void; onFait: () => void }) {
   const [nom, setNom] = useState('')
   const [editeur, setEditeur] = useState('')
@@ -167,6 +170,7 @@ function DialogueLogiciel({ onFermer, onFait }: { onFermer: () => void; onFait: 
   )
 }
 
+/** Ajout ou modification d'une licence. */
 function DialogueLicence({
   licence,
   logiciels,
@@ -289,6 +293,7 @@ function DialogueLicence({
   )
 }
 
+/** Attribution d'un poste de licence, à un ordinateur ou à un agent. */
 function DialoguePoste({ licence, onFermer, onFait }: { licence: Licence; onFermer: () => void; onFait: () => void }) {
   const [recherche, setRecherche] = useState('')
   const [bienId, setBienId] = useState<number | null>(null)

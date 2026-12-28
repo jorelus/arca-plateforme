@@ -20,6 +20,7 @@ function ecranEtroit() {
   return typeof window.matchMedia === 'function' && window.matchMedia(REQUETE_ECRAN_ETROIT).matches
 }
 
+/** Choix du menu réduit gardé dans ce navigateur ; menu complet si le stockage est indisponible. */
 function lireMenuReduit() {
   try {
     return window.localStorage.getItem(CLE_MENU_REDUIT) === '1'
@@ -61,6 +62,7 @@ export default function Gabarit() {
     window.addEventListener('keydown', surTouche)
     return () => window.removeEventListener('keydown', surTouche)
   }, [tiroirOuvert])
+  // Petit écran : ouvre ou ferme le tiroir. Grand écran : réduit ou rétablit le menu, et garde ce choix.
   const basculerMenu = () => {
     if (ecranEtroit()) {
       setTiroirOuvert((o) => !o)
@@ -76,6 +78,7 @@ export default function Gabarit() {
   }
   const menuVisible = ecranEtroit() ? tiroirOuvert : !menuReduit
   const [erreurApercu, setErreurApercu] = useState<string | null>(null)
+  // Quitte l'aperçu et revient à la liste des comptes.
   const quitterApercu = async () => {
     setErreurApercu(null)
     try {
@@ -92,6 +95,7 @@ export default function Gabarit() {
     { lien: '/administration/roles', libelle: 'Rôles', permission: 'SOCLE_ROLE_LIRE' },
     { lien: '/administration/journal', libelle: "Journal d'audit", permission: 'SOCLE_AUDIT_LIRE' },
   ].filter((e) => aPermission(e.permission))
+  // Une entrée du menu s'affiche si l'agent a au moins une des permissions de la page.
   const uneDes = (codes: string[]) => codes.some(aPermission)
   const agrement = [
     { lien: '/agrement/disponibilite', libelle: "Disponibilité d'un nom", permissions: ACCES_AGREMENT.disponibilite },

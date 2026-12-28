@@ -26,6 +26,7 @@ export default function PageParametresVehicules() {
   )
 }
 
+/** Formulaire des paramètres du parc. */
 function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresParc; onEnregistre: () => void }) {
   const { gerer } = useAccesVehicules()
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/organigramme')
@@ -35,6 +36,7 @@ function Formulaire({ parametres: p, onEnregistre }: { parametres: ParametresPar
   const [echeanceJours, setEcheanceJours] = useState(String(p.echeanceJours))
   const [ecart, setEcart] = useState(String(p.ecartConsommation ?? 25))
   const [message, setMessage] = useState<{ texte: string; erreur: boolean } | null>(null)
+  // Enregistre les paramètres et affiche le résultat.
   const enregistrer = async (e: FormEvent) => {
     e.preventDefault()
     setMessage(null)

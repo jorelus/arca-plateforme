@@ -21,6 +21,7 @@ public class Beneficiaires {
         this.lieux = lieux;
     }
 
+    /** Nom du bénéficiaire : agent avec son matricule, entité ou lieu. */
     @Transactional(readOnly = true)
     public String libelle(Affectation a) {
         return switch (a.getTypeBeneficiaire()) {

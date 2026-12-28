@@ -62,6 +62,7 @@ final class NumerosDeBons {
         return numeros;
     }
 
+    /** Sépare le début du numéro et ses derniers chiffres, qui seuls augmentent d'un bon à l'autre. */
     private static Matcher decouper(String numero) {
         String n = numero == null ? "" : numero.trim().toUpperCase();
         Matcher m = NUMERO.matcher(n);

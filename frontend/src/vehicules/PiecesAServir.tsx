@@ -59,6 +59,7 @@ export default function PiecesVehiculesAServir() {
   )
 }
 
+/** Le magasin sert la pièce ou la refuse. */
 function DialoguePiece({ piece: p, refus, onFermer, onFait }: { piece: PieceEntretien; refus: boolean; onFermer: () => void; onFait: () => void }) {
   const [quantite, setQuantite] = useState(String(p.quantite))
   const [motif, setMotif] = useState('')

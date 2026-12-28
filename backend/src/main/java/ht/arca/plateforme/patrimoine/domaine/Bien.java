@@ -83,6 +83,7 @@ public class Bien extends EntiteSuivie {
         this.directionId = directionId;
     }
 
+    /** Réforme le bien : il ne sert plus, mais reste à l'inventaire avec la décision et le motif. */
     public void reformer(LocalDate date, String decision, String motif) {
         this.statut = StatutBien.REFORME;
         this.dateReforme = date;

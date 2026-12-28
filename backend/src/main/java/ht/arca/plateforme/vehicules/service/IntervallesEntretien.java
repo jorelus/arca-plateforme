@@ -53,6 +53,7 @@ public class IntervallesEntretien {
         return List.copyOf(applicables(vehiculeId).values());
     }
 
+    /** Fréquences du parc, remplacées par celles propres au véhicule quand il en a. */
     Map<OperationEntretien, Intervalle> applicables(Long vehiculeId) {
         Map<OperationEntretien, Intervalle> m = new EnumMap<>(OperationEntretien.class);
         depot.findByVehiculeIdIsNull().forEach(i -> m.put(i.getOperation(), vue(i)));
@@ -62,6 +63,7 @@ public class IntervallesEntretien {
         return m;
     }
 
+    /** Règle les fréquences du parc, ou celles d'un seul véhicule. */
     @Transactional
     public List<Intervalle> regler(Long vehiculeId, List<Saisie> saisies) {
         parc.exigerGestion();

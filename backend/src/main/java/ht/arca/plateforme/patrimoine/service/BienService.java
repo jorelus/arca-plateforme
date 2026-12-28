@@ -89,6 +89,7 @@ public class BienService {
 
     // Création et mise à jour -------------------------------------------------------------------
 
+    /** Crée un bien. Le numéro d'inventaire est généré, sauf si un ancien numéro est repris. */
     @Transactional
     public Bien creer(Saisie s) {
         Categorie c = categorie(s.categorieId());
@@ -123,6 +124,7 @@ public class BienService {
         return b;
     }
 
+    /** Modifie un bien ; son numéro d'inventaire ne change jamais (RG-21). */
     @Transactional
     public Bien modifier(Long id, Saisie s, Integer version) {
         Bien b = gere(id);
@@ -197,6 +199,7 @@ public class BienService {
 
     // Consultation ------------------------------------------------------------------------------
 
+    /** Recherche de biens, limitée aux domaines et aux entités que l'agent connecté peut voir. */
     @Transactional(readOnly = true)
     public Page<Bien> rechercher(String texte, Long categorieId, Collection<StatutBien> statuts, Pageable page) {
         Perimetre info = cloisonnement.perimetre(PermissionsPatrimoine.INFORMATIQUE_GERER);
@@ -244,6 +247,7 @@ public class BienService {
 
     // Outils ------------------------------------------------------------------------------------
 
+    /** Prochain numéro d'inventaire libre de la catégorie pour l'année (ex. ARCA-INF-2026-0001). */
     private String numeroGenere(Categorie c) {
         int annee = LocalDate.now(horloge).getYear();
         // Un numéro repris peut déjà avoir la forme d'un numéro généré : on passe au suivant.
@@ -256,6 +260,7 @@ public class BienService {
         throw new IllegalStateException("Aucun numéro d'inventaire libre pour " + c.getCode() + " en " + annee);
     }
 
+    /** Contrôle puis reporte la saisie sur le bien. */
     private void appliquer(Bien b, Saisie s) {
         b.setMarque(Saisies.texte(s.marque(), 100, "Marque"));
         b.setModele(Saisies.texte(s.modele(), 100, "Modèle"));
@@ -287,6 +292,7 @@ public class BienService {
         b.setStockage(info ? Saisies.texte(s.stockage(), 50, "Stockage") : null);
     }
 
+    /** La catégorie choisie, ou une erreur. */
     private Categorie categorie(Long id) {
         if (id == null) {
             throw new ErreurMetier("CATEGORIE_OBLIGATOIRE", "Choisissez la catégorie du bien.");
@@ -294,6 +300,7 @@ public class BienService {
         return categories.findById(id).orElseThrow(() -> new ErreurMetier("CATEGORIE_INCONNUE", "Catégorie inconnue."));
     }
 
+    /** Refuse si l'agent connecté ne gère pas ce domaine (informatique ou logistique, D-25) pour cette entité. */
     private void exigerGestion(Domaine d, Long direction) {
         Perimetre p = cloisonnement.perimetre(PermissionsPatrimoine.gerer(d));
         if (p.estVide()) {
@@ -318,6 +325,7 @@ public class BienService {
         return ErreurMetier.introuvable("Bien introuvable.");
     }
 
+    /** État du bien gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Bien b) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("numero_inventaire", b.getNumeroInventaire());

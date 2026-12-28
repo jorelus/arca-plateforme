@@ -93,6 +93,7 @@ public class FacturePatrimoineService {
         return depot.des(objet, List.of(id));
     }
 
+    /** Ajoute une facture à un achat que l'utilisateur gère. */
     @Transactional
     public FacturePatrimoine joindre(ObjetFacture objet, Long id, String nom, String typeMime, InputStream contenu) {
         String libelle = exigerGestion(objet, id);
@@ -124,6 +125,7 @@ public class FacturePatrimoineService {
         tracer("Facture retirée, " + libelle + " : " + f.getNom(), objet, id);
     }
 
+    /** L'utilisateur doit pouvoir consulter l'achat dont il lit les factures. */
     private void exigerLecture(ObjetFacture objet, Long id) {
         switch (objet) {
             case BIEN -> biens.visible(id);

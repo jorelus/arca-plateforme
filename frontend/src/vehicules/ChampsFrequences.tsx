@@ -14,6 +14,7 @@ export default function ChampsFrequences({
   onChange: (l: SaisieFrequence[]) => void
   parVehicule?: boolean
 }) {
+  // Change la fréquence d'un seul type d'entretien.
   const changer = (operation: Operation, champ: Partial<SaisieFrequence>) =>
     onChange(lignes.map((l) => (l.operation === operation ? { ...l, ...champ } : l)))
   return (
@@ -73,6 +74,7 @@ export default function ChampsFrequences({
   )
 }
 
+/** Fréquences propres à un véhicule. */
 export function DialogueFrequences({ vehicule: v, onFermer, onFait }: { vehicule: FicheVehicule; onFermer: () => void; onFait: () => void }) {
   const [lignes, setLignes] = useState(() => enSaisieFrequences(v.intervalles ?? []))
   return (

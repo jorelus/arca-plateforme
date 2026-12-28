@@ -69,6 +69,10 @@ public class AffectationService {
     public record BienConfie(Bien bien, Affectation affectation) {
     }
 
+    /**
+     * Affecte un bien à un agent, à une entité ou à un lieu ; un bien réformé ou déjà affecté est refusé (RG-22,
+     * RG-24).
+     */
     @Transactional
     public Affectation affecter(Long bienId, Saisie s) {
         Bien b = service.gere(bienId);
@@ -197,6 +201,7 @@ public class AffectationService {
         }
     }
 
+    /** État de l'affectation gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Bien b, Affectation a) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("bien", b.getNumeroInventaire());

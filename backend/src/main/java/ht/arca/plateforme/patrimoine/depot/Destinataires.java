@@ -15,6 +15,7 @@ public class Destinataires {
         this.jdbc = jdbc;
     }
 
+    /** Comptes actifs qui détiennent la permission sur toute l'ARCA à cette date. */
     public List<Long> pourTouteLArca(String permission, LocalDate jour) {
         return jdbc.sql("""
                 SELECT DISTINCT ur.utilisateur_id

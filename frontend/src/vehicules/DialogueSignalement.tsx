@@ -43,6 +43,7 @@ export function DialogueSignalement({ vehicules, onFermer, onFait }: { vehicules
   )
 }
 
+/** Note ce qui a été fait pour un problème signalé. */
 export function DialogueTraitement({ signalement: s, onFermer, onFait }: { signalement: Signalement } & Suite) {
   const [suite, setSuite] = useState('')
   return (

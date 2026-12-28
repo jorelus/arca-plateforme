@@ -79,6 +79,7 @@ public class MagasinService {
                 "Aucun magasin n'est encore ouvert. Le gestionnaire de stock doit d'abord le créer."));
     }
 
+    /** Ouvre un magasin ; un seul est permis tant que l'option de plusieurs magasins n'est pas activée (D-30). */
     @Transactional
     public Magasin creer(Saisie s) {
         if (!plusieursMagasins && magasins.countByActifTrue() > 0) {
@@ -95,6 +96,7 @@ public class MagasinService {
         return m;
     }
 
+    /** Modifie un magasin. */
     @Transactional
     public Magasin modifier(Long id, Saisie s, Integer version) {
         Magasin m = magasins.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Magasin introuvable."));
@@ -122,6 +124,7 @@ public class MagasinService {
         return m;
     }
 
+    /** Vérifie que le service existe et que l'agent connecté peut y rattacher un magasin. */
     private void verifierDirection(Long directionId) {
         if (directionId == null || directions.findById(directionId).filter(d -> d.isActif()).isEmpty()) {
             throw new ErreurMetier("DIRECTION_INCONNUE", "Choisissez le service qui gère le magasin.");
@@ -131,6 +134,7 @@ public class MagasinService {
         }
     }
 
+    /** Code nettoyé et mis en majuscules, ou une erreur s'il est mal formé. */
     private static String code(String code) {
         String c = code == null ? "" : code.trim().toUpperCase();
         if (!c.matches("[A-Z0-9][A-Z0-9_-]{0,19}")) {
@@ -139,6 +143,7 @@ public class MagasinService {
         return c;
     }
 
+    /** Libellé nettoyé, obligatoire. */
     private static String libelle(String libelle) {
         if (libelle == null || libelle.isBlank()) {
             throw new ErreurMetier("LIBELLE_VIDE", "Le libellé est obligatoire.");
@@ -146,6 +151,7 @@ public class MagasinService {
         return libelle.trim();
     }
 
+    /** État du magasin gardé dans le journal d'audit. */
     private static Map<String, Object> instantane(Magasin m) {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("code", m.getCode());

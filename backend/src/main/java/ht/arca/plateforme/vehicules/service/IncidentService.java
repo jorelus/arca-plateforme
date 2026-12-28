@@ -99,6 +99,7 @@ public class IncidentService {
         return incidents.isEmpty() ? List.of() : photos.findByIncidentIdInOrderById(incidents);
     }
 
+    /** Déclare un accident ou une panne, par la logistique ou par celui qui utilise le véhicule. */
     @Transactional
     public IncidentVehicule declarer(Long vehiculeId, SaisieIncident s) {
         boolean gere = parc.peutGerer();
@@ -127,6 +128,7 @@ public class IncidentService {
         return i;
     }
 
+    /** Corrige un dossier ouvert. */
     @Transactional
     public IncidentVehicule modifier(Long id, SaisieIncident s) {
         IncidentVehicule i = ouvert(id);
@@ -136,6 +138,7 @@ public class IncidentService {
         return depot.saveAndFlush(i);
     }
 
+    /** Suivi du dossier : déclaration à l'assurance et indemnité, pour un accident. */
     @Transactional
     public IncidentVehicule suivre(Long id, SaisieSuivi s) {
         IncidentVehicule i = ouvert(id);
@@ -157,6 +160,7 @@ public class IncidentService {
         return depot.saveAndFlush(i);
     }
 
+    /** Clôt le dossier, une fois l'assurance réglée, et prévient celui qui l'a déclaré. */
     @Transactional
     public IncidentVehicule clore(Long id, String suite) {
         IncidentVehicule i = ouvert(id);
@@ -172,6 +176,7 @@ public class IncidentService {
         return depot.saveAndFlush(i);
     }
 
+    /** Rouvre un dossier clos par erreur. */
     @Transactional
     public IncidentVehicule rouvrir(Long id) {
         parc.exigerGestion();
@@ -199,6 +204,7 @@ public class IncidentService {
 
     // Photos -------------------------------------------------------------------------------------
 
+    /** Ajoute une photo, par la logistique ou celui qui a déclaré. */
     @Transactional
     public PhotoIncident joindre(Long id, String nom, String typeMime, InputStream contenu) {
         IncidentVehicule i = lisible(id);
@@ -222,6 +228,7 @@ public class IncidentService {
         return new Fichier(p, fichiers.lire(p));
     }
 
+    /** Retire une photo d'un dossier ouvert. */
     @Transactional
     public void retirerPhoto(Long id, Long photoId) {
         IncidentVehicule i = ouvert(id);
@@ -233,6 +240,7 @@ public class IncidentService {
 
     // Outils -------------------------------------------------------------------------------------
 
+    /** Reporte la saisie ; changer accident en panne efface le suivi de l'assurance. */
     private void remplir(IncidentVehicule i, SaisieIncident s) {
         TypeIncident type = Saisies.present(s.type(), "Accident ou panne");
         if (type != i.getType()) {
@@ -272,6 +280,7 @@ public class IncidentService {
         }
     }
 
+    /** Dossier, si l'utilisateur gère le parc ou l'a déclaré lui-même. */
     private IncidentVehicule lisible(Long id) {
         IncidentVehicule i = trouver(id);
         if (!parc.peutConsulter() && !Objects.equals(moi(), i.getCreePar())) {

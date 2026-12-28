@@ -75,6 +75,7 @@ public class PieceEntretienService {
     public record Ligne(PieceEntretien piece, Article article, EntretienVehicule entretien, Vehicule vehicule) {
     }
 
+    /** Demande une pièce au magasin principal pour un entretien non terminé. */
     @Transactional
     public PieceEntretien demander(Long entretienId, Long articleId, Integer quantite) {
         EntretienVehicule e = entretiens.gere(entretienId);
@@ -143,6 +144,7 @@ public class PieceEntretienService {
         return p;
     }
 
+    /** Le magasin refuse la pièce ; le demandeur est prévenu du motif. */
     @Transactional
     public PieceEntretien refuser(Long id, String motif) {
         PieceEntretien p = pieces.verrouiller(id).orElseThrow(() -> ErreurMetier.introuvable("Pièce introuvable."));
@@ -159,6 +161,7 @@ public class PieceEntretienService {
         return p;
     }
 
+    /** Prévient celui qui a demandé la pièce, sauf s'il agit lui-même. */
     private void prevenir(PieceEntretien p, String type, String titre, String message) {
         if (p.getCreePar() != null && !p.getCreePar().equals(CloisonnementService.utilisateurCourant().id())) {
             notifications.notifier(p.getCreePar(), Module.VEHICULES, type, titre, message,

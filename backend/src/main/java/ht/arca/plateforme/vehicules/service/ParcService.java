@@ -61,6 +61,7 @@ public class ParcService {
     public record SaisieLimites(BigDecimal limiteLogistique, BigDecimal limiteDab, Integer version) {
     }
 
+    /** Ce que l'utilisateur peut faire dans le module, pour afficher les bons menus. */
     @Transactional(readOnly = true)
     public Acces acces() {
         boolean gerer = peutGerer();
@@ -134,6 +135,7 @@ public class ParcService {
         }
     }
 
+    /** Change les paramètres du parc ; on ne choisit qu'un service que l'on gère. */
     @Transactional
     public ParametresVehicules modifier(SaisieParametres s) {
         exigerGestion();
@@ -179,6 +181,7 @@ public class ParcService {
         return depot.saveAndFlush(p);
     }
 
+    /** Limites des réparations gardées au journal d'audit. */
     private static Map<String, Object> limites(ParametresVehicules p) {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("reparation_limite_logistique", p.getReparationLimiteLogistique());
@@ -186,6 +189,7 @@ public class ParcService {
         return m;
     }
 
+    /** Paramètres gardés au journal d'audit. */
     private static Map<String, Object> etat(ParametresVehicules p) {
         Map<String, Object> m = new java.util.LinkedHashMap<>();
         m.put("service_gestionnaire_id", p.getServiceGestionnaireId());

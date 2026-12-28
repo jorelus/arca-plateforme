@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/** Paramètres du parc, tenus sur une seule ligne. */
 public interface ParametresVehiculesDepot extends JpaRepository<ParametresVehicules, Short> {
 
     /**

@@ -15,6 +15,7 @@ export default function PageInterventions() {
   const [erreurAction, setErreurAction] = useState<string | null>(null)
   const recharger = () => setVersion((v) => v + 1)
 
+  // Prend en charge une demande.
   const prendre = async (i: Intervention) => {
     setErreurAction(null)
     try {
@@ -113,6 +114,7 @@ export default function PageInterventions() {
   )
 }
 
+/** Clôture d'une demande : résolue ou annulée, avec une explication. */
 function DialogueCloture({
   intervention,
   nature,

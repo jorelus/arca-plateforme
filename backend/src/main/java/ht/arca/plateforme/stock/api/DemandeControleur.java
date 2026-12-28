@@ -52,6 +52,7 @@ public class DemandeControleur {
         this.utilisateurs = utilisateurs;
     }
 
+    /** Les demandes de la vue choisie, page par page. */
     @GetMapping
     @PreAuthorize(ACCES)
     public PageVue<DemandeResume> lister(@RequestParam(defaultValue = "TOUTES") DemandeService.Vue vue,
@@ -159,6 +160,7 @@ public class DemandeControleur {
                                 DemandeService.Actions actions) {
     }
 
+    /** Le détail d'une demande : lignes, étapes et actions permises à l'agent connecté. */
     private DemandeDetail detail(Demande d) {
         Noms n = noms(List.of(d), true);
         return new DemandeDetail(DemandeResume.de(d, n), d.getMagasin().getLibelle(),
@@ -173,6 +175,7 @@ public class DemandeControleur {
         String direction(Long id) { return directions.getOrDefault(id, "—"); }
     }
 
+    /** Charge en une fois les noms des agents et des entités cités dans la liste. */
     private Noms noms(List<Demande> liste, boolean avecEtapes) {
         Set<Long> agents = new HashSet<>();
         Set<Long> dirs = new HashSet<>();

@@ -9,6 +9,7 @@ import { gallons, htg, km, kmParGallon, moisFr } from './formats.ts'
 import { PastilleReparation } from './Pastilles.tsx'
 import { LIBELLES_CARBURANT, LIBELLES_TYPE, type Conso, type EtatService, type LigneVehicule, type PapierVehicule, type RapportParc } from './types.ts'
 
+/** Libellé et couleur de l'état d'un entretien. */
 const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
   AU_GARAGE: { libelle: 'Au garage', teinte: 'pastille-bleue' },
   SIGNALE: { libelle: 'Signalé', teinte: 'pastille-brique' },
@@ -25,6 +26,7 @@ function Filtres({ params, changer }: { params: URLSearchParams; changer: (valeu
   const { donnees: vehicules } = useDonnees<LigneVehicule[]>('/api/vehicules/parc')
   const { donnees: chauffeurs } = useDonnees<{ id: number; nom: string }[]>('/api/vehicules/rapport/chauffeurs')
   const type = params.get('type') ?? ''
+  // Liste déroulante d'un filtre, tenu dans l'adresse de la page.
   const liste = (cle: (typeof FILTRES)[number], libelle: string, vide: string, options: [string | number, string][]) => (
     <label>
       {libelle}
@@ -69,6 +71,7 @@ function Filtres({ params, changer }: { params: URLSearchParams; changer: (valeu
 /** Premier et dernier jour du mois précédent. */
 function moisDernier(jour: string): [string, string] {
   const [a, m] = jour.split('-').map(Number)
+  // Date au format de l'adresse (AAAA-MM-JJ).
   const iso = (d: Date) => d.toISOString().slice(0, 10)
   return [iso(new Date(Date.UTC(a, m - 2, 1))), iso(new Date(Date.UTC(a, m - 1, 0)))]
 }
@@ -79,6 +82,7 @@ export default function PageRapportVehicules() {
   const jour = aujourdhuiIso()
   const du = params.get('du') ?? `${jour.slice(0, 7)}-01`
   const au = params.get('au') ?? jour
+  // Change des filtres dans l'adresse ; une valeur vide retire le filtre.
   const changer = (valeurs: Record<string, string>) =>
     setParams(
       (p) => {
@@ -87,6 +91,7 @@ export default function PageRapportVehicules() {
       },
       { replace: true },
     )
+  // Choisit une période toute faite.
   const choisir = (debut: string, fin: string) => changer({ du: debut, au: fin })
   const actifs = FILTRES.filter((cle) => params.get(cle))
   const periode = [`du=${du}`, `au=${au}`, ...actifs.map((cle) => `${cle}=${encodeURIComponent(params.get(cle) ?? '')}`)].join('&')
@@ -132,10 +137,12 @@ export default function PageRapportVehicules() {
   )
 }
 
+/** Tableaux du rapport. */
 function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionId: number) => string }) {
   const anormales = r.parVehicule.filter((v) => v.consommation?.anormale)
   const aFaire = new Set(r.services.map((s) => s.vehiculeId)).size
   const couts = r.parVehicule.flatMap((v) => (v.cout && v.cout.total > 0 ? [{ ...v, cout: v.cout }] : []))
+  // Vrai si ce filtre est appliqué.
   const filtre = (nom: string) => r.filtres?.some((f) => f.nom === nom)
   // Une direction ou un chauffeur n'a pas de génératrice.
   const generatrices = !r.filtres?.length || r.generatrices.bons > 0
@@ -396,6 +403,7 @@ function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionI
   )
 }
 
+/** Chiffre clé du rapport. */
 function Tuile({ valeur, libelle, alerte = false }: { valeur: string; libelle: string; alerte?: boolean }) {
   return (
     <div className={`tdb-chiffre${alerte ? ' tdb-chiffre-alerte' : ''}`}>
@@ -422,6 +430,7 @@ function CellulePapier({ papier: p, facultatif = false }: { papier: PapierVehicu
   )
 }
 
+/** Cellules de consommation : bons, gallons et montant. */
 function Cellules({ conso: c }: { conso: Conso }) {
   return (
     <>

@@ -61,6 +61,7 @@ export default function PagePresences() {
 
 type Ligne = { statut: StatutPresence | ''; heureArrivee: string; heureDepart: string; motif: string }
 
+/** Feuille de présence d'un jour, avec l'import de la pointeuse. */
 function FeuilleDuJour({ directionId, recherche }: { directionId: string; recherche: string }) {
   const { aPermission } = useAuth()
   const saisir = aPermission('RH_PRESENCE_SAISIR')
@@ -116,6 +117,7 @@ function FeuilleDuJour({ directionId, recherche }: { directionId: string; recher
   )
 }
 
+/** Tableau de saisie ; un agent en congé n'est pas à remplir. */
 function Feuille({
   date,
   lignes,
@@ -149,6 +151,7 @@ function Feuille({
   const modifier = (agentId: number, champ: keyof Ligne, valeur: string) =>
     setSaisies((s) => ({ ...s, [agentId]: { ...s[agentId], [champ]: valeur } }))
 
+  // Envoie les seules lignes remplies.
   const enregistrer = async () => {
     setEchec(null)
     const envoi = lignes
@@ -248,6 +251,7 @@ function Feuille({
   )
 }
 
+/** Import du fichier de la pointeuse. */
 function ImportPointeuse({ onFermer, onFait }: { onFermer: () => void; onFait: (message: string) => void }) {
   const [fichier, setFichier] = useState<File | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -287,6 +291,7 @@ function ImportPointeuse({ onFermer, onFait }: { onFermer: () => void; onFait: (
   )
 }
 
+/** Récapitulatif mensuel des présences, par agent. */
 function Recapitulatif({ directionId, recherche }: { directionId: string; recherche: string }) {
   const [mois, setMois] = useState(moisCourant)
   const filtre = directionId ? `&directionId=${directionId}` : ''

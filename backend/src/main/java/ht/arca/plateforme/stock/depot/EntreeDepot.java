@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux entrées en stock. */
 public interface EntreeDepot extends JpaRepository<Entree, Long> {
 
     /** Livraisons du magasin, toutes ou seulement celles dont la facture manque. */

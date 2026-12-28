@@ -84,6 +84,7 @@ public class Inventaire extends EntiteSuivie {
         return lignes.stream().filter(l -> l.getArticle().getId().equals(articleId)).findFirst();
     }
 
+    /** Clôt l'inventaire, validé ou abandonné. */
     public void clore(StatutInventaire statut, Instant le, Long par, String motifAbandon) {
         this.statut = statut;
         this.closLe = le;

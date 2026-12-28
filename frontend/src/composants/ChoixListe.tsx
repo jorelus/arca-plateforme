@@ -66,6 +66,7 @@ export default function ChoixListe({
     setActif(-1)
     setOuvert(true)
   }
+  // Flèches pour parcourir la liste, Entrée pour choisir, Échap pour la fermer sans fermer la fenêtre.
   const clavier = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()

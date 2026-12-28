@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+/** Accès aux demandes de fournitures. */
 public interface DemandeDepot extends JpaRepository<Demande, Long> {
 
     /** Demande verrouillée : deux gestionnaires ne peuvent pas la servir en même temps. */
@@ -35,6 +36,7 @@ public interface DemandeDepot extends JpaRepository<Demande, Long> {
     Page<Demande> visibles(boolean toutes, Long agentId, Collection<Long> directions, Collection<Long> magasins,
                            Collection<StatutDemande> statuts, Long directionId, Pageable page);
 
+    /** Demandes faites par un agent, selon leur statut. */
     @Query("""
             select d from Demande d
             where d.demandeurId = ?1 and d.statut in ?2
@@ -42,6 +44,7 @@ public interface DemandeDepot extends JpaRepository<Demande, Long> {
             """)
     Page<Demande> duDemandeur(Long agentId, Collection<StatutDemande> statuts, Pageable page);
 
+    /** Demandes qui attendent l'agent, comme chef de service ou comme directeur. */
     @Query("""
             select d from Demande d
             where d.demandeurId <> ?5
@@ -57,6 +60,7 @@ public interface DemandeDepot extends JpaRepository<Demande, Long> {
                            Collection<Long> directionsDirecteur, Long agentId, Collection<Long> magasinsDirecteur,
                            Pageable page);
 
+    /** Demandes validées, servies en partie ou pas encore, de la plus ancienne à la plus récente. */
     @Query("""
             select d from Demande d
             where d.statut in (ht.arca.plateforme.stock.domaine.StatutDemande.VALIDEE,

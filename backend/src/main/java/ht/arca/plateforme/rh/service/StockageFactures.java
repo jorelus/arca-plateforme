@@ -48,6 +48,7 @@ public class StockageFactures {
         f.retirer(Instant.now());
     }
 
+    /** Contrôle le nombre et le format, puis enregistre le fichier ; il est effacé si l'opération échoue ensuite. */
     public StockageFichiers.Ecrit ecrire(String dossier, long dejaJointes, String typeMime, InputStream contenu) {
         if (dejaJointes >= FACTURES_MAX) {
             throw new ErreurMetier("TROP_DE_FICHIERS", FACTURES_MAX + " fichiers au plus par achat ou réparation.");

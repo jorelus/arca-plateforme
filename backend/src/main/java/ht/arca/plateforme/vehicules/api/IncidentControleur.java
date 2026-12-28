@@ -128,6 +128,7 @@ public class IncidentControleur {
         return vues(List.of(i)).getFirst();
     }
 
+    /** Dossiers prêts à afficher ; véhicules, réparations et photos sont lus en une fois pour toute la liste. */
     private List<IncidentVue> vues(List<IncidentVehicule> liste) {
         Map<Long, Vehicule> parId = vehicules.findAllById(liste.stream().map(IncidentVehicule::getVehiculeId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Vehicule::getId, Function.identity()));

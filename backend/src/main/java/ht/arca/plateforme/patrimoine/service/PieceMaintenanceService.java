@@ -73,6 +73,7 @@ public class PieceMaintenanceService {
     public record Ligne(PieceMaintenance piece, Article article, Maintenance maintenance, Bien bien) {
     }
 
+    /** Demande une pièce au magasin pour une maintenance encore en cours. */
     @Transactional
     public PieceMaintenance demander(Long maintenanceId, Long articleId, Integer quantite) {
         Maintenance m = maintenances.findById(maintenanceId)
@@ -112,6 +113,7 @@ public class PieceMaintenanceService {
         return pieces.findByStatutOrderById(PieceMaintenance.DEMANDEE).stream().map(this::ligne).toList();
     }
 
+    /** Pièces demandées pour une maintenance. */
     @Transactional(readOnly = true)
     public List<Ligne> deLaMaintenance(Long maintenanceId) {
         Maintenance m = maintenances.findById(maintenanceId)
@@ -149,6 +151,7 @@ public class PieceMaintenanceService {
         return p;
     }
 
+    /** Refuse une demande de pièce, avec un motif ; réservé au gestionnaire du magasin. */
     @Transactional
     public PieceMaintenance refuser(Long id, String motif) {
         PieceMaintenance p = pieces.verrouiller(id).orElseThrow(() -> ErreurMetier.introuvable("Pièce introuvable."));
@@ -165,6 +168,7 @@ public class PieceMaintenanceService {
         return p;
     }
 
+    /** Prévient l'auteur de la demande, sauf si c'est lui qui vient d'agir. */
     private void prevenir(PieceMaintenance p, String type, String titre, String message) {
         if (p.getCreePar() != null && !p.getCreePar().equals(CloisonnementService.utilisateurCourant().id())) {
             Maintenance m = maintenances.findById(p.getMaintenanceId()).orElseThrow();

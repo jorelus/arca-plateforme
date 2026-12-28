@@ -14,7 +14,9 @@ import { NumerosDeBons } from './StockBons.tsx'
 import { useFacture } from './useFacture.tsx'
 import { LIBELLES_CARBURANT, type Bon, type FicheVehicule, type Generatrice, type LigneVehicule } from './types.ts'
 
+/** Premier jour du mois en cours. */
 const debutDuMois = () => `${aujourdhuiIso().slice(0, 7)}-01`
+/** Arrondit à deux décimales. */
 const arrondi = (n: number) => Math.round(n * 100) / 100
 /** Vide quand aucun bon ne porte ses gallons : zéro serait faux. */
 const totalGallons = (bons: Bon[]) => gallons(arrondi(bons.reduce((s, b) => s + (b.gallons ?? 0), 0)) || null)
@@ -98,6 +100,7 @@ interface Suite {
   onFait: () => void
 }
 
+/** Liste des bons d'une période, pour les véhicules ou les génératrices. */
 function ListeBons({
   genre,
   filtre,
@@ -292,6 +295,7 @@ export function BonsDuVehicule({ vehiculeId }: { vehiculeId: number }) {
   )
 }
 
+/** Champs communs aux deux formulaires de bon. */
 function useChampsBon(b?: Bon) {
   const [f, setF] = useState({
     date: b?.date ?? aujourdhuiIso(),
@@ -304,9 +308,11 @@ function useChampsBon(b?: Bon) {
   return { f, champ: (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) }) }
 }
 
+/** Crée le bon, ou modifie celui qui existe. */
 const envoyerBon = (b: Bon | undefined, corps: Record<string, unknown>) =>
   b ? api.put<Bon>(`/api/vehicules/bons/${b.id}`, { ...corps, version: b.version }) : api.post<Bon>('/api/vehicules/bons', corps)
 
+/** Formulaire d'un bon remis pour un véhicule. */
 function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicules: LigneVehicule[] } & Suite) {
   const [vehiculeId, setVehiculeId] = useState(String(b?.vehiculeId ?? ''))
   // Le carburant est celui du véhicule : la fiche le donne.
@@ -372,6 +378,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
   )
 }
 
+/** Formulaire d'un bon remis pour une génératrice. */
 function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { generatrices: Generatrice[] } & Suite) {
   const [bienId, setBienId] = useState(String(b?.bienId ?? (generatrices.length === 1 ? generatrices[0].id : '')))
   const [carburant, setCarburant] = useState<'DIESEL' | 'GAZOLINE'>(b?.carburant === 'GAZOLINE' ? 'GAZOLINE' : 'DIESEL')

@@ -184,6 +184,7 @@ export function FormulaireDemande({
     }
   }, [agentId, type, dateDebut, dateFin, e0])
 
+  // Envoie le justificatif d'abord, puis la demande (nouvelle, modifiée ou corrigée par la DRH).
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

@@ -20,6 +20,7 @@ import {
   type TypeBeneficiaire,
 } from './types.ts'
 
+/** Texte nettoyé ; un texte vide devient null. */
 const vide = (v: string) => (v.trim() === '' ? null : v.trim())
 
 /** Formulaire commun : envoi, message d'erreur, boutons. */
@@ -46,6 +47,7 @@ export function FormulaireDialogue({
 }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [envoi, setEnvoi] = useState(false)
+  // Envoie la saisie ; en cas d'erreur, la fenêtre reste ouverte avec la saisie.
   const soumettre = async (e: FormEvent) => {
     e.preventDefault()
     setErreur(null)

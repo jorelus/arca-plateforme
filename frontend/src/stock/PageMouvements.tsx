@@ -9,6 +9,7 @@ export default function PageMouvements() {
   return <MagasinCourant>{(m) => <Mouvements magasin={m} />}</MagasinCourant>
 }
 
+/** Mouvements du magasin, filtrés par article, type et dates. */
 function Mouvements({ magasin }: { magasin: MagasinVue }) {
   const [params] = useSearchParams()
   const [type, setType] = useState<TypeMouvement | ''>('')

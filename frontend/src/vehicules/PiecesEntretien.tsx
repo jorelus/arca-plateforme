@@ -18,6 +18,7 @@ export default function PiecesEntretien({ entretien: e, gerer, onFermer }: { ent
   const [quantite, setQuantite] = useState('1')
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null)
 
+  // Demande une pièce au Stock.
   const demander = async (x: FormEvent) => {
     x.preventDefault()
     setErreurEnvoi(null)
