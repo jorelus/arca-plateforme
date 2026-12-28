@@ -61,6 +61,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir les paramètres", LECTEURS),
             ligne("enregistrer un véhicule", PARC),
             ligne("affecter un véhicule", PARC),
+            ligne("mettre un véhicule hors service", DA + " " + PARC),
             ligne("relever un compteur", PARC),
             ligne("prévoir un entretien", PARC),
             ligne("ajouter un document", PARC),
@@ -145,6 +146,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "voir les paramètres" -> lire(u, "/api/vehicules/parametres");
             case "enregistrer un véhicule" -> envoyer(u, "/api/vehicules/parc", saisieVehicule(10));
             case "affecter un véhicule" -> envoyer(u, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", da.getId()));
+            case "mettre un véhicule hors service" -> envoyer(u, fiche + "/statut", Map.of("statut", "HORS_SERVICE", "motif", "Panne"));
             case "relever un compteur" -> envoyer(u, fiche + "/releves", Map.of("kilometrage", 1100));
             case "prévoir un entretien" -> envoyer(u, fiche + "/entretiens", Map.of("type", "VIDANGE", "travaux", "Vidange", "dateDebut", jour));
             case "ajouter un document" -> envoyer(u, fiche + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", jour));

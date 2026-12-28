@@ -124,20 +124,42 @@ public class VehiculeService {
         return depot.saveAndFlush(v);
     }
 
-    /** Met le véhicule hors service (panne, accident) ou le remet en service. */
+    /**
+     * Met le véhicule hors service, avec un motif et une date, ou le remet en service. La logistique et le directeur dont
+     * elle relève le peuvent (Orelus, 23 déc. 2026) ; la logistique ne revient pas sur la décision du directeur.
+     */
     @Transactional
-    public Vehicule changerStatut(Long id, StatutVehicule statut) {
-        Vehicule v = modifiable(id);
+    public Vehicule changerStatut(Long id, StatutVehicule statut, String motif, LocalDate date) {
+        boolean directeur = parc.donneValidationFinale();
+        if (!directeur) {
+            parc.exigerGestion();
+        }
+        Vehicule v = enUsage(id);
         if (statut != StatutVehicule.EN_SERVICE && statut != StatutVehicule.HORS_SERVICE) {
             throw new ErreurMetier("STATUT_INVALIDE", "Choisissez « en service » ou « hors service ».");
         }
         if (v.getStatut() == StatutVehicule.EN_ENTRETIEN) {
             throw new ErreurMetier("EN_ENTRETIEN", "Terminez d'abord l'entretien en cours.");
         }
+        if (v.isHorsServiceDab() && !directeur) {
+            throw ErreurMetier.interdit("Le directeur a mis ce véhicule hors service : lui seul peut le remettre en service.");
+        }
         Map<String, Object> avant = etat(v);
-        v.setStatut(statut);
-        tracer(ActionAudit.MODIFICATION, "Véhicule " + v.getLibelle()
-                + (statut == StatutVehicule.EN_SERVICE ? " remis en service" : " mis hors service"), v, avant, etat(v));
+        if (statut == StatutVehicule.EN_SERVICE) {
+            v.remettreEnService();
+        } else {
+            v.mettreHorsService(Saisies.pasFuture(date == null ? droits.aujourdhui() : date, droits.aujourdhui(), "Date"),
+                    Saisies.obligatoire(motif, 500, "Motif"), directeur);
+        }
+        String resume = "Véhicule " + v.getLibelle() + (statut == StatutVehicule.EN_SERVICE ? " remis en service"
+                : " mis hors service : " + v.getHorsServiceMotif());
+        tracer(ActionAudit.MODIFICATION, resume, v, avant, etat(v));
+        if (directeur && !parc.peutGerer()) {
+            notifications.notifierTous(parc.gestionnaires(), Module.VEHICULES, "STATUT_VEHICULE",
+                    v.getLibelle() + (statut == StatutVehicule.EN_SERVICE ? " : remis en service" : " : mis hors service"),
+                    statut == StatutVehicule.EN_SERVICE ? "Décision du directeur." : "Décision du directeur. Motif : " + v.getHorsServiceMotif(),
+                    "/vehicules/parc/" + v.getId());
+        }
         return depot.saveAndFlush(v);
     }
 
@@ -421,6 +443,8 @@ public class VehiculeService {
         m.put("carburant", v.getCarburant().name());
         m.put("kilometrage", v.getKilometrage());
         m.put("statut", v.getStatut().name());
+        m.put("hors_service_le", v.getHorsServiceLe());
+        m.put("hors_service_motif", v.getHorsServiceMotif());
         return m;
     }
 }

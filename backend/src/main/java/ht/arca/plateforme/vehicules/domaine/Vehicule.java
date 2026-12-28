@@ -79,6 +79,17 @@ public class Vehicule extends EntiteSuivie {
     @Column(name = "motif_reforme", length = 500)
     private String motifReforme;
 
+    /** Vides quand le véhicule n'est pas hors service, ou l'est depuis avant ce suivi. */
+    @Column(name = "hors_service_le")
+    private LocalDate horsServiceLe;
+
+    @Column(name = "hors_service_motif", length = 500)
+    private String horsServiceMotif;
+
+    /** Décision du directeur dont relève le parc. */
+    @Column(name = "hors_service_dab", nullable = false)
+    private boolean horsServiceDab;
+
     protected Vehicule() {
     }
 
@@ -93,6 +104,29 @@ public class Vehicule extends EntiteSuivie {
         this.dateReforme = date;
         this.decisionReforme = decision;
         this.motifReforme = motif;
+    }
+
+    public void mettreHorsService(LocalDate date, String motif, boolean parLeDirecteur) {
+        this.statut = StatutVehicule.HORS_SERVICE;
+        this.horsServiceLe = date;
+        this.horsServiceMotif = motif;
+        this.horsServiceDab = parLeDirecteur;
+    }
+
+    public void remettreEnService() {
+        this.statut = StatutVehicule.EN_SERVICE;
+        this.horsServiceLe = null;
+        this.horsServiceMotif = null;
+        this.horsServiceDab = false;
+    }
+
+    /** Une réparation ne lève pas la décision du directeur. */
+    public void sortirDuGarage() {
+        if (horsServiceDab) {
+            this.statut = StatutVehicule.HORS_SERVICE;
+        } else {
+            remettreEnService();
+        }
     }
 
     /** « AA-12345 · Toyota Hilux », pour les listes et les messages. */
@@ -136,4 +170,7 @@ public class Vehicule extends EntiteSuivie {
     public LocalDate getDateReforme() { return dateReforme; }
     public String getDecisionReforme() { return decisionReforme; }
     public String getMotifReforme() { return motifReforme; }
+    public LocalDate getHorsServiceLe() { return horsServiceLe; }
+    public String getHorsServiceMotif() { return horsServiceMotif; }
+    public boolean isHorsServiceDab() { return horsServiceDab; }
 }

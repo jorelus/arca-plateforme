@@ -10,6 +10,7 @@ export default function DialogueConfirmation({
   message,
   bouton,
   url,
+  corps,
   suppression = false,
   motif,
   onFermer,
@@ -19,6 +20,8 @@ export default function DialogueConfirmation({
   message: string
   bouton: string
   url: string
+  /** Corps à envoyer à la place du motif. */
+  corps?: unknown
   /** true : DELETE ; sinon POST avec le motif dans « texte ». */
   suppression?: boolean
   motif?: 'obligatoire' | 'facultatif'
@@ -36,7 +39,7 @@ export default function DialogueConfirmation({
           setErreur(null)
           setEnvoi(true)
           try {
-            await (suppression ? api.supprimer(url) : api.post(url, { texte: texte.trim() || null }))
+            await (suppression ? api.supprimer(url) : api.post(url, corps ?? { texte: texte.trim() || null }))
             onFait()
           } catch (ex) {
             setErreur(messageErreur(ex))

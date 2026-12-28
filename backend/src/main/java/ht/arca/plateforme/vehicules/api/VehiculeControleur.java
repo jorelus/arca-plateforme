@@ -166,7 +166,7 @@ public class VehiculeControleur {
 
     @PostMapping("/parc/{id}/statut")
     public FicheVehicule statut(@PathVariable Long id, @RequestBody SaisieStatut s) {
-        return fiche(service.changerStatut(id, s.statut()));
+        return fiche(service.changerStatut(id, s.statut(), s.motif(), s.date()));
     }
 
     @PostMapping("/parc/{id}/reforme")
@@ -356,7 +356,9 @@ public class VehiculeControleur {
                 documents(suivi.documents(v.getId())),
                 service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v),
                 intervalles.intervalles(v.getId()), signalements.duVehicule(v.getId()).stream().map(this::vue).toList(),
-                photos.photo(v.getId()).map(FichierVue::de).orElse(null));
+                photos.photo(v.getId()).map(FichierVue::de).orElse(null),
+                v.getStatut() == StatutVehicule.REFORME || v.getHorsServiceLe() == null ? null : new HorsServiceVue(v.getHorsServiceLe(), v.getHorsServiceMotif(), v.isHorsServiceDab()),
+                v.getStatut() != StatutVehicule.REFORME && (parc.donneValidationFinale() || parc.peutGerer() && !v.isHorsServiceDab()));
     }
 
     private ParametresVue vue(ParametresVehicules p) {
@@ -402,7 +404,7 @@ public class VehiculeControleur {
                                  LocalDate traiteLe) {
     }
 
-    public record SaisieStatut(StatutVehicule statut) {
+    public record SaisieStatut(StatutVehicule statut, String motif, LocalDate date) {
     }
 
     public record SaisieReforme(LocalDate date, String decision, String motif) {
@@ -461,6 +463,11 @@ public class VehiculeControleur {
                                 List<AffectationVue> affectations, List<MissionVue> missions, List<EntretienVue> entretiens,
                                 List<RemplacementVue> remplacements, List<DocumentVue> documents, List<ReleveVue> releves,
                                 List<EcheanceVehicules.Echeance> echeances,
-                                List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements, FichierVue photo) {
+                                List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements, FichierVue photo,
+                                HorsServiceVue horsService, boolean changeStatut) {
+    }
+
+    /** {@code parLeDirecteur} : lui seul peut remettre le véhicule en service. */
+    public record HorsServiceVue(LocalDate date, String motif, boolean parLeDirecteur) {
     }
 }

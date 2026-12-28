@@ -177,7 +177,7 @@ public class EntretienVehiculeService {
         entretiens.flush();
         if (v.getStatut() == StatutVehicule.EN_ENTRETIEN
                 && entretiens.findByVehiculeIdAndStatutIn(v.getId(), List.of(StatutEntretien.EN_COURS)).isEmpty()) {
-            v.setStatut(StatutVehicule.EN_SERVICE);
+            v.sortirDuGarage();
         }
         tracer(ActionAudit.MODIFICATION, "Fin d'entretien du véhicule " + v.getLibelle(), "entretien_vehicule", id);
         return entretiens.saveAndFlush(e);

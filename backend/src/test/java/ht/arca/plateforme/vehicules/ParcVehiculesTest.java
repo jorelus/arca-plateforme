@@ -163,11 +163,45 @@ class ParcVehiculesTest extends TestVehiculesBase {
         remplacer(parc, "/api/vehicules/entretiens/" + e, s).andExpect(jsonPath("$.garage").value("Garage central"));
         supprimer(parc, "/api/vehicules/entretiens/" + e).andExpect(status().isNoContent());
         // Une panne avant la mission : l'accueil signale le véhicule à remplacer.
-        envoyer(parc, url + "/statut", Map.of("statut", "HORS_SERVICE")).andExpect(status().isOk());
+        envoyer(parc, url + "/statut", Map.of("statut", "HORS_SERVICE", "motif", "Panne")).andExpect(status().isOk());
         mvc.perform(get("/api/vehicules/tableau-de-bord").with(en(parc))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.missions[?(@.demande.id == " + d + ")].aReattribuer").value(true));
         long autre = creerVehicule(5);
         attribuer(d, autre, null).andExpect(status().isOk());
+    }
+
+    @Test
+    void leDirecteurMetHorsServiceEtLuiSeulRevientSurSaDecision() throws Exception {
+        String jour = aujourdhui().toString();
+        Map<String, Object> retrait = Map.of("statut", "HORS_SERVICE", "motif", "Freins dangereux", "date", jour);
+        Map<String, Object> retour = Map.of("statut", "EN_SERVICE");
+        envoyer(directeurDj, url + "/statut", retrait).andExpect(status().isForbidden());
+        refuse(envoyer(directeurDa, url + "/statut", Map.of("statut", "HORS_SERVICE")), "CHAMP_OBLIGATOIRE");
+        refuse(envoyer(directeurDa, url + "/statut", Map.of("statut", "HORS_SERVICE", "motif", "x", "date",
+                aujourdhui().plusDays(1).toString())), "DATE_FUTURE");
+        envoyer(directeurDa, url + "/statut", retrait).andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("HORS_SERVICE"))
+                .andExpect(jsonPath("$.horsService.motif").value("Freins dangereux")).andExpect(jsonPath("$.horsService.parLeDirecteur").value(true))
+                .andExpect(jsonPath("$.changeStatut").value(true)).andExpect(jsonPath("$.modifiable").value(false));
+        assertThat(notifications(parc, "STATUT_VEHICULE")).isEqualTo(1);
+
+        // Ni mission, ni bon ; un plein fait avant peut encore être saisi.
+        Map<String, Object> bon = new HashMap<>(Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 1)));
+        refuse(envoyer(parc, "/api/vehicules/bons", bon), "VEHICULE_HORS_SERVICE");
+        bon.put("date", aujourdhui().minusDays(1).toString());
+        envoyer(parc, "/api/vehicules/bons", bon).andExpect(status().isCreated());
+        refuse(attribuer(demandeValidee(Duration.ofDays(1), Duration.ofDays(2)), v, null), "VEHICULE_INDISPONIBLE");
+
+        // La logistique peut le faire réparer, mais pas le remettre en service.
+        envoyer(parc, url + "/statut", retour).andExpect(status().isForbidden());
+        long e = id(envoyer(parc, url + "/entretiens", Map.of("type", "REVISION", "travaux", "Freins", "dateDebut", jour, "enCours", true))
+                .andExpect(status().isCreated()), "$.id");
+        refuse(envoyer(directeurDa, url + "/statut", retour), "EN_ENTRETIEN");
+        envoyer(parc, "/api/vehicules/entretiens/" + e + "/fin", Map.of("dateFin", jour, "kilometrage", 90_000)).andExpect(status().isOk());
+        mvc.perform(get(url).with(en(parc))).andExpect(jsonPath("$.statut").value("HORS_SERVICE")).andExpect(jsonPath("$.changeStatut").value(false));
+        envoyer(directeurDa, url + "/statut", retour).andExpect(jsonPath("$.statut").value("EN_SERVICE")).andExpect(jsonPath("$.horsService").isEmpty());
+        // Ce que la logistique décide, elle le défait.
+        envoyer(parc, url + "/statut", retrait).andExpect(jsonPath("$.horsService.parLeDirecteur").value(false));
+        envoyer(parc, url + "/statut", retour).andExpect(jsonPath("$.statut").value("EN_SERVICE"));
     }
 
     @Test
