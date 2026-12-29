@@ -23,10 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Avis quotidiens à la RH : à 7 h, agents qui reprennent le travail après un congé et anniversaires du jour
- * (Orelus, 12 déc.) ; à 10 h, échéances du personnel : contrat, stage, position, retraite (Orelus, 29 déc.).
- * Les destinataires sont les gestionnaires RH dont la portée couvre l'affectation de l'agent ; chaque avis part
- * une seule fois.
+ * Avis du matin à la RH, à 9 h, heure d'Haïti (Orelus, 29 déc.) : agents qui reprennent le travail après un congé,
+ * anniversaires du jour (12 déc.) et échéances du personnel (28 déc. : contrat, stage, position, retraite). Les
+ * destinataires sont les gestionnaires RH dont la portée couvre l'affectation de l'agent ; chaque avis part une
+ * seule fois.
  */
 @Service
 public class AvisRhService {
@@ -57,8 +57,8 @@ public class AvisRhService {
         this.horloge = horloge;
     }
 
-    /** Envoie les avis du jour (retours de congé et anniversaires), chacun une seule fois, et renvoie leur nombre. */
-    @Scheduled(cron = "${arca.rh.avis-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    /** Envoie les avis du jour (retours de congé, anniversaires et échéances), chacun une seule fois, et renvoie leur nombre. */
+    @Scheduled(cron = "${arca.rh.avis-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int aviser() {
         LocalDate jour = LocalDate.now(horloge);
@@ -79,7 +79,8 @@ public class AvisRhService {
                     Module.RH, "RETOUR_CONGE", titre, message, "/rh/conges/" + d.getId());
             envoyes++;
         }
-        for (Agent a : agents.enActivite(true, List.of(-1L))) {
+        List<Agent> enActivite = agents.enActivite(true, List.of(-1L));
+        for (Agent a : enActivite) {
             if (a.getStatut() != StatutAgent.ACTIF || !estSonAnniversaire(a.getDateNaissance(), jour)
                     || !noter("ANNIVERSAIRE", a.getId(), jour)) {
                 continue;
@@ -90,23 +91,11 @@ public class AvisRhService {
                     "/rh/personnel/" + a.getId());
             envoyes++;
         }
-        if (envoyes > 0) {
-            LOG.info("RH : {} avis du jour envoyé(s).", envoyes);
-        }
-        return envoyes;
-    }
-
-    /** Envoie les avis d'échéance (contrat, stage, position, retraite), chacun une seule fois, et renvoie leur nombre. */
-    @Scheduled(cron = "${arca.rh.echeances-planification:0 0 10 * * *}", zone = "America/Port-au-Prince")
-    @Transactional
-    public int aviserEcheances() {
-        LocalDate jour = LocalDate.now(horloge);
-        int envoyes = 0;
-        for (EcheancesRhService.Echeance e : echeances.aSuivre(agents.enActivite(true, List.of(-1L)), jour)) {
+        for (EcheancesRhService.Echeance e : echeances.aSuivre(enActivite, jour)) {
             envoyes += aviser(e, jour) ? 1 : 0;
         }
         if (envoyes > 0) {
-            LOG.info("RH : {} avis d'échéance envoyé(s).", envoyes);
+            LOG.info("RH : {} avis du jour envoyé(s).", envoyes);
         }
         return envoyes;
     }

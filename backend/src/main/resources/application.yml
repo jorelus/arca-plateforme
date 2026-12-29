@@ -114,8 +114,9 @@ arca:
     alerte-stage-jours: ${ARCA_RH_ALERTE_STAGE_JOURS:30}
     alerte-position-jours: ${ARCA_RH_ALERTE_POSITION_JOURS:90}
     alerte-retraite-jours: ${ARCA_RH_ALERTE_RETRAITE_JOURS:180}
-    # Heure d'envoi de ces avis, heure d'Haïti : 10 h (Orelus, 29 déc. 2026).
-    echeances-planification: ${ARCA_RH_ECHEANCES_PLANIFICATION:0 0 10 * * *}
+    # Heure des avis du matin (retours de congé, anniversaires, échéances, comptes encore ouverts après un départ),
+    # heure d'Haïti : 9 h (Orelus, 29 déc. 2026).
+    avis-planification: ${ARCA_RH_AVIS_PLANIFICATION:0 0 9 * * *}
   evaluation:
     # Résultat « négatif » (décret du 17 mai 2005, art. 75) : note moyenne sur 5 inférieure à ce seuil.
     seuil-negatif: ${ARCA_EVALUATION_SEUIL_NEGATIF:2.5}

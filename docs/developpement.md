@@ -403,7 +403,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
   champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
   (204 s'il n'en a pas), sans trace.
-- **Avis du matin à la RH** (Orelus, 12 déc., `AvisRhService`, 7 h, `arca.rh.avis-planification`) :
+- **Avis du matin à la RH** (Orelus, 12 déc., `AvisRhService`, 9 h depuis le 29 déc., heure d'Haïti, `arca.rh.avis-planification`) :
   « Retour de congé » pour chaque congé accordé dont la reprise tombe ce jour, « Anniversaire » pour
   chaque agent actif né ce jour (29 février fêté le 28 les années ordinaires). Destinataires : titulaires
   de `RH_DOSSIER_LIRE` dont la portée couvre l'affectation de l'agent, sauf l'agent lui-même ; un avis
@@ -413,7 +413,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
   contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
   de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
-  prévenue à 10 h, heure d'Haïti (Orelus, 29 déc., `arca.rh.echeances-planification`), une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
+  prévenue à 9 h une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
   une date repoussée est annoncée de nouveau. L'accueil RH les liste (« Échéances à suivre ») jusqu'à la mise à jour du
   dossier. Une suite déjà enregistrée (renouvellement, réintégration, titularisation) ou un départ en cours arrête l'alerte.
 - **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL

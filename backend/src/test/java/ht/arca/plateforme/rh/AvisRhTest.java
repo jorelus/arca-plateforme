@@ -118,15 +118,12 @@ class AvisRhTest extends TestRhBase {
         s.put("dateFinContrat", jour.plusDays(61).toString());
         long id = creer(drhU, s);
 
-        avis.aviserEcheances();
+        avis.aviser();
         assertThat(titres(gestionnaire, "FIN_CONTRAT")).isEmpty();
 
         finContrat(id, jour.plusDays(60));
-        // L'envoi de 7 h ne porte pas les échéances : elles partent à 10 h (Orelus, 29 déc.).
         avis.aviser();
-        assertThat(titres(gestionnaire, "FIN_CONTRAT")).isEmpty();
-        avis.aviserEcheances();
-        avis.aviserEcheances();
+        avis.aviser();
         assertThat(titres(gestionnaire, "FIN_CONTRAT")).hasSize(1);
         assertThat(titres(ailleurs, "FIN_CONTRAT")).isEmpty();
         mvc.perform(get("/api/rh/tableau-de-bord").with(en(gestionnaire))).andExpect(status().isOk())
@@ -135,11 +132,11 @@ class AvisRhTest extends TestRhBase {
 
         // Contrat renouvelé : la nouvelle date est annoncée à son tour, puis signalée une fois passée.
         finContrat(id, jour.plusDays(30));
-        avis.aviserEcheances();
+        avis.aviser();
         assertThat(titres(gestionnaire, "FIN_CONTRAT")).hasSize(2);
         finContrat(id, jour.minusDays(1));
-        avis.aviserEcheances();
-        avis.aviserEcheances();
+        avis.aviser();
+        avis.aviser();
         assertThat(titres(gestionnaire, "FIN_CONTRAT_DEPASSEE")).hasSize(1);
     }
 
@@ -160,7 +157,7 @@ class AvisRhTest extends TestRhBase {
         senior.put("dateNaissance", jour.minusYears(58).plusDays(100).toString());
         creer(drhU, senior);
 
-        avis.aviserEcheances();
+        avis.aviser();
         assertThat(titres(gestionnaire, "FIN_STAGE_DEPASSEE")).hasSize(1);
         assertThat(titres(gestionnaire, "FIN_DISPONIBILITE")).hasSize(1);
         assertThat(titres(gestionnaire, "RETRAITE")).hasSize(1);
