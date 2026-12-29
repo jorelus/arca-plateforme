@@ -143,7 +143,7 @@ describe('Postes', () => {
     await u.selectOptions(within(dialogue).getByLabelText(/Recrutement proposé/), 'EXTERNE')
     await u.selectOptions(within(dialogue).getByLabelText(/budget/), 'non')
     await u.click(within(dialogue).getByRole('button', { name: /Transmettre/ }))
-    await screen.findByText(/le DG et le DGA sont prévenus/)
+    await screen.findByText(/la Direction générale est prévenue/)
     expect(appels.find((a) => a.cle.endsWith('/verification'))?.corps).toEqual({
       accepter: true, recrutement: 'EXTERNE', budgetPrevu: false, avis: null,
     })

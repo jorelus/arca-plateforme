@@ -36,6 +36,7 @@ class PostesTest extends TestRhBase {
         directeur = avecRole("posdir", "DIRECTEUR", da);
         dg = avecRole("posdg", "DIRECTION_GENERALE", null);
         dga = avecRole("posdga", "DGA", null);
+        autoriserLeDga(dg, "RH_POSTE_DECIDER");
     }
 
     @Test

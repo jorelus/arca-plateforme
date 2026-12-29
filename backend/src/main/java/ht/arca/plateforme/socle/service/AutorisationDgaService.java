@@ -112,8 +112,13 @@ public class AutorisationDgaService {
         if (s.au() != null && s.au().isBefore(du)) {
             throw new ErreurMetier("PERIODE_INVALIDE", "La date de fin vient après la date de début.");
         }
-        String limites = s.limites() == null || s.limites().isBlank() ? null : s.limites().trim();
-        if (limites != null && limites.length() > 500) {
+        // Art. 163.3 : l'instruction qui délègue des pouvoirs doit préciser ses limites.
+        if (s.limites() == null || s.limites().isBlank()) {
+            throw new ErreurMetier("LIMITES_OBLIGATOIRES",
+                    "Écrivez les limites de l'autorisation (décret du 17 mai 2005, art. 163.3), ou « Aucune ».");
+        }
+        String limites = s.limites().trim();
+        if (limites.length() > 500) {
             throw new ErreurMetier("LIMITES_TROP_LONGUES", "Écrivez les limites en 500 caractères au plus.");
         }
         Set<String> codes = s.pouvoirs() == null ? Set.of() : new HashSet<>(s.pouvoirs());
@@ -132,10 +137,10 @@ public class AutorisationDgaService {
         for (Permission p : choisis) {
             AutorisationDga a = autorisations.save(new AutorisationDga(p, du, s.au(), limites, moi.id(), horloge.instant()));
             tracer(a, ActionAudit.CREATION, "Le DG autorise le DGA à décider : " + p.getAutorisationDg() + ", " + periode
-                    + (limites == null ? "" : ". Limites : " + limites));
+                    + ". Limites : " + limites);
         }
         prevenirDga(moi, "DGA_AUTORISE", "Le DG vous autorise à décider",
-                noms(choisis) + ", " + periode + "." + (limites == null ? "" : " Limites : " + limites));
+                noms(choisis) + ", " + periode + ". Limites : " + limites);
     }
 
     /** Le DG retire l'autorisation : le DGA ne décide plus aussitôt ; ce qu'il a déjà décidé reste valable. */

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/rh/interims")
 public class InterimControleur {
 
-    private static final String DECIDER = "hasAuthority('RH_CONGE_DECIDER')";
+    private static final String DECIDER = "hasAuthority('RH_INTERIM_DESIGNER')";
     private static final String ATTRIBUER = "hasAuthority('SOCLE_ROLE_ATTRIBUER')";
 
     private final InterimService interims;

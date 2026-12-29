@@ -94,8 +94,8 @@ function Choix({
       )}
       <p className="aide">
         Un responsable de même rang que vous, avec les mêmes pouvoirs jusqu'à votre retour (décret du 17 mai 2005 sur
-        l'organisation de l'administration centrale, art. 172). Le DG ou le DGA voit ce nom avec votre demande : son accord
-        vaut désignation.
+        l'organisation de l'administration centrale, art. 172). Le DG voit ce nom avec votre demande et désigne en accordant le
+        congé.
       </p>
     </>
   )

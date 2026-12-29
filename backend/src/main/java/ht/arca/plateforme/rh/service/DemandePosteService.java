@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Demandes de poste, circuit accepté par Orelus le 29 déc. 2026 : la direction demande de pourvoir ou de créer un poste ;
- * la RH vérifie qu'il est prévu et vacant, et propose un recrutement interne ou externe ; le DG ou le DGA décide
+ * la RH vérifie qu'il est prévu et vacant, et propose un recrutement interne ou externe ; le DG décide, ou le DGA autorisé
  * ({@link DecisionDirectionGenerale}) ; la RH enregistre la personne retenue.
  *
  * <p>Le décret du 17 mai 2005 ajoute la disponibilité budgétaire (art. 56) et la communication du besoin à l'OMRH
@@ -104,8 +104,8 @@ public class DemandePosteService {
         return new Actions(
                 d.getEtat() == EtatDemandePoste.DEMANDEE && moi.id().equals(d.getDemandeePar()),
                 d.getEtat() == EtatDemandePoste.DEMANDEE && rh,
-                verifiee && dg && directionGenerale.peutDecider(moi, d.getDemandeePar(), d.getReservePar()),
-                verifiee && dg && directionGenerale.peutReserver(moi, d.getDemandeePar(), d.getReservePar()),
+                verifiee && dg && directionGenerale.peutDecider(moi, PermissionsRh.POSTE_DECIDER, d.getDemandeePar(), d.getReservePar()),
+                verifiee && dg && directionGenerale.peutReserver(moi, PermissionsRh.POSTE_DECIDER, d.getDemandeePar(), d.getReservePar()),
                 verifiee && dg && directionGenerale.peutLeverReserve(moi, d.getDemandeePar(), d.getReservePar()),
                 dg && revisable(d, moi),
                 accordee && rh,
@@ -235,7 +235,7 @@ public class DemandePosteService {
         d.verifier(moi, horloge.instant(), v.recrutement(), v.budgetPrevu(), PostesService.texte(v.avis(), "Avis", 500));
         demandes.flush();
         tracer(ActionAudit.MODIFICATION, "Demande de poste vérifiée par la RH : ", d);
-        notifications.notifierTous(directionGenerale.decideurs(d.getDemandeePar()), Module.RH, "POSTE_A_DECIDER",
+        notifications.notifierTous(directionGenerale.decideurs(PermissionsRh.POSTE_DECIDER, d.getDemandeePar()), Module.RH, "POSTE_A_DECIDER",
                 "Demande de poste à décider : " + d.getIntitule(),
                 entite(d) + ". La RH propose un recrutement "
                         + (d.getRecrutement() == Recrutement.INTERNE ? "interne." : "externe.")
@@ -247,7 +247,7 @@ public class DemandePosteService {
     public void transmettre(Long id, LocalDate le, String reference) {
         DemandePoste d = visible(id);
         exiger(PermissionsRh.POSTE_VERIFIER, d, "Le suivi avec l'OMRH revient au DRH ou à un chef de service RH.");
-        exigerEtat(d, EtatDemandePoste.ACCORDEE, "La demande doit d'abord être accordée par le DG ou le DGA.");
+        exigerEtat(d, EtatDemandePoste.ACCORDEE, "La demande doit d'abord être accordée par la Direction générale.");
         if (le == null || le.isAfter(LocalDate.now(horloge))) {
             throw new ErreurMetier("DATE_INVALIDE", "Indiquez la date d'envoi à l'OMRH, aujourd'hui au plus tard.");
         }
@@ -278,7 +278,7 @@ public class DemandePosteService {
     public void pourvoir(Long id, Long agentId) {
         List<Agent> possibles = candidats(id);
         DemandePoste d = visible(id);
-        exigerEtat(d, EtatDemandePoste.ACCORDEE, "La demande doit d'abord être accordée par le DG ou le DGA.");
+        exigerEtat(d, EtatDemandePoste.ACCORDEE, "La demande doit d'abord être accordée par la Direction générale.");
         if (d.getRecrutement() == Recrutement.EXTERNE && d.getOmrhLe() == null) {
             throw new ErreurMetier("OMRH_OBLIGATOIRE", "Notez d'abord la date d'envoi du besoin à l'OMRH "
                     + "(décret du 17 mai 2005, art. 55 ; arrêté du 2 avril 2013, art. 14).");
@@ -305,10 +305,10 @@ public class DemandePosteService {
         exigerEtat(d, EtatDemandePoste.VERIFIEE, "Cette demande n'attend pas de décision.");
         if (!actions(d).decider()) {
             throw ErreurMetier.interdit(d.getReservePar() != null ? "Le DG s'est réservé cette demande."
-                    : "La décision revient au DG ou au DGA, jamais au demandeur.");
+                    : "La décision revient au DG, ou au DGA s'il est autorisé, jamais au demandeur.");
         }
         UtilisateurConnecte moi = DossierService.connecte();
-        d.decider(moi.id(), horloge.instant(), directionGenerale.titre(moi).orElseThrow().name(),
+        d.decider(moi.id(), horloge.instant(), directionGenerale.titre(moi, PermissionsRh.POSTE_DECIDER).orElseThrow().name(),
                 accorder ? null : motif(motifRefus));
         appliquer(d);
         conclure(d);
@@ -373,7 +373,7 @@ public class DemandePosteService {
         prevenirDemandeur(d, titre, message);
         notifications.notifierTous(rh(d), Module.RH, "POSTE_DECIDE", titre + d.getIntitule(),
                 message + (accordee ? " Le recrutement peut commencer." : ""), PAGE);
-        notifications.notifierTous(directionGenerale.autresDecideurs(d.getDemandeePar(), d.getDecidePar()), Module.RH,
+        notifications.notifierTous(directionGenerale.autresDecideurs(PermissionsRh.POSTE_DECIDER, d.getDemandeePar(), d.getDecidePar()), Module.RH,
                 "POSTE_DECIDE", titre + d.getIntitule(), message, PAGE);
     }
 

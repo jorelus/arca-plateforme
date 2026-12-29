@@ -202,6 +202,7 @@ export default function PageFeuilleConge() {
             </div>
             <div>
               <p>{decision?.libelle ?? 'Direction générale'}</p>
+              {d.decisionTitre === 'DGA' && <p>Par délégation du Directeur général</p>}
               <Trace h={hDecision} />
               <Signature h={hDecision} />
             </div>

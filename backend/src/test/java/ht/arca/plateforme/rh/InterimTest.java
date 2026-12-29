@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Intérim d'un responsable en congé : proposé par le responsable, décidé par le DG ou le DGA, activé par l'administrateur. */
+/** Intérim d'un responsable en congé : proposé par le responsable, désigné par le DG, activé par l'administrateur. */
 class InterimTest extends TestRhBase {
 
     @Autowired InterimService interims;
@@ -108,13 +108,13 @@ class InterimTest extends TestRhBase {
 
     @Test
     void l_accord_du_conge_retient_le_remplacant_propose_jusqu_a_la_reprise() throws Exception {
-        long conge = congeAccorde(directeur, dga, autreDirecteur);
+        long conge = congeAccorde(directeur, dg, autreDirecteur);
         mvc.perform(get("/api/rh/interims").with(en(dg))).andExpect(status().isOk());
         assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].etat")).containsExactly("DESIGNE");
         assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].au")).containsExactly("2027-01-17");
         assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].decidePar"))
-                .containsExactly(dga.getNomComplet());
-        // Rien à désigner : le DG et le DGA ont vu le nom avec la demande.
+                .containsExactly(dg.getNomComplet());
+        // Rien à désigner : le DG a vu le nom avec la demande.
         assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isZero();
         assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isZero();
         assertThat(notifications(admin, "INTERIM_A_ACTIVER")).isEqualTo(1);
@@ -155,7 +155,7 @@ class InterimTest extends TestRhBase {
         long conge = congeAccorde(directeur, dg);
         assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isEqualTo(1);
         assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
-        assertThat(notifications(dga, "INTERIM_A_DESIGNER")).isEqualTo(1);
+        assertThat(notifications(dga, "INTERIM_A_DESIGNER")).isZero();
         mvc.perform(get("/api/rh/conges/" + conge).with(en(directeur))).andExpect(jsonPath("$.interim.modifiable").value(true));
         mvc.perform(get("/api/rh/conges/" + conge).with(en(dg))).andExpect(jsonPath("$.interim.modifiable").value(false));
         proposer(dg, conge, autreDirecteur).andExpect(status().isForbidden());
@@ -186,6 +186,29 @@ class InterimTest extends TestRhBase {
         assertThat(attributions.historique(autreDirecteur.getId())).filteredOn(a -> !a.estRetiree()).hasSize(1);
         assertThat(notifications(autreDirecteur, "INTERIM_RETIRE")).isEqualTo(1);
         assertThat(ligne(dg, conge)).isEmpty();
+    }
+
+    @Test
+    void le_dga_accorde_le_conge_mais_le_dg_confirme_le_remplacant() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER");
+        long conge = congeAccorde(directeur, dga, autreDirecteur);
+        assertThat(ligne(dg, conge)).isEmpty();
+        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
+        assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isZero();
+        // Autorisé pour les congés seulement : la page des intérims lui reste fermée.
+        mvc.perform(get("/api/rh/interims").with(en(dga))).andExpect(status().isForbidden());
+        designer(dga, conge, autreDirecteur, null).andExpect(status().isForbidden());
+        envoyer(dga, "/api/rh/interims/" + conge + "/sans-interim", Map.of()).andExpect(status().isForbidden());
+        designer(dg, conge, autreDirecteur, null).andExpect(status().isOk()).andExpect(jsonPath("$.etat").value("DESIGNE"));
+    }
+
+    @Test
+    void le_dga_autorise_pour_les_interims_designe_en_accordant_le_conge() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER", "RH_INTERIM_DESIGNER");
+        long conge = congeAccorde(directeur, dga, autreDirecteur);
+        assertThat(JsonPath.<List<String>>read(liste(dga), "$[?(@.demandeId == " + conge + ")].decidePar"))
+                .containsExactly(dga.getNomComplet());
+        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isZero();
     }
 
     @Test
@@ -227,6 +250,7 @@ class InterimTest extends TestRhBase {
 
     @Test
     void le_dg_designe_son_propre_interim_mais_pas_le_dga_le_sien() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER", "RH_INTERIM_DESIGNER");
         avecDossier(dg);
         avecDossier(dga);
         Direction siege = dg();
@@ -237,7 +261,7 @@ class InterimTest extends TestRhBase {
         directions.save(siege);
         try {
             long congeDg = congeAccorde(dg, dga);
-            designer(dga, congeDg, dga, null).andExpect(jsonPath("$.code").value("REMPLACANT_INCONNU"));
+            designer(dga, congeDg, dga, null).andExpect(status().isForbidden());
             designer(dg, congeDg, dga, null).andExpect(status().isOk());
             // Le nom proposé par le DG vaut désignation, même si c'est le DGA qui accorde le congé.
             envoyer(dg, "/api/rh/conges/" + congeDg + "/annulation", Map.of("texte", "Reporté"));

@@ -85,7 +85,7 @@ export interface DemandePoste {
 
 export const LIBELLES_ETAT_DEMANDE: Record<EtatDemandePoste, string> = {
   DEMANDEE: 'À vérifier par la RH',
-  VERIFIEE: 'À décider par le DG ou le DGA',
+  VERIFIEE: 'À décider par la Direction générale',
   ACCORDEE: 'Accordée, à pourvoir',
   REFUSEE: 'Refusée',
   POURVUE: 'Pourvue',

@@ -55,8 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li>le responsable propose son remplaçant avec sa demande de congé, parmi ceux de même rang présents à ces
  *       dates ;</li>
- *   <li>le DG ou le DGA voit ce nom avec la demande : son accord sur le congé vaut désignation. Il ne revient sur la
- *       page Intérims que si aucun nom n'était proposé, ou pour choisir quelqu'un d'autre ;</li>
+ *   <li>le DG, ou le DGA s'il l'autorise pour les intérims, voit ce nom avec la demande : son accord sur le congé vaut
+ *       désignation. Le DG confirme sur la page Intérims si un DGA sans cette autorisation a accordé le congé ou si aucun nom n'était proposé, et peut y choisir quelqu'un d'autre ;</li>
  *   <li>l'administrateur, seul à donner des rôles (D-14), ouvre ceux du responsable au remplaçant. Ils s'arrêtent
  *       d'eux-mêmes la veille de la reprise (D-13).</li>
  * </ol>
@@ -68,7 +68,7 @@ public class InterimService {
 
     /** Rôles qui font de leur titulaire un responsable, même s'il ne figure pas à la tête d'une entité. */
     private static final Set<String> ROLES_DE_RESPONSABLE = Set.of(Permissions.ROLE_DIRECTION_GENERALE,
-            DecisionDirectionGenerale.ROLE_DGA, "DIRECTEUR", "CHEF_SERVICE", "DIRECTEUR_RH", "CHEF_SERVICE_RH");
+            Permissions.ROLE_DGA, "DIRECTEUR", "CHEF_SERVICE", "DIRECTEUR_RH", "CHEF_SERVICE_RH");
 
     /** Un intérim pas encore réglé est rappelé une fois, à partir de trois jours avant le départ. */
     private static final int JOURS_RAPPEL = 3;
@@ -131,8 +131,11 @@ public class InterimService {
     public record Remplacants(boolean responsable, List<Candidat> candidats) {
     }
 
-    /** Remplaçant proposé sur une demande ; {@code modifiable} : la personne connectée peut encore le choisir. */
-    public record Proposition(Long remplacantId, String remplacant, boolean modifiable) {
+    /**
+     * Remplaçant proposé sur une demande ; {@code modifiable} : la personne connectée peut encore le choisir ;
+     * {@code accordDesigne} : si elle accorde le congé, le remplaçant est désigné du même coup.
+     */
+    public record Proposition(Long remplacantId, String remplacant, boolean modifiable, boolean accordDesigne) {
     }
 
     /**
@@ -145,11 +148,11 @@ public class InterimService {
 
     // Consultation ------------------------------------------------------------------------------
 
-    /** Congés en cours ou à venir des responsables, pour ceux qui désignent (DG, DGA) et ceux qui activent. */
+    /** Congés en cours ou à venir des responsables, pour ceux qui désignent (DG, DGA autorisé) et ceux qui activent. */
     @Transactional(readOnly = true)
     public List<Vue> lister() {
         UtilisateurConnecte moi = DossierService.connecte();
-        boolean decideur = directionGenerale.titre(moi).isPresent();
+        boolean decideur = directionGenerale.titre(moi, PermissionsRh.INTERIM_DESIGNER).isPresent();
         Perimetre admin = cloisonnement.perimetre(Permissions.ROLE_ATTRIBUER);
         if (!decideur && admin.estVide()) {
             throw ErreurMetier.interdit("Intérims réservés à la Direction générale et aux administrateurs.");
@@ -276,7 +279,7 @@ public class InterimService {
         }
         enregistrerProposition(d, absent, remplacantId);
         if (d.getStatut() == StatutConge.ACCORDEE) {
-            notifications.notifierTous(decideurs(absent).stream().filter(x -> !x.equals(absent.getUtilisateurId())).toList(),
+            notifications.notifierTous(designateurs(absent).stream().filter(x -> !x.equals(absent.getUtilisateurId())).toList(),
                     Module.RH, "INTERIM_PROPOSE", "Remplaçant proposé par " + absent.getNomComplet(),
                     absent.getNomComplet() + " propose " + nom(remplacantId) + " pour son intérim, " + periode(d)
                             + ". Désignez qui l'assure.", LIEN);
@@ -289,8 +292,10 @@ public class InterimService {
         if (d.getRemplacantProposeId() == null && !estResponsable(absent, d)) {
             return null;
         }
+        UtilisateurConnecte moi = DossierService.connecte();
         return new Proposition(d.getRemplacantProposeId(), nom(d.getRemplacantProposeId()),
-                DossierService.estLuiMeme(absent, DossierService.connecte()) && peutProposer(d, absent));
+                DossierService.estLuiMeme(absent, moi) && peutProposer(d, absent),
+                designe(moi, absent) || estCongeDuDg(absent));
     }
 
     private boolean peutProposer(DemandeConge d, Agent absent) {
@@ -298,7 +303,7 @@ public class InterimService {
                 && interims.findByDemandeCongeId(d.getId()).filter(i -> i.getEtat() != EtatInterim.ANNULE).isEmpty();
     }
 
-    // Décision du DG ou du DGA ------------------------------------------------------------------
+    // Décision du DG ----------------------------------------------------------------------------
 
     /** Désigne le remplaçant ; {@code motif} obligatoire s'il n'est ni de même rang ni l'adjoint du DG (art. 172). */
     @Transactional
@@ -404,7 +409,7 @@ public class InterimService {
         return vue(d, absent, i, moi);
     }
 
-    /** Arrête l'intérim avant le retour prévu : ses rôles sont retirés, le DG et le DGA peuvent désigner quelqu'un d'autre. */
+    /** Arrête l'intérim avant le retour prévu : ses rôles sont retirés, le DG peut désigner quelqu'un d'autre. */
     @Transactional
     public Vue terminer(Long demandeId, String motif) {
         DemandeConge d = demandes.verrouiller(demandeId).orElseThrow(InterimService::introuvable);
@@ -421,7 +426,7 @@ public class InterimService {
             throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Indiquez pourquoi l'intérim s'arrête.");
         }
         fermer(i, d, absent, EtatInterim.TERMINE, "Motif : " + m);
-        notifications.notifierTous(decideurs(absent).stream().filter(x -> !x.equals(moi.id())).toList(), Module.RH,
+        notifications.notifierTous(designateurs(absent).stream().filter(x -> !x.equals(moi.id())).toList(), Module.RH,
                 "INTERIM_TERMINE", "Intérim arrêté : " + absent.getNomComplet(), "Motif : " + m
                         + " Vous pouvez désigner une autre personne.", LIEN);
         return vue(d, absent, i, moi);
@@ -430,9 +435,9 @@ public class InterimService {
     // Suites d'une décision sur le congé ----------------------------------------------------------
 
     /**
-     * Un congé vient d'être accordé. L'accord du DG ou du DGA vaut désignation du remplaçant proposé dans la demande
-     * (art. 172) ; pour le congé du DG, c'est sa propre proposition qui désigne. Sans nom, ou si la personne n'est
-     * plus disponible, le DG et le DGA sont invités à désigner.
+     * Un congé vient d'être accordé. L'accord du DG, ou du DGA autorisé pour les intérims, vaut désignation du remplaçant
+     * proposé dans la demande (art. 172) ; pour le congé du DG, c'est sa propre proposition qui désigne. Accord d'un DGA
+     * sans cette autorisation, aucun nom, ou personne plus disponible : le DG est invité à désigner.
      */
     @Transactional
     public void congeAccorde(DemandeConge d, Agent absent) {
@@ -440,17 +445,15 @@ public class InterimService {
             return;
         }
         UtilisateurConnecte moi = CloisonnementService.utilisateurCourant(); // vide au rattrapage automatique
-        boolean decide = moi != null && directionGenerale.titre(moi).isPresent();
+        boolean congeDuDg = estCongeDuDg(absent);
         Candidat propose = d.getRemplacantProposeId() == null ? null
                 : candidats(absent, d.getDateDebut(), veilleReprise(d), d.getRemplacantProposeId()).stream()
                         .filter(c -> c.propose() && c.memeRang() && c.empechement() == null).findFirst().orElse(null);
-        if (decide && propose != null) {
-            boolean congeDuDg = attributions.titulairesActifs(Permissions.ROLE_DIRECTION_GENERALE, droits.aujourdhui())
-                    .contains(absent.getUtilisateurId());
+        if (propose != null && moi != null && (congeDuDg || designe(moi, absent))) {
             retenir(d, absent, propose, null, congeDuDg ? absent.getUtilisateurId() : moi.id());
             return;
         }
-        notifications.notifierTous(decideurs(absent), Module.RH, "INTERIM_A_DESIGNER",
+        notifications.notifierTous(designateurs(absent), Module.RH, "INTERIM_A_DESIGNER",
                 "Intérim à prévoir : " + absent.getNomComplet(),
                 absent.getNomComplet() + " sera en congé, " + periode(d) + ". "
                         + (d.getRemplacantProposeId() == null ? "Aucun remplaçant n'est encore proposé."
@@ -488,7 +491,7 @@ public class InterimService {
                     || !noter(aDesigner ? "INTERIM_A_DESIGNER" : "INTERIM_A_ACTIVER", d)) {
                 continue;
             }
-            notifications.notifierTous(aDesigner ? decideurs(absent) : administrateurs(i.getRemplacantId()), Module.RH,
+            notifications.notifierTous(aDesigner ? designateurs(absent) : administrateurs(i.getRemplacantId()), Module.RH,
                     aDesigner ? "INTERIM_A_DESIGNER" : "INTERIM_A_ACTIVER",
                     "Rappel, intérim à " + (aDesigner ? "prévoir : " : "activer : ") + absent.getNomComplet(),
                     "Congé de " + absent.getNomComplet() + ", " + periode(d) + ". "
@@ -502,19 +505,22 @@ public class InterimService {
     // Règles --------------------------------------------------------------------------------------
 
     /**
-     * Le DG ou le DGA, pas pour sa propre absence. Exception : le DG désigne lui-même son intérim, puisque personne
-     * au-dessus de lui n'a de compte (D-55).
+     * Le DG, y compris pour son propre intérim, puisque personne au-dessus de lui n'a de compte (D-55), et le DGA si le DG
+     * l'autorise (Orelus, 29 déc. 2026), jamais pour son propre congé ni pour celui du DG.
      */
     private boolean peutDesigner(DemandeConge d, Agent absent, Interim i, UtilisateurConnecte moi) {
-        Titre titre = directionGenerale.titre(moi).orElse(null);
-        return titre != null && ouvert(d) && (titre == Titre.DG || !moi.id().equals(absent.getUtilisateurId()))
-                && (i == null || i.getEtat() != EtatInterim.ACTIF);
+        return designe(moi, absent) && ouvert(d) && (i == null || i.getEtat() != EtatInterim.ACTIF);
+    }
+
+    private boolean designe(UtilisateurConnecte moi, Agent absent) {
+        return directionGenerale.titre(moi, PermissionsRh.INTERIM_DESIGNER)
+                .filter(t -> t == Titre.DG || !DossierService.estLuiMeme(absent, moi) && !estCongeDuDg(absent)).isPresent();
     }
 
     private void exigerDesignation(DemandeConge d, Agent absent, UtilisateurConnecte moi) {
         Interim i = interims.findByDemandeCongeId(d.getId()).orElse(null);
-        if (directionGenerale.titre(moi).isEmpty()) {
-            throw ErreurMetier.interdit("Seuls le DG et le DGA désignent un intérimaire.");
+        if (!designe(moi, absent)) {
+            throw ErreurMetier.interdit("Seul le DG désigne un intérimaire, ou le DGA si le DG l'autorise, jamais pour son propre congé ni pour celui du DG.");
         }
         if (!ouvert(d) || !estResponsable(absent, d)) {
             throw new ErreurMetier("INTERIM_FERME", "Ce congé n'appelle pas d'intérim.");
@@ -522,9 +528,6 @@ public class InterimService {
         if (i != null && i.getEtat() == EtatInterim.ACTIF) {
             throw new ErreurMetier("INTERIM_ACTIF",
                     "Les accès du remplaçant sont déjà ouverts : l'administrateur doit d'abord arrêter cet intérim.");
-        }
-        if (!peutDesigner(d, absent, i, moi)) {
-            throw ErreurMetier.interdit("Le DG désigne la personne qui vous remplace.");
         }
     }
 
@@ -592,14 +595,20 @@ public class InterimService {
         }
     }
 
-    /** Le DG et le DGA, sauf la personne absente ; le DG absent est prévenu, car il désigne son propre intérim. */
-    private List<Long> decideurs(Agent absent) {
-        List<Long> dest = new ArrayList<>(directionGenerale.decideurs(absent.getUtilisateurId()));
-        if (attributions.titulairesActifs(Permissions.ROLE_DIRECTION_GENERALE, droits.aujourdhui())
-                .contains(absent.getUtilisateurId())) {
-            dest.add(absent.getUtilisateurId());
+    /**
+     * Le DG (ou qui a son rôle pour une période), même absent : il désigne aussi son propre intérim ; et le DGA autorisé,
+     * sauf pour son propre congé et pour celui du DG.
+     */
+    private List<Long> designateurs(Agent absent) {
+        if (estCongeDuDg(absent)) {
+            return attributions.titulairesActifs(Permissions.ROLE_DIRECTION_GENERALE, droits.aujourdhui());
         }
-        return dest;
+        return directionGenerale.decideurs(PermissionsRh.INTERIM_DESIGNER, null).stream().filter(i -> !i.equals(absent.getUtilisateurId())).toList();
+    }
+
+    private boolean estCongeDuDg(Agent absent) {
+        return attributions.titulairesActifs(Permissions.ROLE_DIRECTION_GENERALE, droits.aujourdhui())
+                .contains(absent.getUtilisateurId());
     }
 
     /** Administrateurs, sauf le remplaçant : personne ne se donne un rôle. */

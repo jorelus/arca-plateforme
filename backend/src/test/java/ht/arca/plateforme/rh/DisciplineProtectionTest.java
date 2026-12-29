@@ -301,6 +301,7 @@ class DisciplineProtectionTest extends TestRhBase {
 
     @Test
     void le_dga_decide_aussi_et_la_demande_de_la_drh_lui_va_directement() throws Exception {
+        autoriserLeDga(dg, "RH_PRET_DECIDER");
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", drhTitulaire.getId())).andExpect(status().isOk());
         long id = id(envoyer(drhTitulaire, base + "/prets/demandes",
                 Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
@@ -314,6 +315,7 @@ class DisciplineProtectionTest extends TestRhBase {
 
     @Test
     void le_dg_se_reserve_une_demande_et_revient_sur_une_decision_du_dga() throws Exception {
+        autoriserLeDga(dg, "RH_PRET_DECIDER");
         Utilisateur dga = avecRole("dgafc", "DGA", null);
         Utilisateur lui = agent("filec", comptabilite);
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());

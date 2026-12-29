@@ -644,7 +644,7 @@ describe('Module RH', () => {
     expect(carte.getByText(/après cette retenue/)).toHaveTextContent(/35\s000,00/)
     await u.click(carte.getByRole('button', { name: 'Accorder' }))
     await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accorder le prêt' }))
-    expect(await screen.findByText(/la demande passe au DG/)).toBeInTheDocument()
+    expect(await screen.findByText(/la demande passe à la Direction générale/)).toBeInTheDocument()
     expect(appels.find((a) => a.cle.startsWith('POST'))!.corps).toEqual({ accorder: true, motifRefus: null })
   })
 

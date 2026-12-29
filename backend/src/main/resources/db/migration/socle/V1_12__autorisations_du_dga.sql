@@ -12,7 +12,7 @@ CREATE TABLE autorisation_dga (
     permission_id  bigint      NOT NULL REFERENCES permission (id),
     date_debut     date        NOT NULL,
     date_fin       date,
-    limites        varchar(500),
+    limites        varchar(500) NOT NULL,
     accordee_par   bigint      NOT NULL REFERENCES utilisateur (id),
     accordee_le    timestamptz NOT NULL,
     retiree_par    bigint      REFERENCES utilisateur (id),
@@ -22,6 +22,7 @@ CREATE TABLE autorisation_dga (
 );
 CREATE INDEX autorisation_dga_permission ON autorisation_dga (permission_id) WHERE retiree_le IS NULL;
 COMMENT ON TABLE autorisation_dga IS 'Pouvoirs que le DG donne au DGA ; une ligne retirée ou échue reste, pour l''historique.';
+COMMENT ON COLUMN autorisation_dga.limites IS 'Toujours écrites (art. 163.3) ; « Aucune » si le DG n''en fixe pas.';
 COMMENT ON COLUMN autorisation_dga.date_fin IS 'Dernier jour compris ; vide : jusqu''au retrait par le DG.';
 
 -- Vrai si le rôle exerce la permission ce jour : toujours, sauf un pouvoir du DGA que le DG n'a pas autorisé.

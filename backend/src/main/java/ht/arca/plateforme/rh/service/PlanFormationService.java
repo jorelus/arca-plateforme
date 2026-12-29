@@ -163,8 +163,8 @@ public class PlanFormationService {
         return new ActionsPlan(proposer,
                 rh && p.getEtat() == EtatPlanFormation.PREPARATION
                         && c.formations().stream().anyMatch(f -> f.getEtat() == EtatFormationPrevue.RETENUE),
-                soumis && dg && directionGenerale.peutDecider(moi, p.getSoumisPar(), p.getReservePar()),
-                soumis && dg && directionGenerale.peutReserver(moi, p.getSoumisPar(), p.getReservePar()),
+                soumis && dg && directionGenerale.peutDecider(moi, PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getReservePar()),
+                soumis && dg && directionGenerale.peutReserver(moi, PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getReservePar()),
                 soumis && dg && directionGenerale.peutLeverReserve(moi, p.getSoumisPar(), p.getReservePar()),
                 dg && revisable(p, moi), rh);
     }
@@ -201,7 +201,7 @@ public class PlanFormationService {
         if (!cloisonnement.perimetre(PermissionsRh.FORMATION_DECIDER).couvre(f.getDirectionId())) {
             return false;
         }
-        Titre t = directionGenerale.titre(moi).orElse(null);
+        Titre t = directionGenerale.titre(moi, PermissionsRh.FORMATION_DECIDER).orElse(null);
         return t == Titre.DG || (t == Titre.DGA && Titre.DGA.name().equals(f.getApprouveeA()));
     }
 
@@ -299,7 +299,7 @@ public class PlanFormationService {
         f.retenir();
         actualiser(p);
         tracer(ActionAudit.MODIFICATION, "Formation retenue au plan : ", p, f);
-        prevenirProposant(f, "Formation retenue : ", "La RH la soumettra au DG et au DGA avec le plan.", p);
+        prevenirProposant(f, "Formation retenue : ", "La RH la soumettra à la Direction générale avec le plan.", p);
     }
 
     @Transactional
@@ -406,22 +406,22 @@ public class PlanFormationService {
         p.soumettre(DossierService.connecte().id(), maintenant());
         plans.flush();
         tracer("Plan de formation soumis : ", p);
-        notifications.notifierTous(directionGenerale.decideurs(p.getSoumisPar()), Module.RH, "PLAN_FORMATION_A_DECIDER",
+        notifications.notifierTous(directionGenerale.decideurs(PermissionsRh.FORMATION_DECIDER, p.getSoumisPar()), Module.RH, "PLAN_FORMATION_A_DECIDER",
                 "Plan de formation " + calendrier.libelleExercice(exercice) + " à approuver",
                 "La RH soumet le plan de formation. Vous pouvez l'approuver ou le renvoyer.", page(p));
     }
 
-    /** Le DG ou le DGA approuve les formations soumises, ou renvoie le plan à la RH avec un motif. */
+    /** Le DG, ou le DGA autorisé, approuve les formations soumises, ou renvoie le plan à la RH avec un motif. */
     @Transactional
     public void decider(int exercice, boolean approuver, String motif, Integer version) {
         Contenu c = contenuExistant(exercice);
         PlanFormation p = c.plan().orElseThrow();
         exiger(actions(c).decider(), p.getEtat() != EtatPlanFormation.SOUMIS ? "Ce plan n'attend pas de décision."
                 : p.getReservePar() != null ? "Le DG s'est réservé ce plan."
-                : "La décision revient au DG ou au DGA, jamais à la personne qui a soumis le plan.");
+                : "La décision revient au DG, ou au DGA s'il est autorisé, jamais à la personne qui a soumis le plan.");
         Textes.verifierVersion(PlanFormation.class, p.getVersion(), version);
         UtilisateurConnecte moi = DossierService.connecte();
-        String titre = directionGenerale.titre(moi).orElseThrow().name();
+        String titre = directionGenerale.titre(moi, PermissionsRh.FORMATION_DECIDER).orElseThrow().name();
         Instant le = maintenant();
         List<FormationPrevue> soumises = toutes(p).stream().filter(f -> f.getEtat() == EtatFormationPrevue.RETENUE).toList();
         p.decider(moi.id(), le, titre, approuver ? null : motif(motif));
@@ -635,7 +635,7 @@ public class PlanFormationService {
 
     /** Prévient qui a soumis le plan, le reste de la RH et l'autre décideur, une fois chacun. */
     private void prevenirRhEtDecideurs(PlanFormation p, String type, String titre, String message) {
-        Set<Long> ids = new LinkedHashSet<>(directionGenerale.autresDecideurs(p.getSoumisPar(), p.getDecidePar()));
+        Set<Long> ids = new LinkedHashSet<>(directionGenerale.autresDecideurs(PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getDecidePar()));
         ids.add(p.getSoumisPar());
         directions.findAll().stream().filter(d -> d.getParent() == null).findFirst()
                 .ifPresent(racine -> ids.addAll(rh(racine.getId(), p.getDecidePar())));

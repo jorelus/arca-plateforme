@@ -132,7 +132,7 @@ function Limites({ parametres: p, onEnregistre }: { parametres: ParametresParc; 
             onChange={setLogistique}
           />
           <Champ
-            libelle="Le DG ou le DGA valide aussi au-delà de (HTG)"
+            libelle="La Direction générale valide aussi au-delà de (HTG)"
             aide={p.limiteDab == null ? 'Vide : la Direction générale ne valide aucune réparation.' : `Aujourd'hui : ${htg(p.limiteDab)}`}
             inputMode="decimal"
             valeur={directeur}

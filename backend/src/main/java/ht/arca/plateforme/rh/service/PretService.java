@@ -192,7 +192,7 @@ public class PretService {
         Long demandeur = a.getUtilisateurId();
         boolean finale = p.getEtat() == EtatPret.VISE;
         return new Actions(peutDecider(a, p),
-                finale && directionGenerale.peutReserver(moi, demandeur, p.getReservePar()),
+                finale && directionGenerale.peutReserver(moi, PermissionsRh.PRET_DECIDER, demandeur, p.getReservePar()),
                 finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()));
     }
 
@@ -209,7 +209,7 @@ public class PretService {
 
     private boolean peutDecider(Agent a, Pret p) {
         return concerne(a, p) && (p.getEtat() == EtatPret.DEMANDE
-                || directionGenerale.peutDecider(DossierService.connecte(), a.getUtilisateurId(), p.getReservePar()));
+                || directionGenerale.peutDecider(DossierService.connecte(), PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getReservePar()));
     }
 
     /** Le DG se réserve la demande, ou la rend à la file commune. */
@@ -298,7 +298,7 @@ public class PretService {
         }
         if (!peutDecider(a, p)) {
             throw ErreurMetier.interdit(p.getReservePar() != null ? "Le DG s'est réservé cette demande."
-                    : "La DRH répond d'abord, puis le DG ou le DGA ; jamais le demandeur lui-même.");
+                    : "La DRH répond d'abord, puis le DG, ou le DGA s'il est autorisé ; jamais le demandeur lui-même.");
         }
         String refus = accorder ? null : motif(motifRefus, "Indiquez le motif du refus, en 500 caractères au plus.");
         UtilisateurConnecte moi = DossierService.connecte();
@@ -310,7 +310,7 @@ public class PretService {
             prevenir(a, p);
             return;
         }
-        String titre = etapeDrh ? null : directionGenerale.titre(moi).orElseThrow().name();
+        String titre = etapeDrh ? null : directionGenerale.titre(moi, PermissionsRh.PRET_DECIDER).orElseThrow().name();
         p.decider(moi.id(), horloge.instant(), refus, titre);
         if (accorder) {
             p.setDatePret(LocalDate.now(horloge));
@@ -332,7 +332,7 @@ public class PretService {
                     "/rh/mon-dossier");
         }
         if (p.getDecideA() != null) {
-            notifications.notifierTous(directionGenerale.autresDecideurs(a.getUtilisateurId(), p.getDecidePar()),
+            notifications.notifierTous(directionGenerale.autresDecideurs(PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getDecidePar()),
                     Module.RH, "PRET_DECIDE", "Prêt interne " + mot + " : " + a.getNomComplet(),
                     "Décision prise par le " + p.getDecideA() + ".", "/rh/demandes-pret");
         }
@@ -340,9 +340,13 @@ public class PretService {
 
     /** Notifie ceux qui répondent à l'étape en cours. */
     private void prevenir(Agent a, Pret p) {
-        List<Long> destinataires = p.getEtat() == EtatPret.VISE ? directionGenerale.decideurs(a.getUtilisateurId())
+        List<Long> destinataires = p.getEtat() == EtatPret.VISE ? directionGenerale.decideurs(PermissionsRh.PRET_DECIDER, a.getUtilisateurId())
                 : titulaires.titulaires(PermissionsRh.PRET_VISER, a.getDirectionId(), LocalDate.now(horloge)).stream()
                         .filter(u -> !u.equals(a.getUtilisateurId())).toList();
+        if (p.getEtat() == EtatPret.VISE && destinataires.isEmpty()) {
+            directionGenerale.prevenirSansDecideur(a.getUtilisateurId(), "votre demande de prêt interne");
+            return;
+        }
         notifications.notifierTous(destinataires, Module.RH, "PRET_A_DECIDER",
                 "Prêt interne demandé : " + a.getNomComplet(),
                 "Une demande de prêt interne attend votre décision.", "/rh/demandes-pret");

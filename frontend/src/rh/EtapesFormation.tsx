@@ -50,13 +50,13 @@ export function DialoguePlan({
   const etapes = {
     soumettre: {
       titre: 'Soumettre le plan ?',
-      libelle: 'Soumettre au DG et au DGA',
+      libelle: 'Soumettre à la Direction générale',
       intro: `${resume}. Le plan ne se modifie plus jusqu'à la décision.${
         aEtudier ? ` Attention : ${aEtudier} proposition${aEtudier > 1 ? 's' : ''} encore à étudier, non comprise${aEtudier > 1 ? 's' : ''}.` : ''
       }`,
       envoyer: async () => {
         await api.post(`${url}/soumission`, {})
-        onFait('Plan soumis : le DG et le DGA sont prévenus.')
+        onFait('Plan soumis : la Direction générale est prévenue.')
       },
     },
     approuver: {

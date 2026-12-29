@@ -302,7 +302,7 @@ public class CongeService {
                 }
             }
             case DECISION -> {
-                fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
+                fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
                 if (avis == Avis.FAVORABLE && etapesPour(d, a).stream()
                         .noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
                     // Sans contrôle de la DRH (demande d'un directeur), le DG vérifie le solde en accordant.
@@ -660,7 +660,7 @@ public class CongeService {
         }
         boolean aDecider = enAttenteDeDecision(d);
         return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi),
-                aDecider && fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar()),
+                aDecider && fileDg.peutReserver(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar()),
                 aDecider && fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()),
                 peutReviser(d, a, moi), peutRetablir(d, a, moi));
     }
@@ -702,7 +702,7 @@ public class CongeService {
         UtilisateurConnecte moi = connecte();
         Agent a = agents.findById(d.getAgentId()).orElseThrow();
         boolean permis = enAttenteDeDecision(d) && (reserver
-                ? fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar())
+                ? fileDg.peutReserver(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar())
                 : fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()));
         if (!permis) {
             exigerVisible(d, moi);
@@ -789,7 +789,7 @@ public class CongeService {
         }
         verifierSolde(d, a, Textes.nettoyer(derogation));
         d.reviser(StatutConge.ACCORDEE, horloge.instant());
-        fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
+        fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
         String etape = d.getHistorique().stream().filter(h -> h.getNature() == NatureHistorique.DECISION)
                 .reduce((x, y) -> y).map(HistoriqueConge::getEtapeCode).orElse(null);
         String texte = "Congé rétabli après son annulation. " + m;
@@ -808,7 +808,7 @@ public class CongeService {
 
     /** Vrai si la Direction générale peut rétablir ce congé : il a été annulé après avoir été accordé. */
     private boolean peutRetablir(DemandeConge d, Agent a, UtilisateurConnecte moi) {
-        return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi).isPresent()
+        return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).isPresent()
                 && !DossierService.estLuiMeme(a, moi)
                 && d.getHistorique().stream().anyMatch(h -> h.getNature() == NatureHistorique.DECISION
                         && h.getAvis() == Avis.FAVORABLE);
@@ -831,7 +831,7 @@ public class CongeService {
     /** L'autre décideur de la file commune apprend que la demande est fermée, et par qui. */
     private void prevenirAutresDecideurs(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         String titre = d.getDecisionTitre() == null ? "" : " (" + d.getDecisionTitre() + ")";
-        notifications.notifierTous(fileDg.autresDecideurs(a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
+        notifications.notifierTous(fileDg.autresDecideurs(PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
                 "Demande de congé n° " + d.getId() + " décidée par " + moi.nomComplet() + titre,
                 a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                         + (d.getStatut() == StatutConge.ACCORDEE ? " accordé." : " refusé.") + " Plus rien à décider.",
@@ -878,6 +878,10 @@ public class CongeService {
             }
             d.setEtapeOrdre(e.getOrdre());
             List<Long> destinataires = t.stream().filter(i -> !i.equals(demandeur)).toList();
+            if (e.getNature() == NatureEtapeCircuit.DECISION && destinataires.isEmpty()) {
+                fileDg.prevenirSansDecideur(demandeur, "votre demande de congé n° " + d.getId());
+                return;
+            }
             notifications.notifierTous(destinataires, Module.RH, "CONGE_A_TRAITER", "Demande de congé : " + e.getLibelle().toLowerCase(),
                     a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                             + " (" + d.getJoursOuvrables() + " jour(s) ouvrable(s)).", lien(d));
@@ -912,7 +916,7 @@ public class CongeService {
             return false;
         }
         if (e.getNature() == NatureEtapeCircuit.DECISION
-                && !fileDg.peutDecider(moi, a.getUtilisateurId(), d.getReserveePar())) {
+                && !fileDg.peutDecider(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar())) {
             // File commune DG/DGA : le DGA ne décide pas une demande que le DG s'est réservée.
             return false;
         }
@@ -930,7 +934,7 @@ public class CongeService {
         }
         // Un congé accordé est une décision de la Direction générale : seule elle l'annule, avant son début.
         // « En aucun cas la DRH n'annule une décision déjà accordée par le DG » (Orelus, 23 déc. 2026).
-        return fileDg.titre(moi).isPresent() && !DossierService.estLuiMeme(a, moi);
+        return fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).isPresent() && !DossierService.estLuiMeme(a, moi);
     }
 
     /** Demande d'un directeur (circuit sans contrôle de la DRH). */

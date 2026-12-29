@@ -56,6 +56,22 @@ public abstract class TestSocleBase {
         horloge.reinitialiser();
     }
 
+    /** La base sert à toutes les classes de test : une autorisation du DGA ne doit pas déborder sur la suivante. */
+    @AfterEach
+    void retirerLesPouvoirsDuDga() {
+        jdbc.sql("DELETE FROM socle.autorisation_dga").update();
+    }
+
+    /** Pouvoirs donnés par un DG au DGA, dès hier et sans date de fin ; sans cela, le DGA ne décide rien. */
+    protected void autoriserLeDga(Utilisateur dg, String... pouvoirs) {
+        for (String pouvoir : pouvoirs) {
+            jdbc.sql("""
+                    INSERT INTO socle.autorisation_dga (permission_id, date_debut, limites, accordee_par, accordee_le)
+                    SELECT id, :debut, 'Aucune', :dg, now() FROM socle.permission WHERE code = :code""")
+                    .param("debut", LocalDate.now(horloge).minusDays(1)).param("dg", dg.getId()).param("code", pouvoir).update();
+        }
+    }
+
     protected static String identifiantUnique(String prefixe) {
         return prefixe + "-" + UUID.randomUUID().toString().substring(0, 8);
     }

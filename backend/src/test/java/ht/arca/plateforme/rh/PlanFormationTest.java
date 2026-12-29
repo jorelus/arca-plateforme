@@ -42,6 +42,7 @@ class PlanFormationTest extends TestRhBase {
         directeur = avecRole("fordir", "DIRECTEUR", da);
         dg = avecRole("fordg", "DIRECTION_GENERALE", null);
         dga = avecRole("fordga", "DGA", null);
+        autoriserLeDga(dg, "RH_FORMATION_DECIDER");
         jour = LocalDate.now(horloge);
         exercice = calendrier.exercice(jour);
         plan = "/api/rh/plans-formation/" + exercice;

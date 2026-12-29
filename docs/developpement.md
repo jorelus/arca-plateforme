@@ -216,6 +216,25 @@ direction de rattachement des agents.
   `CONTROLE_ROLE_PROLONGE`), en plus du journal d'audit. Ni l'auteur ni l'agent concerné ne reçoivent cette alerte ; le
   lien vers la fiche n'est donné qu'à qui peut consulter les comptes.
 
+## Pouvoirs du DGA
+
+Le DGA ne décide que ce que le DG l'autorise à décider (Orelus, 29 déc. 2026). Le texte suivi est le décret du 17 mai 2005
+portant organisation de l'administration centrale de l'État, délégation de pouvoirs : écrite, elle dit son objet et ses
+limites (art. 163.3), dure jusqu'à son retrait (art. 163.2), vise la fonction et non la personne (art. 165) ; le DGA décide
+en son nom, sous le contrôle du DG (art. 163 et 163.1).
+
+- `permission.autorisation_dg` (V1_12) nomme un pouvoir soumis à l'accord du DG : congés, prêts internes, demandes de poste,
+  plan de formation, intérims, réparations de véhicules (V6_34). `socle.autorisation_dga` garde chaque autorisation : début,
+  fin facultative, limites obligatoires (lues par le DGA, non vérifiées par SIGA), retrait.
+- `DroitsService` ôte au rôle DGA tout pouvoir non autorisé ce jour-là : menus, `@PreAuthorize`, périmètres et files suivent.
+  Les droits du DGA sont relus à chaque requête : un retrait est immédiat. Les recherches de destinataires en SQL passent par
+  `socle.role_exerce(role, permission, jour)`.
+- `/api/pouvoirs-dga` (page `/pouvoirs-dga`) : le DG autorise et retire (`SOCLE_DGA_AUTORISER`), jamais un DGA, même s'il
+  assure l'intérim du DG ; le DGA et l'auditeur interne lisent. Une décision déjà prise par le DGA reste valable.
+- **Nouvelle décision pour le DGA** : donner la permission au rôle et remplir `autorisation_dg` dans la même migration ;
+  `PouvoirsDgaTest` échoue si une permission sensible du DGA ne l'a pas.
+- La demande du DG lui-même ne peut être décidée que par un DGA autorisé ou un DG intérimaire ; sinon SIGA l'en avertit.
+
 ## Notifications, profil et journal
 
 - `NotificationService.notifier(destinataire, module, type, titre, message, lien)` : à appeler
@@ -460,9 +479,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Prêts** (Orelus, 22 déc., V6_19, table `rh.pret`, `/prets`) : à une banque de la liste BRH, ou interne (accordé
   par l'ARCA) ; montant obligatoire, dates du prêt et du remboursement facultatives. L'agent
   saisit lui-même son prêt et sa mensualité (`POST /prets/demandes`, dossier de l'appelant seulement) : à la banque, il
-  est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG ou du DGA (`RH_PRET_DECIDER`,
+  est enregistré aussitôt ; interne, il attend l'accord de la DRH (`RH_PRET_VISER`), puis du DG ou du DGA autorisé (`RH_PRET_DECIDER`,
   le premier qui répond), sur `/rh/demandes-pret` ; la demande de la DRH leur va directement, et ils ne voient pas le
-  salaire (RG-20). File commune DG/DGA (`DecisionDirectionGenerale`, V6_21) : le DG se réserve une demande
+  salaire (RG-20). File commune du DG et du DGA autorisé (`DecisionDirectionGenerale`, V6_21, voir « Pouvoirs du DGA ») : le DG se réserve une demande
   (`/reserve`) et revient sur une décision du DGA avec un motif (`/revision`) ; l'autre décideur est notifié. `ReglesPret` : un prêt
   interne est sans intérêt, sa mensualité est retenue sur le salaire (sans le dépasser) et le solde baisse chaque
   mois ; pour une banque, la mensualité comprend capital et intérêts fixés par elle, donc rien n'est calculé ni
@@ -540,13 +559,14 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   pouvoirs, jusqu'au retour) ; le décret du même jour sur la fonction publique n'en parle pas. Un responsable
   (tête d'entité ou adjoint dans l'organigramme, ou rôle de responsable au jour du départ) propose son remplaçant dans sa
   demande de congé, parmi ceux de même rang présents à ces dates (`GET /api/rh/conges/remplacants?du=&au=`, champ
-  `remplacantId`, colonne `demande_conge.remplacant_propose_id`). C'est une information pour le DG et le DGA, qui voient ce
-  nom avec la demande : comme l'art. 172 réserve la désignation au chef de l'administration, leur accord signé sur le congé
-  vaut désignation (`congeAccorde`). Sans nom, le congé suit son cours ; le responsable en propose un après coup
-  (`PUT /api/rh/conges/{id}/remplacant`) et le DG ou le DGA le confirme sur la page Intérims. Ils peuvent aussi y choisir
+  `remplacantId`, colonne `demande_conge.remplacant_propose_id`). Le DG et le DGA voient ce nom avec la
+  demande. L'art. 172 réserve la désignation au chef de l'administration : l'accord signé du DG sur le congé vaut désignation
+  (`congeAccorde`). Si le DGA accorde le congé, le DG confirme le nom sur la page Intérims, sauf si le DGA est aussi
+  autorisé à désigner (`RH_INTERIM_DESIGNER`), jamais pour son propre congé ni celui du DG. Sans nom, le congé suit son cours ; le responsable en propose un après coup
+  (`PUT /api/rh/conges/{id}/remplacant`) et le DG confirme de même. Il peut aussi choisir
   quelqu'un d'autre avant l'ouverture des accès (`/designation`, motif obligatoire pour un autre rang) ou écarter l'intérim
-  (`/sans-interim`). Ils ne désignent ni pour leur propre absence ni eux-mêmes, sauf le DG pour son propre congé : le nom
-  qu'il propose vaut désignation. L'administrateur, seul à donner des
+  (`/sans-interim`). Pour le congé du DG, le nom qu'il propose vaut désignation, même si le DGA
+  accorde le congé. L'administrateur, seul à donner des
   rôles (D-14), ouvre ensuite ceux du responsable (`/activation`) : attributions ordinaires, datées du départ à la veille
   de la reprise, jamais `ADMIN_PLATEFORME`. Il peut les arrêter avant (`/fin`, motif). Congé annulé ou refusé après coup :
   les rôles ouverts pour l'intérim sont retirés avec lui (`CompteService.retirerFinInterim`), les autres restent. Rappel
@@ -592,7 +612,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   (`AvisPostesService`), SIGA prévient une fois la direction et la RH d'un poste libéré ou bientôt libre ; 2. le directeur
   demande de pourvoir ou de créer (`RH_POSTE_DEMANDER`), et peut corriger ou retirer sa demande jusqu'à la réponse de
   la RH ; 3. la RH vérifie (`RH_POSTE_VERIFIER`), propose un recrutement interne ou externe et dit si l'argent est prévu
-  au budget (art. 56) ; 4. le DG ou le DGA décide (`RH_POSTE_DECIDER`, file commune `DecisionDirectionGenerale` : réserve
+  au budget (art. 56) ; 4. le DG, ou le DGA autorisé, décide (`RH_POSTE_DECIDER`, file commune `DecisionDirectionGenerale` : réserve
   du DG, retour sur une décision du DGA avec motif) ; une création accordée ajoute les places ; 5. la RH désigne la
   personne retenue, dont le dossier doit porter ce poste (`AGENT_PAS_AU_POSTE`). Pour un recrutement externe, la date
   d'envoi du besoin à l'OMRH est exigée avant (`OMRH_OBLIGATOIRE`, art. 55 ; arrêté du 2 avril 2013, art. 14).
@@ -603,7 +623,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   (`RH_FORMATION_PROPOSER`), à partir s'il le veut des besoins notés dans les évaluations (art. 73 ; interface
   `BesoinsFormation`, fournie par le module Évaluation avec ses propres limites de lecture) ; 2. la RH retient ou écarte
   avec un motif (`RH_FORMATION_GERER`) ; ce qu'elle ajoute est retenu d'office ; 3. elle soumet le plan, alors figé ; le
-  coût est exigé (`COUT_MANQUANT`) ; 4. le DG ou le DGA approuve ou renvoie avec un motif (`RH_FORMATION_DECIDER`, file
+  coût est exigé (`COUT_MANQUANT`) ; 4. le DG, ou le DGA autorisé, approuve ou renvoie avec un motif (`RH_FORMATION_DECIDER`, file
   commune `DecisionDirectionGenerale`) ; 5. la RH fixe les dates, puis note les présents : la formation s'ajoute à leur
   dossier. Une formation retenue après l'approbation remet le plan en préparation sans toucher aux formations déjà
   approuvées. La RH n'annule jamais une formation approuvée : le DG le fait, ou le DGA s'il l'a approuvée. Moins de deux
@@ -788,7 +808,7 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   demande, faite par celui qui utilise le véhicule ou par la logistique, une seule ouverte par véhicule. La logistique
   choisit le garage et saisit le devis. Deux montants, réglés par le seul directeur dont elle relève
   (`PUT parametres/reparations`), disent qui accorde : la logistique seule jusqu'au premier, ce directeur (DAB)
-  ensuite, puis aussi le DG ou le DGA au-delà du second (`DecisionDirectionGenerale`). Vides, tout passe par le DAB.
+  ensuite, puis aussi le DG, ou le DGA autorisé, au-delà du second (`DecisionDirectionGenerale`). Vides, tout passe par le DAB.
   Une demande garde les montants en vigueur à son dépôt. Au garage, elle ouvre un entretien, qu'elle seule termine : le
   coût reste là, et les pièces changées s'ajoutent sans coût. Le retour règle le signalement lié.
 - **Consommation anormale** (`ConsommationVehicules`) : les 3 derniers pleins comparés aux précédents du même véhicule,

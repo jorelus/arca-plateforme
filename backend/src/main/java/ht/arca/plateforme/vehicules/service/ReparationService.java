@@ -176,7 +176,7 @@ public class ReparationService {
         return new Actions(demandeur && s == StatutReparation.DEMANDEE,
                 (demandeur || gere) && s.enExamen() || gere && s == StatutReparation.VALIDEE && d.getDecideeA() == null,
                 chiffre, valide, valide || gere && s == StatutReparation.DEMANDEE,
-                finale && directionGenerale.peutReserver(u, d.getDemandeurId(), d.getReserveePar()),
+                finale && directionGenerale.peutReserver(u, PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), d.getReserveePar()),
                 finale && directionGenerale.peutLeverReserve(u, d.getDemandeurId(), d.getReserveePar()),
                 peutReviser(d), gere && s == StatutReparation.VALIDEE, gere && s == StatutReparation.EN_REPARATION,
                 Stream.of(CategorieFichierReparation.values()).filter(c -> peutJoindre(d, c)).toList());
@@ -413,7 +413,7 @@ public class ReparationService {
                 v.getStatut() == StatutVehicule.EN_SERVICE ? "Le véhicule est de nouveau disponible." : "Le véhicule reste hors service.", d);
         if (depasse) {
             avertir(Stream.concat(droits.titulaires(PermissionsVehicules.DEMANDE_VALIDER, parc.parametres().getServiceGestionnaireId()).stream(),
-                            d.getDecideeA() == null ? Stream.empty() : directionGenerale.decideurs(d.getDemandeurId()).stream()).distinct().toList(),
+                            d.getDecideeA() == null ? Stream.empty() : directionGenerale.decideurs(PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId()).stream()).distinct().toList(),
                     "REPARATION_DEPASSE_DEVIS", "Réparation plus chère que le devis : " + v.getLibelle(),
                     "Devis : " + montant(d.getDevis()) + ". Coût réel : " + montant(cout) + ".", d);
         }
@@ -486,14 +486,14 @@ public class ReparationService {
     // Outils -------------------------------------------------------------------------------------
 
     private boolean voitTout() {
-        return parc.peutConsulter() || directionGenerale.titre(CloisonnementService.utilisateurCourant()).isPresent();
+        return parc.peutConsulter() || directionGenerale.titre(CloisonnementService.utilisateurCourant(), PermissionsVehicules.REPARATION_DECIDER).isPresent();
     }
 
     /** Dit si l'utilisateur peut décider à cette étape. */
     private boolean peutValider(DemandeReparation d) {
         return switch (d.getStatut()) {
             case A_VALIDER_DAB -> !d.getDemandeurId().equals(moi()) && parc.donneValidationFinale();
-            case A_VALIDER_DG -> directionGenerale.peutDecider(CloisonnementService.utilisateurCourant(), d.getDemandeurId(), d.getReserveePar());
+            case A_VALIDER_DG -> directionGenerale.peutDecider(CloisonnementService.utilisateurCourant(), PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), d.getReserveePar());
             default -> false;
         };
     }
@@ -524,7 +524,7 @@ public class ReparationService {
 
     private void transmettreALaDirectionGenerale(DemandeReparation d, Vehicule v) {
         d.setStatut(StatutReparation.A_VALIDER_DG);
-        avertir(directionGenerale.decideurs(d.getDemandeurId()), "REPARATION_A_VALIDER", "Réparation à valider : " + v.getLibelle(), resume(d), d);
+        avertir(directionGenerale.decideurs(PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId()), "REPARATION_A_VALIDER", "Réparation à valider : " + v.getLibelle(), resume(d), d);
     }
 
     /** Note l'accord et prévient le demandeur et la logistique. */
@@ -543,7 +543,7 @@ public class ReparationService {
 
     /** Le DG et le DGA savent l'un ce que l'autre a décidé. */
     private void annoncerLaDecision(DemandeReparation d, Vehicule v, String mot) {
-        avertir(directionGenerale.autresDecideurs(d.getDemandeurId(), moi()), "REPARATION_DECIDEE", "Réparation " + mot + " : " + v.getLibelle(),
+        avertir(directionGenerale.autresDecideurs(PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), moi()), "REPARATION_DECIDEE", "Réparation " + mot + " : " + v.getLibelle(),
                 "Décision prise par le " + d.getDecideeA() + ".", d);
     }
 
@@ -598,7 +598,7 @@ public class ReparationService {
     }
 
     private Titre titre() {
-        return directionGenerale.titre(CloisonnementService.utilisateurCourant()).orElseThrow();
+        return directionGenerale.titre(CloisonnementService.utilisateurCourant(), PermissionsVehicules.REPARATION_DECIDER).orElseThrow();
     }
 
     private void avertir(Collection<Long> comptes, String type, String titre, String message, DemandeReparation d) {

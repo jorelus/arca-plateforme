@@ -69,7 +69,7 @@ public class Interim {
         this.demandeCongeId = demandeCongeId;
     }
 
-    /** Le DG ou le DGA désigne un remplaçant, ou décide qu'il n'en faut pas ({@code remplacantId} vide). */
+    /** Le DG désigne un remplaçant, ou décide qu'il n'en faut pas ({@code remplacantId} vide). */
     public void decider(Long remplacantId, String motif, Long par, Instant le) {
         this.etat = remplacantId == null ? EtatInterim.SANS_INTERIM : EtatInterim.DESIGNE;
         this.remplacantId = remplacantId;

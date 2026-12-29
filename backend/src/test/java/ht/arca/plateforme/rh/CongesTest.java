@@ -578,6 +578,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void file_commune_le_premier_du_dg_ou_du_dga_decide_et_l_autre_est_prevenu() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-07", "2027-06-08");
         // Même liste et même notification pour le DG et le DGA (Orelus, 22 déc. 2026).
         assertThat(notifications(dg, "CONGE_A_TRAITER")).isEqualTo(1);
@@ -597,6 +598,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void le_dg_se_reserve_une_demande_et_le_dga_ne_decide_plus() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-14", "2027-06-15");
         mvc.perform(get("/api/rh/conges/" + id).with(en(dga)))
                 .andExpect(jsonPath("$.actions.traiter").value("DECISION"))
@@ -616,6 +618,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void la_demande_du_dga_va_au_dg() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER");
         long dossierDga = creerDossier(rh, comptabilite);
         remplacer(rh, "/api/rh/agents/" + dossierDga + "/compte", Map.of("utilisateurId", dga.getId()));
         long id = id(demander(dga, null, "2027-06-21", "2027-06-22"));
@@ -630,6 +633,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void seul_le_dg_revient_sur_la_decision_du_dga_avec_un_motif() throws Exception {
+        autoriserLeDga(dg, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-28", "2027-06-29");
         traiter(dga, id, "DEFAVORABLE", "Période chargée").andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));

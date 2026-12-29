@@ -32,8 +32,8 @@ public class AutorisationDga {
     @Column(name = "date_fin")
     private LocalDate dateFin;
 
-    /** Limites écrites par le DG : SIGA les montre au DGA, sans pouvoir les vérifier. */
-    @Column(length = 500)
+    /** Limites écrites par le DG (décret, art. 163.3) : SIGA les montre au DGA, sans pouvoir les vérifier. */
+    @Column(nullable = false, length = 500)
     private String limites;
 
     @Column(name = "accordee_par", nullable = false)

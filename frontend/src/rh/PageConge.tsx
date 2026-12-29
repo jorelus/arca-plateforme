@@ -342,7 +342,7 @@ function Traitement({
         {nature === 'DECISION' && demande.interim && (
           <p className="alerte alerte-info" role="note">
             {demande.interim.remplacant
-              ? `Remplaçant proposé : ${demande.interim.remplacant}. Accorder le congé lui confie l'intérim ; l'administrateur ouvrira ses accès.`
+              ? `Remplaçant proposé : ${demande.interim.remplacant}. ${demande.interim.accordDesigne ? "Accorder le congé lui confie l'intérim ; l'administrateur ouvrira ses accès." : 'Le DG confirmera ce choix.'}`
               : "Ce responsable n'a pas encore proposé de remplaçant."}
           </p>
         )}
