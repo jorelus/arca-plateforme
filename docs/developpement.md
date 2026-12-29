@@ -461,6 +461,20 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   affectation ou mutation, évaluation, formation, attestation de travail, lettre ou courrier, avertissement
   ou sanction, certificat médical, congé, autre. Date et référence du document facultatives
   (`dateDocument`, `reference`).
+- **Signature de l'agent** (`/signatures`, `SignatureAgentService`, table `rh.signature_agent`, V6_23, Orelus, 28 déc.) :
+  tracée une fois, le jour de la photo de badge. Tout gestionnaire RH enregistre la première ; la remplacer demande
+  `RH_DOSSIER_MODIFIER` et une raison. L'ancienne reste avec ses dates, et la base refuse de la modifier ou de la supprimer.
+  Appareil : tablette ou écran tactile, ou tablette à stylet branchée à l'ordinateur, vus par le navigateur comme un pointeur
+  ordinaire. Les boîtiers de signature (Wacom STU) demandent leur propre bibliothèque (WebHID, Chrome ou Edge) : non pris en charge.
+- **Réceptions signées du Stock et du Patrimoine** (`ReceptionService`, table `rh.reception_signee`, V6_24, Orelus, 28 déc.),
+  `/api/receptions/{objet}` : mêmes règles que pour les bons (à l'écran avec comparaison, avec son compte, ou depuis sa session ;
+  celui qui remet ne signe jamais ; le reçu ne change plus). Le module RH ne connaît pas les autres : chaque module donne ses
+  remises et ses droits dans un composant `RemisesASigner`. Objets : `services` (chaque service d'une demande de fournitures ; ce
+  qui est remis est gardé dans `stock.etape_demande.articles_remis`, V3_08), `distributions` (dotation régulière remise) et
+  `affectations` (bien confié à un agent, un service ou une direction ; pas à un lieu). `GET ?ids=` donne l'état de plusieurs
+  remises en un appel. Les services d'avant V3_08 ne se signent pas ; les dotations déjà remises et les biens déjà confiés
+  apparaissent « À signer ». Un doute prévient le directeur dont relève le magasin ou le bien. Écran commun :
+  `composants/SignatureReception.tsx`, aussi utilisé par les bons ; reçu en pleine page : `/receptions/{objet}/{id}`.
 - **Photo du dossier** (`/photo`, multipart, 1 Mo, JPEG/PNG/WebP, table `rh.agent_photo`) : aussi pour les
   agents sans compte ; vue par l'agent et les gestionnaires RH, posée ou retirée par un gestionnaire RH.
 - **Statut d'emploi** : fonctionnaire, contractuel, stagiaire, consultant, autre. Le consultant a le congé
@@ -649,6 +663,11 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   suivent, et `bon_numerote` garde une ligne par bon : au stock, remis (dotation), donné (bon du chauffeur) ou perdu.
   Une valeur est suivie dès son premier achat enregistré ; avant, rien ne bloque. Sans numéros saisis, SIGA prend les
   plus anciens. Un bon perdu ne compte plus dans ce qui reste à l'entité. Le contrôle du coffre compare sans rien changer.
+- **Enregistrement et réception** (Orelus, 28 déc., V4_17) : l'enregistrement est la porte d'entrée d'un véhicule. Tout usage
+  (affectation, mission, carburant, entretien, réparation, accident, papier) porte un `vehicule_id` obligatoire, jamais un
+  nom en texte libre. La logistique ou le directeur dont elle relève enregistre (`ParcService.peutEnregistrer`), avec le mode
+  d'arrivée, la date, l'état, le compteur et qui a reçu ; ces champs peuvent manquer pour `DEJA_AU_PARC`. Reçu avant sa
+  plaque, il porte « ATTENTE » et la fin de son châssis. Papiers de réception : `parc/{id}/reception/fichiers`.
 - **Réserve de carburant** (Orelus, 28 déc., V4_15), `/api/vehicules/reserve` : carburant acheté en gros, avec sa facture
   (`RESERVE`). `mouvement_reserve` garde les achats et les contrôles à la jauge (l'écart, avec sa part du prix) ; les
   sorties sont des bons `de_reserve`. Une sortie prend le prix moyen de ce qui reste et ne dépasse jamais le reste : la
@@ -714,6 +733,22 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   `POST /api/vehicules/bons` avec `directionId`. Le véhicule doit être affecté à l'entité, ou à une entité de la
   même direction au-dessus ou au-dessous d'elle. Le solde se calcule par valeur (bons remis moins bons donnés),
   se reporte d'un mois à l'autre et ne passe jamais sous zéro. Les bons personnels sont seulement affichés.
+- **Réception signée des bons** (`SignatureBonsService`, V4_18, Orelus, 28 déc.) : la personne qui reçoit une
+  dotation ou des bons pour un véhicule signe, quelle qu'elle soit. Trois façons : dans le cadre à l'écran de celui
+  qui remet (`POST .../{dotations|bons}/{id}/signature`, image PNG) ; sur ce même écran avec son propre compte
+  (`.../signature/compte`, `ConnexionService.confirmerIdentite` : mot de passe, plus le code si le compte a la double
+  authentification ; échecs comptés, aucune session ouverte, mot de passe provisoire refusé) ; depuis sa session
+  (`.../confirmation`). Celui qui remet ne signe jamais. `signature_bons` garde le signataire, l'heure, les bons, leurs
+  numéros et qui les a remis ; la base refuse de modifier ou de supprimer une signature. Une dotation signée ne change
+  plus (`REMISE_SIGNEE`) : d'autres bons le même mois sont une nouvelle dotation. Un bon signé garde ses bons, sa date et
+  son chauffeur ; il s'annule avec un motif et sa signature reste. Sans signature, la remise est marquée « À signer ».
+- **Signature du dossier RH à la réception des bons** (V4_19, Orelus, 28 déc.) : quand la personne confirme avec un compte,
+  SIGA appose la signature de son dossier (copiée dans `signature_bons.image`). À l'écran, celui qui remet voit la signature
+  du dossier et la photo (`GET .../signature/modele?agentId=`, consultation tracée) et donne son avis : `CONFORME`, ou
+  `A_VERIFIER` avec une raison obligatoire. SIGA ne compare jamais lui-même. `A_VERIFIER` marque la remise « Signature à
+  vérifier » et prévient le directeur dont relève la logistique. Sans signature au dossier, aucun avis n'est demandé.
+- **Personnes nommées** : chauffeur d'un bon et d'un accident, choisis dans les dossiers RH (`ChoixPersonne`) ; le nom
+  libre est réservé à une personne sans dossier du personnel. Les anciens noms restent affichés.
 - **Bons** (Orelus, 22 déc.),
   `/api/vehicules/bons`, numéro `BC-2026-0001` sans trou ; un bon s'annule avec un motif, il ne se
   supprime pas.

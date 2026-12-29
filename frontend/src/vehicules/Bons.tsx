@@ -6,9 +6,13 @@ import { FormulaireDialogue } from '../patrimoine/DialoguesBien.tsx'
 import { useAccesVehicules } from './acces.ts'
 import { Champ, Choix, Texte } from './Champs.tsx'
 import ChampsBons from './ChampsBons.tsx'
+import ChoixPersonne from './ChoixPersonne.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import DialogueRetourBon from './DialogueRetourBon.tsx'
 import { detailBons, enCoupures, enNumeros, enSaisie, gallons, htg, km, nombre, retourAttendu, texte } from './formats.ts'
+import { agentDe, nomDe, personne } from './personne.ts'
+import { remiseBon } from './remises.ts'
+import { DialogueSignature, EtatSignature } from './SignatureBons.tsx'
 import { useStockDisponible } from './stock.ts'
 import { NumerosDeBons } from './StockBons.tsx'
 import { useFacture } from './useFacture.tsx'
@@ -103,7 +107,8 @@ export function BonsGeneratrices() {
 interface Suite {
   bon?: Bon
   onFermer: () => void
-  onFait: () => void
+  /** {@code aSigner} : bons qui viennent d'être remis, à faire signer tout de suite. */
+  onFait: (aSigner?: Bon) => void
 }
 
 /** Liste des bons d'une période, pour les véhicules ou les génératrices. */
@@ -125,14 +130,14 @@ function ListeBons({
   const [du, setDu] = useState(debutDuMois)
   const [au, setAu] = useState(aujourdhuiIso)
   const { donnees, erreur, recharger } = useDonnees<Bon[]>(du && au ? `/api/vehicules/bons?du=${du}&au=${au}${filtre}` : null)
-  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean; direct?: boolean } | null>(null)
+  const [fenetre, setFenetre] = useState<{ bon?: Bon; annuler?: boolean; retour?: boolean; direct?: boolean; signer?: boolean } | null>(null)
   const vehicule = genre === 'vehicule'
   const bons = donnees?.filter((b) => (b.vehiculeId != null) === vehicule)
   const valables = bons?.filter((b) => !b.annule) ?? []
   const suite = {
     onFermer: () => setFenetre(null),
-    onFait: () => {
-      setFenetre(null)
+    onFait: (aSigner?: Bon) => {
+      setFenetre(aSigner ? { bon: aSigner, signer: true } : null)
       recharger()
     },
   }
@@ -208,6 +213,7 @@ function ListeBons({
                 <td>
                   {b.station}
                   {b.retirePar && <div className="discret">Retiré par {b.retirePar}</div>}
+                  <EtatSignature remise={remiseBon(b)} remettre={gerer} onFait={recharger} />
                 </td>
                 {gerer && (
                   <td>
@@ -242,10 +248,12 @@ function ListeBons({
           </tfoot>
         </table>
       )}
-      {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} {...suite} />}
+      {fenetre?.retour && fenetre.bon && <DialogueRetourBon bon={fenetre.bon} onFermer={suite.onFermer} onFait={() => suite.onFait()} />}
+      {fenetre?.signer && fenetre.bon && <DialogueSignature remise={remiseBon(fenetre.bon)} onFermer={suite.onFermer} onFait={() => suite.onFait()} />}
       {fenetre &&
         !fenetre.annuler &&
         !fenetre.retour &&
+        !fenetre.signer &&
         (fenetre.bon?.deReserve ? (
           <DialogueSortieReserve bon={fenetre.bon} vehicules={[]} generatrices={[]} {...suite} />
         ) : (
@@ -325,10 +333,16 @@ function useChampsBon(b?: Bon) {
     gallons: b?.gallons != null ? String(b.gallons) : '',
     montant: b ? String(b.montant) : '',
     station: b?.station ?? '',
-    retirePar: b?.retirePar ?? '',
     observations: b?.observations ?? '',
   })
-  return { f, champ: (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) }) }
+  const [qui, setQui] = useState(() => personne(b?.retireParId, b?.retirePar))
+  return {
+    f,
+    champ: (cle: keyof typeof f) => ({ valeur: f[cle], onChange: (x: string) => setF({ ...f, [cle]: x }) }),
+    // Celui qui retire les bons ou le carburant.
+    retrait: { retireParId: agentDe(qui), retirePar: nomDe(qui) },
+    champRetrait: { valeur: qui, onChange: setQui },
+  }
 }
 
 /** Crée le bon, ou modifie celui qui existe. */
@@ -346,7 +360,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
   const duStock = useStockDisponible(b?.coupures)
   // Un bon d'entité ne sort pas du stock : ses bons ont déjà été remis.
   const stock = b?.directionId == null ? duStock : undefined
-  const { f, champ } = useChampsBon(b)
+  const { f, champ, retrait, champRetrait } = useChampsBon(b)
   const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
   const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
   return (
@@ -357,7 +371,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
       intro={b ? `${b.beneficiaire}. Le véhicule et le kilométrage ne changent pas.` : 'Indiquez combien de bons de chaque valeur sont remis.'}
       onFermer={onFermer}
       envoyer={async () => {
-        await envoyerBon(b, {
+        const bon = await envoyerBon(b, {
           vehiculeId: nombre(vehiculeId),
           kilometrage: nombre(kilometrage),
           date: f.date,
@@ -366,15 +380,21 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
           numeros: enNumeros(numeros),
           gallons: nombre(f.gallons),
           station: texte(f.station),
-          retirePar: texte(f.retirePar),
+          ...retrait,
           observations: texte(f.observations),
         })
-        onFait()
+        onFait(!b && bon?.aSigner ? bon : undefined)
       }}
     >
       {!b && <Choix libelle="Véhicule" vide="— Choisir —" valeur={vehiculeId} onChange={setVehiculeId} libelles={libelles} />}
-      <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
-      <ChampsBons legende="Bons remis" nombres={nombres} onChange={setNombres} stock={stock} numeros={numeros} onNumeros={stock ? setNumeros : undefined} />
+      {b?.signee ? (
+        <p className="alerte alerte-info">La réception est signée : les bons, la date et la personne ne changent plus.</p>
+      ) : (
+        <>
+          <Champ libelle="Date" type="date" required max={aujourdhuiIso()} {...champ('date')} />
+          <ChampsBons legende="Bons remis" nombres={nombres} onChange={setNombres} stock={stock} numeros={numeros} onNumeros={stock ? setNumeros : undefined} />
+        </>
+      )}
       {!b && (
         <Champ
           libelle="Kilométrage au compteur"
@@ -395,7 +415,7 @@ function DialogueBonVehicule({ vehicules, bon: b, onFermer, onFait }: { vehicule
         {...champ('gallons')}
       />
       <Champ libelle="Station" maxLength={150} {...champ('station')} />
-      <Champ libelle="Retiré par" maxLength={150} required={b?.directionId != null} {...champ('retirePar')} />
+      {!b?.signee && <ChoixPersonne libelle="Retiré par" requis={b?.directionId != null} {...champRetrait} />}
       <Texte libelle="Observations" {...champ('observations')} />
     </FormulaireDialogue>
   )
@@ -407,7 +427,7 @@ function DialoguePleinPaye({ vehicules, bon: b, onFermer, onFait }: { vehicules:
   // Le carburant est celui du véhicule : la fiche le donne.
   const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId ? `/api/vehicules/parc/${vehiculeId}` : null)
   const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
-  const { f, champ } = useChampsBon(b)
+  const { f, champ, retrait, champRetrait } = useChampsBon(b)
   const libelles = Object.fromEntries(vehicules.map((x) => [String(x.id), `${x.immatriculation} · ${x.libelle}`]))
   const carburant = v && v.id === Number(vehiculeId) ? (v.carburant === 'DIESEL' ? 'DIESEL' : 'GAZOLINE') : null
   const facture = useFacture('PLEIN')
@@ -433,7 +453,7 @@ function DialoguePleinPaye({ vehicules, bon: b, onFermer, onFait }: { vehicules:
           gallons: nombre(f.gallons),
           montant: nombre(f.montant),
           station: texte(f.station),
-          retirePar: texte(f.retirePar),
+          ...retrait,
           observations: texte(f.observations),
         }
         if (b) await envoyerBon(b, corps)
@@ -459,7 +479,7 @@ function DialoguePleinPaye({ vehicules, bon: b, onFermer, onFait }: { vehicules:
             />
           )}
           <Champ libelle="Station" maxLength={150} {...champ('station')} />
-          <Champ libelle="Chauffeur" maxLength={150} {...champ('retirePar')} />
+          <ChoixPersonne libelle="Chauffeur" {...champRetrait} />
           <Texte libelle="Observations" {...champ('observations')} />
           {!b && facture.champ}
         </>
@@ -482,7 +502,7 @@ export function DialogueSortieReserve({
   const { donnees: v } = useDonnees<FicheVehicule>(vehiculeId != null && !b ? `/api/vehicules/parc/${vehiculeId}` : null)
   const [kilometrage, setKilometrage] = useState(b?.kilometrage != null ? String(b.kilometrage) : '')
   const [duGenerateur, setDuGenerateur] = useState<CarburantPompe>('DIESEL')
-  const { f, champ } = useChampsBon(b)
+  const { f, champ, retrait, champRetrait } = useChampsBon(b)
   const libelles = Object.fromEntries([
     ...vehicules.map((x) => [`v${x.id}`, `Véhicule ${x.immatriculation} · ${x.libelle}`]),
     ...generatrices.map((g) => [`g${g.id}`, `Génératrice ${g.numeroInventaire} · ${g.libelle}`]),
@@ -505,7 +525,7 @@ export function DialogueSortieReserve({
           date: f.date,
           carburant,
           gallons: nombre(f.gallons),
-          retirePar: texte(f.retirePar),
+          ...retrait,
           observations: texte(f.observations),
         })
         onFait()
@@ -528,7 +548,7 @@ export function DialogueSortieReserve({
           aide={v ? `Dernier relevé : ${km(v.kilometrage)}.` : undefined}
         />
       )}
-      <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+      <ChoixPersonne libelle="Retiré par" {...champRetrait} />
       <Texte libelle="Observations" {...champ('observations')} />
     </FormulaireDialogue>
   )
@@ -538,7 +558,7 @@ export function DialogueSortieReserve({
 function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { generatrices: Generatrice[] } & Suite) {
   const [bienId, setBienId] = useState(String(b?.bienId ?? (generatrices.length === 1 ? generatrices[0].id : '')))
   const [carburant, setCarburant] = useState<'DIESEL' | 'GAZOLINE'>(b?.carburant === 'GAZOLINE' ? 'GAZOLINE' : 'DIESEL')
-  const { f, champ } = useChampsBon(b)
+  const { f, champ, retrait, champRetrait } = useChampsBon(b)
   const libelles = Object.fromEntries(generatrices.map((g) => [String(g.id), `${g.numeroInventaire} · ${g.libelle}`]))
   // Un ancien bon peut concerner une génératrice réformée depuis.
   if (b?.bienId && !libelles[b.bienId]) libelles[b.bienId] = b.beneficiaire
@@ -559,7 +579,7 @@ function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { ge
           gallons: nombre(f.gallons),
           montant: nombre(f.montant),
           station: texte(f.station),
-          retirePar: texte(f.retirePar),
+          ...retrait,
           observations: texte(f.observations),
         }
         if (b) await envoyerBon(b, corps)
@@ -575,7 +595,7 @@ function DialogueBonGeneratrice({ generatrices, bon: b, onFermer, onFait }: { ge
           <Champ libelle="Gallons" type="number" required min={0.01} step="0.01" {...champ('gallons')} />
           <Champ libelle="Montant (HTG)" type="number" required min={0.01} step="0.01" {...champ('montant')} />
           <Champ libelle="Station" maxLength={150} {...champ('station')} />
-          <Champ libelle="Retiré par" maxLength={150} {...champ('retirePar')} />
+          <ChoixPersonne libelle="Retiré par" {...champRetrait} />
           <Texte libelle="Observations" {...champ('observations')} />
           {!b && facture.champ}
         </>

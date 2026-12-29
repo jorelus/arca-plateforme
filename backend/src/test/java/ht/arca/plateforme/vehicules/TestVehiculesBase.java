@@ -59,6 +59,8 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         rattacherLeParc(logistique.getId());
     }
 
+    private Long receptionnaire;
+
     /** Le parc est unique : chaque test le rattache à son propre service logistique. */
     protected void rattacherLeParc(Long service) {
         // Le parc est unique et la base de test est gardée : les demandes des tests précédents rempliraient les listes.
@@ -80,7 +82,23 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         m.put("carburant", "DIESEL");
         m.put("places", 5);
         m.put("kilometrage", kilometrage);
+        m.put("modeAcquisition", "ACHAT");
+        m.put("dateReception", aujourdhui().toString());
+        m.put("etatReception", "NEUF");
+        m.put("recuParId", receptionnaire());
         return m;
+    }
+
+    /** Agent en activité qui reçoit les véhicules, le même pour tout un test. */
+    private long receptionnaire() {
+        if (receptionnaire == null) {
+            try {
+                receptionnaire = creerDossier(rh, logistique);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return receptionnaire;
     }
 
     protected long creerVehicule(int kilometrage) throws Exception {

@@ -135,6 +135,7 @@ export interface BienConfie {
   numeroSerie: string | null
   statut: StatutBien
   depuis: string
+  affectationId: number
 }
 
 export interface Intervention {

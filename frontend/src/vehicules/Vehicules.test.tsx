@@ -314,6 +314,39 @@ test('un contrôle de la réserve prévient quand la perte sur 30 jours dépasse
   expect(dialogue.getByRole('alert')).toHaveTextContent('Écart anormal')
 })
 
+test("un véhicule reçu sans plaque s'enregistre avec son châssis et sa réception", async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER']) }),
+    ...acces(true, true),
+    'GET /api/vehicules/parc': () => ({ corps: [] }),
+    'GET /api/vehicules/agents?q=': () => ({ corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Paul Pierre', direction: 'Logistique' }] }),
+    'GET /api/vehicules/agents?q=Paul': () => ({ corps: [{ id: 30, matricule: 'M-030', nomComplet: 'Paul Pierre', direction: 'Logistique' }] }),
+    'POST /api/vehicules/parc': () => ({ statut: 201, corps: { id: 3 } }),
+  })
+  afficher('/vehicules/parc')
+  await userEvent.click(await screen.findByRole('button', { name: 'Nouveau véhicule' }))
+  const d = within(screen.getByRole('dialog'))
+  await userEvent.click(d.getByLabelText("La plaque n'est pas encore reçue"))
+  expect(d.queryByLabelText(/^Plaque d'immatriculation/)).not.toBeInTheDocument()
+  await userEvent.type(d.getByLabelText(/^Numéro de châssis/), 'JTEBU5JR8')
+  await userEvent.selectOptions(d.getByLabelText(/^Type/), 'PICK_UP')
+  await userEvent.type(d.getByLabelText(/^Marque/), 'Toyota')
+  await userEvent.type(d.getByLabelText(/^Modèle/), 'Hilux')
+  await userEvent.selectOptions(d.getByLabelText(/^Carburant/), 'DIESEL')
+  await userEvent.selectOptions(d.getByLabelText(/^Arrivé par/), 'DON')
+  expect(d.getByLabelText(/^Donateur/)).toBeInTheDocument()
+  await userEvent.type(d.getByLabelText(/^Kilométrage à la réception/), '12')
+  await userEvent.selectOptions(d.getByLabelText(/^État à la réception/), 'NEUF')
+  await userEvent.type(d.getByRole('combobox', { name: /^Reçu par/ }), 'Paul')
+  await userEvent.click(await d.findByRole('option', { name: /Paul Pierre/ }))
+  await userEvent.click(d.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(appels.some((a) => a.cle === 'POST /api/vehicules/parc')).toBe(true))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/parc')?.corps).toMatchObject({
+    immatriculation: null, plaqueEnAttente: true, numeroChassis: 'JTEBU5JR8', modeAcquisition: 'DON', kilometrage: 12, etatReception: 'NEUF',
+    dateReception: aujourdhuiIso(), recuParId: 30,
+  })
+})
+
 test('le total des bons remis pour un véhicule se calcule par valeur', async () => {
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_GERER', 'VEHICULES_CONSULTER']) }),
@@ -342,6 +375,7 @@ test('le total des bons remis pour un véhicule se calcule par valeur', async ()
 })
 
 test('le secrétariat donne au chauffeur des bons de son entité, dans la limite de ce qui reste', async () => {
+  const bon = { id: 9, numero: 'BC-2026-0009', vehiculeId: 1, bienId: null, beneficiaire: 'AA-1 Toyota Hilux', directionId: 4, montant: 1000, coupures: { 500: 2 }, retirePar: 'Jean Louis', retireParId: 7, aSigner: true, version: 0 }
   const appels = serveurFactice({
     'GET /api/auth/session': () => ({ corps: session(['VEHICULES_BONS_ENTITE']) }),
     'GET /api/vehicules/mes-bons': () => ({
@@ -353,13 +387,17 @@ test('le secrétariat donne au chauffeur des bons de son entité, dans la limite
         personnels: [],
       },
     }),
-    'POST /api/vehicules/bons': () => ({ statut: 201 }),
+    'GET /api/vehicules/agents?q=': () => ({ corps: [{ id: 7, matricule: 'A-7', nomComplet: 'Jean Louis', direction: 'Logistique' }] }),
+    'POST /api/vehicules/bons': () => ({ statut: 201, corps: bon }),
+    'POST /api/vehicules/bons/9/signature/compte': (corps) =>
+      (corps as { code: string | null }).code ? { statut: 201, corps: {} } : { statut: 422, corps: { code: 'CODE_REQUIS', detail: 'Saisissez aussi le code.' } },
   })
   afficher('/vehicules/mes-bons')
   expect(await screen.findByText(/2.500.HTG/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Donner des bons au chauffeur' }))
   const dialogue = screen.getByRole('dialog')
-  await userEvent.type(within(dialogue).getByLabelText(/Chauffeur/), 'Jean')
+  await userEvent.click(within(dialogue).getByLabelText(/Chauffeur/))
+  await userEvent.click(await within(dialogue).findByRole('option', { name: /Jean Louis/ }))
   const champ = within(dialogue).getByLabelText(/^500.HTG/)
   expect(champ).toHaveAttribute('max', '3')
   await userEvent.type(champ, '2')
@@ -368,9 +406,39 @@ test('le secrétariat donne au chauffeur des bons de son entité, dans la limite
     vehiculeId: 1,
     directionId: 4,
     carburant: 'DIESEL',
-    retirePar: 'Jean',
+    retireParId: 7,
+    retirePar: null,
     coupures: { 500: 2, 1000: 0 },
   })
+  // Le chauffeur signe tout de suite, ici avec son propre compte ; le code se demande si son compte l'exige.
+  const signature = await screen.findByRole('dialog', { name: /Signer la réception/ })
+  expect(within(signature).getByLabelText(/Personne qui reçoit/)).toHaveValue('Jean Louis')
+  await userEvent.click(within(signature).getByLabelText('Avec son compte SIGA'))
+  await userEvent.type(within(signature).getByLabelText(/Identifiant/), 'jlouis')
+  const secret = within(signature).getByLabelText(/Son mot de passe/)
+  expect(secret).toHaveAttribute('type', 'password')
+  await userEvent.type(secret, 'Secret-2026')
+  await userEvent.click(within(signature).getByRole('button', { name: 'Confirmer la réception' }))
+  await userEvent.type(await within(signature).findByLabelText(/Code à 6 chiffres/), '123456')
+  await userEvent.click(within(signature).getByRole('button', { name: 'Confirmer la réception' }))
+  expect(appels.filter((a) => a.cle.endsWith('/signature/compte')).at(-1)?.corps).toMatchObject({ identifiant: 'jlouis', code: '123456', version: 0 })
+})
+
+test('le chauffeur voit ses bons à confirmer et les confirme depuis son compte', async () => {
+  const bon = { id: 9, numero: 'BC-2026-0009', vehiculeId: 1, bienId: null, beneficiaire: 'AA-1 Toyota Hilux', directionId: 4, date: '2026-12-28', montant: 1000, coupures: { 500: 2 }, retirePar: 'Jean Louis', retireParId: 7, aSigner: true, peutConfirmer: true, version: 3 }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/mes-bons': () => ({ corps: { entites: [], vehicules: [], recus: [], donnes: [], personnels: [], aConfirmer: [bon] } }),
+    'POST /api/vehicules/bons/9/confirmation': () => ({ statut: 201, corps: {} }),
+  })
+  afficher('/vehicules/mes-bons')
+  expect(await screen.findByText('À signer')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Faire signer' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmer la réception' }))
+  const dialogue = screen.getByRole('dialog')
+  await userEvent.type(within(dialogue).getByLabelText(/votre mot de passe/), 'Secret-2026')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Confirmer la réception' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons/9/confirmation')?.corps).toEqual({ signature: 'Secret-2026', version: 3 })
 })
 
 test('au retour du chauffeur, les gallons et le kilométrage sont demandés', async () => {
@@ -800,5 +868,34 @@ test('la logistique enregistre le devis ; seuls les boutons permis sont montrés
   await userEvent.click(dialogue.getByRole('button', { name: 'Enregistrer' }))
   expect(appels.find((a) => a.cle === 'PUT /api/vehicules/reparations/12/devis')?.corps).toMatchObject({
     garage: 'Garage Central', travaux: 'Freins', devis: 12500.5, version: 0,
+  })
+})
+
+test('celui qui remet compare la signature avec celle du dossier et explique son doute', async () => {
+  const bon = { id: 9, numero: 'BC-2026-0009', vehiculeId: 1, bienId: null, beneficiaire: 'AA-1 Toyota Hilux', directionId: 4, date: '2026-12-28', montant: 1000, coupures: { 500: 2 }, retirePar: 'Jean Louis', retireParId: 7, aSigner: true, version: 0 }
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session(['VEHICULES_BONS_ENTITE']) }),
+    'GET /api/vehicules/mes-bons': () => ({
+      corps: { entites: [{ id: 4, libelle: 'Direction des agréments', solde: {} }], vehicules: [], recus: [], donnes: [bon], personnels: [], aConfirmer: [] },
+    }),
+    'GET /api/vehicules/bons/9/signature/modele?agentId=7': () => ({
+      corps: { agentId: 7, signatureId: 3, signature: 'data:image/png;base64,AA==', enregistreeLe: '2026-12-28T15:00:00Z', photo: null },
+    }),
+    'POST /api/vehicules/bons/9/signature': () => ({ statut: 201, corps: {} }),
+  })
+  afficher('/vehicules/mes-bons')
+  await userEvent.click(await screen.findByRole('button', { name: 'Faire signer' }))
+  const dialogue = screen.getByRole('dialog')
+  expect(await within(dialogue).findByAltText('Signature du dossier')).toBeInTheDocument()
+  // Rien n'est choisi d'avance : SIGA ne décide pas à la place de celui qui remet.
+  expect(within(dialogue).getByLabelText(/Oui, une petite différence/)).not.toBeChecked()
+  await userEvent.click(within(dialogue).getByLabelText("J'ai un doute"))
+  await userEvent.type(within(dialogue).getByLabelText(/Pourquoi remettre/), 'Mission urgente')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Signer' }))
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/bons/9/signature')?.corps).toMatchObject({
+    agentId: 7,
+    signatureRhId: 3,
+    comparaison: 'A_VERIFIER',
+    motif: 'Mission urgente',
   })
 })

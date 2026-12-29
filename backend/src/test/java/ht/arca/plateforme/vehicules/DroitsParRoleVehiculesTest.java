@@ -63,7 +63,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir les permis", LECTEURS),
             ligne("enregistrer un permis", PARC),
             ligne("voir les paramètres", LECTEURS),
-            ligne("enregistrer un véhicule", PARC),
+            ligne("enregistrer un véhicule", PARC + " " + DA),
             ligne("affecter un véhicule", PARC),
             ligne("mettre un véhicule hors service", DA + " " + PARC),
             ligne("relever un compteur", PARC),
@@ -78,7 +78,11 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("voir la réserve de carburant", LECTEURS),
             ligne("voir ses bons", String.join(" ", ROLES)),
             ligne("donner des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
+            ligne("faire signer la remise à une direction", PARC),
+            ligne("faire signer des bons de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
+            ligne("chercher un chauffeur", "SECRETAIRE CHEF_SERVICE DIRECTEUR_ADJOINT " + DA + " " + AUTRE + " " + PARC),
             ligne("modifier les paramètres", PARC),
+            ligne("joindre un papier de réception", PARC + " " + DA),
             ligne("régler les entretiens", PARC),
             ligne("voir les demandes de réparation", String.join(" ", ROLES)),
             ligne("demander une réparation pour un véhicule de son entité", "SECRETAIRE DIRECTEUR_ADJOINT " + AUTRE + " " + PARC),
@@ -171,6 +175,7 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "ajouter un document" -> envoyer(u, fiche + "/documents", Map.of("type", "ASSURANCE", "dateEcheance", jour));
             case "scanner un papier" -> joindre(u, "/api/vehicules/documents/" + id(envoyer(parc, fiche + "/documents",
                     Map.of("type", "ASSURANCE", "dateEcheance", jour)), "$.id") + "/scans");
+            case "joindre un papier de réception" -> joindre(u, fiche + "/reception/fichiers");
             case "changer la photo d'un véhicule" -> joindre(u, fiche + "/photo");
             case "doter une direction" -> envoyer(u, "/api/vehicules/dotations",
                     Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "coupures", Map.of("500", 3)));
@@ -189,6 +194,12 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
                 yield envoyer(u, "/api/vehicules/bons", Map.of("vehiculeId", vehicule, "directionId", autreDirection.getId(),
                         "date", jour, "carburant", "DIESEL", "coupures", Map.of("500", 2), "retirePar", "Chauffeur"));
             }
+            case "faire signer la remise à une direction" -> envoyer(u, "/api/vehicules/dotations/" + id(envoyer(parc, "/api/vehicules/dotations",
+                    Map.of("mois", jour.substring(0, 7), "directionId", da.getId(), "coupures", Map.of("500", 3), "dateRemise", jour)), "$.id")
+                    + "/signature", Map.of("nom", "Marie Joseph", "image", dessin(true)));
+            case "faire signer des bons de son entité" -> envoyer(u, "/api/vehicules/bons/" + id(faire("donner des bons de son entité", parc), "$.id")
+                    + "/signature", Map.of("nom", "Marie Joseph", "image", dessin(true)));
+            case "chercher un chauffeur" -> lire(u, "/api/vehicules/agents");
             case "régler les entretiens" -> remplacer(u, "/api/vehicules/intervalles", INTERVALLES);
             case "modifier les paramètres" -> remplacer(u, "/api/vehicules/parametres", Map.of("serviceGestionnaireId",
                     logistique.getId(), "rappelKm", 500, "rappelJours", 14, "echeanceJours", 30));

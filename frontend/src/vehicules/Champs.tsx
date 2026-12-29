@@ -58,6 +58,7 @@ export function Choix<T extends string>({
   onChange,
   libelles,
   vide,
+  requis = true,
 }: {
   libelle: string
   valeur: T | ''
@@ -65,14 +66,15 @@ export function Choix<T extends string>({
   libelles: Partial<Record<T, string>>
   /** Libellé du choix vide ; sans lui, une valeur est toujours choisie. */
   vide?: string
+  requis?: boolean
 }) {
   return (
     <label>
       <span>
         {libelle}
-        <Requis />
+        {requis && <Requis />}
       </span>
-      <select value={valeur} required onChange={(e) => onChange(e.target.value as T)}>
+      <select value={valeur} required={requis} onChange={(e) => onChange(e.target.value as T)}>
         {vide && <option value="">{vide}</option>}
         {(Object.entries(libelles) as [T, string][]).map(([cle, l]) => (
           <option key={cle} value={cle}>

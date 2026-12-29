@@ -19,6 +19,7 @@ import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.BonCarburant;
 import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DotationCarburant;
+import ht.arca.plateforme.vehicules.domaine.EntiteBons;
 import ht.arca.plateforme.vehicules.domaine.StatutVehicule;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.math.BigDecimal;
@@ -96,7 +97,7 @@ public class CarburantService {
      * de série remis, par valeur ; sans eux, SIGA prend les plus anciens du stock.
      */
     public record SaisieDotation(String mois, Long directionId, Long agentId, String membreConseil,
-                                 Map<Integer, Integer> coupures, Map<Integer, String> numeros, LocalDate dateRemise, String recuPar,
+                                 Map<Integer, Integer> coupures, Map<Integer, String> numeros, LocalDate dateRemise,
                                  String observations, Integer version) {
     }
 
@@ -105,10 +106,11 @@ public class CarburantService {
      * nombre de bons remis par valeur ({@code coupures}), dont le montant est le total ; {@code directionId} quand
      * ces bons sont pris sur ceux que l'entité a reçus ; {@code achatDirect} pour le plein d'un véhicule payé à la
      * station, sans bons, avec gallons, montant et kilométrage ; {@code deReserve} pour du carburant pris dans la réserve,
-     * dont SIGA calcule le montant.
+     * dont SIGA calcule le montant. {@code retireParId} est le chauffeur, dans son dossier RH ; {@code retirePar}, le nom
+     * d'une personne extérieure à l'ARCA.
      */
     public record SaisieBon(Long bienId, Long vehiculeId, Long directionId, Integer kilometrage, LocalDate date, Carburant carburant,
-                            BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, Map<Integer, String> numeros, String station, String retirePar, String observations,
+                            BigDecimal gallons, BigDecimal montant, Map<Integer, Integer> coupures, Map<Integer, String> numeros, String station, Long retireParId, String retirePar, String observations,
                             Boolean achatDirect, Boolean deReserve, Integer version) {
     }
 
@@ -125,7 +127,8 @@ public class CarburantService {
     }
 
     /**
-     * Dotation du mois pour un seul bénéficiaire : une direction ou un service, un agent, ou un membre du Conseil.
+     * Dotation du mois pour un seul bénéficiaire : une direction ou un service, un agent, ou un membre du Conseil. Une fois
+     * signée, elle ne change plus : d'autres bons le même mois sont une nouvelle dotation.
      */
     @Transactional
     public DotationCarburant doter(SaisieDotation s) {
@@ -143,7 +146,7 @@ public class CarburantService {
             compteurs.agentActif(s.agentId());
         }
         DotationCarburant c = new DotationCarburant(mois, s.directionId(), s.agentId(), membre);
-        if (dotations.dejaDotee(mois, s.directionId(), s.agentId(), membre)) {
+        if (dotations.dotationEnCours(mois, s.directionId(), s.agentId(), membre)) {
             throw new ErreurMetier("DEJA_DOTEE", noms.beneficiaire(c) + " a déjà sa dotation pour ce mois : modifiez-la.");
         }
         remplir(c, s);
@@ -165,6 +168,7 @@ public class CarburantService {
     public DotationCarburant modifierDotation(Long id, SaisieDotation s) {
         entites.verrouillerSoldes();
         DotationCarburant c = dotation(id);
+        exigerNonSignee(c);
         Saisies.verifierVersion(DotationCarburant.class, c.getVersion(), s.version());
         Map<String, Object> avant = etat(c);
         Map<Integer, Integer> remisAvant = remises(c);
@@ -187,6 +191,7 @@ public class CarburantService {
     public void supprimerDotation(Long id) {
         entites.verrouillerSoldes();
         DotationCarburant c = dotation(id);
+        exigerNonSignee(c);
         stock.remettre(id, remises(c), Map.of(), null);
         dotations.delete(c);
         dotations.flush();
@@ -243,11 +248,17 @@ public class CarburantService {
         return dotations.findById(id).orElseThrow(() -> ErreurMetier.introuvable("Dotation introuvable."));
     }
 
+    /** La personne qui a reçu les bons a signé : on ne change plus ce qu'elle a signé. */
+    private static void exigerNonSignee(EntiteBons r) {
+        if (r.isSignee()) {
+            throw new ErreurMetier("REMISE_SIGNEE", "La réception de ces bons est signée : ils ne changent plus.");
+        }
+    }
+
     /** Reporte la saisie sur la dotation, après contrôle. */
     private void remplir(DotationCarburant c, SaisieDotation s) {
         c.setCoupures(coupures(s.coupures()));
         c.setDateRemise(Saisies.pasFuture(s.dateRemise(), droits.aujourdhui(), "Date de remise"));
-        c.setRecuPar(Saisies.texte(s.recuPar(), 150, "Reçu par"));
         c.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
     }
 
@@ -257,7 +268,7 @@ public class CarburantService {
                 ? droits.titulaires(PermissionsVehicules.BONS_ENTITE, c.getDirectionId())
                 : compteurs.compteDe(c.getAgentId()).stream().toList();
         String detail = c.getNombreBons() + (c.getNombreBons() > 1 ? " bons" : " bon") + " pour " + montant(c.getCoupures())
-                + " gourdes, à " + noms.beneficiaire(c) + ".";
+                + " gourdes, à " + noms.beneficiaire(c) + ". Si la réception n'est pas encore signée, confirmez-la ici.";
         comptes.forEach(u -> notifications.notifier(u, Module.VEHICULES, "BONS_REMIS", "Bons de carburant remis", detail,
                 "/vehicules/mes-bons"));
     }
@@ -346,7 +357,7 @@ public class CarburantService {
             Vehicule v = compteurs.enUsage(s.vehiculeId());
             if (s.directionId() != null) {
                 entites.exigerVehiculeAffecte(v.getId(), s.directionId());
-                Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
+                exigerChauffeur(s);
             }
             verifierCarburant(v, s.carburant());
             exigerEnService(v, date);
@@ -376,6 +387,7 @@ public class CarburantService {
                         (direct ? "Plein payé directement " : deReserve ? "Sortie de la réserve " : "Bon de carburant ") + b.getNumero() + " pour " + pour)
                 .entite("bon_carburant", b.getId()).apres(etat(b)).construire());
         verifierConsommation(b);
+        prevenirChauffeur(b, null);
         return b;
     }
 
@@ -403,6 +415,9 @@ public class CarburantService {
         }
         Map<String, Object> avant = etat(b);
         Map<Integer, Integer> donnesAvant = Map.copyOf(b.getCoupures());
+        LocalDate dateAvant = b.getDate();
+        Long chauffeurAvant = b.getRetireParId();
+        String nomAvant = b.getRetirePar();
         if (b.getGallons() != null) {
             Saisies.present(s.gallons(), "Gallons");
         }
@@ -411,14 +426,46 @@ public class CarburantService {
         }
         remplir(b, s, date);
         if (b.getDirectionId() != null) {
-            Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
+            exigerChauffeur(s);
+        }
+        // Les gallons, la station et les observations restent corrigibles ; ce qui a été signé, non.
+        boolean change = !donnesAvant.equals(b.getCoupures()) || !dateAvant.equals(b.getDate()) || !Objects.equals(chauffeurAvant, b.getRetireParId())
+                || !Objects.equals(nomAvant, b.getRetirePar()) || s.numeros() != null && !s.numeros().isEmpty();
+        if (change) {
+            exigerNonSignee(b);
         }
         b = bons.saveAndFlush(b);
         stock.donner(id, b.getDirectionId(), donnesAvant, b.getCoupures(), s.numeros());
         entites.verifierSolde(b.getDirectionId());
         audit.enregistrer(EvenementAudit.de(Module.VEHICULES, ActionAudit.MODIFICATION, "Bon de carburant " + b.getNumero())
                 .entite("bon_carburant", id).avant(avant).apres(etat(b)).construire());
+        prevenirChauffeur(b, chauffeurAvant);
         return b;
+    }
+
+    /** L'entité dit toujours à qui elle donne ses bons. */
+    private static void exigerChauffeur(SaisieBon s) {
+        if (s.retireParId() == null) {
+            Saisies.obligatoire(s.retirePar(), 150, "Chauffeur");
+        }
+    }
+
+    /** Celui qui retire les bons : un agent choisi dans les dossiers RH, ou une personne extérieure désignée par son nom. */
+    private void retirer(BonCarburant b, SaisieBon s) {
+        if (s.retireParId() == null) {
+            b.setRetirePar(null, Saisies.texte(s.retirePar(), 150, "Retiré par"));
+        } else if (!s.retireParId().equals(b.getRetireParId())) {
+            b.setRetirePar(s.retireParId(), compteurs.agentActif(s.retireParId()).getNomComplet());
+        }
+    }
+
+    /** Le chauffeur qui a un compte apprend qu'il a des bons à confirmer. */
+    private void prevenirChauffeur(BonCarburant b, Long dejaPrevenu) {
+        if (b.isASigner() && b.getRetireParId() != null && !b.getRetireParId().equals(dejaPrevenu)) {
+            compteurs.compteDe(b.getRetireParId()).ifPresent(u -> notifications.notifier(u, Module.VEHICULES, "BONS_A_CONFIRMER",
+                    "Bons de carburant à confirmer", "Bon " + b.getNumero() + " de " + montant(b.getCoupures())
+                            + " gourdes. Si vous n'avez pas encore signé, confirmez la réception ici.", "/vehicules/mes-bons"));
+        }
     }
 
     /** Sortie de la réserve corrigée : le prix suit les gallons, s'il en reste assez ; le carburant ne change pas. */
@@ -539,7 +586,7 @@ public class CarburantService {
     }
 
     /** Reporte la saisie sur le bon. Le montant est libre, sauf pour des bons remis, dont c'est le total, et pour la réserve, qui a son prix. */
-    private static void remplir(BonCarburant b, SaisieBon s, LocalDate date) {
+    private void remplir(BonCarburant b, SaisieBon s, LocalDate date) {
         b.setDate(date);
         Carburant c = Saisies.present(s.carburant(), "Carburant");
         if (c != Carburant.DIESEL && c != Carburant.GAZOLINE) {
@@ -555,7 +602,7 @@ public class CarburantService {
             b.setMontant(positif(s.montant(), "Montant", new BigDecimal("999999999999")));
         }
         b.setStation(Saisies.texte(s.station(), 150, "Station"));
-        b.setRetirePar(Saisies.texte(s.retirePar(), 150, "Retiré par"));
+        retirer(b, s);
         b.setObservations(Saisies.texte(s.observations(), 500, "Observations"));
     }
 

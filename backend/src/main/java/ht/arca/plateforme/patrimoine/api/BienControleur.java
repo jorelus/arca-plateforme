@@ -117,7 +117,7 @@ public class BienControleur {
         return affectations.mesBiens().stream()
                 .map(c -> new BienConfieVue(c.bien().getId(), c.bien().getNumeroInventaire(), c.bien().getCategorie().getLibelle(),
                         c.bien().getLibelle(), c.bien().getNumeroSerie(), c.bien().getStatut(),
-                        c.affectation().getDateDebut()))
+                        c.affectation().getDateDebut(), c.affectation().getId()))
                 .toList();
     }
 
@@ -195,7 +195,7 @@ public class BienControleur {
     }
 
     public record BienConfieVue(Long id, String numeroInventaire, String categorie, String libelle, String numeroSerie,
-                                StatutBien statut, LocalDate depuis) {
+                                StatutBien statut, LocalDate depuis, Long affectationId) {
     }
 
     public record AgentChoix(Long id, String matricule, String nomComplet, String direction) {

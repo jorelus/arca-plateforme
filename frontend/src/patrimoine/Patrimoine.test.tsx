@@ -34,6 +34,7 @@ const portable: BienConfie = {
   numeroSerie: 'SN-1',
   statut: 'EN_SERVICE',
   depuis: '2026-11-02',
+  affectationId: 3,
 }
 
 /** Fiche complète du même ordinateur. */

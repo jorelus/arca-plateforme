@@ -11,6 +11,7 @@ export default function ChoixAgent({
   requis,
   empechement,
   url = '/api/vehicules/agents',
+  nomActuel,
 }: {
   libelle: string
   valeur: number | null
@@ -20,6 +21,8 @@ export default function ChoixAgent({
   empechement?: (id: number) => string | undefined
   /** Adresse de recherche des agents : chaque module a la sienne, selon ses droits. */
   url?: string
+  /** Nom de l'agent déjà choisi, affiché dès l'ouverture. */
+  nomActuel?: string
 }) {
   const [recherche, setRecherche] = useState('')
   const { donnees: agents, erreur } = useDonnees<AgentChoix[]>(`${url}?q=${encodeURIComponent(recherche)}`)
@@ -38,6 +41,7 @@ export default function ChoixAgent({
       onChange={onChange}
       onRecherche={setRecherche}
       requis={requis}
+      saisieInitiale={nomActuel}
       erreur={erreur}
       consigne="Choisissez un agent dans la liste."
       vide="Aucun agent trouvé."

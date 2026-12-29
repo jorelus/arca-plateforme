@@ -27,6 +27,10 @@ public interface BonCarburantDepot extends JpaRepository<BonCarburant, Long> {
             """)
     List<BonCarburant> retoursAttendus(Long vehiculeId);
 
+    /** Bons remis à cet agent, du plus récent au plus ancien, dont la réception n'est pas signée. */
+    @Query("select b from BonCarburant b where b.retireParId = ?1 and b.statut = 'EMIS' and b.signee = false order by b.date desc, b.id desc")
+    List<BonCarburant> aConfirmer(Long agentId);
+
     /** Bons que les entités ont donnés pour leurs véhicules, bons annulés exclus, toutes périodes confondues. */
     @Query("""
             select new ht.arca.plateforme.vehicules.depot.TotalBons(b.directionId, key(c), sum(value(c)))

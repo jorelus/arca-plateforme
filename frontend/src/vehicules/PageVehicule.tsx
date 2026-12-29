@@ -30,7 +30,9 @@ import { FichiersJoints } from './FichiersJoints.tsx'
 import { IncidentsDuVehicule } from './Incidents.tsx'
 import PhotoVehicule from './PhotoVehicule.tsx'
 import {
+  LIBELLES_ACQUISITION,
   LIBELLES_CARBURANT,
+  LIBELLES_ETAT_RECEPTION,
   LIBELLES_DOCUMENT,
   LIBELLES_ENTRETIEN,
   LIBELLES_OPERATION,
@@ -56,6 +58,7 @@ type Fenetre =
   | { nom: 'remplacement'; objet?: Remplacement }
   | { nom: 'document'; objet?: DocumentVehicule }
   | { nom: 'scans'; id: number }
+  | { nom: 'reception' }
   | { nom: 'suppression'; url: string; message: string }
 
 /** Couleur de la fiche selon l'état du véhicule. */
@@ -274,7 +277,7 @@ export default function PageVehicule() {
             )}
             <PhotoVehicule vehicule={v} onChange={recharger} />
             <CarteFiche titre="Identification" icone="etiquette" teinte="bleu">
-              <Ligne libelle="Plaque">{v.immatriculation}</Ligne>
+              <Ligne libelle="Plaque">{v.plaqueEnAttente ? 'Pas encore reçue' : v.immatriculation}</Ligne>
               <Ligne libelle="Marque et modèle">{`${v.marque} ${v.modele}`}</Ligne>
               <Ligne libelle="Année">{v.annee}</Ligne>
               <Ligne libelle="Couleur">{v.couleur}</Ligne>
@@ -287,6 +290,22 @@ export default function PageVehicule() {
               <Ligne libelle="Places">{v.places}</Ligne>
               <Ligne libelle="Observations">{v.observations}</Ligne>
             </CarteFiche>
+            {v.reception && (
+              <CarteFiche titre="Réception à l'ARCA" icone="entree" teinte="ambre">
+                <Ligne libelle="Arrivé par">{v.reception.mode && LIBELLES_ACQUISITION[v.reception.mode]}</Ligne>
+                <Ligne libelle="Reçu le">{dateFr(v.reception.date)}</Ligne>
+                <Ligne libelle="Compteur à la réception">{km(v.reception.kilometrage)}</Ligne>
+                <Ligne libelle="État">{v.reception.etat && LIBELLES_ETAT_RECEPTION[v.reception.etat]}</Ligne>
+                <Ligne libelle="Reçu par">{v.reception.recuPar}</Ligne>
+                <Ligne libelle="Papiers">
+                  {(v.reception.fichiers.length > 0 || v.reception.modifiable) && (
+                    <button className="lien" onClick={() => setFenetre({ nom: 'reception' })}>
+                      {v.reception.fichiers.length > 0 ? `Voir (${v.reception.fichiers.length})` : 'Ajouter le procès-verbal ou le bon de livraison'}
+                    </button>
+                  )}
+                </Ligne>
+              </CarteFiche>
+            )}
             <CarteFiche titre="Acquisition" icone="argent" teinte="vert">
               <Ligne libelle="Date">{dateFr(v.dateAcquisition)}</Ligne>
               <Ligne libelle="Fournisseur">{v.fournisseur}</Ligne>
@@ -600,6 +619,18 @@ export default function PageVehicule() {
       )}
       {fenetre?.nom === 'remplacement' && <DialogueRemplacement vehicule={v} remplacement={fenetre.objet} {...suite} />}
       {fenetre?.nom === 'document' && <DialogueDocument vehicule={v} document={fenetre.objet} {...suite} />}
+      {fenetre?.nom === 'reception' && v.reception && (
+        <Dialogue titre={`Papiers de la réception de ${v.immatriculation}`} onFermer={fermer}>
+          <FichiersJoints
+            url={`/api/vehicules/parc/${v.id}/reception/fichiers`}
+            fichiers={v.reception.fichiers}
+            vide="Aucun papier."
+            ajouter={v.reception.modifiable ? 'Ajouter le procès-verbal ou le bon de livraison' : undefined}
+            retirer={v.reception.modifiable}
+            onChange={recharger}
+          />
+        </Dialogue>
+      )}
       {papierOuvert && (
         <Dialogue titre={`Scan : ${LIBELLES_DOCUMENT[papierOuvert.type]} jusqu'au ${dateFr(papierOuvert.dateEcheance)}`} onFermer={fermer}>
           <FichiersJoints

@@ -68,9 +68,12 @@ public class BonsEntiteService {
     public record VehiculeEntite(Vehicule vehicule, List<Long> entites) {
     }
 
-    /** {@code soldes} : bons restants par entité puis par valeur ; {@code personnels} : dotations de l'agent connecté. */
+    /**
+     * {@code soldes} : bons restants par entité puis par valeur ; {@code personnels} : dotations de l'agent connecté ;
+     * {@code aConfirmer} : bons qu'il a reçus comme chauffeur, sans signature.
+     */
     public record MesBons(Map<Long, Map<Integer, Long>> soldes, List<VehiculeEntite> vehicules, List<DotationCarburant> recus,
-                          List<BonCarburant> donnes, List<DotationCarburant> personnels) {
+                          List<BonCarburant> donnes, List<DotationCarburant> personnels, List<BonCarburant> aConfirmer) {
     }
 
     /** Bons des entités que l'agent connecté suit, et ses bons personnels, sur les douze derniers mois. */
@@ -81,9 +84,10 @@ public class BonsEntiteService {
         Agent moi = vehicules.moi();
         List<DotationCarburant> personnels = moi == null ? List.of()
                 : dotations.findByMoisGreaterThanEqualAndAgentIdOrderByMoisDesc(depuis, moi.getId());
+        List<BonCarburant> aConfirmer = moi == null ? List.of() : bons.aConfirmer(moi.getId()).stream().filter(BonCarburant::isASigner).toList();
         Perimetre p = cloisonnement.perimetre(PermissionsVehicules.BONS_ENTITE);
         if (p.estVide()) {
-            return new MesBons(Map.of(), List.of(), List.of(), List.of(), personnels);
+            return new MesBons(Map.of(), List.of(), List.of(), List.of(), personnels, aConfirmer);
         }
         List<DotationCarburant> recus = dotations.findByMoisGreaterThanEqualAndDirectionIdIsNotNullOrderByMoisDescIdDesc(depuis)
                 .stream().filter(d -> p.couvre(d.getDirectionId())).toList();
@@ -106,7 +110,7 @@ public class BonsEntiteService {
                 }
             }
         }
-        return new MesBons(soldes, confies, recus, donnes, personnels);
+        return new MesBons(soldes, confies, recus, donnes, personnels, aConfirmer);
     }
 
     /** Bons restants par entité, puis par valeur ; une valeur épuisée n'y figure pas. */

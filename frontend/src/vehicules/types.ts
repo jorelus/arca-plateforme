@@ -1,3 +1,5 @@
+import type { RecuReception } from '../composants/receptions.ts'
+
 export type StatutVehicule = 'EN_SERVICE' | 'EN_ENTRETIEN' | 'HORS_SERVICE' | 'REFORME'
 export type TypeVehicule = 'VOITURE' | 'TOUT_TERRAIN' | 'PICK_UP' | 'MINIBUS' | 'CAMION' | 'MOTO' | 'AUTRE'
 export type Carburant = 'GAZOLINE' | 'DIESEL' | 'HYBRIDE' | 'ELECTRIQUE'
@@ -374,6 +376,25 @@ export interface Consommation {
   anormale: boolean
 }
 
+export const LIBELLES_ACQUISITION = { ACHAT: 'Achat', DON: 'Don', TRANSFERT: "Transfert d'une autre institution", DEJA_AU_PARC: 'Déjà au parc avant SIGA' }
+export type ModeAcquisition = keyof typeof LIBELLES_ACQUISITION
+
+export const LIBELLES_ETAT_RECEPTION = { NEUF: 'Neuf', BON: 'Bon', MOYEN: 'Moyen', MAUVAIS: 'Mauvais' }
+export type EtatReception = keyof typeof LIBELLES_ETAT_RECEPTION
+
+/** Arrivée d'un véhicule à l'ARCA ; `kilometrage` : compteur ce jour-là. */
+export interface Reception {
+  mode: ModeAcquisition | null
+  date: string | null
+  etat: EtatReception | null
+  kilometrage: number | null
+  recuParId: number | null
+  recuPar: string | null
+  fichiers: FichierJoint[]
+  /** L'agent connecté peut ajouter et retirer des papiers. */
+  modifiable: boolean
+}
+
 export interface FicheVehicule {
   /** Absents tant que le serveur n'est pas à jour. */
   horsService?: { date: string; motif: string; parLeDirecteur: boolean } | null
@@ -412,6 +433,8 @@ export interface FicheVehicule {
   intervalles?: Intervalle[]
   signalements?: Signalement[]
   photo?: FichierJoint | null
+  reception?: Reception
+  plaqueEnAttente?: boolean
 }
 
 export interface LigneDemande {
@@ -526,8 +549,21 @@ export interface Dotation {
   solde: Record<string, number> | null
   dateRemise: string | null
   recuPar: string | null
+  /** Remise faite, signature attendue ; absents tant que le serveur n'est pas à jour. */
+  aSigner?: boolean
+  signee?: boolean
+  /** Celui qui a remis les bons doutait de la signature. */
+  signatureAVerifier?: boolean
+  /** L'agent connecté a reçu ces bons et peut le confirmer avec son compte. */
+  peutConfirmer?: boolean
   observations: string | null
   version: number
+}
+
+/** Reçu signé d'une remise de bons. */
+export interface RecuSigne extends RecuReception {
+  bons: string
+  montant: number
 }
 
 export interface VehiculeEntite {
@@ -545,6 +581,8 @@ export interface MesBons {
   recus: Dotation[]
   donnes: Bon[]
   personnels: Dotation[]
+  /** Bons reçus comme chauffeur, encore à signer. */
+  aConfirmer?: Bon[]
 }
 
 export interface Generatrice {
@@ -641,6 +679,14 @@ export interface Bon {
   deReserve?: boolean
   station: string | null
   retirePar: string | null
+  /** Dossier RH du chauffeur ; vide pour une personne extérieure ou un ancien bon. */
+  retireParId?: number | null
+  /** Bons remis, signature attendue. */
+  aSigner?: boolean
+  signee?: boolean
+  /** Celui qui a remis les bons doutait de la signature. */
+  signatureAVerifier?: boolean
+  peutConfirmer?: boolean
   observations: string | null
   annule: boolean
   motifAnnulation: string | null

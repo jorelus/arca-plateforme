@@ -252,6 +252,7 @@ public class DemandeService {
         Set<Long> vus = new HashSet<>();
         int total = 0;
         List<Map<String, Object>> trace = new ArrayList<>();
+        List<String> remis = new ArrayList<>();
         for (LigneServie s : lignes == null ? List.<LigneServie>of() : lignes) {
             LigneDemande l = parId.get(s.ligneId());
             if (l == null || !vus.add(s.ligneId())) {
@@ -272,13 +273,14 @@ public class DemandeService {
             });
             l.servir(q);
             total += q;
+            remis.add(l.getArticle().getLibelle() + " : " + q + " " + l.getArticle().getUnite());
             trace.add(Map.of("article", l.getArticle().getCode(), "quantite", q));
         }
         if (total == 0) {
             throw new ErreurMetier("RIEN_A_SERVIR", "Indiquez au moins une quantité à servir.");
         }
         d.setStatut(d.toutServi() ? StatutDemande.SERVIE : StatutDemande.PARTIELLEMENT_SERVIE);
-        d.etape(NatureEtape.SERVICE, moi.id(), horloge.instant(), null);
+        d.etapeDeService(moi.id(), horloge.instant(), String.join(", ", remis));
         audit.enregistrer(EvenementAudit.de(Module.STOCK, ActionAudit.MODIFICATION,
                         "Service de la demande n° " + d.getId() + (d.getStatut() == StatutDemande.SERVIE ? " (complet)" : " (partiel)"))
                 .entite("demande", d.getId())

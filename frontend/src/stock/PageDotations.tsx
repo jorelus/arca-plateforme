@@ -3,6 +3,8 @@ import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { messageErreur, useDonnees } from '../composants/outils.ts'
+import ReceptionObjet from '../composants/ReceptionObjet.tsx'
+import { useReceptions } from '../composants/receptions.ts'
 import MagasinCourant from './MagasinCourant.tsx'
 import {
   LIBELLES_PERIODICITE,
@@ -29,6 +31,9 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
   const { aPermission } = useAuth()
   const gere = aPermission('STOCK_GERER')
   const { donnees, erreur, recharger } = useDonnees<DotationVue[]>(`/api/stock/magasins/${magasin.id}/dotations`)
+  const receptions = useReceptions('distributions', donnees?.map((d) => d.distributionId))
+  // Remise qui vient d'être enregistrée : la personne est là, on la fait signer tout de suite.
+  const [aFaireSigner, setAFaireSigner] = useState<number | null>(null)
   const [edition, setEdition] = useState<DotationVue | 'nouvelle' | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
@@ -48,7 +53,8 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
   // Remet une seule dotation.
   const distribuer = (d: DotationVue) =>
     agir(async () => {
-      await api.post(`/api/stock/dotations/${d.id}/distribution`)
+      const remise = await api.post<DotationVue>(`/api/stock/dotations/${d.id}/distribution`)
+      setAFaireSigner(remise.distributionId)
       return `Dotation de « ${d.direction} » remise pour ${d.periode}.`
     })
 
@@ -112,6 +118,7 @@ function Dotations({ magasin }: { magasin: MagasinVue }) {
                     : d.quantiteRemise != null
                       ? `${d.periode} : ${d.quantiteRemise} remis`
                       : `${d.periode} : à remettre (${d.enStock} en stock)`}
+                  <ReceptionObjet objet="distributions" etat={receptions.etat(d.distributionId)} ouvrir={d.distributionId === aFaireSigner} onFait={receptions.recharger} />
                 </td>
                 {gere && (
                   <td>

@@ -144,13 +144,14 @@ public class EauControleur {
     public record DotationVue(Long id, Long magasinId, Long directionId, String direction, Long articleId,
                               String articleCode, String articleLibelle, String unite, int quantite,
                               Periodicite periodicite, boolean actif, int version, String periode,
-                              Integer quantiteRemise, int enStock) {
+                              Long distributionId, Integer quantiteRemise, int enStock) {
         static DotationVue de(DotationService.Situation s) {
             var d = s.dotation();
             return new DotationVue(d.getId(), d.getMagasin().getId(), d.getDirectionId(), s.direction(),
                     d.getArticle().getId(), d.getArticle().getCode(), d.getArticle().getLibelle(),
                     d.getArticle().getUnite(), d.getQuantite(), d.getPeriodicite(), d.isActif(), d.getVersion(),
-                    s.periode(), s.distribution() == null ? null : s.distribution().getQuantite(), s.enStock());
+                    s.periode(), s.distribution() == null ? null : s.distribution().getId(),
+                    s.distribution() == null ? null : s.distribution().getQuantite(), s.enStock());
         }
     }
 

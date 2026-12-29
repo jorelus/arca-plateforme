@@ -39,20 +39,27 @@ public class EtapeDemande {
     @Column(length = 500)
     private String commentaire;
 
+    /** Service seulement : ce que la personne reçoit, et lit avant de signer. */
+    @Column(name = "articles_remis", columnDefinition = "text")
+    private String articlesRemis;
+
     protected EtapeDemande() {
     }
 
-    EtapeDemande(Demande demande, NatureEtape nature, Long auteurId, Instant date, String commentaire) {
+    EtapeDemande(Demande demande, NatureEtape nature, Long auteurId, Instant date, String commentaire, String articlesRemis) {
         this.demande = demande;
         this.nature = nature;
         this.auteurId = auteurId;
         this.date = date;
         this.commentaire = commentaire;
+        this.articlesRemis = articlesRemis;
     }
 
     public Long getId() { return id; }
     public NatureEtape getNature() { return nature; }
     public Long getAuteurId() { return auteurId; }
     public Instant getDate() { return date; }
+    public Demande getDemande() { return demande; }
+    public String getArticlesRemis() { return articlesRemis; }
     public String getCommentaire() { return commentaire; }
 }

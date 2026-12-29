@@ -11,10 +11,15 @@ import ht.arca.plateforme.socle.TestSocleBase;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.TypeDirection;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -100,6 +105,19 @@ public abstract class TestRhBase extends TestSocleBase {
                 .file(new MockMultipartFile("fichier", "formulaire.pdf", "application/pdf", "%PDF-1.4".getBytes()))
                 .with(en(u)).with(csrf())).andReturn().getResponse();
         return r.getStatus() == 201 ? ((Number) JsonPath.read(r.getContentAsString(), "$.id")).longValue() : null;
+    }
+
+    /** Cadre de signature, vide ou avec un trait. */
+    public static String dessin(boolean trait) throws IOException {
+        BufferedImage image = new BufferedImage(60, 20, BufferedImage.TYPE_INT_ARGB);
+        if (trait) {
+            for (int x = 5; x < 50; x++) {
+                image.setRGB(x, 10, 0xFF102030);
+            }
+        }
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", png);
+        return "data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray());
     }
 
     protected long consultations(long agentId) {

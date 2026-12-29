@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
+import ReceptionObjet from '../composants/ReceptionObjet.tsx'
+import { useReceptions } from '../composants/receptions.ts'
 import { FormulaireDialogue } from './DialoguesBien.tsx'
 import {
   LIBELLES_DOMAINE,
@@ -16,6 +18,7 @@ export default function PageMesBiens() {
   const [version, setVersion] = useState(0)
   const { donnees: biens, erreur } = useDonnees<BienConfie[]>('/api/patrimoine/mes-biens')
   const { donnees: demandes } = useDonnees<Intervention[]>(`/api/patrimoine/mes-interventions?v=${version}`)
+  const receptions = useReceptions('affectations', biens?.map((b) => b.affectationId))
   const [demande, setDemande] = useState<{ bien: BienConfie | null } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -38,6 +41,7 @@ export default function PageMesBiens() {
               <th>N° de série</th>
               <th>Depuis le</th>
               <th>État</th>
+              <th>Réception</th>
               <th />
             </tr>
           </thead>
@@ -50,6 +54,9 @@ export default function PageMesBiens() {
                 <td>{b.numeroSerie}</td>
                 <td>{dateFr(b.depuis)}</td>
                 <td>{LIBELLES_STATUT_BIEN[b.statut]}</td>
+                <td>
+                  <ReceptionObjet objet="affectations" etat={receptions.etat(b.affectationId)} onFait={receptions.recharger} />
+                </td>
                 <td>
                   <button className="lien" onClick={() => setDemande({ bien: b })}>
                     Signaler un problème

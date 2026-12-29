@@ -8,6 +8,8 @@ import ht.arca.plateforme.vehicules.domaine.Carburant;
 import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.EtatReception;
+import ht.arca.plateforme.vehicules.domaine.ModeAcquisition;
 import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
 import ht.arca.plateforme.vehicules.domaine.ParametresVehicules;
 import ht.arca.plateforme.vehicules.domaine.PositionPneu;
@@ -32,6 +34,7 @@ import ht.arca.plateforme.vehicules.service.IntervallesEntretien;
 import ht.arca.plateforme.vehicules.service.ParcService;
 import ht.arca.plateforme.vehicules.service.SignalementService;
 import ht.arca.plateforme.vehicules.service.PhotoVehiculeService;
+import ht.arca.plateforme.vehicules.service.ReceptionVehiculeService;
 import ht.arca.plateforme.vehicules.service.ScanDocumentService;
 import ht.arca.plateforme.vehicules.service.VehiculeService;
 import java.io.IOException;
@@ -74,6 +77,7 @@ public class VehiculeControleur {
     private final EntretienVehiculeService suivi;
     private final ScanDocumentService scans;
     private final PhotoVehiculeService photos;
+    private final ReceptionVehiculeService reception;
     private final EcheanceVehicules echeances;
     private final IntervallesEntretien intervalles;
     private final SignalementService signalements;
@@ -83,13 +87,14 @@ public class VehiculeControleur {
     private final NomsVehicules noms;
     private final Clock horloge;
 
-    public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, ScanDocumentService scans, PhotoVehiculeService photos, EcheanceVehicules echeances,
+    public VehiculeControleur(VehiculeService service, EntretienVehiculeService suivi, ScanDocumentService scans, PhotoVehiculeService photos, ReceptionVehiculeService reception, EcheanceVehicules echeances,
                               IntervallesEntretien intervalles, SignalementService signalements, ParcService parc, AffectationVehiculeDepot affectations, DemandeVehiculeDepot demandes,
                               NomsVehicules noms, Clock horloge) {
         this.service = service;
         this.suivi = suivi;
         this.scans = scans;
         this.photos = photos;
+        this.reception = reception;
         this.echeances = echeances;
         this.intervalles = intervalles;
         this.signalements = signalements;
@@ -312,6 +317,26 @@ public class VehiculeControleur {
         scans.retirer(id, scanId);
     }
 
+    @PostMapping(path = "/parc/{id}/reception/fichiers", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public FichierVue joindreReception(@PathVariable Long id, @RequestPart("fichier") MultipartFile fichier) throws IOException {
+        try (InputStream in = fichier.getInputStream()) {
+            return FichierVue.de(reception.joindre(id, fichier.getOriginalFilename(), fichier.getContentType(), in));
+        }
+    }
+
+    @GetMapping("/parc/{id}/reception/fichiers/{fichierId}")
+    public ResponseEntity<Resource> ouvrirReception(@PathVariable Long id, @PathVariable Long fichierId) {
+        ReceptionVehiculeService.Fichier f = reception.ouvrir(id, fichierId);
+        return ReponseFichier.de(f.infos(), f.contenu());
+    }
+
+    @DeleteMapping("/parc/{id}/reception/fichiers/{fichierId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retirerReception(@PathVariable Long id, @PathVariable Long fichierId) {
+        reception.retirer(id, fichierId);
+    }
+
     /** Fréquence des entretiens pour tout le parc. */
     @GetMapping("/intervalles")
     public List<IntervallesEntretien.Intervalle> intervalles() {
@@ -369,6 +394,9 @@ public class VehiculeControleur {
                 service.releves(v.getId()).stream().map(this::vue).toList(), echeances.duVehicule(v),
                 intervalles.intervalles(v.getId()), signalements.duVehicule(v.getId()).stream().map(this::vue).toList(),
                 photos.photo(v.getId()).map(FichierVue::de).orElse(null),
+                new ReceptionVue(v.getModeAcquisition(), v.getDateReception(), v.getEtatReception(), service.compteurAReception(v), v.getRecuParId(), noms.agent(v.getRecuParId()),
+                        reception.lister(v.getId()).stream().map(FichierVue::de).toList(),
+                        parc.peutEnregistrer() && v.getStatut() != StatutVehicule.REFORME), v.isPlaqueEnAttente(),
                 v.getStatut() == StatutVehicule.REFORME || v.getHorsServiceLe() == null ? null : new HorsServiceVue(v.getHorsServiceLe(), v.getHorsServiceMotif(), v.isHorsServiceDab()),
                 v.getStatut() != StatutVehicule.REFORME && (parc.donneValidationFinale() || parc.peutGerer() && !v.isHorsServiceDab()));
     }
@@ -490,7 +518,12 @@ public class VehiculeControleur {
                                 List<RemplacementVue> remplacements, List<DocumentVue> documents, List<ReleveVue> releves,
                                 List<EcheanceVehicules.Echeance> echeances,
                                 List<IntervallesEntretien.Intervalle> intervalles, List<SignalementVue> signalements, FichierVue photo,
-                                HorsServiceVue horsService, boolean changeStatut) {
+                                ReceptionVue reception, boolean plaqueEnAttente, HorsServiceVue horsService, boolean changeStatut) {
+    }
+
+    /** Arrivée du véhicule à l'ARCA, avec ses papiers. */
+    public record ReceptionVue(ModeAcquisition mode, LocalDate date, EtatReception etat, Integer kilometrage, Long recuParId, String recuPar,
+                               List<FichierVue> fichiers, boolean modifiable) {
     }
 
     /** {@code parLeDirecteur} : lui seul peut remettre le véhicule en service. */

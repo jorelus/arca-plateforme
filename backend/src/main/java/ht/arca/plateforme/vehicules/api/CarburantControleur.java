@@ -15,6 +15,7 @@ import ht.arca.plateforme.vehicules.service.CarburantService;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
 import ht.arca.plateforme.vehicules.service.ParcService;
 import ht.arca.plateforme.vehicules.service.PieceEntretienService;
+import ht.arca.plateforme.vehicules.service.SignatureBonsService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,9 +50,10 @@ public class CarburantControleur {
     private final ParcService parc;
     private final ArticleDepot articles;
     private final NomsVehicules noms;
+    private final SignatureBonsService signatures;
 
     public CarburantControleur(CarburantService service, BonsEntiteService entites, BonsNumerotes numeros, PieceEntretienService pieces, ParcService parc, ArticleDepot articles,
-                               NomsVehicules noms) {
+                               NomsVehicules noms, SignatureBonsService signatures) {
         this.service = service;
         this.entites = entites;
         this.numeros = numeros;
@@ -59,6 +61,7 @@ public class CarburantControleur {
         this.parc = parc;
         this.articles = articles;
         this.noms = noms;
+        this.signatures = signatures;
     }
 
     // Dotations -------------------------------------------------------------------------------------
@@ -104,7 +107,7 @@ public class CarburantControleur {
                 m.vehicules().stream().map(v -> new VehiculeEntite(v.vehicule().getId(), v.vehicule().getLibelle(),
                         v.vehicule().getCarburant(), v.vehicule().getKilometrage(), v.entites())).toList(),
                 vues(m.recus(), m.soldes()), vues(m.donnes()),
-                vues(m.personnels(), Map.of()));
+                vues(m.personnels(), Map.of()), vues(m.aConfirmer()));
     }
 
     @GetMapping("/generatrices")
@@ -193,17 +196,20 @@ public class CarburantControleur {
 
     private List<DotationVue> vues(List<DotationCarburant> liste, Map<Long, Map<Integer, Long>> soldes) {
         Map<Long, List<Plage>> plages = parCible(numeros.plagesDesDotations(liste.stream().map(DotationCarburant::getId).toList()));
-        return liste.stream().map(d -> vue(d, soldes, plages.getOrDefault(d.getId(), List.of()))).toList();
+        SignatureBonsService.Destinataire moi = signatures.moi();
+        return liste.stream().map(d -> vue(d, soldes, plages.getOrDefault(d.getId(), List.of()), moi)).toList();
     }
 
     private static Map<Long, List<Plage>> parCible(List<Plage> plages) {
         return plages.stream().collect(java.util.stream.Collectors.groupingBy(Plage::cible));
     }
 
-    private DotationVue vue(DotationCarburant c, Map<Long, Map<Integer, Long>> soldes, List<Plage> plages) {
+    private DotationVue vue(DotationCarburant c, Map<Long, Map<Integer, Long>> soldes, List<Plage> plages,
+                            SignatureBonsService.Destinataire moi) {
         return new DotationVue(c.getId(), c.getMois().toString().substring(0, 7), c.getDirectionId(), c.getAgentId(),
                 c.getMembreConseil(), noms.beneficiaire(c), c.getNombreBons(), c.getCoupures(), plages,
-                c.getDirectionId() == null ? null : soldes.getOrDefault(c.getDirectionId(), Map.of()), c.getDateRemise(), c.getRecuPar(), c.getObservations(), c.getVersion());
+                c.getDirectionId() == null ? null : soldes.getOrDefault(c.getDirectionId(), Map.of()), c.getDateRemise(), c.getRecuPar(),
+                c.isASigner(), c.isSignee(), c.isSignatureAVerifier(), moi.peutConfirmer(c), c.getObservations(), c.getVersion());
     }
 
     private BonVue vue(BonCarburant b) {
@@ -215,18 +221,20 @@ public class CarburantControleur {
      * liste.
      */
     private List<BonVue> vues(List<BonCarburant> liste) {
+        SignatureBonsService.Destinataire moi = signatures.moi();
         Map<Long, Bien> biens = service.biensDes(liste);
         Map<Long, Vehicule> vehicules = service.vehiculesDes(liste);
         Map<Long, List<Plage>> plages = parCible(numeros.plagesDesBons(liste.stream().map(BonCarburant::getId).toList()));
         return liste.stream().map(b -> vue(b, plages.getOrDefault(b.getId(), List.of()), b.getVehiculeId() != null ? vehicules.get(b.getVehiculeId()).getLibelle()
                 : Optional.ofNullable(biens.get(b.getBienId())).map(g -> g.getNumeroInventaire() + " · " + g.getLibelle())
-                        .orElse("Génératrice"))).toList();
+                        .orElse("Génératrice"), moi)).toList();
     }
 
-    private BonVue vue(BonCarburant b, List<Plage> plages, String beneficiaire) {
+    private BonVue vue(BonCarburant b, List<Plage> plages, String beneficiaire, SignatureBonsService.Destinataire moi) {
         return new BonVue(b.getId(), b.getNumero(), b.getBienId(), b.getVehiculeId(), beneficiaire, b.getDirectionId(),
                 noms.direction(b.getDirectionId()), b.getKilometrage(), b.getDate(), b.getCarburant(), b.getGallons(), b.getMontant(),
-                b.getCoupures(), plages, b.getStation(), b.getRetirePar(), b.getObservations(),
+                b.getCoupures(), plages, b.getStation(), b.getRetirePar(), b.getRetireParId(),
+                b.isASigner(), b.isSignee(), b.isSignatureAVerifier(), moi.peutConfirmer(b), b.getObservations(),
                 b.isAchatDirect(), b.isDeReserve(), b.isAnnule(), b.getMotifAnnulation(), b.getVersion());
     }
 
@@ -252,10 +260,13 @@ public class CarburantControleur {
     public record Quantite(Integer quantite) {
     }
 
-    /** {@code solde} : bons qui restent aujourd'hui à l'entité, par valeur ; vide pour une personne. */
+    /**
+     * {@code solde} : bons qui restent aujourd'hui à l'entité, par valeur ; vide pour une personne. {@code peutConfirmer} :
+     * l'agent connecté a reçu ces bons et peut le confirmer avec son compte.
+     */
     public record DotationVue(Long id, String mois, Long directionId, Long agentId, String membreConseil, String beneficiaire,
                               int nombreBons, Map<Integer, Integer> coupures, List<Plage> numeros, Map<Integer, Long> solde, LocalDate dateRemise,
-                              String recuPar, String observations, int version) {
+                              String recuPar, boolean aSigner, boolean signee, boolean signatureAVerifier, boolean peutConfirmer, String observations, int version) {
     }
 
     public record SoldeEntite(Long id, String libelle, Map<Integer, Long> solde) {
@@ -266,7 +277,7 @@ public class CarburantControleur {
     }
 
     public record MesBonsVue(List<SoldeEntite> entites, List<VehiculeEntite> vehicules, List<DotationVue> recus,
-                             List<BonVue> donnes, List<DotationVue> personnels) {
+                             List<BonVue> donnes, List<DotationVue> personnels, List<BonVue> aConfirmer) {
     }
 
     public record Generatrice(Long id, String numeroInventaire, String libelle, boolean reformee) {
@@ -274,7 +285,8 @@ public class CarburantControleur {
 
     public record BonVue(Long id, String numero, Long bienId, Long vehiculeId, String beneficiaire, Long directionId, String direction, Integer kilometrage,
                          LocalDate date, Carburant carburant, BigDecimal gallons, BigDecimal montant,
-                         Map<Integer, Integer> coupures, List<Plage> numeros, String station, String retirePar, String observations,
+                         Map<Integer, Integer> coupures, List<Plage> numeros, String station, String retirePar, Long retireParId,
+                         boolean aSigner, boolean signee, boolean signatureAVerifier, boolean peutConfirmer, String observations,
                          boolean achatDirect, boolean deReserve, boolean annule, String motifAnnulation, int version) {
     }
 

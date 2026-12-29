@@ -9,11 +9,14 @@ export default function ChampSignature({
   valeur,
   onChange,
   document = 'la feuille de congé',
+  codeVerification = true,
 }: {
   valeur: string
   onChange: (v: string) => void
   /** Document qui porte la signature. */
   document?: string
+  /** Faux si le document n'imprime pas de code de vérification. */
+  codeVerification?: boolean
 }) {
   return (
     <div className="champ-signature pleine-largeur">
@@ -28,7 +31,8 @@ export default function ChampSignature({
       </label>
       <p className="aide">
         Elle vaut signature : votre nom, votre fonction, la date et l'heure sont enregistrés et figurent sur{' '}
-        {document}, avec un code de vérification.
+        {document}
+        {codeVerification && ', avec un code de vérification'}.
       </p>
     </div>
   )
