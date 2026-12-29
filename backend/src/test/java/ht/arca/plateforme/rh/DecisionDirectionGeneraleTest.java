@@ -8,9 +8,10 @@ import static org.mockito.Mockito.when;
 
 import ht.arca.plateforme.rh.service.DecisionDirectionGenerale;
 import ht.arca.plateforme.rh.service.DecisionDirectionGenerale.Titre;
-import ht.arca.plateforme.socle.depot.AutorisationDgaDepot;
+import ht.arca.plateforme.socle.depot.DelegationSignatureDepot;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.DroitsService;
+import ht.arca.plateforme.socle.service.HierarchieService;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -23,12 +24,13 @@ class DecisionDirectionGeneraleTest {
 
     private static final String POUVOIR = "RH_CONGE_DECIDER";
 
-    private final AutorisationDgaDepot autorisations = mock(AutorisationDgaDepot.class);
+    private final DelegationSignatureDepot delegations = mock(DelegationSignatureDepot.class);
+    private final HierarchieService hierarchie = mock(HierarchieService.class);
     private final DecisionDirectionGenerale regle =
-            new DecisionDirectionGenerale(null, autorisations, mock(DroitsService.class), null);
+            new DecisionDirectionGenerale(null, delegations, mock(DroitsService.class), hierarchie, null);
 
     private static UtilisateurConnecte compte(long id, String... roles) {
-        // Le DGA de ces cas est autorisé : ses droits contiennent alors le pouvoir (DroitsService).
+        // Le DGA de ces cas a la signature du DG : ses droits contiennent alors le pouvoir (DroitsService).
         return new UtilisateurConnecte(id, "u" + id, "U " + id, null,
                 Arrays.stream(roles).map(r -> new UtilisateurConnecte.Portee(r, null, false, Set.of(POUVOIR))).toList(),
                 Set.of(), false, Instant.now(), LocalDate.now(), null);
@@ -48,13 +50,13 @@ class DecisionDirectionGeneraleTest {
     }
 
     @Test
-    void sans_autorisation_du_dg_le_dga_n_a_aucun_pouvoir() {
+    void sans_delegation_de_signature_le_dga_ne_decide_rien() {
         UtilisateurConnecte sansPouvoir = new UtilisateurConnecte(5L, "u5", "U 5", null,
                 List.of(new UtilisateurConnecte.Portee("DGA", null, false, Set.of("RH_CONGE_AVIS_DGA"))), Set.of(), false,
                 Instant.now(), LocalDate.now(), null);
         assertThat(regle.titre(sansPouvoir, POUVOIR)).isEmpty();
         assertThat(regle.peutDecider(sansPouvoir, POUVOIR, 9L, null)).isFalse();
-        // Autorisé pour un pouvoir, pas pour un autre.
+        // Une affaire déléguée, pas les autres.
         assertThat(regle.titre(dga, "RH_PRET_DECIDER")).isEmpty();
         // Le DG décide déjà seul : rien à se réserver.
         assertThat(regle.peutReserver(dg, POUVOIR, 9L, null)).isFalse();
@@ -71,7 +73,7 @@ class DecisionDirectionGeneraleTest {
 
     @Test
     void la_reserve_du_dg_ecarte_le_dga() {
-        when(autorisations.autorise(eq(POUVOIR), any())).thenReturn(true);
+        when(delegations.delegataires(eq(POUVOIR), any())).thenReturn(List.of(2L));
         assertThat(regle.peutReserver(dg, POUVOIR, 9L, null)).isTrue();
         assertThat(regle.peutReserver(dga, POUVOIR, 9L, null)).isFalse();
         assertThat(regle.peutReserver(dg, POUVOIR, 9L, 1L)).isFalse();
@@ -88,5 +90,23 @@ class DecisionDirectionGeneraleTest {
         assertThat(regle.peutReviser(dg, 9L, Titre.DG)).isFalse();
         assertThat(regle.peutReviser(dga, 9L, Titre.DGA)).isFalse();
         assertThat(regle.peutReviser(dg, 1L, Titre.DGA)).isFalse();
+    }
+
+    @Test
+    void aucun_subalterne_ne_decide_pour_le_dg() {
+        when(hierarchie.estLeDg(1L)).thenReturn(true);
+        // Congé ou prêt du DG : personne, pas même un DG par intérim.
+        for (UtilisateurConnecte u : List.of(dg, dga, interim)) {
+            assertThat(regle.peutDecider(u, POUVOIR, 1L, null)).isFalse();
+        }
+        assertThat(regle.decideurs(POUVOIR, 1L)).isEmpty();
+        // Affaire de service : le DG décide lui-même, le DGA jamais.
+        String reparation = "VEHICULES_REPARATION_DECIDER";
+        UtilisateurConnecte signataire = new UtilisateurConnecte(6L, "u6", "U 6", null,
+                List.of(new UtilisateurConnecte.Portee("DGA", null, false, Set.of(reparation))), Set.of(), false, Instant.now(),
+                LocalDate.now(), null);
+        assertThat(regle.peutDecider(dg, reparation, 1L, null)).isTrue();
+        assertThat(regle.peutDecider(signataire, reparation, 1L, null)).isFalse();
+        assertThat(regle.peutDecider(signataire, reparation, 9L, null)).isTrue();
     }
 }

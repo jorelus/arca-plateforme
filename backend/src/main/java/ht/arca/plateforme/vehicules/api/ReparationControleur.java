@@ -176,7 +176,7 @@ public class ReparationControleur {
         Map<CategorieFichierReparation, List<FichierVue>> pieces = service.fichiers(List.of(id)).stream()
                 .collect(Collectors.groupingBy(FichierReparation::getCategorie, Collectors.mapping(this::vue, Collectors.toList())));
         return new FicheReparation(id, v.getId(), v.getLibelle(), v.getStatut(), v.getKilometrage(), d.getDate(), d.getProbleme(), d.isImmobilise(),
-                noms.compte(d.getDemandeurId()), d.getStatut(), d.getGarage(), d.getTravaux(), d.getDevis(), d.getReserveePar() != null,
+                noms.compte(d.getDemandeurId()), d.getStatut(), d.getGarage(), d.getTravaux(), d.getDevis(), d.getReserveePar() != null, "DGA".equals(d.getDecideeA()),
                 e == null ? null : new Garage(e.getDateDebut(), e.getDateFinPrevue(), e.getDateFin(), e.getTravaux(), e.getCout()),
                 pieces.getOrDefault(CategorieFichierReparation.PHOTO, List.of()), pieces.getOrDefault(CategorieFichierReparation.DEVIS, List.of()),
                 pieces.getOrDefault(CategorieFichierReparation.FACTURE, List.of()),
@@ -208,7 +208,7 @@ public class ReparationControleur {
 
     public record FicheReparation(Long id, Long vehiculeId, String vehicule, StatutVehicule statutVehicule, int kilometrage, LocalDate date,
                                   String probleme, boolean immobilise, String demandeur, StatutReparation statut, String garage, String travaux,
-                                  BigDecimal devis, boolean reservee, Garage auGarage, List<FichierVue> photos, List<FichierVue> scansDevis,
+                                  BigDecimal devis, boolean reservee, boolean signeeParDelegation, Garage auGarage, List<FichierVue> photos, List<FichierVue> scansDevis,
                                   List<FichierVue> factures, List<Etape> etapes, ReparationService.Actions actions, int version) {
     }
 }

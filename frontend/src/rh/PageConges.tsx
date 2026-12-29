@@ -260,7 +260,7 @@ export function FormulaireDemande({
           </div>
         </header>
         <Intro icone="plage" teinte="vert" titre="Circuit de la demande">
-          Avis du chef de service, puis du directeur, contrôle de la DRH et décision de la Direction générale.
+          Avis du chef de service, puis du directeur, contrôle de la DRH et décision de la Direction générale. Le DG informe seulement du sien.
           Week-ends et jours fériés ne comptent pas.
         </Intro>
 
@@ -398,7 +398,7 @@ export function FormulaireDemande({
             </dl>
             {depasse && (
               <p className="alerte alerte-info">
-                La demande dépasse le solde restant : la DRH devra accorder une dérogation motivée.
+                La demande dépasse le solde restant : il faudra une dérogation motivée, sauf pour le DG.
               </p>
             )}
           </Section>

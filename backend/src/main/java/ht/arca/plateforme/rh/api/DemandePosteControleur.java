@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Demandes de pourvoir ou de créer un poste : la direction, la RH, puis le DG ou le DGA. */
+/** Demandes de pourvoir ou de créer un poste : la direction, la RH, puis le DG. */
 @RestController
 @RequestMapping("/api/rh/demandes-poste")
 public class DemandePosteControleur {

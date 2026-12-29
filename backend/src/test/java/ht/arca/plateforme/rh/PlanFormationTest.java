@@ -42,7 +42,6 @@ class PlanFormationTest extends TestRhBase {
         directeur = avecRole("fordir", "DIRECTEUR", da);
         dg = avecRole("fordg", "DIRECTION_GENERALE", null);
         dga = avecRole("fordga", "DGA", null);
-        autoriserLeDga(dg, "RH_FORMATION_DECIDER");
         jour = LocalDate.now(horloge);
         exercice = calendrier.exercice(jour);
         plan = "/api/rh/plans-formation/" + exercice;
@@ -77,10 +76,10 @@ class PlanFormationTest extends TestRhBase {
 
         envoyer(drhU, plan + "/soumission", Map.of()).andExpect(status().isNoContent());
         assertThat(avisRecus(dg, "PLAN_FORMATION_A_DECIDER")).isEqualTo(1);
-        assertThat(avisRecus(dga, "PLAN_FORMATION_A_DECIDER")).isEqualTo(1);
-        decider(dga, true).andExpect(status().isNoContent());
+        assertThat(avisRecus(dga, "PLAN_FORMATION_A_DECIDER")).isZero();
+        decider(dga, true).andExpect(status().is4xxClientError());
+        decider(dg, true).andExpect(status().isNoContent());
         assertThat(etat(f)).isEqualTo("APPROUVEE");
-        assertThat(avisRecus(dg, "PLAN_FORMATION_DECIDE")).isEqualTo(1);
         assertThat(avisRecus(drhU, "PLAN_FORMATION_DECIDE")).isEqualTo(1);
         assertThat(avisRecus(compte, "FORMATION_AGENT")).isEqualTo(1);
         aVenir(compte, marie).andExpect(jsonPath("$[0].intitule").value("Contrôle interne"));
@@ -127,12 +126,10 @@ class PlanFormationTest extends TestRhBase {
                 .andExpect(status().isNoContent());
         assertThat(etatPlan()).as("plus rien à soumettre").isEqualTo("APPROUVE");
         retenir(seconde).andExpect(status().isNoContent());
-        soumettreEtApprouver(dga);
+        soumettreEtApprouver(dg);
         assertThat(etat(seconde)).isEqualTo("APPROUVEE");
 
-        // Le DGA n'annule que ce qu'il a approuvé lui-même ; le DG annule tout.
-        annuler(dga, premiere).andExpect(status().isForbidden());
-        annuler(dga, seconde).andExpect(status().isNoContent());
+        annuler(dga, premiere).andExpect(status().is4xxClientError());
         annuler(dg, premiere).andExpect(status().isNoContent());
         assertThat(etat(premiere)).isEqualTo("ANNULEE");
     }
@@ -158,15 +155,14 @@ class PlanFormationTest extends TestRhBase {
     }
 
     @Test
-    void le_dg_se_reserve_le_plan_et_revient_sur_l_approbation_du_dga() throws Exception {
+    void le_dg_revient_sur_une_ancienne_approbation_du_dga() throws Exception {
         long f = proposer(drhU, saisie(comptabilite, "Excel"));
         envoyer(drhU, plan + "/soumission", Map.of()).andExpect(status().isNoContent());
-        envoyer(dg, plan + "/reserve", Map.of("reserver", true)).andExpect(status().isNoContent());
-        decider(dga, true).andExpect(status().isForbidden());
-        envoyer(dg, plan + "/reserve", Map.of("reserver", false)).andExpect(status().isNoContent());
-        decider(dga, true).andExpect(status().isNoContent());
-
-        envoyer(dga, plan + "/revision", Map.of("motif", "Non")).andExpect(status().isForbidden());
+        decider(dg, true).andExpect(status().isNoContent());
+        envoyer(dg, plan + "/revision", Map.of("motif", "Non")).andExpect(status().isForbidden());
+        // Approbation d'avant la règle du 29 décembre, donnée par le DGA.
+        jdbc.sql("UPDATE rh.plan_formation SET decide_a = 'DGA' WHERE decide_par = ?").params(dg.getId()).update();
+        envoyer(dga, plan + "/revision", Map.of("motif", "Non")).andExpect(status().is4xxClientError());
         envoyer(dg, plan + "/revision", Map.of("motif", "Coût trop élevé")).andExpect(status().isNoContent());
         assertThat(etat(f)).isEqualTo("RETENUE");
         assertThat(etatPlan()).isEqualTo("PREPARATION");

@@ -11,11 +11,11 @@ import org.springframework.data.jpa.repository.Query;
 /** Accès aux permissions, créées par les migrations de chaque module. */
 public interface PermissionDepot extends JpaRepository<Permission, Long> {
 
-    /** Pouvoirs que le DGA n'exerce qu'avec l'autorisation du DG. */
-    List<Permission> findByAutorisationDgNotNullOrderByAutorisationDg();
+    /** Affaires courantes que le DG peut faire signer au DGA. */
+    List<Permission> findBySignatureDelegueeNotNullOrderBySignatureDeleguee();
 
-    /** Les mêmes, parmi ces codes, verrouillés : deux autorisations simultanées ne se chevauchent pas. */
+    /** Les mêmes, parmi ces codes, verrouillés : deux délégations simultanées ne se chevauchent pas. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Permission p where p.code in ?1 and p.autorisationDg is not null order by p.id")
-    List<Permission> verrouillerPouvoirs(Collection<String> codes);
+    @Query("select p from Permission p where p.code in ?1 and p.signatureDeleguee is not null order by p.id")
+    List<Permission> verrouillerDelegables(Collection<String> codes);
 }

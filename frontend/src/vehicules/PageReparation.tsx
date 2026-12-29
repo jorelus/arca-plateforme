@@ -90,6 +90,7 @@ export default function PageReparation() {
           <>
             <PastilleReparation statut={r.statut} />
             {r.reservee && r.statut === 'A_VALIDER_DG' && <span className="pastille">Réservée au DG</span>}
+            {r.signeeParDelegation && <span className="pastille">Par délégation de signature du DG</span>}
           </>
         }
         actions={
@@ -109,7 +110,7 @@ export default function PageReparation() {
               )}
               {a.leverReserve && (
                 <button className="secondaire" onClick={() => reserver(false)}>
-                  Laisser aussi le DGA décider
+                  Laisser aussi le DGA signer
                 </button>
               )}
               {a.annuler && bouton('Annuler la demande', 'annuler')}

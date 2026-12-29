@@ -45,6 +45,12 @@ public class InterimControleur {
         return interims.designer(demandeId, s.remplacantId(), s.motif());
     }
 
+    @PostMapping("/{demandeId}/exterieur")
+    @PreAuthorize(DECIDER)
+    public InterimService.Vue confierAUnExterieur(@PathVariable Long demandeId, @Valid @RequestBody Exterieur s) {
+        return interims.confierAUnExterieur(demandeId, s.nom(), s.fonction(), s.acte());
+    }
+
     @PostMapping("/{demandeId}/sans-interim")
     @PreAuthorize(DECIDER)
     public InterimService.Vue sansInterim(@PathVariable Long demandeId, @Valid @RequestBody Motif s) {
@@ -65,6 +71,12 @@ public class InterimControleur {
 
     public record Designation(@NotNull(message = "Choisissez le remplaçant.") Long remplacantId,
                               @Size(max = 500, message = "Le motif tient en 500 caractères.") String motif) {
+    }
+
+    /** Intérimaire du DG extérieur à l'ARCA ; {@code acte} : référence de l'écrit, facultative. */
+    public record Exterieur(@Size(max = 150, message = "Le nom tient en 150 caractères.") String nom,
+                            @Size(max = 200, message = "La fonction tient en 200 caractères.") String fonction,
+                            @Size(max = 200, message = "La référence tient en 200 caractères.") String acte) {
     }
 
     public record Activation(@NotNull(message = "Choisissez les rôles à ouvrir.") List<Long> attributionIds) {

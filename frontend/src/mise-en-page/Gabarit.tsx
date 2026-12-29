@@ -236,7 +236,7 @@ export default function Gabarit() {
           Accueil
         </NavLink>
         <NavLink to="/organigramme">Organigramme de l'ARCA</NavLink>
-        {aPermission('SOCLE_DGA_LIRE') && <NavLink to="/pouvoirs-dga">Pouvoirs du DGA</NavLink>}
+        {aPermission('SOCLE_SIGNATURE_LIRE') && <NavLink to="/delegation-signature">Délégation de signature</NavLink>}
         {agrement.length > 0 && <span className="menu-section">Certificats d'agrément</span>}
         {agrement.map((e) => (
           <NavLink key={e.lien} to={e.lien}>

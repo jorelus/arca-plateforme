@@ -31,6 +31,8 @@ const interim = (plus: Partial<InterimVue>): InterimVue => ({
     { attributionId: 5, libelle: 'Directeur', portee: 'Direction administrative', dejaDetenu: false },
     { attributionId: 6, libelle: 'Demandeur', portee: "toute l'ARCA", dejaDetenu: true },
   ],
+  acte: null,
+  congeDuDg: false,
   peutDesigner: false,
   peutActiver: false,
   peutTerminer: false,
@@ -85,6 +87,27 @@ describe('Intérims', () => {
     expect(await screen.findByText(/Paul Simple assure l'intérim de Marie Pierre/)).toBeInTheDocument()
   })
 
+  it("le DG confie son intérim à une personne extérieure à l'ARCA", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_INTERIM_DESIGNER']) }),
+      'GET /api/rh/interims': () => ({ corps: [interim({ peutDesigner: true, congeDuDg: true, propose: null })] }),
+      'GET /api/rh/interims/31/candidats': () => ({ corps: candidats }),
+      'POST /api/rh/interims/31/exterieur': () => ({ corps: interim({ etat: 'ACTIF' }) }),
+    })
+    afficher()
+    await userEvent.click(await screen.findByRole('button', { name: 'Désigner le remplaçant' }))
+    const fenetre = within(await screen.findByRole('dialog', { name: 'Votre intérimaire' }))
+    await userEvent.type(fenetre.getByRole('textbox', { name: /Nom et prénom/ }), 'Paul Michel')
+    await userEvent.type(fenetre.getByRole('textbox', { name: /Fonction et institution/ }), 'Directeur du Trésor, MEF')
+    await userEvent.click(fenetre.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() =>
+      expect(appels).toContainEqual({
+        cle: 'POST /api/rh/interims/31/exterieur',
+        corps: { nom: 'Paul Michel', fonction: 'Directeur du Trésor, MEF', acte: null },
+      }),
+    )
+  })
+
   it("l'administrateur ouvre les rôles que le remplaçant n'a pas", async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['SOCLE_ROLE_ATTRIBUER']) }),
@@ -116,7 +139,7 @@ describe('Intérims', () => {
         corps: { joursOuvrables: 5, dateReprise: '2099-01-12', exercice: 2098, libelleExercice: '2098-2099', solde: null, chevauchement: null },
       }),
       'GET /api/rh/conges/remplacants?du=2099-01-05&au=2099-01-09': () => ({
-        corps: { responsable: true, candidats: candidats.filter((c) => c.memeRang) },
+        corps: { responsable: true, dg: false, candidats: candidats.filter((c) => c.memeRang) },
       }),
       'POST /api/rh/conges': () => ({ statut: 422, corps: { code: 'X', message: 'Arrêt du test' } }),
     })

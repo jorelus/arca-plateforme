@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Demandes de poste, circuit accepté par Orelus le 29 déc. 2026 : la direction demande de pourvoir ou de créer un poste ;
- * la RH vérifie qu'il est prévu et vacant, et propose un recrutement interne ou externe ; le DG décide, ou le DGA autorisé
+ * la RH vérifie qu'il est prévu et vacant, et propose un recrutement interne ou externe ; le DG décide
  * ({@link DecisionDirectionGenerale}) ; la RH enregistre la personne retenue.
  *
  * <p>Le décret du 17 mai 2005 ajoute la disponibilité budgétaire (art. 56) et la communication du besoin à l'OMRH
@@ -298,14 +298,14 @@ public class DemandePosteService {
 
     // La Direction générale ----------------------------------------------------------------------------
 
-    /** Le DG ou le DGA accorde ou refuse ; une création accordée s'ajoute aussitôt aux postes prévus. */
+    /** Le DG accorde ou refuse ; une création accordée s'ajoute aussitôt aux postes prévus. */
     @Transactional
     public void decider(Long id, boolean accorder, String motifRefus) {
         DemandePoste d = visible(id);
         exigerEtat(d, EtatDemandePoste.VERIFIEE, "Cette demande n'attend pas de décision.");
         if (!actions(d).decider()) {
             throw ErreurMetier.interdit(d.getReservePar() != null ? "Le DG s'est réservé cette demande."
-                    : "La décision revient au DG, ou au DGA s'il est autorisé, jamais au demandeur.");
+                    : "La décision revient au DG.");
         }
         UtilisateurConnecte moi = DossierService.connecte();
         d.decider(moi.id(), horloge.instant(), directionGenerale.titre(moi, PermissionsRh.POSTE_DECIDER).orElseThrow().name(),
@@ -325,7 +325,7 @@ public class DemandePosteService {
         d.setReservePar(reserver ? DossierService.connecte().id() : null);
         demandes.flush();
         tracer(ActionAudit.MODIFICATION, reserver ? "Demande de poste réservée au DG : "
-                : "Demande de poste rendue à la file du DG et du DGA : ", d);
+                : "Demande de poste rendue : ", d);
     }
 
     /** Le DG inverse la décision du DGA, avec un motif écrit. */

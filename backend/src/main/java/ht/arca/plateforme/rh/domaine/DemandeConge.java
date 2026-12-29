@@ -96,7 +96,7 @@ public class DemandeConge extends EntiteSuivie {
     @Column(name = "decision_titre", length = 3)
     private String decisionTitre;
 
-    /** Compte que le responsable propose pour son intérim ; le DG ou le DGA désigne ensuite. */
+    /** Compte que le responsable propose pour son intérim ; le DG désigne ensuite. */
     @Column(name = "remplacant_propose_id")
     private Long remplacantProposeId;
 

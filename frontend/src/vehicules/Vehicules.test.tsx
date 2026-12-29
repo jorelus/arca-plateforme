@@ -892,7 +892,7 @@ test("un scan refusé se renvoie sans créer le papier une seconde fois", async 
 
 const reparation = {
   id: 12, vehiculeId: 3, vehicule: 'SE-01 Toyota', statutVehicule: 'HORS_SERVICE', kilometrage: 100, date: '2026-12-23', probleme: 'Freins', immobilise: true,
-  demandeur: 'Jean Louis', statut: 'DEMANDEE', garage: null, travaux: null, devis: null, reservee: false, auGarage: null, photos: [], scansDevis: [],
+  demandeur: 'Jean Louis', statut: 'DEMANDEE', garage: null, travaux: null, devis: null, reservee: false, signeeParDelegation: false, auGarage: null, photos: [], scansDevis: [],
   factures: [], etapes: [{ nature: 'DEMANDE', auteur: 'Jean Louis', date: '2026-12-23T15:00:00Z', commentaire: null }],
   actions: {
     modifier: false, annuler: true, chiffrer: true, valider: false, refuser: true, reserver: false, leverReserve: false, reviser: false, demarrer: false,

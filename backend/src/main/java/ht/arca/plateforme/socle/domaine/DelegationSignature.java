@@ -12,10 +12,13 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** Pouvoir que le DG donne au DGA, pour une période ou jusqu'à son retrait. Elle vise la fonction, pas la personne. */
+/**
+ * Signature du DG déléguée à un DGA pour une affaire courante, pendant une absence (décret du 17 mai 2005, art. 167 à 170).
+ * Elle vise la personne, pas la fonction, et a toujours une fin.
+ */
 @Entity
-@Table(name = "autorisation_dga", schema = "socle")
-public class AutorisationDga {
+@Table(name = "delegation_signature", schema = "socle")
+public class DelegationSignature {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -25,16 +28,27 @@ public class AutorisationDga {
     @JoinColumn(name = "permission_id")
     private Permission permission;
 
+    @Column(name = "beneficiaire_id", nullable = false)
+    private Long beneficiaireId;
+
     @Column(name = "date_debut", nullable = false)
     private LocalDate dateDebut;
 
-    /** Dernier jour compris ; vide : jusqu'au retrait. */
-    @Column(name = "date_fin")
+    /** Dernier jour compris. */
+    @Column(name = "date_fin", nullable = false)
     private LocalDate dateFin;
 
-    /** Limites écrites par le DG (décret, art. 163.3) : SIGA les montre au DGA, sans pouvoir les vérifier. */
-    @Column(nullable = false, length = 500)
-    private String limites;
+    /** Absence ou empêchement du DG, en quelques mots. */
+    @Column(nullable = false, length = 200)
+    private String absence;
+
+    /** Numéro et date du Journal officiel. */
+    @Column(nullable = false, length = 200)
+    private String publication;
+
+    /** Consignes du DG : SIGA les montre au DGA, sans pouvoir les vérifier. */
+    @Column(length = 500)
+    private String precisions;
 
     @Column(name = "accordee_par", nullable = false)
     private Long accordeePar;
@@ -48,15 +62,18 @@ public class AutorisationDga {
     @Column(name = "retiree_le")
     private Instant retireeLe;
 
-    protected AutorisationDga() {
+    protected DelegationSignature() {
     }
 
-    public AutorisationDga(Permission permission, LocalDate dateDebut, LocalDate dateFin, String limites,
-                           Long accordeePar, Instant accordeeLe) {
+    public DelegationSignature(Permission permission, Long beneficiaireId, LocalDate dateDebut, LocalDate dateFin,
+                               String absence, String publication, String precisions, Long accordeePar, Instant accordeeLe) {
         this.permission = permission;
+        this.beneficiaireId = beneficiaireId;
         this.dateDebut = dateDebut;
         this.dateFin = dateFin;
-        this.limites = limites;
+        this.absence = absence;
+        this.publication = publication;
+        this.precisions = precisions;
         this.accordeePar = accordeePar;
         this.accordeeLe = accordeeLe;
     }
@@ -68,14 +85,17 @@ public class AutorisationDga {
 
     /** Ni retirée ni échue ; elle peut commencer plus tard. */
     public boolean ouverte(LocalDate jour) {
-        return retireeLe == null && (dateFin == null || !dateFin.isBefore(jour));
+        return retireeLe == null && !dateFin.isBefore(jour);
     }
 
     public Long getId() { return id; }
     public Permission getPermission() { return permission; }
+    public Long getBeneficiaireId() { return beneficiaireId; }
     public LocalDate getDateDebut() { return dateDebut; }
     public LocalDate getDateFin() { return dateFin; }
-    public String getLimites() { return limites; }
+    public String getAbsence() { return absence; }
+    public String getPublication() { return publication; }
+    public String getPrecisions() { return precisions; }
     public Long getAccordeePar() { return accordeePar; }
     public Instant getAccordeeLe() { return accordeeLe; }
     public Long getRetireePar() { return retireePar; }

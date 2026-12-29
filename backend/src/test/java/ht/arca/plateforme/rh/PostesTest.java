@@ -36,7 +36,6 @@ class PostesTest extends TestRhBase {
         directeur = avecRole("posdir", "DIRECTEUR", da);
         dg = avecRole("posdg", "DIRECTION_GENERALE", null);
         dga = avecRole("posdga", "DGA", null);
-        autoriserLeDga(dg, "RH_POSTE_DECIDER");
     }
 
     @Test
@@ -187,12 +186,13 @@ class PostesTest extends TestRhBase {
 
         verifierRh(demande, "EXTERNE", false).andExpect(status().isNoContent());
         assertThat(avisRecus(dg, "POSTE_A_DECIDER")).isEqualTo(1);
-        assertThat(avisRecus(dga, "POSTE_A_DECIDER")).isEqualTo(1);
+        assertThat(avisRecus(dga, "POSTE_A_DECIDER")).isZero();
         // La RH a répondu : le demandeur ne change plus sa demande.
         remplacer(directeur, "/api/rh/demandes-poste/" + demande, pourvoir(poste, 1))
                 .andExpect(status().isUnprocessableContent());
 
-        decider(dga, demande, true).andExpect(status().isNoContent());
+        decider(dga, demande, true).andExpect(status().is4xxClientError());
+        decider(dg, demande, true).andExpect(status().isNoContent());
         assertThat(avisRecus(directeur, "POSTE_REPONSE")).isEqualTo(1);
 
         long nouvelle = dossier("Comptable", comptabilite);
@@ -210,11 +210,13 @@ class PostesTest extends TestRhBase {
     }
 
     @Test
-    void une_creation_accordee_ajoute_la_place_et_le_dg_peut_revenir_sur_la_decision_du_dga() throws Exception {
+    void une_creation_accordee_ajoute_la_place_et_le_dg_revient_sur_une_ancienne_decision_du_dga() throws Exception {
         long demande = demander(Map.of("nature", "CREER", "directionId", comptabilite.getId(), "intitule", "Auditeur",
                 "nombre", 2, "motif", "Nouvelles missions", "profil", "Licence en gestion"));
         verifierRh(demande, "INTERNE", true).andExpect(status().isNoContent());
-        decider(dga, demande, true).andExpect(status().isNoContent());
+        decider(dg, demande, true).andExpect(status().isNoContent());
+        // Décision d'avant la règle du 29 décembre, prise par le DGA : le DG peut encore y revenir.
+        jdbc.sql("UPDATE rh.demande_poste SET decide_a = 'DGA' WHERE id = ?").params(demande).update();
         assertThat(places("Auditeur")).isEqualTo(2);
         // Une création accordée n'est pas un poste qui se libère.
         avis.aviser();
@@ -231,7 +233,7 @@ class PostesTest extends TestRhBase {
     }
 
     @Test
-    void le_dg_se_reserve_une_demande_et_la_rh_ou_la_dg_refusent_avec_un_motif() throws Exception {
+    void la_rh_ou_la_dg_refusent_avec_un_motif() throws Exception {
         long poste = poste("Comptable", comptabilite, 2);
         long premiere = demander(pourvoir(poste, 1));
         envoyer(drhU, "/api/rh/demandes-poste/" + premiere + "/verification", Map.of("accepter", false))
@@ -242,9 +244,9 @@ class PostesTest extends TestRhBase {
 
         long seconde = demander(pourvoir(poste, 2));
         verifierRh(seconde, "INTERNE", true).andExpect(status().isNoContent());
+        // Le DG décide seul : rien à se réserver.
         envoyer(dg, "/api/rh/demandes-poste/" + seconde + "/reserve", Map.of("reserver", true))
-                .andExpect(status().isNoContent());
-        decider(dga, seconde, true).andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
         decider(dg, seconde, false).andExpect(status().isNoContent());
         assertThat(etat(seconde)).isEqualTo("REFUSEE");
     }

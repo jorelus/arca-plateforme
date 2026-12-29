@@ -1,7 +1,7 @@
 package ht.arca.plateforme.socle.service;
 
 import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
-import ht.arca.plateforme.socle.depot.AutorisationDgaDepot;
+import ht.arca.plateforme.socle.depot.DelegationSignatureDepot;
 import ht.arca.plateforme.socle.depot.OrganigrammeRequetes;
 import ht.arca.plateforme.socle.domaine.AttributionRole;
 import ht.arca.plateforme.socle.domaine.Permission;
@@ -24,16 +24,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class DroitsService {
 
     private final AttributionRoleDepot attributions;
-    private final AutorisationDgaDepot autorisationsDga;
+    private final DelegationSignatureDepot delegations;
     private final OrganigrammeRequetes organigramme;
     private final Clock horloge;
     private final ZoneId fuseau;
 
-    public DroitsService(AttributionRoleDepot attributions, AutorisationDgaDepot autorisationsDga,
+    public DroitsService(AttributionRoleDepot attributions, DelegationSignatureDepot delegations,
                          OrganigrammeRequetes organigramme, Clock horloge,
                          @Value("${arca.fuseau-affichage}") String fuseau) {
         this.attributions = attributions;
-        this.autorisationsDga = autorisationsDga;
+        this.delegations = delegations;
         this.organigramme = organigramme;
         this.horloge = horloge;
         this.fuseau = ZoneId.of(fuseau);
@@ -66,7 +66,7 @@ public class DroitsService {
                 .map(a -> new UtilisateurConnecte.Portee(a.getRole().getCode(),
                         a.getDirection() == null ? null : a.getDirection().getId(),
                         a.isInclutSousDirections(),
-                        permissionsExercees(a.getRole(), jour)))
+                        permissionsExercees(a.getRole(), u.getId(), jour)))
                 .toList();
         Set<String> permissions = new TreeSet<>();
         portees.forEach(p -> permissions.addAll(p.permissions()));
@@ -77,13 +77,13 @@ public class DroitsService {
     }
 
     /**
-     * Permissions que le rôle exerce ce jour. Le DGA n'a celles qui demandent l'accord du DG que si le DG les a
-     * autorisées (V1_12) ; tout le reste de SIGA (menus, pages, circuits) suit donc de lui-même.
+     * Permissions que le rôle exerce ce jour. Le DGA n'a celles que le DG peut lui faire signer que sous une
+     * délégation de signature en cours (V1_12) ; tout le reste de SIGA (menus, pages, circuits) suit donc de lui-même.
      */
-    private Set<String> permissionsExercees(Role role, LocalDate jour) {
-        Set<Long> autorisees = Permissions.ROLE_DGA.equals(role.getCode()) ? autorisationsDga.permissionsAutorisees(jour) : null;
+    private Set<String> permissionsExercees(Role role, Long utilisateurId, LocalDate jour) {
+        Set<Long> deleguees = Permissions.ROLE_DGA.equals(role.getCode()) ? delegations.permissionsDeleguees(utilisateurId, jour) : null;
         return role.getPermissions().stream()
-                .filter(p -> autorisees == null || p.getAutorisationDg() == null || autorisees.contains(p.getId()))
+                .filter(p -> deleguees == null || p.getSignatureDeleguee() == null || deleguees.contains(p.getId()))
                 .map(Permission::getCode).collect(Collectors.toUnmodifiableSet());
     }
 

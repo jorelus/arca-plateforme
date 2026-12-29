@@ -89,7 +89,7 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.rh` | RH | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | crée les dossiers et ajoute les pièces ; ses modifications sont des demandes à valider ; contrôle et approbation des congés |
 | `demo.chef-rh` | RH | Chef de service RH | toute l'ARCA | crée et modifie les dossiers, valide les demandes de modification |
 | `demo.drh` | RH | Directeur des ressources humaines | toute l'ARCA | tout le module RH, seul à supprimer ; paramètres des congés, jours fériés |
-| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | ce que le DG l'autorise à décider (page Pouvoirs du DGA) |
+| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | ce que le DG absent lui délègue : congés et réparations (page Délégation de signature) |
 | `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
 | `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
 | `demo.parc` | Véhicules | Gestionnaire du parc de véhicules | Service logistique (démo) | véhicules, demandes (pour lui ou un service), attribution aux missions, entretiens, dotations et bons de carburant |

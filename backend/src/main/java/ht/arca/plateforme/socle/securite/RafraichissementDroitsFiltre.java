@@ -77,7 +77,7 @@ public class RafraichissementDroitsFiltre extends OncePerRequestFilter {
     private boolean aRafraichir(UtilisateurConnecte u) {
         return u.chargeLe().plus(parametres.intervalleDroits()).isBefore(horloge.instant())
                 || !u.jourDeCalcul().equals(droits.aujourdhui())
-                // Un pouvoir donné ou retiré au DGA par le DG vaut tout de suite, pas après quelques minutes.
+                // Une signature déléguée au DGA, ou retirée par le DG, vaut tout de suite, pas après quelques minutes.
                 || u.attributions().stream().anyMatch(p -> Permissions.ROLE_DGA.equals(p.roleCode()));
     }
 }

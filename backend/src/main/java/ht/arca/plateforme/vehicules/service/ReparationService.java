@@ -46,8 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Demandes de réparation (Orelus, 23 déc. 2026) : celui qui utilise le véhicule demande ; la logistique choisit le garage
- * et saisit le devis ; selon son montant, elle décide seule, ou le directeur dont elle relève (DAB) décide, puis le DG ou
- * le DGA. Au garage, la réparation devient un entretien du véhicule. Ni le directeur ni la Direction générale ne valident
+ * et saisit le devis ; selon son montant, elle décide seule, ou le directeur dont elle relève (DAB) décide, puis le
+ * DG, ou le DGA qui a sa signature. Au garage, la réparation devient un entretien du véhicule. Ni le directeur ni la Direction générale ne valident
  * leur propre demande, et personne ne revient sur la décision du DG.
  */
 @Service
@@ -325,7 +325,7 @@ public class ReparationService {
         return depot.saveAndFlush(d);
     }
 
-    /** Le DG se réserve la décision, ou la rend au DGA aussi. */
+    /** Le DG se réserve la décision, ou laisse aussi signer le DGA qui a sa délégation. */
     @Transactional
     public DemandeReparation reserver(Long id, boolean reserver) {
         DemandeReparation d = verrouiller(id);
@@ -336,7 +336,7 @@ public class ReparationService {
         d.setReserveePar(reserver ? moi() : null);
         d.etape(reserver ? NatureEtapeReparation.RESERVE : NatureEtapeReparation.FIN_RESERVE, moi(), horloge.instant(), null);
         tracer(d, vehicules.trouver(d.getVehiculeId()), ActionAudit.MODIFICATION,
-                reserver ? "Décision réservée au DG, demande de réparation" : "Décision rendue au DG et au DGA, demande de réparation");
+                reserver ? "Décision réservée au DG, demande de réparation" : "Réserve du DG levée, demande de réparation");
         return depot.saveAndFlush(d);
     }
 

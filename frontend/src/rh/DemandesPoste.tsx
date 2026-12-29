@@ -27,7 +27,7 @@ const PASTILLES: Record<EtatDemandePoste, string> = {
 
 type Action = 'verifier' | 'refuserRh' | 'accorder' | 'refuser' | 'reviser' | 'omrh' | 'retenir' | 'retirer' | 'modifier'
 
-/** Demandes de poste : la direction demande, la RH vérifie, le DG (ou le DGA autorisé) décide, la RH pourvoit. */
+/** Demandes de poste : la direction demande, la RH vérifie, le DG décide, la RH pourvoit. */
 export default function DemandesPoste({
   posteDemande,
   onFermerDemande,
@@ -58,7 +58,7 @@ export default function DemandesPoste({
   const reserver = async (d: DemandePoste, oui: boolean) => {
     try {
       await api.post(`/api/rh/demandes-poste/${d.id}/reserve`, { reserver: oui })
-      fait(oui ? 'Demande réservée : le DGA la voit, sans pouvoir décider.' : 'Demande rendue : le DGA peut aussi décider.')
+      fait(oui ? 'Demande réservée.' : 'Demande rendue.')
     } catch (ex) {
       setEchec(messageErreur(ex))
     }

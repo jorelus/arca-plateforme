@@ -128,7 +128,7 @@ public class DemandePoste extends EntiteSuivie {
         this.profil = profil;
     }
 
-    /** Réponse favorable de la RH : la demande passe au DG et au DGA. */
+    /** Réponse favorable de la RH : la demande passe au DG. */
     public void verifier(Long par, Instant le, Recrutement recrutement, boolean budgetPrevu, String avis) {
         this.etat = EtatDemandePoste.VERIFIEE;
         this.verifieePar = par;
@@ -146,7 +146,7 @@ public class DemandePoste extends EntiteSuivie {
         this.motifRefus = motif;
     }
 
-    /** Décision du DG ou du DGA ; {@code refus} vide : accordée. */
+    /** Décision du DG ; {@code refus} vide : accordée. */
     public void decider(Long par, Instant le, String titre, String refus) {
         this.etat = refus == null ? EtatDemandePoste.ACCORDEE : EtatDemandePoste.REFUSEE;
         this.decidePar = par;

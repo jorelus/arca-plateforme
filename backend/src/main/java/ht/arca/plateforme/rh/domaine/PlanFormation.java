@@ -71,7 +71,7 @@ public class PlanFormation extends EntiteSuivie {
         this.reservePar = null;
     }
 
-    /** Décision du DG ou du DGA ; {@code renvoi} vide : approuvé, sinon le plan revient à la RH avec ce motif. */
+    /** Décision du DG ; {@code renvoi} vide : approuvé, sinon le plan revient à la RH avec ce motif. */
     public void decider(Long par, Instant le, String titre, String renvoi) {
         this.etat = renvoi == null ? EtatPlanFormation.APPROUVE : EtatPlanFormation.PREPARATION;
         this.decidePar = par;

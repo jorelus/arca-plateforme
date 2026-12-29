@@ -56,19 +56,22 @@ public abstract class TestSocleBase {
         horloge.reinitialiser();
     }
 
-    /** La base sert à toutes les classes de test : une autorisation du DGA ne doit pas déborder sur la suivante. */
+    /** La base sert à toutes les classes de test : une délégation de signature ne doit pas déborder sur la suivante. */
     @AfterEach
-    protected void retirerLesPouvoirsDuDga() {
-        jdbc.sql("DELETE FROM socle.autorisation_dga").update();
+    protected void retirerLaSignatureDuDga() {
+        jdbc.sql("DELETE FROM socle.delegation_signature").update();
     }
 
-    /** Pouvoirs donnés par un DG au DGA, dès hier et sans date de fin ; sans cela, le DGA ne décide rien. */
-    protected void autoriserLeDga(Utilisateur dg, String... pouvoirs) {
-        for (String pouvoir : pouvoirs) {
+    /** Le DG délègue sa signature au DGA, d'hier à deux ans d'ici ; sans cela, le DGA ne décide rien. */
+    protected void deleguerLaSignature(Utilisateur dg, Utilisateur dga, String... affaires) {
+        LocalDate jour = LocalDate.now(horloge);
+        for (String affaire : affaires) {
             jdbc.sql("""
-                    INSERT INTO socle.autorisation_dga (permission_id, date_debut, limites, accordee_par, accordee_le)
-                    SELECT id, :debut, 'Aucune', :dg, now() FROM socle.permission WHERE code = :code""")
-                    .param("debut", LocalDate.now(horloge).minusDays(1)).param("dg", dg.getId()).param("code", pouvoir).update();
+                    INSERT INTO socle.delegation_signature (permission_id, beneficiaire_id, date_debut, date_fin, absence, publication,
+                        accordee_par, accordee_le)
+                    SELECT id, :dga, :debut, :fin, 'Mission', 'Le Moniteur n° 1', :dg, now() FROM socle.permission WHERE code = :code""")
+                    .param("dga", dga.getId()).param("debut", jour.minusDays(1)).param("fin", jour.plusYears(2))
+                    .param("dg", dg.getId()).param("code", affaire).update();
         }
     }
 

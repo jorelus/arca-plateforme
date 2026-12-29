@@ -404,12 +404,15 @@ export interface DemandeDetail {
   }
   /** Nom du DG qui s'est réservé la décision (file commune DG/DGA). */
   reserveePar?: string | null
-  /** Titre de la décision finale : DG ou DGA. */
+  /** Titre de la décision finale ; DGA : par délégation de signature du DG. */
   decisionTitre?: 'DG' | 'DGA' | null
   /** Remplaçant proposé, si l'agent est un responsable ; `modifiable` : la personne connectée peut encore le choisir ;
    * `accordDesigne` : son accord sur le congé désigne le remplaçant. */
   interim?: { remplacantId: number | null; remplacant: string | null; modifiable: boolean; accordDesigne: boolean } | null
 }
+
+/** Le DG informe de son congé, personne ne l'accorde : seule cette étape passée n'a pas de code dans l'historique. */
+export const informationDuDg = (d: DemandeDetail) => d.historique.some((h) => h.nature === 'ETAPE_PASSEE' && !h.etapeCode)
 
 /** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */
 export interface FeuilleConge {

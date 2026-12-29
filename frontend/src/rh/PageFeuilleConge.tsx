@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import ExtraitDecret from './ExtraitDecret.tsx'
 import { texteChevauchement } from './chevauchement.ts'
-import { LIBELLES_STATUT_EMPLOI, type FeuilleConge } from './types.ts'
+import { LIBELLES_STATUT_EMPLOI, informationDuDg, type FeuilleConge } from './types.ts'
 
 type LigneHistorique = FeuilleConge['detail']['historique'][number]
 
@@ -68,19 +68,21 @@ export default function PageFeuilleConge() {
   const solde = d.solde
   // Dernière action enregistrée pour une étape : une étape reprise ne montre que la plus récente.
   const derniere = (code: string) => [...d.historique].reverse().find((h) => h.etapeCode === code)
-  const avis = f.etapes.filter((e) => e.nature === 'AVIS')
+  const avis = informationDuDg(d) ? [] : f.etapes.filter((e) => e.nature === 'AVIS')
   const controle = f.etapes.find((e) => e.nature === 'CONTROLE')
   const decision = f.etapes.find((e) => e.nature === 'DECISION')
   const hControle = controle && derniere(controle.code)
   const hDecision = decision && derniere(decision.code)
   const accorde = r.statut === 'ACCORDEE'
+  // Le DG informe de son congé : ni avis, ni accord à imprimer.
+  const information = informationDuDg(d)
   const refuse = r.statut === 'REFUSEE'
   // Jours restants après ce congé : tant qu'elle est en cours, la demande n'est pas encore déduite
   // du solde (seuls les congés accordés le sont), on la retire donc ici.
   const restant = solde && (r.statut === 'EN_COURS' ? solde.restant - r.joursOuvrables : solde.restant)
   const typeMinuscule = r.type.charAt(0).toLowerCase() + r.type.slice(1)
   // « Autorisation d'absence » : pas de « demande d'autorisation de autorisation… ».
-  const titre = /^autorisation/i.test(r.type) ? `Demande d'${typeMinuscule}` : `Demande d'autorisation de ${typeMinuscule}`
+  const titre = informationDuDg(d) ? (/^autorisation/i.test(r.type) ? "Avis d'absence" : `Avis de ${typeMinuscule}`) : /^autorisation/i.test(r.type) ? `Demande d'${typeMinuscule}` : `Demande d'autorisation de ${typeMinuscule}`
 
   return (
     <section>
@@ -141,7 +143,9 @@ export default function PageFeuilleConge() {
         <div className="feuille-bloc">
           <p>
             Conformément aux articles 107 à 110 du Décret portant révision du statut général de la Fonction publique
-            (2005), je, soussigné(e), sollicite {/^autorisation/i.test(r.type) ? 'une' : 'un'} {typeMinuscule} :
+            (2005), je, soussigné(e), {information
+              ? /^autorisation/i.test(r.type) ? 'informe de mon absence' : `informe de mon ${typeMinuscule}`
+              : `sollicite ${/^autorisation/i.test(r.type) ? 'une' : 'un'} ${typeMinuscule}`} :
           </p>
           <p>
             Du <strong>{dateFr(r.dateDebut)}</strong> au <strong>{dateFr(r.dateFin)}</strong>, exercice{' '}
@@ -177,7 +181,7 @@ export default function PageFeuilleConge() {
           )
         })}
 
-        <div className="feuille-bloc">
+        {!information && <div className="feuille-bloc">
           <p className="feuille-intitule">Contrôle et approbation :</p>
           <p className="feuille-deux">
             <span>
@@ -202,12 +206,12 @@ export default function PageFeuilleConge() {
             </div>
             <div>
               <p>{decision?.libelle ?? 'Direction générale'}</p>
-              {d.decisionTitre === 'DGA' && <p>Par délégation du Directeur général</p>}
+              {d.decisionTitre === 'DGA' && <p>Pour le Directeur général, par délégation de signature</p>}
               <Trace h={hDecision} />
               <Signature h={hDecision} />
             </div>
           </div>
-        </div>
+        </div>}
 
         <section className="feuille-decret">
           <h2>Extraits du décret sur les congés</h2>

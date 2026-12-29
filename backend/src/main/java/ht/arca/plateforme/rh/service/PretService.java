@@ -14,6 +14,7 @@ import ht.arca.plateforme.rh.service.DecisionDirectionGenerale.Titre;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.CloisonnementService;
+import ht.arca.plateforme.socle.service.HierarchieService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.NotificationService;
@@ -30,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Prêts de l'agent (Orelus, 22 déc.) : à une banque, en précisant laquelle, ou internes. Même confidentialité
  * que la rémunération. L'agent déclare lui-même son prêt à la banque et demande son prêt interne, que la DRH
- * puis le DG ou le DGA accordent ou refusent (Orelus, 22 déc.) ; la mensualité d'un prêt interne accordé est retenue sur le salaire. Le journal note l'opération, jamais la banque ni le montant.
+ * puis le DG accorde ou refuse ; la mensualité d'un prêt interne accordé est retenue sur le salaire. Le journal note l'opération, jamais la banque ni le montant.
  */
 @Service
 public class PretService {
@@ -44,15 +45,17 @@ public class PretService {
     private final CloisonnementService cloisonnement;
     private final TitulairesRequetes titulaires;
     private final DecisionDirectionGenerale directionGenerale;
+    private final HierarchieService hierarchie;
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
 
     public PretService(PretDepot prets, BanqueDepot banques, DossierService dossiers, AgentDepot agents,
                        CloisonnementService cloisonnement, TitulairesRequetes titulaires,
-                       DecisionDirectionGenerale directionGenerale, NotificationService notifications,
+                       DecisionDirectionGenerale directionGenerale, HierarchieService hierarchie, NotificationService notifications,
                        JournalAudit audit, Clock horloge) {
         this.directionGenerale = directionGenerale;
+        this.hierarchie = hierarchie;
         this.agents = agents;
         this.cloisonnement = cloisonnement;
         this.titulaires = titulaires;
@@ -150,8 +153,9 @@ public class PretService {
         appliquer(p, s);
         verifierRetenue(a, p);
         if (interne) {
-            // La demande de la DRH va droit au DG ou au DGA : personne n'approuve sa propre demande.
-            p.setEtat(peut(PermissionsRh.PRET_VISER, a) ? EtatPret.VISE : EtatPret.DEMANDE);
+            // Pas d'avis de la DRH sur sa propre demande, ni sur celle du DG ou du DGA, ses supérieurs.
+            p.setEtat(peut(PermissionsRh.PRET_VISER, a) || hierarchie.estDgOuDga(a.getUtilisateurId())
+                    ? EtatPret.VISE : EtatPret.DEMANDE);
         }
         prets.save(p);
         tracer(ActionAudit.CREATION, interne ? "Prêt interne demandé par l'agent " : "Prêt à la banque déclaré par l'agent ",
@@ -204,7 +208,8 @@ public class PretService {
     }
 
     private boolean concerne(Agent a, Pret p) {
-        return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a);
+        return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a)
+                && !directionGenerale.sansDecideur(PermissionsRh.PRET_DECIDER, a.getUtilisateurId());
     }
 
     private boolean peutDecider(Agent a, Pret p) {
@@ -226,7 +231,7 @@ public class PretService {
         p.reserver(reserver ? DossierService.connecte().id() : null, horloge.instant());
         prets.flush();
         tracer(ActionAudit.MODIFICATION, reserver ? "Prêt interne réservé au DG : dossier "
-                : "Prêt interne rendu à la file du DG et du DGA : dossier ", agents.getReferenceById(p.getAgentId()), p);
+                : "Prêt interne rendu à la file commune : dossier ", agents.getReferenceById(p.getAgentId()), p);
     }
 
     /** Décisions du DGA sur lesquelles le DG connecté peut revenir. */
@@ -286,7 +291,7 @@ public class PretService {
     }
 
     /**
-     * Réponse de l'étape en cours. Le refus de la DRH arrête la demande ; l'accord du DG ou du DGA l'accorde à la date du jour,
+     * Réponse de l'étape en cours. Le refus de la DRH arrête la demande ; l'accord du DG l'accorde à la date du jour,
      * et la première retenue tombe un mois plus tard.
      */
     @Transactional
@@ -298,7 +303,7 @@ public class PretService {
         }
         if (!peutDecider(a, p)) {
             throw ErreurMetier.interdit(p.getReservePar() != null ? "Le DG s'est réservé cette demande."
-                    : "La DRH répond d'abord, puis le DG, ou le DGA s'il est autorisé ; jamais le demandeur lui-même.");
+                    : "La DRH répond d'abord, puis le DG ; jamais le demandeur lui-même, ni un subalterne du DG pour sa demande.");
         }
         String refus = accorder ? null : motif(motifRefus, "Indiquez le motif du refus, en 500 caractères au plus.");
         UtilisateurConnecte moi = DossierService.connecte();

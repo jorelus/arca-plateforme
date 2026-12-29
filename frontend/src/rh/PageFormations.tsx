@@ -42,7 +42,7 @@ type Fenetre =
   | { quoi: 'plan'; etape: EtapePlan }
   | { quoi: 'formation'; etape: EtapeFormation; formation: FormationPrevue }
 
-/** Plan de formation d'un exercice : la direction propose, la RH compose, le DG (ou le DGA autorisé) approuve, la RH suit. */
+/** Plan de formation d'un exercice : la direction propose, la RH compose, le DG approuve, la RH suit. */
 export default function PageFormations() {
   const { aPermission } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -126,7 +126,7 @@ export default function PageFormations() {
               agir(
                 `/api/rh/plans-formation/${plan.exercice}/reserve`,
                 { reserver: oui },
-                oui ? 'Plan réservé : le DGA le voit, sans pouvoir décider.' : 'Plan rendu : le DGA peut aussi décider.',
+                oui ? 'Plan réservé.' : 'Plan rendu.',
               )
             }
           />

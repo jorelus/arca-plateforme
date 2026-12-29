@@ -13,6 +13,11 @@ export function SectionRemplacant({ du, au, valeur, onChange }: PropsChoix) {
   if (!donnees?.responsable) return null
   return (
     <Section titre="Votre remplaçant" icone="utilisateurs" teinte="bleu" colonnes={false}>
+      {donnees.dg && (
+        <p className="alerte alerte-info" role="note">
+          Votre congé est enregistré dès l'envoi, sans accord à demander.
+        </p>
+      )}
       <Choix key={`${du} ${au}`} possibles={donnees} requis={false} valeur={valeur} onChange={onChange} />
     </Section>
   )
@@ -65,7 +70,7 @@ function adresse(du: string, au: string): string | null {
 }
 
 function Choix({
-  possibles: { candidats },
+  possibles: { candidats, dg },
   requis,
   valeur,
   onChange,
@@ -93,9 +98,9 @@ function Choix({
         </p>
       )}
       <p className="aide">
-        Un responsable de même rang que vous, avec les mêmes pouvoirs jusqu'à votre retour (décret du 17 mai 2005 sur
-        l'organisation de l'administration centrale, art. 172). Le DG voit ce nom avec votre demande et désigne en accordant le
-        congé.
+        {dg
+          ? "Votre choix vaut désignation. Pour une personne extérieure à l'ARCA, laissez vide et indiquez-la ensuite sur la page Intérims."
+          : "Un responsable de même rang que vous, avec les mêmes pouvoirs jusqu'à votre retour (décret du 17 mai 2005 sur l'organisation de l'administration centrale, art. 172). Le DG voit ce nom avec votre demande et désigne en accordant le congé."}
       </p>
     </>
   )

@@ -31,8 +31,8 @@ export default function PageInterims() {
         <div>
           <h1>Intérims</h1>
           <p className="discret sous-titre">
-            Responsables en congé ou bientôt. Le DG, ou le DGA s'il l'autorise, désigne le
-            remplaçant en accordant le congé, puis l'administrateur ouvre ses accès jusqu'à la veille du retour.
+            Responsables en congé ou bientôt. Le DG désigne le remplaçant en accordant le congé, puis l'administrateur ouvre
+            ses accès jusqu'à la veille du retour. Pour son propre congé, le DG choisit lui-même.
           </p>
         </div>
         {enAttente > 0 && <span className="pastille pastille-attente">{enAttente} à régler</span>}
@@ -59,6 +59,9 @@ export default function PageInterims() {
     </section>
   )
 }
+
+/** Le DG a choisi quelqu'un hors de l'ARCA : l'intérim est réglé sans rôle à ouvrir. */
+const exterieur = (i: InterimVue) => i.congeDuDg && i.etat === 'ACTIF' && i.roles.length === 0
 
 /** Une absence de responsable : où en est l'intérim et ce que la personne connectée peut y faire. */
 function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (action: Fenetre['action']) => void }) {
@@ -91,6 +94,8 @@ function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (ac
         <p>
           Intérim assuré par <strong>{i.remplacant}</strong>, du {dateFr(i.du)} au {dateFr(i.au)}
           {i.etat === 'DESIGNE' && ". Ses accès ne sont pas encore ouverts par l'administrateur"}.
+          {exterieur(i) && " Personne extérieure à l'ARCA, sans accès à SIGA."}
+          {i.acte && ` Acte : ${i.acte}.`}
         </p>
       )}
       {i.etat === 'ACTIF' && i.roles.length > 0 && (
@@ -117,8 +122,8 @@ function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (ac
           </button>
         )}
         {i.peutDesigner && (
-          <button className={i.etat === 'DESIGNE' ? 'secondaire' : undefined} onClick={() => ouvrir('designer')}>
-            {i.etat === 'DESIGNE' ? 'Changer de remplaçant' : i.propose ? 'Confirmer le remplaçant' : 'Désigner le remplaçant'}
+          <button className={i.remplacant ? 'secondaire' : undefined} onClick={() => ouvrir('designer')}>
+            {i.remplacant ? 'Changer de remplaçant' : i.propose ? 'Confirmer le remplaçant' : 'Désigner le remplaçant'}
           </button>
         )}
         {i.peutActiver && <button onClick={() => ouvrir('activer')}>Ouvrir les accès</button>}
@@ -138,7 +143,10 @@ function Designation(props: PropsFenetre) {
   const { interim: i, onFermer } = props
   const { donnees, erreur } = useDonnees<CandidatInterim[]>(`/api/rh/interims/${i.demandeId}/candidats`)
   // Le formulaire attend la liste : sa première proposition remplit le champ.
-  if (donnees) return <ChoixDuRemplacant {...props} candidats={donnees} />
+  if (donnees) {
+    const Choix = i.congeDuDg ? InterimaireDuDg : ChoixDuRemplacant
+    return <Choix {...props} candidats={donnees} />
+  }
   return (
     <FormulaireRubrique
       titre={`Intérim de ${i.absent}`}
@@ -152,7 +160,59 @@ function Designation(props: PropsFenetre) {
   )
 }
 
-function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats }: PropsFenetre & { candidats: CandidatInterim[] }) {
+type PropsChoix = PropsFenetre & { candidats: CandidatInterim[] }
+
+/** Le DG choisit son intérimaire : d'habitude un homologue du MEF, sinon quelqu'un de l'ARCA. */
+function InterimaireDuDg({ interim: i, onFermer, onFait, candidats }: PropsChoix) {
+  const [dehors, setDehors] = useState(true)
+  const [nom, setNom] = useState('')
+  const [fonction, setFonction] = useState('')
+  const [acte, setActe] = useState('')
+  if (!dehors) return <ChoixDuRemplacant interim={i} onFermer={onFermer} onFait={onFait} candidats={candidats} retour={() => setDehors(true)} />
+  return (
+    <FormulaireRubrique
+      titre="Votre intérimaire"
+      libelle="Enregistrer"
+      demande={false}
+      onFermer={onFermer}
+      envoyer={async () => {
+        await api.post(`/api/rh/interims/${i.demandeId}/exterieur`, {
+          nom: nom.trim(),
+          fonction: fonction.trim(),
+          acte: acte.trim() || null,
+        })
+        onFait(`${nom.trim()} assure votre intérim.`)
+      }}
+    >
+      <Intro icone="utilisateurs" teinte="bleu" titre={`Du ${dateFr(i.du)} au ${dateFr(i.au)}`}>
+        Personne extérieure à l'ARCA, par exemple un homologue du MEF. Elle n'aura pas d'accès à SIGA.
+      </Intro>
+      <label>
+        <span>
+          Nom et prénom <Requis />
+        </span>
+        <input required maxLength={150} value={nom} onChange={(e) => setNom(e.target.value)} />
+      </label>
+      <label>
+        <span>
+          Fonction et institution <Requis />
+        </span>
+        <input required maxLength={200} value={fonction} onChange={(e) => setFonction(e.target.value)} />
+      </label>
+      <label>
+        Référence de la lettre (facultatif)
+        <input maxLength={200} value={acte} onChange={(e) => setActe(e.target.value)} />
+      </label>
+      <p>
+        <button type="button" className="secondaire" onClick={() => setDehors(false)}>
+          Choisir plutôt quelqu'un de l'ARCA
+        </button>
+      </p>
+    </FormulaireRubrique>
+  )
+}
+
+function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats, retour }: PropsChoix & { retour?: () => void }) {
   const proposition = candidats.find((c) => c.propose && !c.empechement) ?? null
   const [choisi, setChoisi] = useState<number | null>(proposition?.utilisateurId ?? null)
   const [motif, setMotif] = useState('')
@@ -199,6 +259,13 @@ function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats }: PropsFen
         Le remplaçant est de même rang que le responsable et a les mêmes pouvoirs jusqu'à son retour (décret du 17 mai 2005
         sur l'organisation de l'administration centrale, art. 172). Pour une personne d'un autre rang, indiquez pourquoi.
       </p>
+      {retour && (
+        <p>
+          <button type="button" className="secondaire" onClick={retour}>
+            Choisir plutôt une personne extérieure
+          </button>
+        </p>
+      )}
     </FormulaireRubrique>
   )
 }
