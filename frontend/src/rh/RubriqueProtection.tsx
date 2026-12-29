@@ -6,15 +6,21 @@ import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
 import { FormulaireProche } from './RubriqueFamille.tsx'
 import type { FicheProtection, ProtectionVue } from './disciplineProtection.ts'
-import { LIBELLES_LIEN, type DroitsDossier, type ProcheVue } from './familleCarriere.ts'
+import { LIBELLES_LIEN, LIENS_PENSION, conditionPension, type DroitsDossier, type ProcheVue } from './familleCarriere.ts'
+import { LIBELLES_CATEGORIE_PIECE, type CategoriePiece, type EtatCivil, type PieceVue } from './types.ts'
 
-/** Assurance santé et pension de retraite ; les échéances de retraite viennent de la date de naissance. */
+/** Assurance santé et pension de retraite, selon le décret du 9 octobre 2015 ; aucun montant n'est calculé. */
 export default function RubriqueProtection({
   agentId,
+  etatCivil,
+  pieces,
   droits,
   onDemande,
 }: {
   agentId: number
+  etatCivil: EtatCivil | null
+  /** Pièces du dossier, pour savoir ce qui manque à la demande de pension. */
+  pieces: PieceVue[] | null
   droits?: DroitsDossier
   onDemande: () => void
 }) {
@@ -69,19 +75,32 @@ export default function RubriqueProtection({
             <Ligne libelle="Retraite prévue">
               {prevue && (
                 <>
-                  <strong>{dateFr(prevue)}</strong> {f?.dateRetraitePrevue ? '(fixée par la RH)' : '(58 ans)'}
+                  <strong>{dateFr(prevue)}</strong> {f?.dateRetraitePrevue ? '(fixée par la RH)' : '(58 ans et 60 mois cotisés)'}
                 </>
               )}
             </Ligne>
             {f?.dateRetraitePrevue && p.retraiteNormaleLe && (
-              <Ligne libelle="58 ans">{dateFr(p.retraiteNormaleLe)}</Ligne>
+              <Ligne libelle="Date du décret">{dateFr(p.retraiteNormaleLe)} (58 ans et 60 mois cotisés)</Ligne>
             )}
-            <Ligne libelle="Départ anticipé">
-              {p.retraiteAnticipeeLe && `possible dès le ${dateFr(p.retraiteAnticipeeLe)} (55 ans), rente réduite`}
-            </Ligne>
-            <Ligne libelle="5 ans de service">
-              {dateFr(p.cinqAnsLe)}, en comptant seulement l'ARCA
-            </Ligne>
+            {p.pensionConcernee && p.age58Le !== p.retraiteNormaleLe && (
+              <Ligne libelle="58 ans">{p.age58Le && dateFr(p.age58Le)}</Ligne>
+            )}
+            {!p.pensionConcernee && (
+              <Ligne libelle="Pension">Le décret vise les fonctionnaires et les contractuels, pas ce statut</Ligne>
+            )}
+            {p.retraiteAnticipeeLe && p.retraiteNormaleLe && p.retraiteAnticipeeLe < p.retraiteNormaleLe && (
+              <Ligne libelle="Départ anticipé">
+                Au choix de l'agent, dès le {dateFr(p.retraiteAnticipeeLe)}
+                {f?.retraiteAnticipeeDemandeeLe && ` ; demandé le ${dateFr(f.retraiteAnticipeeDemandeeLe)}`}
+              </Ligne>
+            )}
+            {p.pensionConcernee && (
+              <Ligne libelle="Mois cotisés">
+                {p.moisCotises >= 60
+                  ? `${p.moisCotises} sur 60 demandés`
+                  : `${p.moisCotises} sur 60 demandés, atteints le ${dateFr(p.soixanteMoisLe!)}`}
+              </Ligne>
+            )}
           </CarteFiche>
           <CarteFiche
             titre="Bénéficiaires de la pension"
@@ -103,7 +122,10 @@ export default function RubriqueProtection({
           >
             {beneficiaires.map((x) => (
               <Ligne key={x.id} libelle={LIBELLES_LIEN[x.lien]}>
-                {x.prenom} {x.nom}{' '}
+                <span>
+                  {x.prenom} {x.nom}
+                </span>{' '}
+                <span className="discret petit">{conditionPension(x, etatCivil, aujourdhuiIso())}</span>{' '}
                 {changer && (
                   <button
                     className="lien"
@@ -121,6 +143,21 @@ export default function RubriqueProtection({
               </Ligne>
             )}
           </CarteFiche>
+          {p.pensionConcernee && pieces && (
+            <CarteFiche
+              titre="Demande de pension"
+              icone="dossier"
+              teinte="bleu"
+              sousTitre="Pièces à réunir (art. 8)"
+            >
+              {piecesPension(etatCivil).map((c) => (
+                <Ligne key={c} libelle={LIBELLES_CATEGORIE_PIECE[c]}>
+                  {pieces.some((x) => x.categorie === c) ? 'Au dossier' : 'À déposer dans « Pièces »'}
+                </Ligne>
+              ))}
+              <Ligne libelle="Deux photos d'identité">Récentes, à joindre à la demande</Ligne>
+            </CarteFiche>
+          )}
           {f?.observations && (
             <CarteFiche titre="Observations" icone="commentaire" teinte="ambre" className="pleine" libre>
               <p>{f.observations}</p>
@@ -130,16 +167,19 @@ export default function RubriqueProtection({
       )}
       {p && !p.masquee && (
         <p className="discret">
-          {!p.retraiteNormaleLe && 'La date de naissance manque au dossier : la retraite ne peut pas être calculée. '}
-          Décret du 9 octobre 2015 : pension à 58 ans avec au moins cinq ans cotisés (art. 4). Entre 55 et 58 ans, la
-          rente baisse de 1 % par année manquante (art. 19).
+          {p.pensionConcernee && !p.retraiteNormaleLe && 'La date de naissance manque au dossier : la retraite ne peut pas être calculée. '}
+          Décret du 9 octobre 2015 : pension à 58 ans avec au moins 60 mois cotisés (art. 4). Entre 55 et 58 ans, l'agent
+          peut choisir une rente anticipée, réduite de 1 % par année manquante, 3 % au plus (art. 2 et 19). À 58 ans sans
+          60 mois cotisés, ses cotisations lui sont remboursées s'il quitte ses fonctions (art. 30). L'ARCA adresse la
+          demande au Ministère de l'Économie et des Finances (art. 7). Les mois cotisés sont comptés depuis l'entrée à
+          l'ARCA, sans les disponibilités : à vérifier sur les relevés de cotisation.
         </p>
       )}
       {beneficiaire && (
         <FormulaireBeneficiaire
           url={`/api/rh/agents/${agentId}/proches`}
           beneficiaire={beneficiaire === 'nouveau' ? undefined : beneficiaire}
-          candidats={changer ? (proches?.filter((x) => !x.beneficiairePension) ?? []) : []}
+          candidats={changer ? (proches?.filter((x) => !x.beneficiairePension && LIENS_PENSION.includes(x.lien)) ?? []) : []}
           demande={!droits?.modifier}
           onFermer={() => setBeneficiaire(null)}
           onFait={(demandee) => {
@@ -165,6 +205,17 @@ export default function RubriqueProtection({
       )}
     </section>
   )
+}
+
+/** Pièces du dossier demandées pour la pension (art. 8) ; l'acte de mariage seulement pour un agent marié. */
+function piecesPension(etatCivil: EtatCivil | null): CategoriePiece[] {
+  return [
+    'ACTE_NAISSANCE',
+    ...(etatCivil === 'MARIE' ? (['ACTE_MARIAGE'] as const) : []),
+    'ATTESTATION',
+    'CARTE_FISCALE',
+    'IDENTITE',
+  ]
 }
 
 /** Désigne un proche déjà au dossier, ou enregistre une nouvelle personne : jamais deux saisies du même proche. */
@@ -238,6 +289,9 @@ function FormulaireProtection({
   const [assuranceFin, setAssuranceFin] = useState(fiche?.assuranceFin ?? '')
   const [numeroPension, setNumeroPension] = useState(fiche?.numeroPension ?? '')
   const [dateRetraitePrevue, setDateRetraitePrevue] = useState(fiche?.dateRetraitePrevue ?? '')
+  const [moisCotisesAilleurs, setMoisAilleurs] = useState(fiche?.moisCotisesAilleurs?.toString() ?? '')
+  const [moisSansCotisation, setMoisSans] = useState(fiche?.moisSansCotisation?.toString() ?? '')
+  const [retraiteAnticipeeDemandeeLe, setDemandeeLe] = useState(fiche?.retraiteAnticipeeDemandeeLe ?? '')
   const [observations, setObservations] = useState(fiche?.observations ?? '')
 
   const envoyer = async (motif: string | null) => {
@@ -248,6 +302,9 @@ function FormulaireProtection({
       assuranceFin: assuranceFin || null,
       numeroPension: numeroPension || null,
       dateRetraitePrevue: dateRetraitePrevue || null,
+      moisCotisesAilleurs: moisCotisesAilleurs === '' ? null : Number(moisCotisesAilleurs),
+      moisSansCotisation: moisSansCotisation === '' ? null : Number(moisSansCotisation),
+      retraiteAnticipeeDemandeeLe: retraiteAnticipeeDemandeeLe || null,
       observations: observations || null,
     }
     if (fiche && demande) await api.post(`${url}/demandes-modification`, { saisie, motif })
@@ -299,12 +356,32 @@ function FormulaireProtection({
         <input maxLength={50} value={numeroPension} onChange={(e) => setNumeroPension(e.target.value)} />
       </label>
       <label>
+        Mois cotisés dans une autre institution publique
+        <input type="number" min={0} max={720} value={moisCotisesAilleurs} onChange={(e) => setMoisAilleurs(e.target.value)} />
+        <span className="discret petit">Avant l'ARCA, d'après l'attestation de carrière.</span>
+      </label>
+      <label>
+        Mois sans cotisation à l'ARCA
+        <input type="number" min={0} max={720} value={moisSansCotisation} onChange={(e) => setMoisSans(e.target.value)} />
+        <span className="discret petit">Les disponibilités de la carrière sont déjà déduites.</span>
+      </label>
+      <label>
+        Retraite anticipée demandée par l'agent le
+        <input
+          type="date"
+          max={aujourdhuiIso()}
+          value={retraiteAnticipeeDemandeeLe}
+          onChange={(e) => setDemandeeLe(e.target.value)}
+        />
+        <span className="discret petit">Seulement pour un départ entre 55 et 58 ans : c'est l'agent qui choisit.</span>
+      </label>
+      <label>
         Date de retraite fixée par la RH
         <input type="date" value={dateRetraitePrevue} onChange={(e) => setDateRetraitePrevue(e.target.value)} />
         <span className="discret petit">
           {calculee
-            ? `Laissez vide pour garder la date calculée : ${dateFr(calculee)} (58 ans).`
-            : 'Vide : calculée à 58 ans dès que la date de naissance est au dossier.'}
+            ? `Laissez vide pour garder la date calculée : ${dateFr(calculee)} (58 ans et 60 mois cotisés).`
+            : 'Vide : calculée dès que la date de naissance est au dossier, pour un fonctionnaire ou un contractuel.'}
         </span>
       </label>
       <label>

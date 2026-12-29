@@ -95,24 +95,33 @@ public class DisciplineProtectionControleur {
     public record SaisieProtection(@Size(max = 150) String assureur, @Size(max = 50) String numeroAssurance,
                                    LocalDate assuranceDebut, LocalDate assuranceFin,
                                    @Size(max = 50) String numeroPension, LocalDate dateRetraitePrevue,
-                                   @Size(max = 500) String observations) {
+                                   Integer moisCotisesAilleurs, Integer moisSansCotisation,
+                                   LocalDate retraiteAnticipeeDemandeeLe, @Size(max = 500) String observations) {
         ProtectionService.Saisie versService() {
             return new ProtectionService.Saisie(assureur, numeroAssurance, assuranceDebut, assuranceFin,
-                    numeroPension, dateRetraitePrevue, observations);
+                    numeroPension, dateRetraitePrevue, moisCotisesAilleurs, moisSansCotisation,
+                    retraiteAnticipeeDemandeeLe, observations);
         }
     }
 
     public record FicheVue(String assureur, String numeroAssurance, LocalDate assuranceDebut, LocalDate assuranceFin,
-                           String numeroPension, LocalDate dateRetraitePrevue, String observations, int version) {
+                           String numeroPension, LocalDate dateRetraitePrevue, Integer moisCotisesAilleurs,
+                           Integer moisSansCotisation, LocalDate retraiteAnticipeeDemandeeLe, String observations,
+                           int version) {
         static FicheVue de(ProtectionSociale p) {
             return new FicheVue(p.getAssureur(), p.getNumeroAssurance(), p.getAssuranceDebut(), p.getAssuranceFin(),
-                    p.getNumeroPension(), p.getDateRetraitePrevue(), p.getObservations(), p.getVersion());
+                    p.getNumeroPension(), p.getDateRetraitePrevue(), p.getMoisCotisesAilleurs(),
+                    p.getMoisSansCotisation(), p.getRetraiteAnticipeeDemandeeLe(), p.getObservations(), p.getVersion());
         }
     }
 
-    /** {@code fiche} : null tant que rien n'est saisi. Les échéances sont calculées, jamais saisies. */
-    public record ProtectionVue(boolean masquee, FicheVue fiche, LocalDate retraiteAnticipeeLe,
-                                LocalDate retraiteNormaleLe, LocalDate cinqAnsLe) {
+    /**
+     * {@code fiche} : null tant que rien n'est saisi. Les échéances sont calculées, jamais saisies ;
+     * {@code pensionConcernee} : faux pour un stagiaire ou un consultant.
+     */
+    public record ProtectionVue(boolean masquee, FicheVue fiche, boolean pensionConcernee,
+                                LocalDate retraiteAnticipeeLe, LocalDate retraiteNormaleLe, LocalDate age58Le,
+                                LocalDate soixanteMoisLe, int moisCotises) {
     }
 
     @GetMapping("/sanctions")
@@ -176,7 +185,8 @@ public class DisciplineProtectionControleur {
         ProtectionService.Protection p = protection.consulter(id);
         boolean masquee = DossierService.remunerationMasquee();
         return new ProtectionVue(masquee, masquee ? null : p.fiche().map(FicheVue::de).orElse(null),
-                p.echeances().anticipeeLe(), p.echeances().normaleLe(), p.echeances().cinqAnsLe());
+                p.echeances().concerne(), p.echeances().anticipeeLe(), p.echeances().normaleLe(),
+                p.echeances().age58Le(), p.echeances().soixanteMoisLe(), p.echeances().moisCotises());
     }
 
     @PostMapping("/protection")

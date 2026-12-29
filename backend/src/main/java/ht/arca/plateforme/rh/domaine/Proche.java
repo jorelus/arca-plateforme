@@ -49,6 +49,10 @@ public class Proche extends EntiteSuivie {
     @Column(name = "beneficiaire_pension", nullable = false)
     private boolean beneficiairePension;
 
+    /** Enfant majeur frappé d'une incapacité absolue de travailler (décret du 9 octobre 2015, art. 12). */
+    @Column(nullable = false)
+    private boolean incapacite;
+
     @Column(length = 300)
     private String observations;
 
@@ -77,6 +81,8 @@ public class Proche extends EntiteSuivie {
     public void setACharge(boolean aCharge) { this.aCharge = aCharge; }
     public boolean isBeneficiairePension() { return beneficiairePension; }
     public void setBeneficiairePension(boolean beneficiairePension) { this.beneficiairePension = beneficiairePension; }
+    public boolean isIncapacite() { return incapacite; }
+    public void setIncapacite(boolean incapacite) { this.incapacite = incapacite; }
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

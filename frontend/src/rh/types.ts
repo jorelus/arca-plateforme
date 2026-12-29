@@ -1,10 +1,12 @@
 import type { Chevauchement } from './chevauchement.ts'
 export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
-export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
+export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'INCAPACITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
 export type CategoriePiece =
   | 'IDENTITE'
+  | 'CARTE_FISCALE'
   | 'ACTE_NAISSANCE'
+  | 'ACTE_MARIAGE'
   | 'DIPLOME'
   | 'CV'
   | 'CONTRAT'
@@ -85,6 +87,7 @@ export const LIBELLES_STATUT_AGENT: Record<StatutAgent, string> = {
 export const LIBELLES_MOTIF_DEPART: Record<MotifDepart, string> = {
   DEMISSION: 'Démission',
   RETRAITE: 'Retraite',
+  INCAPACITE: 'Incapacité permanente',
   FIN_CONTRAT: 'Fin de contrat',
   REVOCATION: 'Révocation',
   DECES: 'Décès',
@@ -93,7 +96,9 @@ export const LIBELLES_MOTIF_DEPART: Record<MotifDepart, string> = {
 }
 export const LIBELLES_CATEGORIE_PIECE: Record<CategoriePiece, string> = {
   IDENTITE: "Carte d'identité (CIN) ou passeport",
+  CARTE_FISCALE: "Carte d'identité fiscale (NIF)",
   ACTE_NAISSANCE: 'Acte ou extrait de naissance',
+  ACTE_MARIAGE: 'Acte ou extrait de mariage',
   DIPLOME: 'Diplôme ou relevé de notes',
   CV: 'Curriculum vitae',
   CONTRAT: 'Contrat',

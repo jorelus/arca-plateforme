@@ -3,6 +3,7 @@ package ht.arca.plateforme.rh.service;
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.ProcheDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.EtatCivil;
 import ht.arca.plateforme.rh.domaine.LienProche;
 import ht.arca.plateforme.rh.domaine.Proche;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
@@ -24,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class FamilleService {
 
+    /** Un enfant majeur y a droit jusqu'à cet âge s'il étudie (art. 12). */
+    private static final int AGE_LIMITE_ENFANT = 25;
+
     private final ProcheDepot proches;
     private final DossierService dossiers;
     private final JournalAudit audit;
@@ -37,7 +41,8 @@ public class FamilleService {
     }
 
     public record Saisie(LienProche lien, String nom, String prenom, String sexe, LocalDate dateNaissance,
-                         String telephone, boolean aCharge, boolean beneficiairePension, String observations) {
+                         String telephone, boolean aCharge, boolean beneficiairePension, boolean incapacite,
+                         String observations) {
     }
 
     @Transactional(readOnly = true)
@@ -49,7 +54,7 @@ public class FamilleService {
     @Transactional
     public Proche ajouter(Long agentId, Saisie s) {
         Agent a = dossiers.gerable(agentId);
-        valider(s);
+        valider(a, s);
         Proche p = new Proche(a.getId());
         appliquer(p, s);
         proches.save(p);
@@ -63,7 +68,7 @@ public class FamilleService {
         Agent a = dossiers.gerable(agentId);
         Proche p = duDossier(a.getId(), procheId);
         Textes.verifierVersion(Proche.class, p.getVersion(), version);
-        valider(s);
+        valider(a, s);
         appliquer(p, s);
         proches.flush();
         tracer(ActionAudit.MODIFICATION, "Proche modifié dans le dossier ", a, p);
@@ -85,7 +90,7 @@ public class FamilleService {
     }
 
     /** Contrôle la saisie d'un proche. */
-    void valider(Saisie s) {
+    void valider(Agent a, Saisie s) {
         if (s.lien() == null || Textes.nettoyer(s.nom()) == null || Textes.nettoyer(s.prenom()) == null) {
             throw new ErreurMetier("CHAMP_OBLIGATOIRE", "Le lien, le nom et le prénom sont obligatoires.");
         }
@@ -97,6 +102,33 @@ public class FamilleService {
             throw new ErreurMetier("DATES_INCOHERENTES", "La date de naissance est dans le futur.");
         }
         DossierService.controlerTelephone(s.telephone(), "Téléphone");
+        if (s.beneficiairePension()) {
+            verifierBeneficiaire(a, s);
+        }
+    }
+
+    /** Ayants droit de la réversion : conjoint marié, enfants (décret du 9 octobre 2015, art. 2, 17 et art. 12). */
+    private void verifierBeneficiaire(Agent a, Saisie s) {
+        switch (s.lien()) {
+            case CONJOINT -> {
+                if (a.getEtatCivil() != null && a.getEtatCivil() != EtatCivil.MARIE) {
+                    throw new ErreurMetier("BENEFICIAIRE_NON_PREVU", "Seul le conjoint marié reçoit la pension : "
+                            + "l'état civil du dossier n'est pas « marié(e) » (décret du 9 octobre 2015, art. 2 et 12).");
+                }
+            }
+            case ENFANT -> {
+                if (s.dateNaissance() == null) {
+                    throw new ErreurMetier("NAISSANCE_MANQUANTE",
+                            "Indiquez la date de naissance de l'enfant : son droit à la pension en dépend.");
+                }
+                if (!s.incapacite() && !s.dateNaissance().plusYears(AGE_LIMITE_ENFANT).isAfter(LocalDate.now(horloge))) {
+                    throw new ErreurMetier("BENEFICIAIRE_NON_PREVU", "Un enfant reçoit la pension jusqu'à 25 ans, sauf "
+                            + "incapacité absolue de travailler (décret du 9 octobre 2015, art. 12).");
+                }
+            }
+            default -> throw new ErreurMetier("BENEFICIAIRE_NON_PREVU", "La pension ne peut aller qu'au conjoint marié et "
+                    + "aux enfants (décret du 9 octobre 2015, art. 12).");
+        }
     }
 
     /** Reporte la saisie sur le proche. */
@@ -109,12 +141,13 @@ public class FamilleService {
         p.setTelephone(Textes.nettoyer(s.telephone()));
         p.setACharge(s.aCharge());
         p.setBeneficiairePension(s.beneficiairePension());
+        p.setIncapacite(s.lien() == LienProche.ENFANT && s.incapacite());
         p.setObservations(Textes.nettoyer(s.observations()));
     }
 
     public static Saisie saisieDe(Proche p) {
         return new Saisie(p.getLien(), p.getNom(), p.getPrenom(), p.getSexe(), p.getDateNaissance(),
-                p.getTelephone(), p.isACharge(), p.isBeneficiairePension(), p.getObservations());
+                p.getTelephone(), p.isACharge(), p.isBeneficiairePension(), p.isIncapacite(), p.getObservations());
     }
 
     /** Trace l'action dans le journal d'audit. */

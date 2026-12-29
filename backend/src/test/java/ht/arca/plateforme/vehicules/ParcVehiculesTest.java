@@ -104,7 +104,7 @@ class ParcVehiculesTest extends TestVehiculesBase {
         envoyer(agent, url + "/releves", Map.of("kilometrage", 10_050)).andExpect(status().isCreated());
         envoyer(agent, url + "/correction-compteur", Map.of("kilometrage", 5, "motif", "x")).andExpect(status().isForbidden());
 
-        envoyer(rh, "/api/rh/agents/" + dossier + "/depart", Map.of("date", aujourdhui().toString(), "motif", "RETRAITE"))
+        envoyer(rh, "/api/rh/agents/" + dossier + "/depart", Map.of("date", aujourdhui().toString(), "motif", "DEMISSION"))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/rh/agents/" + dossier + "/depart/biens").with(en(rh)))
                 .andExpect(jsonPath("$[0].module").value("VEHICULES"));
