@@ -93,7 +93,7 @@ public class EcheanceService {
     }
 
     /** Alerte du matin : prévient les gestionnaires des échéances proches, une fois chacune. */
-    @Scheduled(cron = "${arca.patrimoine.alerte-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    @Scheduled(cron = "${arca.patrimoine.alerte-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int alerter() {
         LocalDate aujourdhui = LocalDate.now(horloge);

@@ -26,6 +26,7 @@ class CongesTest extends TestRhBase {
 
     @BeforeEach
     void preparer() throws Exception {
+        fixerLeJourDesConges();
         organigramme();
         rh = avecRole("rh", "DIRECTEUR_RH", null);
         chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
@@ -228,7 +229,7 @@ class CongesTest extends TestRhBase {
         long id = id(demander(nouveau, null, "2027-05-24", "2027-05-25"));
         traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
-        attribuer(nouveau, "DIRECTEUR", autreDirection, java.time.LocalDate.now().minusDays(1), null);
+        attribuer(nouveau, "DIRECTEUR", autreDirection, java.time.LocalDate.now(horloge).minusDays(1), null);
         conges.passerEtapesDesactivees();
         mvc.perform(get("/api/rh/conges/" + id).with(en(dg)))
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"))
