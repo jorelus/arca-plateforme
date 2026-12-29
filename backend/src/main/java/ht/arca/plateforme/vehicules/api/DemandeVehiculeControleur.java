@@ -9,6 +9,7 @@ import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import ht.arca.plateforme.vehicules.service.DemandeVehiculeService;
 import ht.arca.plateforme.vehicules.service.EcheanceVehicules;
 import ht.arca.plateforme.vehicules.service.NomsVehicules;
+import ht.arca.plateforme.vehicules.service.SaisieControle;
 import ht.arca.plateforme.vehicules.service.TableauDeBordVehicules;
 import ht.arca.plateforme.vehicules.service.VehiculeService;
 import java.time.Instant;
@@ -132,7 +133,7 @@ public class DemandeVehiculeControleur {
 
     @PostMapping("/demandes/{id}/retour")
     public FicheDemande retour(@PathVariable Long id, @RequestBody SaisieRetour s) {
-        service.enregistrerRetour(id, s.kilometrage(), s.retour(), s.probleme());
+        service.enregistrerRetour(id, s.kilometrage(), s.retour(), s.probleme(), s.controle());
         return fiche(id);
     }
 
@@ -142,9 +143,13 @@ public class DemandeVehiculeControleur {
         List<VehiculeConfie> confies = parc.miens().stream().map(v -> new VehiculeConfie(v.getId(), v.getLibelle(),
                 v.getKilometrage(), affectations.findByVehiculeIdAndDateFinIsNull(v.getId()).map(a -> a.getDateDebut()).orElse(null),
                 parc.dernierReleve(v.getId()))).toList();
-        return new MesVehicules(service.mesMissions().stream().map(d -> new MaMission(ligne(d), service.actions(d).retour(),
-                vehicules.findById(d.getVehiculeId()).map(Vehicule::getKilometrage).orElse(0),
-                d.getVehiculeId())).toList(), confies);
+        return new MesVehicules(service.mesMissions().stream().map(this::mission).toList(), confies);
+    }
+
+    private MaMission mission(DemandeVehicule d) {
+        DemandeVehiculeService.Actions a = service.actions(d);
+        return new MaMission(ligne(d), a.controler(), a.retour(),
+                vehicules.findById(d.getVehiculeId()).map(Vehicule::getKilometrage).orElse(0), d.getVehiculeId());
     }
 
     /** Fiche complète d'une demande : trajet, véhicule, étapes et actions permises à celui qui lit. */
@@ -171,7 +176,7 @@ public class DemandeVehiculeControleur {
     public record SaisieAttribution(Long vehiculeId, Long conducteurId) {
     }
 
-    public record SaisieRetour(Integer kilometrage, LocalDateTime retour, String probleme) {
+    public record SaisieRetour(Integer kilometrage, LocalDateTime retour, String probleme, SaisieControle controle) {
     }
 
     public record LigneDemande(Long id, String destination, String direction, String demandeur, Instant depart, Instant retour,
@@ -201,7 +206,7 @@ public class DemandeVehiculeControleur {
                              long reparations, long reparationsADecider, long facturesManquantes) {
     }
 
-    public record MaMission(LigneDemande demande, boolean retour, int kilometrage, Long vehiculeId) {
+    public record MaMission(LigneDemande demande, boolean controler, boolean retour, int kilometrage, Long vehiculeId) {
     }
 
     public record VehiculeConfie(Long id, String libelle, int kilometrage, LocalDate depuis, LocalDate dernierReleve) {
