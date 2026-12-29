@@ -70,6 +70,7 @@ const CHAMPS: Record<string, string> = {
   lien: "Lien avec l'agent",
   aCharge: 'À charge',
   beneficiairePension: 'Bénéficiaire de la pension',
+  incapacite: 'Incapacité absolue de travailler',
   type: 'Type',
   dateEffet: "Date d'effet",
   motifDisponibilite: 'Motif de la disponibilité',
@@ -97,6 +98,9 @@ const CHAMPS: Record<string, string> = {
   assuranceFin: "Assuré jusqu'au",
   numeroPension: 'Numéro de pension',
   dateRetraitePrevue: 'Date de retraite fixée par la RH',
+  moisCotisesAilleurs: 'Mois cotisés dans une autre institution',
+  moisSansCotisation: "Mois sans cotisation à l'ARCA",
+  retraiteAnticipeeDemandeeLe: "Retraite anticipée demandée par l'agent le",
 }
 /** Rubrique du dossier visée par la demande. */
 const NATURES = {

@@ -100,6 +100,28 @@ class FamilleCarriereTest extends TestRhBase {
                 .andExpect(jsonPath("$[0].beneficiairePension").value(true));
     }
 
+    /** Décret du 9 octobre 2015, art. 12 : conjoint marié et enfants seulement. */
+    @Test
+    void seuls_les_ayants_droit_du_decret_recoivent_la_pension() throws Exception {
+        Map<String, Object> m = enfant();
+        m.put("beneficiairePension", true);
+        m.put("lien", "MERE");
+        refuse(envoyer(gestionnaire, proches, m), "BENEFICIAIRE_NON_PREVU");
+        m.put("lien", "ENFANT");
+        m.put("dateNaissance", LocalDate.now().minusYears(26).toString());
+        refuse(envoyer(gestionnaire, proches, m), "BENEFICIAIRE_NON_PREVU");
+        m.put("incapacite", true);
+        envoyer(gestionnaire, proches, m).andExpect(status().isCreated()).andExpect(jsonPath("$.incapacite").value(true));
+        m.remove("dateNaissance");
+        refuse(envoyer(gestionnaire, proches, m), "NAISSANCE_MANQUANTE");
+
+        m.put("lien", "CONJOINT");
+        jdbc.sql("UPDATE rh.agent SET etat_civil = 'PLACE'").update();
+        refuse(envoyer(gestionnaire, proches, m), "BENEFICIAIRE_NON_PREVU");
+        jdbc.sql("UPDATE rh.agent SET etat_civil = 'MARIE'").update();
+        envoyer(gestionnaire, proches, m).andExpect(status().isCreated()).andExpect(jsonPath("$.incapacite").value(false));
+    }
+
     @Test
     void saisies_de_proche_refusees() throws Exception {
         Map<String, Object> m = enfant();

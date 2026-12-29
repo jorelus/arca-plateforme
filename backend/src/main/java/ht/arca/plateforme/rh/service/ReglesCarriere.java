@@ -110,7 +110,7 @@ public final class ReglesCarriere {
     }
 
     /** Une réintégration anticipée met fin à la position la veille. */
-    private static LocalDate finEffective(EvenementCarriere p, List<EvenementCarriere> tous) {
+    static LocalDate finEffective(EvenementCarriere p, List<EvenementCarriere> tous) {
         LocalDate retour = reintegration(p, tous).map(d -> d.minusDays(1)).orElse(null);
         if (retour == null || p.getDateFin() != null && p.getDateFin().isBefore(retour)) {
             return p.getDateFin();

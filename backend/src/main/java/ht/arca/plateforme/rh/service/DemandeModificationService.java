@@ -111,7 +111,7 @@ public class DemandeModificationService {
     public DemandeModification proposerProche(Long agentId, Long procheId, FamilleService.Saisie s, String motif) {
         Agent a = proposable(agentId);
         famille.duDossier(a.getId(), procheId);
-        famille.valider(s);
+        famille.valider(a, s);
         return enregistrer(a, Nature.PROCHE, procheId, json.convertValue(s, CARTE), motif);
     }
 

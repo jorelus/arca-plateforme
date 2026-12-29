@@ -96,7 +96,7 @@ public class EcheancesRhService {
             contrat(a).filter(e -> proche(e, jour, joursContrat)).ifPresent(toutes::add);
             stage(a, carriere, jour).filter(e -> proche(e, jour, joursStage)).ifPresent(toutes::add);
             position(a, carriere, jour).filter(e -> proche(e, jour, joursPosition)).ifPresent(toutes::add);
-            retraite(a, retraites.get(a.getId())).filter(e -> proche(e, jour, joursRetraite)).ifPresent(toutes::add);
+            retraite(a, retraites.get(a.getId()), carriere, jour).filter(e -> proche(e, jour, joursRetraite)).ifPresent(toutes::add);
         }
         toutes.sort(Comparator.comparing(Echeance::date).thenComparing(e -> e.agent().getNom()));
         return toutes;
@@ -146,14 +146,15 @@ public class EcheancesRhService {
                 : "Réintégration à enregistrer dans sa carrière."));
     }
 
-    /** La date retenue par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel (décret du 9 octobre 2015). */
-    private static Optional<Echeance> retraite(Agent a, ProtectionSociale p) {
+    /** La date retenue par la RH, sinon 58 ans et 60 mois cotisés (décret du 9 octobre 2015, art. 4). */
+    private static Optional<Echeance> retraite(Agent a, ProtectionSociale p, List<EvenementCarriere> carriere,
+                                               LocalDate jour) {
         LocalDate date = p == null ? null : p.getDateRetraitePrevue();
-        if (date == null && (a.getStatutEmploi() == StatutEmploi.FONCTIONNAIRE
-                || a.getStatutEmploi() == StatutEmploi.CONTRACTUEL)) {
-            date = ReglesRetraite.de(a).normaleLe();
+        if (date == null) {
+            date = ReglesRetraite.de(a, p, carriere, jour).normaleLe();
         }
         return Optional.ofNullable(date).map(d -> new Echeance(Nature.RETRAITE, a, a.getId(), d,
-                "Préparez le dossier de pension, ou fixez une autre date dans « Paie et retraite »."));
+                "Préparez la demande de pension, que l'ARCA adresse au Ministère de l'Économie et des Finances (décret de "
+                        + "2015, art. 7), ou fixez une autre date dans « Paie et retraite »."));
     }
 }

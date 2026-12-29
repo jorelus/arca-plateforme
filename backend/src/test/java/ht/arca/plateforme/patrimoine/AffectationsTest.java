@@ -79,7 +79,7 @@ class AffectationsTest extends TestPatrimoineBase {
     void leDepartNeSeClotQuApresLaRestitutionDesBiens() throws Exception {
         long ordinateur = creerBien(parcInfo, "INF");
         long affectation = affecterAgent(parcInfo, ordinateur, dossier);
-        envoyer(rh, "/api/rh/agents/" + dossier + "/depart", Map.of("date", "2026-12-31", "motif", "RETRAITE"))
+        envoyer(rh, "/api/rh/agents/" + dossier + "/depart", Map.of("date", "2026-12-31", "motif", "DEMISSION"))
                 .andExpect(status().isOk());
 
         mvc.perform(get("/api/rh/agents/" + dossier + "/depart/biens").with(en(rh)))

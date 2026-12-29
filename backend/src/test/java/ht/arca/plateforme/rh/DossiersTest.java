@@ -250,7 +250,7 @@ class DossiersTest extends TestRhBase {
 
         envoyer(gestionnaire, "/api/rh/agents/" + id + "/depart/cloture", Map.of())
                 .andExpect(status().isUnprocessableContent());
-        envoyer(gestionnaire, "/api/rh/agents/" + id + "/depart", Map.of("date", "2026-12-31", "motif", "RETRAITE"))
+        envoyer(gestionnaire, "/api/rh/agents/" + id + "/depart", Map.of("date", "2026-12-31", "motif", "DEMISSION"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.agent.statut").value("DEPART_EN_COURS"));
 
         BiensFictifs.PAR_AGENT.put(id, List.of(new BiensAffectes.Bien("PATRIMOINE", "INV-0042", "Ordinateur portable")));

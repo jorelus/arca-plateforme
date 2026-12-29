@@ -147,7 +147,7 @@ class DisciplineProtectionTest extends TestRhBase {
         mvc.perform(get(url).with(en(gestionnaire))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.retraiteNormaleLe").value("2043-04-12"))
                 .andExpect(jsonPath("$.retraiteAnticipeeLe").value("2040-04-12"))
-                .andExpect(jsonPath("$.cinqAnsLe").value("2029-10-01"))
+                .andExpect(jsonPath("$.soixanteMoisLe").value("2029-10-01"))
                 .andExpect(jsonPath("$.fiche").value(org.hamcrest.Matchers.nullValue()));
         remplacer(drhTitulaire, url, Map.of("assureur", "OFATMA")).andExpect(status().isNotFound());
         refuse(envoyer(gestionnaire, url, Map.of("numeroAssurance", "A1")), "ASSUREUR_OBLIGATOIRE");
@@ -158,6 +158,72 @@ class DisciplineProtectionTest extends TestRhBase {
         remplacer(drhTitulaire, url + "?version=0", Map.of("dateRetraitePrevue", "2044-01-31")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.fiche.dateRetraitePrevue").value("2044-01-31"))
                 .andExpect(jsonPath("$.fiche.assureur").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    /** Droit à pension du décret du 9 octobre 2015, à la lettre (Orelus, 29 déc.). */
+    @Test
+    void la_retraite_demande_58_ans_et_60_mois_cotises() throws Exception {
+        String url = base + "/protection";
+        LocalDate jour = LocalDate.now(horloge);
+        // 57 ans, entré il y a deux ans : 58 ans l'an prochain, mais les 60 mois seulement dans trois ans.
+        dossier(jour.minusYears(57), jour.minusYears(2));
+        mvc.perform(get(url).with(en(gestionnaire)))
+                .andExpect(jsonPath("$.retraiteNormaleLe").value(jour.minusYears(2).plusMonths(60).toString()))
+                .andExpect(jsonPath("$.retraiteAnticipeeLe").value(jour.minusYears(2).plusMonths(60).toString()))
+                .andExpect(jsonPath("$.age58Le").value(jour.minusYears(57).plusYears(58).toString()))
+                .andExpect(jsonPath("$.moisCotises").value(24));
+
+        // Quarante mois cotisés ailleurs : les 60 mois sont atteints, l'âge décide.
+        refuse(envoyer(gestionnaire, url, Map.of("moisCotisesAilleurs", 721)), "MOIS_INVALIDES");
+        envoyer(gestionnaire, url, Map.of("moisCotisesAilleurs", 40)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.moisCotises").value(64))
+                .andExpect(jsonPath("$.retraiteNormaleLe").value(jour.minusYears(57).plusYears(58).toString()));
+
+        // Six mois de disponibilité ne comptent pas (décret de 2005, art. 135).
+        jdbc.sql("INSERT INTO rh.evenement_carriere (agent_id, type, date_effet, date_fin, motif_disponibilite) "
+                + "VALUES (?, 'DISPONIBILITE', ?, ?, 'CONVENANCES')")
+                .params(dossier, jour.minusMonths(12), jour.minusMonths(6)).update();
+        mvc.perform(get(url).with(en(gestionnaire))).andExpect(jsonPath("$.moisCotises").value(
+                org.hamcrest.Matchers.lessThan(60)));
+
+        // Le décret ne vise ni les stagiaires ni les consultants.
+        jdbc.sql("UPDATE rh.agent SET statut_emploi = 'CONSULTANT' WHERE id = ?").param(dossier).update();
+        mvc.perform(get(url).with(en(gestionnaire))).andExpect(jsonPath("$.pensionConcernee").value(false))
+                .andExpect(jsonPath("$.retraiteNormaleLe").value(org.hamcrest.Matchers.nullValue()));
+        refuse(depart(jour, "RETRAITE"), "PENSION_NON_APPLICABLE");
+    }
+
+    @Test
+    void la_retraite_anticipee_est_demandee_par_l_agent() throws Exception {
+        String url = base + "/protection";
+        LocalDate jour = LocalDate.now(horloge);
+        dossier(jour.minusYears(54), jour.minusYears(10));
+        refuse(depart(jour, "RETRAITE"), "RETRAITE_TROP_TOT");
+        refuse(envoyer(gestionnaire, url, Map.of("dateRetraitePrevue", jour.toString())), "RETRAITE_TROP_TOT");
+
+        dossier(jour.minusYears(56), jour.minusYears(10));
+        refuse(depart(jour, "RETRAITE"), "DEMANDE_AGENT_OBLIGATOIRE");
+        refuse(envoyer(gestionnaire, url, Map.of("dateRetraitePrevue", jour.toString())), "DEMANDE_AGENT_OBLIGATOIRE");
+        refuse(envoyer(gestionnaire, url, Map.of("retraiteAnticipeeDemandeeLe", jour.plusDays(1).toString())),
+                "DATES_INCOHERENTES");
+        envoyer(gestionnaire, url, Map.of("dateRetraitePrevue", jour.toString(), "retraiteAnticipeeDemandeeLe",
+                jour.minusDays(20).toString())).andExpect(status().isCreated());
+        depart(jour, "RETRAITE").andExpect(status().isOk());
+    }
+
+    @Test
+    void l_incapacite_permanente_ouvre_un_depart_sans_condition_d_age() throws Exception {
+        depart(LocalDate.now(horloge), "INCAPACITE").andExpect(status().isOk())
+                .andExpect(jsonPath("$.agent.motifDepart").value("INCAPACITE"));
+    }
+
+    private void dossier(LocalDate naissance, LocalDate entree) {
+        jdbc.sql("UPDATE rh.agent SET date_naissance = ?, date_entree = ? WHERE id = ?")
+                .params(naissance, entree, dossier).update();
+    }
+
+    private ResultActions depart(LocalDate date, String motif) throws Exception {
+        return envoyer(gestionnaire, base + "/depart", Map.of("date", date.toString(), "motif", motif));
     }
 
     @Test
