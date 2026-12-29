@@ -131,6 +131,10 @@ public class Agent extends EntiteSuivie {
     @Column(name = "date_contrat")
     private LocalDate dateContrat;
 
+    /** Dernier jour du contrat en cours : contractuel ou consultant seulement. */
+    @Column(name = "date_fin_contrat")
+    private LocalDate dateFinContrat;
+
     @Column(name = "conge_annuel_contrat")
     private Integer congeAnnuelContrat;
 
@@ -246,6 +250,8 @@ public class Agent extends EntiteSuivie {
     public void setDiplome(String diplome) { this.diplome = diplome; }
     public LocalDate getDateContrat() { return dateContrat; }
     public void setDateContrat(LocalDate dateContrat) { this.dateContrat = dateContrat; }
+    public LocalDate getDateFinContrat() { return dateFinContrat; }
+    public void setDateFinContrat(LocalDate dateFinContrat) { this.dateFinContrat = dateFinContrat; }
     public Integer getCongeAnnuelContrat() { return congeAnnuelContrat; }
     public void setCongeAnnuelContrat(Integer congeAnnuelContrat) { this.congeAnnuelContrat = congeAnnuelContrat; }
     public Long getDirectionId() { return directionId; }

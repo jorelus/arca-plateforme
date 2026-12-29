@@ -49,18 +49,20 @@ public class TableauDeBordRhService {
     private final DemandeCongeDepot conges;
     private final PresenceDepot presences;
     private final DirectionDepot directions;
+    private final EcheancesRhService echeances;
     private final CloisonnementService cloisonnement;
     private final JdbcClient jdbc;
     private final Clock horloge;
     private final PorteEntreeAgents porteEntree;
 
     public TableauDeBordRhService(AgentDepot agents, DemandeCongeDepot conges, PresenceDepot presences,
-                                  DirectionDepot directions, CloisonnementService cloisonnement, JdbcClient jdbc,
-                                  Clock horloge, PorteEntreeAgents porteEntree) {
+                                  DirectionDepot directions, EcheancesRhService echeances,
+                                  CloisonnementService cloisonnement, JdbcClient jdbc, Clock horloge, PorteEntreeAgents porteEntree) {
         this.agents = agents;
         this.conges = conges;
         this.presences = presences;
         this.directions = directions;
+        this.echeances = echeances;
         this.cloisonnement = cloisonnement;
         this.jdbc = jdbc;
         this.horloge = horloge;
@@ -82,7 +84,8 @@ public class TableauDeBordRhService {
     public record TableauDeBord(LocalDate date, int effectif, int departsEnCours, List<Repartition> parStatutEmploi,
                                 List<Repartition> parSexe, List<Repartition> parEntite, int presencesSaisies,
                                 Liste enCongeAujourdhui, Liste congesAVenir, int demandesEnCours,
-                                Liste departs, Liste dossiersACompleter, Liste anniversaires, Liste comptesSansDossier) {
+                                Liste departs, Liste dossiersACompleter, Liste anniversaires, Liste comptesSansDossier,
+                                Liste echeances) {
     }
 
     /** Calcule les chiffres de l'accueil RH, limités aux entités que la personne connectée peut consulter. */
@@ -158,6 +161,7 @@ public class TableauDeBordRhService {
             if (!avecIdentite.contains(a.getId())) manque.add("pièce d'identité");
             if (a.getDateNaissance() == null) manque.add("date de naissance");
             if (a.getBanqueCode() == null) manque.add("compte bancaire");
+            if (a.getStatutEmploi() == StatutEmploi.CONTRACTUEL && a.getDateFinContrat() == null) manque.add("fin du contrat");
             if (!manque.isEmpty()) {
                 aCompleter.add(ligne(a, "manque : " + String.join(", ", manque)));
             }
@@ -173,9 +177,14 @@ public class TableauDeBordRhService {
         List<Ligne> sansDossier = porteEntree.comptesSansDossier(p).stream()
                 .map(u -> new Ligne(null, u.getNomComplet(), u.getIdentifiant())).toList();
 
+        List<Ligne> aEcheance = echeances.aSuivre(actifs, aujourdhui).stream()
+                .map(e -> ligne(e.agent(), e.nature().libelle() + (e.depassee(aujourdhui) ? " dépassée depuis le " : " le ")
+                        + Textes.dateFr(e.date())))
+                .toList();
+
         return new TableauDeBord(aujourdhui, actifs.size(), departs.size(), parStatut, parSexe, parEntite, saisies,
                 Liste.de(enConge), Liste.de(aVenir), enCours, Liste.de(departs), Liste.de(aCompleter),
-                Liste.de(anniversaires), Liste.de(sansDossier));
+                Liste.de(anniversaires), Liste.de(sansDossier), Liste.de(aEcheance));
     }
 
     /** Parmi ces agents, ceux que renvoie la requête (évite une requête avec une liste vide). */

@@ -54,6 +54,7 @@ const CHAMPS: Record<string, string> = {
   diplome: 'Diplôme',
   congeAnnuelContrat: 'Congé annuel du contrat',
   dateContrat: 'Date du contrat',
+  dateFinContrat: 'Fin du contrat',
   banqueCode: 'Banque',
   numeroCompte: 'Numéro de compte',
   modePaiement: 'Paiement du salaire',

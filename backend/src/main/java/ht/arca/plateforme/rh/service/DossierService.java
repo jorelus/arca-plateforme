@@ -109,7 +109,7 @@ public class DossierService {
                          String adresse, String personneAPrevenir, String telephoneUrgence, String poste,
                          Long directionId, StatutEmploi statutEmploi, LocalDate dateEntree, NiveauEtude niveauEtude,
                          String diplome, Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
-                         String banqueCode, String numeroCompte, LocalDate dateContrat,
+                         String banqueCode, String numeroCompte, LocalDate dateContrat, LocalDate dateFinContrat,
                          BigDecimal salaireMensuel, List<Prime> primes, String carteNumero, String carteBanqueCode,
                          BigDecimal carteMontant, ModePaiement modePaiement) {
     }
@@ -538,6 +538,13 @@ public class DossierService {
         if (s.dateNaissance() != null && !s.dateNaissance().isBefore(s.dateEntree())) {
             throw new ErreurMetier("DATES_INCOHERENTES", "La date de naissance doit précéder la date d'entrée.");
         }
+        if (aUnContrat(s.statutEmploi()) && s.dateFinContrat() != null) {
+            LocalDate debut = s.statutEmploi() == StatutEmploi.CONTRACTUEL && s.dateContrat() != null
+                    ? s.dateContrat() : s.dateEntree();
+            if (debut != null && s.dateFinContrat().isBefore(debut)) {
+                throw new ErreurMetier("DATES_INCOHERENTES", "La fin du contrat précède son début.");
+            }
+        }
         Direction d = s.directionId() == null ? null : directions.findById(s.directionId()).orElse(null);
         if (d == null || !d.isActif()) {
             throw new ErreurMetier("DIRECTION_INCONNUE", "Entité d'affectation inconnue ou retirée.");
@@ -609,6 +616,11 @@ public class DossierService {
         }
     }
 
+    /** Un contractuel ou un consultant travaille sous un contrat qui a une fin. */
+    private static boolean aUnContrat(StatutEmploi statut) {
+        return statut == StatutEmploi.CONTRACTUEL || statut == StatutEmploi.CONSULTANT;
+    }
+
     /** Reporte la saisie sur le dossier, textes nettoyés. */
     private static void appliquer(Agent a, Saisie s) {
         a.setSexe(Textes.nettoyer(s.sexe()));
@@ -642,6 +654,7 @@ public class DossierService {
         a.setCongeAnnuelContrat(s.statutEmploi() == StatutEmploi.CONSULTANT ? s.congeAnnuelContrat() : null);
         // La date du contrat ne vaut que pour un contractuel.
         a.setDateContrat(s.statutEmploi() == StatutEmploi.CONTRACTUEL ? s.dateContrat() : null);
+        a.setDateFinContrat(aUnContrat(s.statutEmploi()) ? s.dateFinContrat() : null);
     }
 
     /** Reporte la saisie sur la période de service. */
@@ -687,6 +700,7 @@ public class DossierService {
         v.put("diplome", a.getDiplome());
         v.put("conge_annuel_contrat", a.getCongeAnnuelContrat());
         v.put("date_contrat", a.getDateContrat());
+        v.put("date_fin_contrat", a.getDateFinContrat());
         return v;
     }
 
@@ -697,7 +711,7 @@ public class DossierService {
                 a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 a.getStatutEmploi(), a.getDateEntree(), a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(),
                 a.getEtatCivil(), a.getCommuneNaissanceId(), a.getBanqueCode(), a.getNumeroCompte(), a.getDateContrat(),
-                a.getSalaireMensuel(), a.getPrimes(), a.getCarteNumero(), a.getCarteBanqueCode(), a.getCarteMontant(),
+                a.getDateFinContrat(), a.getSalaireMensuel(), a.getPrimes(), a.getCarteNumero(), a.getCarteBanqueCode(), a.getCarteMontant(),
                 a.getModePaiement());
     }
 

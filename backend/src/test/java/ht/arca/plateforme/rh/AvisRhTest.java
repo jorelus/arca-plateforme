@@ -1,6 +1,8 @@
 package ht.arca.plateforme.rh;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -51,6 +53,87 @@ class AvisRhTest extends TestRhBase {
         assertThat(titres(gestionnaire, "ANNIVERSAIRE")).hasSize(1);
         assertThat(titres(ailleurs, "RETOUR_CONGE")).isEmpty();
         assertThat(titres(ailleurs, "ANNIVERSAIRE")).isEmpty();
+    }
+
+    @Test
+    void la_rh_est_avisee_d_une_fin_de_contrat_puis_de_la_nouvelle_date_apres_renouvellement() throws Exception {
+        LocalDate jour = LocalDate.now(horloge);
+        Utilisateur drhU = avecRole("rhechd", "DIRECTEUR_RH", null);
+        Map<String, Object> s = saisieAgent(comptabilite);
+        s.put("statutEmploi", "CONTRACTUEL");
+        s.put("dateContrat", jour.minusMonths(11).toString());
+        s.put("dateFinContrat", jour.minusYears(1).toString());
+        envoyer(drhU, "/api/rh/agents", s).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("DATES_INCOHERENTES"));
+        s.put("dateFinContrat", jour.plusDays(61).toString());
+        long id = creer(drhU, s);
+
+        avis.aviser();
+        assertThat(titres(gestionnaire, "FIN_CONTRAT")).isEmpty();
+
+        finContrat(id, jour.plusDays(60));
+        avis.aviser();
+        avis.aviser();
+        assertThat(titres(gestionnaire, "FIN_CONTRAT")).hasSize(1);
+        assertThat(titres(ailleurs, "FIN_CONTRAT")).isEmpty();
+        mvc.perform(get("/api/rh/tableau-de-bord").with(en(gestionnaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.echeances.total").value(1))
+                .andExpect(jsonPath("$.echeances.lignes[0].agentId").value(id));
+
+        // Contrat renouvelé : la nouvelle date est annoncée à son tour, puis signalée une fois passée.
+        finContrat(id, jour.plusDays(30));
+        avis.aviser();
+        assertThat(titres(gestionnaire, "FIN_CONTRAT")).hasSize(2);
+        finContrat(id, jour.minusDays(1));
+        avis.aviser();
+        avis.aviser();
+        assertThat(titres(gestionnaire, "FIN_CONTRAT_DEPASSEE")).hasSize(1);
+    }
+
+    @Test
+    void stage_disponibilite_et_retraite_sont_suivis_jusqu_a_la_mise_a_jour_du_dossier() throws Exception {
+        LocalDate jour = LocalDate.now(horloge);
+        Utilisateur drhU = avecRole("rhechs", "DIRECTEUR_RH", null);
+
+        Map<String, Object> stagiaire = saisieAgent(comptabilite);
+        stagiaire.put("statutEmploi", "STAGIAIRE");
+        stagiaire.put("dateEntree", jour.minusMonths(7).toString());
+        long idStage = creer(drhU, stagiaire);
+
+        long idDispo = creer(drhU, saisieAgent(comptabilite));
+        evenement(idDispo, "DISPONIBILITE", jour.minusMonths(6), jour.plusDays(80), "CONVENANCES");
+
+        Map<String, Object> senior = saisieAgent(comptabilite);
+        senior.put("dateNaissance", jour.minusYears(58).plusDays(100).toString());
+        creer(drhU, senior);
+
+        avis.aviser();
+        assertThat(titres(gestionnaire, "FIN_STAGE_DEPASSEE")).hasSize(1);
+        assertThat(titres(gestionnaire, "FIN_DISPONIBILITE")).hasSize(1);
+        assertThat(titres(gestionnaire, "RETRAITE")).hasSize(1);
+
+        // Prolongation du stage et réintégration déjà enregistrées : plus rien à signaler pour ces deux agents.
+        evenement(idStage, "PROLONGATION_STAGE", jour.minusMonths(1), jour.plusMonths(4), null);
+        evenement(idDispo, "REINTEGRATION", jour.plusDays(81), null, null);
+        mvc.perform(get("/api/rh/tableau-de-bord").with(en(gestionnaire))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.echeances.total").value(1));
+    }
+
+    private long creer(Utilisateur u, Map<String, Object> s) throws Exception {
+        String r = envoyer(u, "/api/rh/agents", s).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(r, "$.agent.id")).longValue();
+    }
+
+    private void finContrat(long id, LocalDate fin) {
+        jdbc.sql("UPDATE rh.agent SET date_fin_contrat = ? WHERE id = ?").params(fin, id).update();
+    }
+
+    private void evenement(long agentId, String type, LocalDate effet, LocalDate fin, String motif) {
+        jdbc.sql("""
+                INSERT INTO rh.evenement_carriere (agent_id, type, date_effet, date_fin, motif_disponibilite)
+                VALUES (?, ?, ?, ?, ?)""").param(1, agentId).param(2, type).param(3, effet)
+                .param(4, fin, java.sql.Types.DATE).param(5, motif, java.sql.Types.VARCHAR).update();
     }
 
     @Test

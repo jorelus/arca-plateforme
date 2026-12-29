@@ -195,6 +195,7 @@ export interface AgentDetail {
   diplome: string | null
   congeAnnuelContrat: number | null
   dateContrat: string | null
+  dateFinContrat?: string | null
   banqueCode: string | null
   banque: string | null
   numeroCompte: string | null

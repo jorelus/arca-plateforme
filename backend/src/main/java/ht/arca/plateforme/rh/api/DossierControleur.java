@@ -355,14 +355,14 @@ public class DossierControleur {
                               LocalDate dateEntree, NiveauEtude niveauEtude, @Size(max = 200) String diplome,
                               Integer congeAnnuelContrat, EtatCivil etatCivil, Long communeNaissanceId,
                               @Size(max = 20) String banqueCode, @Size(max = 34) String numeroCompte,
-                              LocalDate dateContrat, BigDecimal salaireMensuel, List<Prime> primes,
+                              LocalDate dateContrat, LocalDate dateFinContrat, BigDecimal salaireMensuel, List<Prime> primes,
                               @Size(max = 30) String carteNumero, @Size(max = 20) String carteBanqueCode,
                               BigDecimal carteMontant, ModePaiement modePaiement) {
         DossierService.Saisie versService() {
             return new DossierService.Saisie(matricule, nom, prenom, sexe, dateNaissance, lieuNaissance, nif, ninu,
                     telephone, courriel, adresse, personneAPrevenir, telephoneUrgence, poste, directionId,
                     statutEmploi, dateEntree, niveauEtude, diplome, congeAnnuelContrat, etatCivil, communeNaissanceId,
-                    banqueCode, numeroCompte, dateContrat, salaireMensuel, primes, carteNumero,
+                    banqueCode, numeroCompte, dateContrat, dateFinContrat, salaireMensuel, primes, carteNumero,
                     carteBanqueCode, carteMontant, modePaiement);
         }
     }
@@ -407,6 +407,7 @@ public class DossierControleur {
                               StatutAgent statut, LocalDate dateDepart, MotifDepart motifDepart,
                               String observationsDepart, Instant departClotureLe, Long utilisateurId,
                               String compte, NiveauEtude niveauEtude, String diplome, Integer congeAnnuelContrat, LocalDate dateContrat,
+                              LocalDate dateFinContrat,
                               String banqueCode, String banque, String numeroCompte, BigDecimal salaireMensuel,
                               List<Prime> primes, String carteNumero, String carteBanqueCode, String carteBanque,
                               BigDecimal carteMontant, ModePaiement modePaiement, Long photoVersion, int version) {
@@ -449,7 +450,7 @@ public class DossierControleur {
                 a.getAdresse(), a.getPersonneAPrevenir(), a.getTelephoneUrgence(), a.getPoste(), a.getDirectionId(),
                 noms.get(a.getDirectionId()), a.getStatutEmploi(), a.getDateEntree(), a.getStatut(), a.getDateDepart(),
                 a.getMotifDepart(), a.getObservationsDepart(), a.getDepartClotureLe(), a.getUtilisateurId(), compte,
-                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getDateContrat(), a.getBanqueCode(),
+                a.getNiveauEtude(), a.getDiplome(), a.getCongeAnnuelContrat(), a.getDateContrat(), a.getDateFinContrat(), a.getBanqueCode(),
                 nomBanque(a.getBanqueCode()),
                 a.getNumeroCompte(), masquee ? null : a.getSalaireMensuel(),
                 masquee ? List.of() : a.getPrimes(), masquee ? null : a.getCarteNumero(),

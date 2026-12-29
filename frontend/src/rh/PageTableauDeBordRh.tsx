@@ -24,6 +24,7 @@ export interface TableauDeBordRh {
   departs: Liste
   dossiersACompleter: Liste
   anniversaires: Liste
+  echeances?: Liste
   comptesSansDossier?: Liste
 }
 
@@ -62,6 +63,9 @@ export default function PageTableauDeBordRh() {
       <div className="tdb-grille">
         <Bloc titre="En congé aujourd'hui" liste={t.enCongeAujourdhui} vide="Personne n'est en congé aujourd'hui." />
         <Bloc titre="Congés des 14 prochains jours" liste={t.congesAVenir} vide="Aucun départ en congé prévu." />
+        {t.echeances && (
+          <Bloc titre="Échéances à suivre" liste={t.echeances} vide="Aucun contrat, stage, détachement ou départ à la retraite n'arrive à terme." />
+        )}
         <Bloc titre="Dossiers à compléter" liste={t.dossiersACompleter} vide="Tous les dossiers sont complets." />
         {t.comptesSansDossier && (
           <Bloc
