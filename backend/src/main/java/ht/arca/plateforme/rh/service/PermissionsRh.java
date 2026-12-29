@@ -20,6 +20,12 @@ public final class PermissionsRh {
     public static final String PRET_DECIDER = "RH_PRET_DECIDER";
     public static final String PRESENCE_SAISIR = "RH_PRESENCE_SAISIR";
     public static final String PRESENCE_CONSULTER = "RH_PRESENCE_CONSULTER";
+    /** Postes prévus et demandes de poste (V6_28). */
+    public static final String POSTE_CONSULTER = "RH_POSTE_CONSULTER";
+    public static final String POSTE_GERER = "RH_POSTE_GERER";
+    public static final String POSTE_DEMANDER = "RH_POSTE_DEMANDER";
+    public static final String POSTE_VERIFIER = "RH_POSTE_VERIFIER";
+    public static final String POSTE_DECIDER = "RH_POSTE_DECIDER";
 
     private PermissionsRh() {
     }
