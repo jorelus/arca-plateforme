@@ -181,6 +181,12 @@ direction de rattachement des agents.
 - Rôles d'un compte : `POST /api/utilisateurs/{id}/roles`, `PUT .../roles/{a}/date-fin`,
   `POST .../roles/{a}/retrait` (retrait immédiat, l'attribution reste dans l'historique).
 - Rôles : `GET/POST /api/roles`, `PUT /api/roles/{id}`, `GET /api/permissions`.
+- **Rôles après une mutation** (Orelus, 28 déc.) : un changement d'entité, par la fiche du compte ou par le dossier RH,
+  ne change aucun rôle (l'administrateur seul les donne et les retire). `CompteService` marque le compte
+  (`utilisateur.roles_a_revoir_depuis`, `ancienne_direction_id`, V1_11), prévient les administrateurs
+  (`ROLES_A_REVOIR`) et le garde sur leur accueil (`rolesARevoir`) jusqu'à `POST /api/utilisateurs/{id}/roles/revue`,
+  ou jusqu'au retrait du dernier rôle. Rien n'est signalé si l'agent n'a pas de rôle, ou si tous portent sur sa nouvelle
+  entité. Désactiver un compte retire ses rôles encore ouverts.
 - Garde-fou : aucune opération ne peut laisser la plateforme sans administrateur actif.
 - Séparation des tâches : personne ne modifie ses propres rôles (attribution, date de fin, retrait :
   `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
@@ -501,7 +507,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Départ** (processus 4.3, RG-26) : `POST .../depart` (date, motif) → `DEPART_EN_COURS` ;
   `GET .../depart/biens` liste les biens encore affectés ; `POST .../depart/cloture` est refusé tant qu'il
   en reste (`BIENS_NON_RESTITUES`), puis l'agent passe `SORTI` et les administrateurs sont prévenus de
-  désactiver son compte. Les modules qui confient des biens (Patrimoine, Véhicules) fournissent chacun un
+  désactiver son compte. Si la date de départ est passée sans clôture, `DepartService.rappelerComptesOuverts` les
+  prévient le lendemain matin, une fois (`DEPART_ECHU`). Les comptes concernés restent sur leur accueil
+  (`GET /api/rh/comptes/a-desactiver`, nom et date seulement). Les modules qui confient des biens (Patrimoine, Véhicules) fournissent chacun un
   composant `rh.service.BiensAffectes` ; RH les interroge tous sans dépendre d'eux.
 - **Congés** (RH-02, RG-18, D-41), `/api/rh/conges` : l'agent demande pour lui-même ; pour un employé
   sans compte, son chef de service (ou son directeur) ou la RH saisit « pour son compte »

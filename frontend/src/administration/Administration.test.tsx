@@ -241,6 +241,45 @@ describe('Administration', () => {
     expect(screen.queryByRole('button', { name: 'Retirer' })).not.toBeInTheDocument()
   })
 
+  it("fait revoir les rôles d'un agent muté, jusqu'à la confirmation", async () => {
+    let revue: object | null = {
+      depuis: '2026-12-28T15:00:00Z', ancienneDirection: 'Service Comptabilité', entitesDirigees: ['Service Comptabilité'],
+    }
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({
+        corps: session(['SOCLE_UTILISATEUR_LIRE', 'SOCLE_UTILISATEUR_GERER', 'SOCLE_ROLE_ATTRIBUER', 'SOCLE_ORGANIGRAMME_LIRE']),
+      }),
+      'GET /api/directions': () => ({ corps: DIRECTIONS }),
+      'GET /api/utilisateurs/8': () => ({
+        corps: {
+          utilisateur: {
+            id: 8, identifiant: 'amute', sourceAuth: 'LOCAL', nom: 'Muté', prenom: 'Anne', courriel: null, telephone: null,
+            fonction: null, directionId: 3, directionLibelle: 'Direction juridique', statut: 'ACTIF',
+            doitChangerMotDePasse: false, verrouille: false, doubleAuthentification: true, derniereConnexion: null, version: 0,
+          },
+          roles: [{
+            id: 18, roleId: 2, roleCode: 'CHEF_SERVICE', roleLibelle: 'Chef de service', directionId: 4,
+            directionLibelle: 'Service Comptabilité', inclutSousDirections: true, dateDebut: '2026-01-01', dateFin: null,
+            motif: null, retiree: false,
+          }],
+          photoVersion: null,
+          revue,
+        },
+      }),
+      'POST /api/utilisateurs/8/roles/revue': () => {
+        revue = null
+        return { corps: {} }
+      },
+    })
+    afficher('/administration/comptes/8')
+    expect(await screen.findByText(/Rôles à revoir : mutation de Service Comptabilité à Direction juridique/)).toBeInTheDocument()
+    expect(screen.getByText(/Toujours responsable dans l'/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Garder les rôles qui restent' }))
+    expect(await screen.findByText('Rôles vérifiés : ceux qui restent sont gardés.')).toBeInTheDocument()
+    expect(screen.queryByText(/Rôles à revoir :/)).not.toBeInTheDocument()
+    expect(appels.some((a) => a.cle === 'POST /api/utilisateurs/8/roles/revue')).toBe(true)
+  })
+
   it("voit la plateforme comme un agent, avec un bandeau pour revenir à son compte", async () => {
     const agent = {
       utilisateur: {
@@ -317,6 +356,7 @@ describe('ordonnerEnArbre', () => {
           dormants: vide,
           sansRole: vide,
           rolesAEcheance: vide,
+          rolesARevoir: { total: 1, lignes: [{ utilisateurId: 8, nom: 'Anne Muté', detail: 'de Stock à Archives, le 28/12/2026' }] },
           administrateurs: [
             { utilisateurId: 1, nom: 'Admin ARCA', roles: 'Administrateur de la plateforme', totpActif: true, derniereConnexion: null },
             { utilisateurId: 2, nom: 'Paul Joseph', roles: 'Administrateur de la plateforme', totpActif: false, derniereConnexion: null },
@@ -327,6 +367,9 @@ describe('ordonnerEnArbre', () => {
       }),
       'GET /api/rh/comptes/agents-sans-compte': () => ({
         corps: [{ id: 4, nom: 'Desir', prenom: 'Anne', direction: 'DAF' }],
+      }),
+      'GET /api/rh/comptes/a-desactiver': () => ({
+        corps: [{ utilisateurId: 9, nom: 'Luc Parti', dateDepart: '2026-12-15' }],
       }),
       [`GET /api/journal?action=ECHEC_CONNEXION&du=${ilYASeptJours}&taille=5`]: () => ({
         corps: { lignes: [], total: 0, page: 0, taille: 5 },
@@ -365,6 +408,8 @@ describe('ordonnerEnArbre', () => {
     expect(await screen.findByText('Anne Desir')).toBeInTheDocument()
     expect(await screen.findByText('– Rôle attribué à ljean')).toBeInTheDocument()
     expect(screen.getByText('Aucun échec de connexion.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Anne Muté' })).toHaveAttribute('href', '/administration/comptes/8')
+    expect(await screen.findByRole('link', { name: 'Luc Parti' })).toHaveAttribute('href', '/administration/comptes/9')
     // RG-20 : aucun appel aux dossiers du personnel eux-mêmes.
     expect(appels.some((a) => a.cle.includes('/api/rh/agents') || a.cle.includes('/api/rh/tableau-de-bord'))).toBe(false)
   })

@@ -77,7 +77,7 @@ public class UtilisateurControleur {
         Utilisateur u = service.consulter(id);
         return new UtilisateurDetail(UtilisateurVue.de(u, service.ficheTenueAilleurs(id).orElse(null)),
                 service.historiqueRoles(id).stream().map(AttributionVue::de).toList(),
-                photos.versions(List.of(id)).get(id));
+                photos.versions(List.of(id)).get(id), RevueRoles.de(u, service.entitesDirigees(id)));
     }
 
     @PostMapping
@@ -130,6 +130,13 @@ public class UtilisateurControleur {
     @PreAuthorize("hasAuthority('SOCLE_UTILISATEUR_GERER')")
     public UtilisateurVue changerStatut(@PathVariable Long id, @Valid @RequestBody DemandeStatut d) {
         return UtilisateurVue.de(service.changerStatut(id, d.statut(), d.motif()));
+    }
+
+    /** Rôles vérifiés après une mutation : ceux qui restent sont gardés. */
+    @PostMapping("/{id}/roles/revue")
+    @PreAuthorize("hasAuthority('SOCLE_ROLE_ATTRIBUER')")
+    public UtilisateurVue confirmerRoles(@PathVariable Long id) {
+        return UtilisateurVue.de(service.confirmerRoles(id), service.ficheTenueAilleurs(id).orElse(null));
     }
 
     @PostMapping("/{id}/roles")
@@ -198,7 +205,16 @@ public class UtilisateurControleur {
     }
 
     /** photoVersion : vide sans photo ; sinon à ajouter à l'adresse de la photo (?v=…). */
-    public record UtilisateurDetail(UtilisateurVue utilisateur, List<AttributionVue> roles, Long photoVersion) {
+    public record UtilisateurDetail(UtilisateurVue utilisateur, List<AttributionVue> roles, Long photoVersion,
+                                    RevueRoles revue) {
+    }
+
+    /** Mutation dont les rôles restent à vérifier : date, entité quittée, entités encore dirigées. */
+    public record RevueRoles(Instant depuis, String ancienneDirection, List<String> entitesDirigees) {
+        static RevueRoles de(Utilisateur u, List<String> entitesDirigees) {
+            return u.getRolesARevoirDepuis() == null ? null : new RevueRoles(u.getRolesARevoirDepuis(),
+                    u.getAncienneDirection() == null ? null : u.getAncienneDirection().getLibelle(), entitesDirigees);
+        }
     }
 
     public record UtilisateurVue(Long id, String identifiant, SourceAuth sourceAuth, String nom, String prenom,

@@ -592,6 +592,7 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color:
 }
 .intro-formulaire strong { color: var(--teinte); display: block; }
 .intro-texte { font-size: 0.9rem; color: #33414f; }
+.intro-texte button { margin-top: 8px; }
 .intro-texte p { margin: 0; }
 .champs-colonnes > fieldset.champ-telephone, .champs-colonnes > fieldset.lieu-naissance { background: none; }
 .section-description { margin: 0 0 12px; }

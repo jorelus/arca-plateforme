@@ -48,6 +48,19 @@ public interface AgentDepot extends JpaRepository<Agent, Long> {
             """)
     java.util.List<Agent> enActivite(boolean toutes, Collection<Long> directions);
 
+    /**
+     * Agents partis (départ clôturé, ou date de départ passée) dont le compte n'est pas encore désactivé.
+     */
+    @Query("""
+            select a from Agent a, Utilisateur u
+            where u.id = a.utilisateurId
+              and u.statut <> ht.arca.plateforme.socle.domaine.StatutUtilisateur.DESACTIVE
+              and (a.statut = ht.arca.plateforme.rh.domaine.StatutAgent.SORTI
+                   or (a.statut = ht.arca.plateforme.rh.domaine.StatutAgent.DEPART_EN_COURS and a.dateDepart < ?1))
+            order by a.dateDepart, lower(a.nom), a.id
+            """)
+    java.util.List<Agent> partisAvecCompteOuvert(java.time.LocalDate jour);
+
     Optional<Agent> findByMatriculeIgnoreCase(String matricule);
 
     /** Numéro suivant de la séquence des matricules (V6_10). */

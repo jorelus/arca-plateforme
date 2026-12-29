@@ -188,6 +188,7 @@ public class CompteService {
         Utilisateur u = chargerGere(id, Permissions.UTILISATEUR_GERER);
         OrganigrammeService.verifierVersion(u.getVersion(), version);
         Map<String, Object> avant = instantane(u);
+        Direction quittee = u.getDirection();
         cloisonnement.exigerAcces(Permissions.UTILISATEUR_GERER, f.directionId());
         Optional<String> tenue = ficheTenueAilleurs(id);
         if (tenue.isPresent() && changeLaFiche(u, f)) {
@@ -205,6 +206,9 @@ public class CompteService {
                 .avant(avant)
                 .apres(instantane(u))
                 .construire());
+        if (mutation) {
+            demanderRevueDesRoles(u, quittee);
+        }
         return u;
     }
 
@@ -266,6 +270,7 @@ public class CompteService {
             return u;
         }
         Map<String, Object> avant = instantane(u);
+        Direction quittee = u.getDirection();
         u.setNom(complete.nom().trim());
         u.setPrenom(complete.prenom().trim());
         appliquerFiche(u, complete);
@@ -277,6 +282,9 @@ public class CompteService {
                 .avant(avant)
                 .apres(instantane(u))
                 .construire());
+        if (mutation) {
+            demanderRevueDesRoles(u, quittee);
+        }
         return u;
     }
 
@@ -366,6 +374,11 @@ public class CompteService {
         }
         StatutUtilisateur ancien = u.getStatut();
         u.setStatut(nouveau);
+        if (nouveau == StatutUtilisateur.DESACTIVE) {
+            // La désactivation est définitive (départ) : les rôles encore ouverts sont retirés avec elle.
+            rolesOuverts(id).forEach(a -> retirerRole(a, "compte désactivé"));
+            u.rolesRevus();
+        }
         utilisateurs.flush();
         exigerUnAdministrateurActif();
         String verbe = switch (nouveau) {
@@ -491,17 +504,92 @@ public class CompteService {
         if (a.estRetiree()) {
             return a;
         }
+        retirerRole(a, motif);
+        exigerUnAdministrateurActif();
+        if (rolesOuverts(utilisateurId).isEmpty()) {
+            a.getUtilisateur().rolesRevus(); // plus rien à revoir
+        }
+        return a;
+    }
+
+    /** Marque l'attribution retirée et l'inscrit au journal ; les contrôles sont faits par l'appelant. */
+    private void retirerRole(AttributionRole a, String motif) {
         UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
         a.retirer(horloge.instant(), moi == null ? null : moi.id());
         attributions.flush();
-        exigerUnAdministrateurActif();
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.RETRAIT_ROLE,
                         "Retrait du rôle « " + a.getRole().getLibelle() + " » à « " + a.getUtilisateur().getIdentifiant()
                                 + " »" + (motif == null || motif.isBlank() ? "" : " : " + motif))
                 .entite("utilisateur_role", a.getId())
                 .avant(instantane(a))
                 .construire());
-        return a;
+    }
+
+    // ---- Revue des rôles après une mutation ------------------------------------------------------
+
+    /**
+     * L'administrateur a vérifié les rôles d'un agent muté : ceux qu'il n'a pas retirés sont gardés. Comme pour les
+     * autres opérations sur les rôles, personne ne le fait pour son propre compte.
+     */
+    @Transactional
+    public Utilisateur confirmerRoles(Long id) {
+        exigerAutreCompteQueLeSien(id);
+        Utilisateur u = chargerGere(id, Permissions.ROLE_ATTRIBUER);
+        if (u.getRolesARevoirDepuis() == null) {
+            return u;
+        }
+        u.rolesRevus();
+        String gardes = rolesOuverts(id).stream().map(a -> a.getRole().getLibelle()).distinct()
+                .collect(java.util.stream.Collectors.joining(", "));
+        audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.MODIFICATION,
+                        "Rôles de « " + u.getIdentifiant() + " » vérifiés après sa mutation ; gardés : "
+                                + (gardes.isEmpty() ? "aucun" : gardes))
+                .entite("utilisateur", u.getId())
+                .construire());
+        return u;
+    }
+
+    /** Entités dont ce compte est encore le responsable dans l'organigramme. */
+    @Transactional(readOnly = true)
+    public List<String> entitesDirigees(Long id) {
+        return directions.findByResponsableIdAndActifTrue(id).stream().map(Direction::getLibelle).sorted().toList();
+    }
+
+    /**
+     * Après une mutation, les rôles ne changent pas tout seuls (D-14 : l'administrateur seul les donne et les
+     * retire), mais ils sont signalés aux administrateurs jusqu'à leur vérification. Rien à signaler si l'agent n'a
+     * pas de rôle, ou si tous portent déjà sur sa nouvelle entité.
+     */
+    private void demanderRevueDesRoles(Utilisateur u, Direction quittee) {
+        List<AttributionRole> ouverts = rolesOuverts(u.getId());
+        if (ouverts.stream().allMatch(a -> a.getDirection() != null
+                && a.getDirection().getId().equals(directionDe(u)))) {
+            return;
+        }
+        u.demanderRevueDesRoles(horloge.instant(), quittee);
+        List<String> dirigees = entitesDirigees(u.getId());
+        String message = u.getNomComplet() + " passe de " + quittee.getLibelle() + " à " + u.getDirection().getLibelle()
+                + " et garde ses rôles : " + ouverts.stream().map(a -> a.getRole().getLibelle()).distinct()
+                        .collect(java.util.stream.Collectors.joining(", "))
+                + "." + (dirigees.isEmpty() ? "" : " Toujours responsable dans l'organigramme : "
+                        + String.join(", ", dirigees) + ".")
+                + " Retirez ceux qui ne servent plus, puis confirmez les autres.";
+        UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();
+        for (Long admin : attributions.titulairesActifs(Permissions.ROLE_ADMIN, droits.aujourdhui())) {
+            // Ni l'auteur de la mutation, ni l'agent muté, qui ne peut pas revoir ses propres rôles.
+            if (!admin.equals(u.getId()) && (moi == null || !admin.equals(moi.id()))) {
+                notifications.notifier(admin, Module.SOCLE, "ROLES_A_REVOIR", "Rôles à revoir : " + u.getNomComplet(),
+                        message, "/administration/comptes/" + u.getId());
+            }
+        }
+    }
+
+    /** Attributions en vigueur ou à venir du compte (ni retirées, ni échues). */
+    private List<AttributionRole> rolesOuverts(Long id) {
+        LocalDate aujourdhui = droits.aujourdhui();
+        return attributions.historique(id).stream()
+                .filter(a -> !a.estRetiree() && (a.getDateFin() == null || !a.getDateFin().isBefore(aujourdhui)))
+                .toList();
     }
 
     // ---- Outils -----------------------------------------------------------------------------------

@@ -62,7 +62,8 @@ public class TableauDeBordAdministration {
 
     public record TableauDeBord(LocalDate date, int actifs, int suspendus, int desactives,
                                 Liste verrouilles, Liste motsDePasseProvisoires, Liste jamaisConnectes,
-                                Liste dormants, Liste sansRole, Liste rolesAEcheance, Liste sansDossier,
+                                Liste dormants, Liste sansRole, Liste rolesAEcheance, Liste rolesARevoir,
+                                Liste sansDossier,
                                 List<Administrateur> administrateurs, List<Repartition> titulairesParRole,
                                 List<Repartition> parSource) {
     }
@@ -78,7 +79,7 @@ public class TableauDeBordAdministration {
         Perimetre perimetre = cloisonnement.perimetre(Permissions.UTILISATEUR_LIRE);
         if (perimetre.estVide()) {
             Liste vide = new Liste(0, List.of());
-            return new TableauDeBord(aujourdhui, 0, 0, 0, vide, vide, vide, vide, vide, vide, vide,
+            return new TableauDeBord(aujourdhui, 0, 0, 0, vide, vide, vide, vide, vide, vide, vide, vide,
                     List.of(), List.of(), List.of());
         }
         Requete p = portee(perimetre);
@@ -122,6 +123,20 @@ public class TableauDeBordAdministration {
                 ORDER BY a.date_fin, u.nom""",
                 avec(p.params, aujourdhui, aujourdhui, aujourdhui.plusDays(JOURS_ECHEANCE))));
 
+        // Mutations dont les rôles ne sont pas encore vérifiés ; un compte sans rôle en vigueur ou à venir n'y est pas.
+        Liste aRevoir = Liste.de(lignes("""
+                SELECT u.id, u.prenom || ' ' || u.nom AS nom,
+                       'de ' || coalesce(q.libelle, '?') || ' à ' || d.libelle || ', le '
+                       || to_char(u.roles_a_revoir_depuis AT TIME ZONE 'America/Port-au-Prince', 'DD/MM/YYYY') AS detail
+                FROM socle.utilisateur u
+                JOIN socle.direction d ON d.id = u.direction_id
+                LEFT JOIN socle.direction q ON q.id = u.ancienne_direction_id""" + p.where + """
+                 AND u.statut <> 'DESACTIVE' AND u.roles_a_revoir_depuis IS NOT NULL
+                 AND EXISTS (SELECT 1 FROM socle.utilisateur_role a
+                             WHERE a.utilisateur_id = u.id AND a.retiree_le IS NULL
+                               AND (a.date_fin IS NULL OR a.date_fin >= ?))
+                ORDER BY u.roles_a_revoir_depuis""", avec(p.params, aujourdhui)));
+
         Liste sansDossier = Liste.de(porteEntree.comptesSansDossier(perimetre).stream()
                 .map(u -> new Ligne(u.getId(), u.getNomComplet(), u.getIdentifiant())).toList());
 
@@ -149,7 +164,7 @@ public class TableauDeBordAdministration {
                 FROM socle.utilisateur u""" + actif + " GROUP BY u.source_auth ORDER BY u.source_auth", p.params);
 
         return new TableauDeBord(aujourdhui, actifs, nombre(statuts, "SUSPENDU"), nombre(statuts, "DESACTIVE"),
-                verrouilles, provisoires, jamais, dormants, sansRole, echeances, sansDossier, admins, parRole, parSource);
+                verrouilles, provisoires, jamais, dormants, sansRole, echeances, aRevoir, sansDossier, admins, parRole, parSource);
     }
 
     /** Hors portée « toute l'ARCA », seuls les comptes rattachés aux directions couvertes. */

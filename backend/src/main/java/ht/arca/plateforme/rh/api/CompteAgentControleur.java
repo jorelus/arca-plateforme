@@ -1,6 +1,7 @@
 package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.service.DepartService;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PhotoAgentService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
@@ -8,6 +9,7 @@ import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.service.CompteService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,8 +37,11 @@ public class CompteAgentControleur {
     private final DossierService dossiers;
     private final DirectionDepot directions;
     private final PhotoAgentService photos;
+    private final DepartService departs;
 
-    public CompteAgentControleur(DossierService dossiers, DirectionDepot directions, PhotoAgentService photos) {
+    public CompteAgentControleur(DossierService dossiers, DirectionDepot directions, PhotoAgentService photos,
+                                 DepartService departs) {
+        this.departs = departs;
         this.photos = photos;
         this.dossiers = dossiers;
         this.directions = directions;
@@ -48,6 +53,17 @@ public class CompteAgentControleur {
         Map<Long, String> noms = new HashMap<>();
         directions.findAll().forEach((Direction d) -> noms.put(d.getId(), d.getLibelle()));
         return dossiers.agentsSansCompte(q).stream().map(a -> AgentSansCompte.de(a, noms)).toList();
+    }
+
+    /** Agents partis dont le compte est encore ouvert : nom et date seulement (RG-20). */
+    @GetMapping("/a-desactiver")
+    @PreAuthorize(GERER_COMPTES)
+    public List<CompteADesactiver> comptesADesactiver() {
+        return departs.comptesADesactiver().stream().map(a -> new CompteADesactiver(a.getUtilisateurId(),
+                a.getNomComplet(), a.getDateDepart())).toList();
+    }
+
+    public record CompteADesactiver(Long utilisateurId, String nom, LocalDate dateDepart) {
     }
 
     @PostMapping("/agents/{id}")

@@ -71,6 +71,22 @@ class TableauDeBordAdministrationTest extends TestSocleBase {
     }
 
     @Test
+    void lesRolesARevoirApresUneMutation() throws Exception {
+        Utilisateur mute = compte("mute", false);
+        attribuer(mute, "AUDITEUR_INTERNE", dg(), LocalDate.now().minusDays(1), null);
+        mute.demanderRevueDesRoles(horloge.instant(), dg());
+        utilisateurs.save(mute);
+        // Sans rôle : rien à revoir.
+        Utilisateur sansRole = compte("sansrole", false);
+        sansRole.demanderRevueDesRoles(horloge.instant(), dg());
+        utilisateurs.save(sansRole);
+
+        mvc.perform(get("/api/administration/tableau-de-bord").with(en(admin)))
+                .andExpect(jsonPath("$.rolesARevoir.total").value(1))
+                .andExpect(jsonPath("$.rolesARevoir.lignes[0].utilisateurId").value(mute.getId()));
+    }
+
+    @Test
     void reserveAuxLecteursDesComptes() throws Exception {
         Utilisateur agent = compte("agent", false);
         mvc.perform(get("/api/administration/tableau-de-bord").with(en(agent)))
