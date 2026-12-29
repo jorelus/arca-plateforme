@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
 import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { Barres, Bloc, Chiffre, type LigneTdb, type ListeTdb, type Repartition } from '../composants/TableauDeBord.tsx'
+import type { InterimVue } from '../rh/interims.ts'
 import { LIBELLES_ACTION, type LigneJournal } from './types.ts'
 
 interface Ligne extends LigneTdb {
@@ -127,6 +128,28 @@ function ComptesADesactiver() {
   )
 }
 
+/** Intérims décidés par le DG, dont les accès restent à ouvrir. */
+function InterimsAActiver() {
+  const { donnees } = useDonnees<InterimVue[]>('/api/rh/interims')
+  if (!donnees) return null
+  const attente = donnees.filter((i) => i.peutActiver)
+  const liste: ListeTdb = {
+    total: attente.length,
+    lignes: attente.slice(0, 8).map((i) => ({
+      nom: i.remplacant ?? '',
+      detail: `intérim de ${i.absent}, du ${dateFr(i.du)} au ${dateFr(i.au)}`,
+    })),
+  }
+  return (
+    <Bloc
+      titre="Intérims : accès à ouvrir"
+      liste={liste}
+      vide="Aucun accès à ouvrir."
+      lien={() => '/rh/interims'}
+    />
+  )
+}
+
 /** Accueil de l'administrateur système : comptes à surveiller, rôles, double authentification, journal. */
 export default function PageTableauDeBordAdministration() {
   const { aPermission } = useAuth()
@@ -203,6 +226,7 @@ export default function PageTableauDeBordAdministration() {
             </ul>
           )}
         </section>
+        {aPermission('SOCLE_ROLE_ATTRIBUER') && <InterimsAActiver />}
         {gerer && <ComptesADesactiver />}
         {t.rolesARevoir && (
           <Bloc

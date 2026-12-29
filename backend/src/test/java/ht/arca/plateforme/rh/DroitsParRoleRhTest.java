@@ -103,6 +103,8 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("ajuster le droit à congé d'un agent", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("ajouter un jour férié", "DIRECTEUR_RH"),
             ligne("voir le calendrier des absences", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            // Intérims (Orelus, 29 déc. 2026)
+            ligne("voir les intérims à organiser", "ADMIN_PLATEFORME DGA DIRECTION_GENERALE"),
             // Présences (RH-03)
             ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("saisir les présences", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"));
@@ -382,6 +384,7 @@ class DroitsParRoleRhTest extends TestRhBase {
                     "libelle", "Jour chômé exceptionnel"));
             case "voir le calendrier des absences" -> mvc.perform(get("/api/rh/conges/calendrier")
                     .param("mois", "2027-01").with(en(u)));
+            case "voir les intérims à organiser" -> mvc.perform(get("/api/rh/interims").with(en(u)));
             case "consulter la feuille de présence" -> mvc.perform(get("/api/rh/presences")
                     .param("date", "2026-12-07").with(en(u)));
             case "saisir les présences" -> remplacer(u, "/api/rh/presences", Map.of("date", "2026-12-07",

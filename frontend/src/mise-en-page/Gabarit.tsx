@@ -93,6 +93,7 @@ export default function Gabarit() {
     { lien: '/administration/organigramme', libelle: 'Organigramme', permission: 'SOCLE_ORGANIGRAMME_LIRE' },
     { lien: '/administration/comptes', libelle: 'Comptes', permission: 'SOCLE_UTILISATEUR_LIRE' },
     { lien: '/administration/roles', libelle: 'Rôles', permission: 'SOCLE_ROLE_LIRE' },
+    { lien: '/rh/interims', libelle: 'Intérims', permission: 'SOCLE_ROLE_ATTRIBUER' },
     { lien: '/administration/journal', libelle: "Journal d'audit", permission: 'SOCLE_AUDIT_LIRE' },
   ].filter((e) => aPermission(e.permission))
   // Une entrée du menu s'affiche si l'agent a au moins une des permissions de la page.
@@ -126,6 +127,8 @@ export default function Gabarit() {
     { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
     { lien: '/rh/modifications', libelle: 'Modifications à valider', permissions: ACCES_RH.validation },
     { lien: '/rh/demandes-pret', libelle: 'Prêts à décider', permissions: ACCES_RH.prets },
+    // L'administrateur, qui ouvre les accès, a la même page dans son menu.
+    { lien: '/rh/interims', libelle: 'Intérims', permissions: aPermission('SOCLE_ROLE_ATTRIBUER') ? [] : ACCES_RH.interims },
     { lien: '/rh/conges/parametres', libelle: 'Paramètres des congés', permissions: ACCES_RH.parametres },
     { lien: '/rh/soldes/reprise', libelle: 'Reprise des soldes', permissions: ACCES_RH.reprise },
   ].filter((e) => e.permissions === null || uneDes(e.permissions))

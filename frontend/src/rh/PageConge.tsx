@@ -7,7 +7,9 @@ import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import { AbsentsEnMemeTemps } from './CalendrierAbsences.tsx'
+import { ProposerRemplacant } from './ChampRemplacant.tsx'
 import ChampSignature from './ChampSignature.tsx'
+import { InterimDuConge } from './PageInterims.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { texteChevauchement } from './chevauchement.ts'
 import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
@@ -26,7 +28,7 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | 'retablir' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | 'retablir' | 'remplacant' | null>(null)
   const [erreurReserve, setErreurReserve] = useState<string | null>(null)
   const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
@@ -87,6 +89,11 @@ export default function PageConge() {
                 Supprimer
               </button>
             )}
+            {d.interim?.modifiable && !d.actions.modifier && (
+              <button className={d.interim.remplacant ? 'secondaire' : undefined} onClick={() => setFenetre('remplacant')}>
+                {d.interim.remplacant ? 'Changer de remplaçant' : 'Proposer mon remplaçant'}
+              </button>
+            )}
             {d.actions.corriger && (
               <button className="secondaire" onClick={() => setFenetre('corriger')}>
                 Corriger (DRH)
@@ -144,6 +151,7 @@ export default function PageConge() {
           {erreurReserve}
         </p>
       )}
+      {r.statut === 'ACCORDEE' && <InterimDuConge demandeId={r.id} />}
       <div className="grille-cartes">
         <CarteFiche titre="Agent" icone="personne" teinte="bleu" sousTitre="Qui part en congé">
           <Ligne libelle="Nom">{r.agent}</Ligne>
@@ -162,6 +170,7 @@ export default function PageConge() {
               </span>
             </Ligne>
           )}
+          {d.interim && <Ligne libelle="Remplaçant proposé">{d.interim.remplacant ?? 'Personne pour le moment'}</Ligne>}
           <Ligne libelle="Motif">{d.motif}</Ligne>
           <Ligne libelle="Saisie par">
             {d.saisiePar}
@@ -255,6 +264,7 @@ export default function PageConge() {
           onFait={fait}
         />
       )}
+      {fenetre === 'remplacant' && <ProposerRemplacant demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
       {fenetre === 'supprimer' && <Suppression demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
     </section>
   )
@@ -329,6 +339,13 @@ function Traitement({
             maxLength={500}
           />
         </label>
+        {nature === 'DECISION' && demande.interim && (
+          <p className="alerte alerte-info" role="note">
+            {demande.interim.remplacant
+              ? `Remplaçant proposé : ${demande.interim.remplacant}. ${demande.interim.accordDesigne ? "Accorder le congé lui confie l'intérim ; l'administrateur ouvrira ses accès." : 'Le DG confirmera ce choix.'}`
+              : "Ce responsable n'a pas encore proposé de remplaçant."}
+          </p>
+        )}
         {verifieSolde && avis === 'FAVORABLE' && (
           <label>
             Dérogation au solde{depasse ? ' (obligatoire : la demande dépasse le solde)' : ' (si la demande dépasse le solde)'}

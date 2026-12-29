@@ -512,6 +512,15 @@ public class CompteService {
         return a;
     }
 
+    /**
+     * Retire les rôles ouverts pour un intérim qui s'arrête ou dont le congé n'aura pas lieu. Appelé par le module RH,
+     * qui a vérifié le droit d'y mettre fin : ce n'est pas forcément un administrateur (la DG annule un congé).
+     */
+    @Transactional
+    public void retirerFinInterim(java.util.Collection<Long> attributionIds, String motif) {
+        attributions.findAllById(attributionIds).stream().filter(a -> !a.estRetiree()).forEach(a -> retirerRole(a, motif));
+    }
+
     /** Marque l'attribution retirée et l'inscrit au journal ; les contrôles sont faits par l'appelant. */
     private void retirerRole(AttributionRole a, String motif) {
         UtilisateurConnecte moi = CloisonnementService.utilisateurCourant();

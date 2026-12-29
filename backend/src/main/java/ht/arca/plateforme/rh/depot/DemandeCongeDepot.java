@@ -79,6 +79,9 @@ public interface DemandeCongeDepot extends JpaRepository<DemandeConge, Long> {
             """)
     List<DemandeConge> absencesSur(Collection<Long> agentIds, LocalDate du, LocalDate au);
 
+    /** Congés en cours ou à venir : la reprise est après ce jour. */
+    List<DemandeConge> findByStatutAndDateRepriseAfterOrderByDateDebutAscIdAsc(StatutConge statut, LocalDate jour);
+
     /** Congés accordés dont la reprise du travail tombe ce jour-là. */
     List<DemandeConge> findByStatutAndDateReprise(StatutConge statut, LocalDate dateReprise);
 }

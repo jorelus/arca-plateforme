@@ -45,6 +45,7 @@ import PagePiecesAServir from './patrimoine/PagePiecesAServir.tsx'
 import { ACCES_RH } from './rh/acces.ts'
 import PageConge from './rh/PageConge.tsx'
 import PageConges from './rh/PageConges.tsx'
+import PageInterims from './rh/PageInterims.tsx'
 import PageFeuilleConge from './rh/PageFeuilleConge.tsx'
 import PageDossier from './rh/PageDossier.tsx'
 import PageMonDossier from './rh/PageMonDossier.tsx'
@@ -166,6 +167,7 @@ export default function App() {
           />
           <Route path="rh/conges/:id" element={<PageConge />} />
           <Route path="rh/conges/:id/feuille" element={<PageFeuilleConge />} />
+          <Route path="rh/interims" element={<Reserve permission={ACCES_RH.interims}><PageInterims /></Reserve>} />
           <Route path="rh/personnel" element={<Reserve permission={ACCES_RH.dossiers}><PagePersonnel /></Reserve>} />
           <Route path="rh/personnel/:id" element={<Reserve permission={ACCES_RH.dossiers}><PageDossier /></Reserve>} />
           <Route path="rh/personnel/:id/badge" element={<Reserve permission={['RH_DOSSIER_GERER']}><PageBadge /></Reserve>} />

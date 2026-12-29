@@ -411,6 +411,9 @@ export interface DemandeDetail {
   reserveePar?: string | null
   /** Titre de la décision finale : DG ou DGA. */
   decisionTitre?: 'DG' | 'DGA' | null
+  /** Remplaçant proposé, si l'agent est un responsable ; `modifiable` : la personne connectée peut encore le choisir ;
+   * `accordDesigne` : son accord sur le congé désigne le remplaçant. */
+  interim?: { remplacantId: number | null; remplacant: string | null; modifiable: boolean; accordDesigne: boolean } | null
 }
 
 /** Feuille de congé imprimable (GET /api/rh/conges/{id}/feuille). */

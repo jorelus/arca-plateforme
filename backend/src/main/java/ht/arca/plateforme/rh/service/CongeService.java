@@ -46,6 +46,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -96,6 +97,7 @@ public class CongeService {
     private final UtilisateurDepot utilisateurs;
     private final DecisionDirectionGenerale fileDg;
     private final AttributionRoleDepot attributions;
+    private final InterimService interims;
     private static final String ROLE_DIRECTEUR = "DIRECTEUR";
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -109,7 +111,8 @@ public class CongeService {
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
                         PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg,
-                        AttributionRoleDepot attributions) {
+                        AttributionRoleDepot attributions, InterimService interims) {
+        this.interims = interims;
         this.fileDg = fileDg;
         this.attributions = attributions;
         this.periodes = periodes;
@@ -132,9 +135,9 @@ public class CongeService {
         this.horloge = horloge;
     }
 
-    /** Une demande ; {@code agentId} vide = l'agent connecté. */
+    /** Une demande ; {@code agentId} vide = l'agent connecté ; {@code remplacantId} : proposé par un responsable. */
     public record Saisie(Long agentId, Long typeId, LocalDate dateDebut, LocalDate dateFin, String motif,
-                         Long pieceJointeId) {
+                         Long pieceJointeId, Long remplacantId) {
     }
 
     /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
@@ -233,6 +236,9 @@ public class CongeService {
                 .apres(Map.of("agent_id", a.getId(), "type", t.getCode(), "debut", s.dateDebut().toString(),
                         "fin", s.dateFin().toString(), "jours", jours))
                 .construire());
+        if (s.remplacantId() != null) {
+            interims.enregistrerProposition(d, a, s.remplacantId());
+        }
         avancer(d, a, Integer.MIN_VALUE);
         if (pourLeCompte && a.getUtilisateurId() != null) {
             notifications.notifierTous(List.of(a.getUtilisateurId()), Module.RH, "CONGE_SAISI_POUR_VOUS",
@@ -334,6 +340,9 @@ public class CongeService {
         exigerModifiable(d, a, moi, "modifiée");
         verifierDateDebut(s);
         String[] avantApres = appliquer(d, a, s, true, true);
+        if (DossierService.estLuiMeme(a, moi) && !Objects.equals(s.remplacantId(), d.getRemplacantProposeId())) {
+            interims.enregistrerProposition(d, a, s.remplacantId());
+        }
         String apres = avantApres[1];
         d.tracer(null, NatureHistorique.MODIFICATION, null, moi.id(), horloge.instant(),
                 "Avant : " + avantApres[0] + ". Après : " + apres + ".");
@@ -567,6 +576,7 @@ public class CongeService {
         }
         d.tracer(null, NatureHistorique.ANNULATION, null, moi.id(), horloge.instant(), m);
         d.clore(StatutConge.ANNULEE, horloge.instant());
+        interims.congeRetire(d, a);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Annulation de la demande de congé n° " + d.getId())
                 .entite("demande_conge", d.getId()).construire());
         if (a.getUtilisateurId() != null && !a.getUtilisateurId().equals(moi.id())) {
@@ -752,6 +762,11 @@ public class CongeService {
                 "Demande de congé n° " + d.getId() + " " + fin + " par le DG",
                 "Le DG revient sur la décision du DGA : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au "
                         + d.getDateFin() + " désormais " + fin + ". Motif : " + m, lien(d));
+        if (nouveau == StatutConge.ACCORDEE) {
+            interims.congeAccorde(d, a);
+        } else {
+            interims.congeRetire(d, a);
+        }
         return charge(d);
     }
 
@@ -787,6 +802,7 @@ public class CongeService {
                     d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                             + " de nouveau accordé par la Direction générale. Motif : " + m, lien(d));
         }
+        interims.congeAccorde(d, a);
         return charge(d);
     }
 
@@ -885,6 +901,9 @@ public class CongeService {
                 "Demande de congé n° " + d.getId() + (statut == StatutConge.ACCORDEE ? " accordée" : " refusée"),
                 d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin() + " : " + fin
                         + (statut == StatutConge.ACCORDEE ? " Reprise le " + d.getDateReprise() + "." : ""), lien(d));
+        if (statut == StatutConge.ACCORDEE) {
+            interims.congeAccorde(d, a);
+        }
     }
 
     /** Vrai si l'agent connecté peut traiter l'étape : il en a la permission et ce n'est pas sa propre demande. */
