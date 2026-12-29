@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
-import { dateHeureFr, useDonnees } from '../composants/outils.ts'
+import { dateFr, dateHeureFr, useDonnees } from '../composants/outils.ts'
 import { Barres, Bloc, Chiffre, type LigneTdb, type ListeTdb, type Repartition } from '../composants/TableauDeBord.tsx'
 import { LIBELLES_ACTION, type LigneJournal } from './types.ts'
 
@@ -26,6 +26,7 @@ export interface TableauDeBordAdministration {
   dormants: Liste
   sansRole: Liste
   rolesAEcheance: Liste
+  rolesARevoir?: Liste
   sansDossier?: Liste
   administrateurs: Administrateur[]
   titulairesParRole: Repartition[]
@@ -101,6 +102,27 @@ function AgentsSansCompte() {
           </p>
         )
       }
+    />
+  )
+}
+
+/** Agents partis (départ clôturé ou date passée) dont le compte n'est pas encore désactivé. */
+function ComptesADesactiver() {
+  const { donnees } = useDonnees<{ utilisateurId: number; nom: string; dateDepart: string }[]>('/api/rh/comptes/a-desactiver')
+  if (!donnees) return null
+  const liste: Liste = {
+    total: donnees.length,
+    lignes: donnees
+      .slice(0, 8)
+      .map((a) => ({ utilisateurId: a.utilisateurId, nom: a.nom, detail: `départ le ${dateFr(a.dateDepart)}` })),
+  }
+  return (
+    <Bloc
+      titre="Agents partis, compte à désactiver"
+      liste={liste}
+      vide="Aucun compte ouvert pour un agent parti."
+      lien={fiche}
+      pied={liste.total > 0 && <p className="tdb-pied discret">La désactivation retire aussi les rôles.</p>}
     />
   )
 }
@@ -181,6 +203,15 @@ export default function PageTableauDeBordAdministration() {
             </ul>
           )}
         </section>
+        {gerer && <ComptesADesactiver />}
+        {t.rolesARevoir && (
+          <Bloc
+            titre="Rôles à revoir après une mutation"
+            liste={t.rolesARevoir}
+            vide="Aucune mutation à revoir."
+            lien={fiche}
+          />
+        )}
         <Bloc
           titre="Rôles qui expirent sous 30 jours"
           liste={t.rolesAEcheance}

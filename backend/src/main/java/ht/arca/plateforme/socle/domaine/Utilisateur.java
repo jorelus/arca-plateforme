@@ -80,6 +80,15 @@ public class Utilisateur extends EntiteSuivie {
     @Column(name = "derniere_connexion")
     private Instant derniereConnexion;
 
+    /** Mutation dont les rôles n'ont pas encore été vérifiés par un administrateur ; vide sinon. */
+    @Column(name = "roles_a_revoir_depuis")
+    private Instant rolesARevoirDepuis;
+
+    /** Entité quittée lors de cette mutation. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "ancienne_direction_id")
+    private Direction ancienneDirection;
+
     protected Utilisateur() {
     }
 
@@ -97,6 +106,22 @@ public class Utilisateur extends EntiteSuivie {
         return prenom + " " + nom;
     }
 
+    /** Mutation : les rôles sont à revoir. Une deuxième mutation avant la revue garde la première entité quittée. */
+    public void demanderRevueDesRoles(Instant le, Direction quittee) {
+        if (rolesARevoirDepuis == null) {
+            this.rolesARevoirDepuis = le;
+            this.ancienneDirection = quittee;
+        }
+    }
+
+    /** Les rôles ont été vérifiés, ou il n'en reste aucun. */
+    public void rolesRevus() {
+        this.rolesARevoirDepuis = null;
+        this.ancienneDirection = null;
+    }
+
+    public Instant getRolesARevoirDepuis() { return rolesARevoirDepuis; }
+    public Direction getAncienneDirection() { return ancienneDirection; }
     public Long getId() { return id; }
     public String getIdentifiant() { return identifiant; }
     public void setIdentifiant(String identifiant) { this.identifiant = identifiant; }

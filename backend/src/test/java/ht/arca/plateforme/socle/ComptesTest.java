@@ -164,6 +164,80 @@ class ComptesTest extends TestSocleBase {
     }
 
     @Test
+    void lesRolesDUnAgentMuteRestentARevoirJusquaLaConfirmation() throws Exception {
+        Utilisateur agent = creerUtilisateur(identifiantUnique("revue"), "MotDePasse-2026", false);
+        agent.setDirection(daf);
+        agent = utilisateurs.save(agent);
+        attribuer(agent, "AUDITEUR_INTERNE", daf, java.time.LocalDate.now().minusDays(1), null);
+        Utilisateur autreAdmin = administrateur();
+        String url = "/api/utilisateurs/" + agent.getId();
+        envoyer(put(url), admin, """
+                {"nom":"Testeur","prenom":"Jean","directionId":%d,"version":%d}""".formatted(dj.getId(), agent.getVersion()))
+                .andExpect(status().isOk());
+
+        // Le rôle n'a pas bougé ; l'autre administrateur est prévenu, pas l'auteur de la mutation.
+        mvc.perform(get(url).with(en(admin)))
+                .andExpect(jsonPath("$.roles[0].retiree").value(false))
+                .andExpect(jsonPath("$.revue.ancienneDirection").value(daf.getLibelle()));
+        assertThat(avisDeRevue(autreAdmin, agent)).isEqualTo(1);
+        assertThat(avisDeRevue(admin, agent)).isZero();
+        assertThat(aRevoir(agent)).isTrue();
+
+        // Personne ne confirme ses propres rôles, et il faut le droit de les attribuer.
+        envoyer(post(url + "/roles/revue"), agent, "{}").andExpect(status().isForbidden());
+        envoyer(post(url + "/roles/revue"), admin, "{}").andExpect(status().isOk());
+        assertThat(aRevoir(agent)).isFalse();
+        mvc.perform(get(url).with(en(admin)))
+                .andExpect(jsonPath("$.revue").isEmpty())
+                .andExpect(jsonPath("$.roles[0].retiree").value(false));
+    }
+
+    @Test
+    void laRevueTombeAvecLeDernierRoleEtNeConcernePasUnAgentSansRole() throws Exception {
+        Utilisateur agent = creerUtilisateur(identifiantUnique("sansrole"), "MotDePasse-2026", false);
+        agent.setDirection(daf);
+        agent = utilisateurs.save(agent);
+        muter(agent, dj);
+        assertThat(aRevoir(agent)).isFalse();
+
+        Long role = attribuer(agent, "AUDITEUR_INTERNE", dj, java.time.LocalDate.now().minusDays(1), null).getId();
+        muter(agent, daf);
+        assertThat(aRevoir(agent)).isTrue();
+        // Retour dans l'entité que son rôle couvre avant la revue : la demande déjà ouverte reste.
+        muter(agent, dj);
+        assertThat(aRevoir(agent)).isTrue();
+        envoyer(post("/api/utilisateurs/" + agent.getId() + "/roles/" + role + "/retrait"), admin, "{}")
+                .andExpect(status().isOk());
+        assertThat(aRevoir(agent)).isFalse();
+    }
+
+    @Test
+    void laDesactivationRetireLesRoles() throws Exception {
+        Utilisateur agent = creerUtilisateur(identifiantUnique("parti"), "MotDePasse-2026", false);
+        attribuer(agent, "AUDITEUR_INTERNE", null, java.time.LocalDate.now().minusDays(1), null);
+        envoyer(post("/api/utilisateurs/" + agent.getId() + "/statut"), admin, "{\"statut\":\"DESACTIVE\"}")
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/utilisateurs/" + agent.getId()).with(en(admin)))
+                .andExpect(jsonPath("$.roles[0].retiree").value(true));
+        assertThat(compterAudit(admin.getIdentifiant(), "RETRAIT_ROLE", "SUCCES")).isEqualTo(1);
+    }
+
+    private void muter(Utilisateur agent, ht.arca.plateforme.socle.domaine.Direction vers) throws Exception {
+        envoyer(put("/api/utilisateurs/" + agent.getId()), admin, """
+                {"nom":"Testeur","prenom":"Jean","directionId":%d,"version":%d}""".formatted(vers.getId(),
+                utilisateurs.findById(agent.getId()).orElseThrow().getVersion())).andExpect(status().isOk());
+    }
+
+    private boolean aRevoir(Utilisateur u) {
+        return utilisateurs.findById(u.getId()).orElseThrow().getRolesARevoirDepuis() != null;
+    }
+
+    private long avisDeRevue(Utilisateur destinataire, Utilisateur concerne) {
+        return jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'ROLES_A_REVOIR' AND lien = ?")
+                .params(destinataire.getId(), "/administration/comptes/" + concerne.getId()).query(Long.class).single();
+    }
+
+    @Test
     void suspensionReactivationEtDesactivationDefinitive() throws Exception {
         Utilisateur agent = creerUtilisateur(identifiantUnique("statut"), "MotDePasse-2026", false);
         String url = "/api/utilisateurs/" + agent.getId() + "/statut";

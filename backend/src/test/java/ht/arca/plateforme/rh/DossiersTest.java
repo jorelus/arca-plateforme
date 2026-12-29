@@ -22,6 +22,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 
 /** Dossiers du personnel : RH-01, RH-04, RH-05, RG-20, RG-26. */
@@ -265,5 +266,43 @@ class DossiersTest extends TestRhBase {
         // L'administrateur est prévenu de désactiver le compte (RH ne touche pas aux comptes).
         assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'DEPART_CLOTURE'")
                 .params(admin.getId()).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Autowired ht.arca.plateforme.rh.service.DepartService departs;
+
+    @Test
+    void un_agent_parti_dont_le_compte_est_ouvert_est_signale_aux_administrateurs() throws Exception {
+        long id = creerDossier(gestionnaire, comptabilite);
+        Utilisateur lui = agent("parti", comptabilite);
+        remplacer(gestionnaire, "/api/rh/agents/" + id + "/compte", Map.of("utilisateurId", lui.getId()));
+        Utilisateur admin = administrateur();
+        LocalDate dernierJour = LocalDate.now(horloge).plusDays(3);
+        envoyer(gestionnaire, "/api/rh/agents/" + id + "/depart",
+                Map.of("date", dernierJour.toString(), "motif", "DEMISSION")).andExpect(status().isOk());
+
+        // Le dernier jour, l'agent travaille encore : rien à signaler.
+        horloge.avancer(java.time.Duration.ofDays(3));
+        departs.rappelerComptesOuverts();
+        assertThat(avisDeDepart(admin, lui)).isZero();
+        mvc.perform(get("/api/rh/comptes/a-desactiver").with(en(admin))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.utilisateurId == " + lui.getId() + ")]").isEmpty());
+
+        // Le lendemain, un seul avis, même si la tâche repasse.
+        horloge.avancer(java.time.Duration.ofDays(1));
+        departs.rappelerComptesOuverts();
+        departs.rappelerComptesOuverts();
+        assertThat(avisDeDepart(admin, lui)).isEqualTo(1);
+        mvc.perform(get("/api/rh/comptes/a-desactiver").with(en(admin)))
+                .andExpect(jsonPath("$[?(@.utilisateurId == " + lui.getId() + ")]", hasSize(1)));
+        mvc.perform(get("/api/rh/comptes/a-desactiver").with(en(gestionnaire))).andExpect(status().isForbidden());
+
+        envoyer(admin, "/api/utilisateurs/" + lui.getId() + "/statut", Map.of("statut", "DESACTIVE")).andExpect(status().isOk());
+        mvc.perform(get("/api/rh/comptes/a-desactiver").with(en(admin)))
+                .andExpect(jsonPath("$[?(@.utilisateurId == " + lui.getId() + ")]").isEmpty());
+    }
+
+    private long avisDeDepart(Utilisateur admin, Utilisateur parti) {
+        return jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'DEPART_ECHU' AND lien = ?")
+                .params(admin.getId(), "/administration/comptes/" + parti.getId()).query(Long.class).single();
     }
 }

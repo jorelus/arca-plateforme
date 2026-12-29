@@ -29,6 +29,8 @@ interface Detail {
   utilisateur: UtilisateurVue
   roles: AttributionVue[]
   photoVersion: number | null
+  /** Mutation dont les rôles restent à vérifier, s'il y en a une. */
+  revue?: { depuis: string; ancienneDirection: string | null; entitesDirigees: string[] } | null
 }
 
 /** Fiche d'un compte : informations, actions de l'administrateur et rôles (SOC-05, SOC-07). */
@@ -293,6 +295,31 @@ export default function PageCompte() {
       >
         {attribuer && soiMeme && (
           <p className="discret">Vos propres rôles ne peuvent être modifiés que par un autre administrateur.</p>
+        )}
+        {donnees.revue && rolesActifs.length > 0 && (
+          <Intro
+            icone="alerte"
+            teinte="ambre"
+            titre={`Rôles à revoir : mutation${donnees.revue.ancienneDirection ? ` de ${donnees.revue.ancienneDirection}` : ''} à ${u.directionLibelle} le ${dateHeureFr(donnees.revue.depuis).slice(0, 10)}`}
+          >
+            <p>Retirez les rôles qui ne servent plus à son nouveau poste, puis confirmez ceux qui restent.</p>
+            {donnees.revue.entitesDirigees.length > 0 && (
+              <p>
+                Toujours responsable dans l'<Link to="/administration/organigramme">organigramme</Link> :{' '}
+                {donnees.revue.entitesDirigees.join(', ')}.
+              </p>
+            )}
+            {modifierRoles && (
+              <button
+                className="secondaire"
+                onClick={() =>
+                  agir(() => api.post(`/api/utilisateurs/${u.id}/roles/revue`), 'Rôles vérifiés : ceux qui restent sont gardés.')
+                }
+              >
+                Garder les rôles qui restent
+              </button>
+            )}
+          </Intro>
         )}
         <table className="tableau">
           <thead>
