@@ -11,6 +11,8 @@ export const ACCES_RH = {
   prets: ['RH_PRET_VISER', 'RH_PRET_DECIDER'],
   /** Intérims : le DG désigne, le DGA consulte, l'administrateur ouvre les accès. */
   interims: ['RH_CONGE_DECIDER', 'SOCLE_ROLE_ATTRIBUER'],
+  /** Tableau des postes prévus et demandes de poste ; la liste des postes vacants est ouverte à tous. */
+  postes: ['RH_POSTE_CONSULTER'],
   /** Ceux qui traitent des demandes de congé (avis, contrôle, décision). */
   traitement: [
     'RH_CONGE_AVIS_SERVICE',

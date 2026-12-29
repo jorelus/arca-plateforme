@@ -579,6 +579,25 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   JJ/MM/AAAA) en tout ou rien ; une arrivée après `ARCA_RH_HEURE_LIMITE_ARRIVEE` (défaut 08:15) est un
   retard. `GET .../recapitulatif?mois=AAAA-MM` : jours par statut, jours de congé, jours ouvrables et jours
   non renseignés, par agent. `GET /api/rh/agents/{id}/presences?du=&au=` : l'agent voit les siennes.
+- **Postes prévus, occupés et vacants** (Orelus, 29 déc., V6_28, `/api/rh/postes`, `PostesService`) : `rh.poste_prevu`
+  tient le nombre de places par entité et intitulé (décret du 17 mai 2005, art. 87 et 88). Les places occupées ne sont
+  pas saisies : elles viennent des dossiers, par entité et intitulé comparé sans accents, majuscules ni ponctuation
+  (`IntitulePoste`). Vacants = prévus moins occupés. Un poste peut avoir plusieurs façons de s'écrire
+  (`rh.poste_intitule`) ; un intitulé inconnu apparaît « pas encore prévu », à ajouter ou à rattacher. Aucune liste
+  officielle n'existait : la migration part des postes des dossiers et la RH corrige (`RH_POSTE_GERER`) ; seul le DRH
+  retire un poste. Un agent en détachement ou en disponibilité n'occupe pas sa place (art. 132 et 143 : réintégré s'il
+  y a une vacance). « Bientôt libre » = départ enregistré ou retraite dans les 180 jours (`EcheancesRhService`) ; la
+  date d'une retraite, qui révèle l'âge, n'est montrée qu'à la RH (RG-20). `GET /api/rh/postes/vacants` donne à tout le
+  personnel les postes vacants, sans aucun nom (art. 34).
+- **Demande de poste** (Orelus, 29 déc., `/api/rh/demandes-poste`, `DemandePosteService`) : 1. chaque matin
+  (`AvisPostesService`), SIGA prévient une fois la direction et la RH d'un poste libéré ou bientôt libre ; 2. le directeur
+  demande de pourvoir ou de créer (`RH_POSTE_DEMANDER`), et peut corriger ou retirer sa demande jusqu'à la réponse de
+  la RH ; 3. la RH vérifie (`RH_POSTE_VERIFIER`), propose un recrutement interne ou externe et dit si l'argent est prévu
+  au budget (art. 56) ; 4. le DG ou le DGA décide (`RH_POSTE_DECIDER`, file commune `DecisionDirectionGenerale` : réserve
+  du DG, retour sur une décision du DGA avec motif) ; une création accordée ajoute les places ; 5. la RH désigne la
+  personne retenue, dont le dossier doit porter ce poste (`AGENT_PAS_AU_POSTE`). Pour un recrutement externe, la date
+  d'envoi du besoin à l'OMRH est exigée avant (`OMRH_OBLIGATOIRE`, art. 55 ; arrêté du 2 avril 2013, art. 14).
+  Écran `/rh/postes` (`PagePostes.tsx`), `?vue=demandes`, `?demander=<poste>`.
 - **Écrans** (`frontend/src/rh`), menu « Ressources humaines » : « Mon dossier » et « Congés » pour tous
   les agents ; « Personnel » (`RH_DOSSIER_LIRE`, gestion avec `RH_DOSSIER_GERER`), « Présences »
   (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.

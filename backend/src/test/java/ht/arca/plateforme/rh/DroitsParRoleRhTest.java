@@ -75,6 +75,15 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("retirer un prêt", "DIRECTEUR_RH"),
             ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE DGA"),
             ligne("voir les décisions du DGA sur les prêts", "DIRECTION_GENERALE DGA"),
+            // Postes prévus et demandes de poste : la direction demande, la RH vérifie, le DG ou le DGA décide
+            ligne("voir les postes vacants", TOUS),
+            ligne("voir le tableau des postes", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("ajouter un poste prévu", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("modifier un poste prévu", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("supprimer un poste prévu", "DIRECTEUR_RH"),
+            ligne("demander un poste", "DIRECTEUR DIRECTEUR_RH"),
+            ligne("vérifier une demande de poste", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("décider d'une demande de poste", "DIRECTION_GENERALE DGA"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -136,6 +145,32 @@ class DroitsParRoleRhTest extends TestRhBase {
     private long ajoute(String rubrique, Map<String, Object> corps) throws Exception {
         String r = envoyer(gestionnaire, sousDossier(rubrique), corps).andReturn().getResponse().getContentAsString();
         return ((Number) com.jayway.jsonpath.JsonPath.read(r, "$.id")).longValue();
+    }
+
+    private Map<String, Object> posteAPrevoir() {
+        return Map.of("directionId", comptabilite.getId(), "intitule", "Caissier", "nombre", 2);
+    }
+
+    private Map<String, Object> creationDemandee() {
+        return Map.of("nature", "CREER", "directionId", comptabilite.getId(), "intitule", "Auditeur", "nombre", 1,
+                "motif", "Nouvelles missions", "profil", "Licence en gestion");
+    }
+
+    private long poste() throws Exception {
+        return identifiant(envoyer(gestionnaire, "/api/rh/postes", posteAPrevoir()));
+    }
+
+    private long demandePoste() throws Exception {
+        return identifiant(envoyer(gestionnaire, "/api/rh/demandes-poste", creationDemandee()));
+    }
+
+    private ResultActions verifierPoste(Utilisateur u, long id) throws Exception {
+        return envoyer(u, "/api/rh/demandes-poste/" + id + "/verification",
+                Map.of("accepter", true, "recrutement", "INTERNE", "budgetPrevu", true));
+    }
+
+    private static long identifiant(ResultActions r) throws Exception {
+        return ((Number) com.jayway.jsonpath.JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.id")).longValue();
     }
 
     private int semaine = 0;
@@ -255,6 +290,18 @@ class DroitsParRoleRhTest extends TestRhBase {
             case "voir les prêts d'un autre agent" -> mvc.perform(get(sousDossier("prets")).with(en(u)));
             case "ajouter un prêt" -> envoyer(u, sousDossier("prets"), PRET);
             case "modifier un prêt" -> remplacer(u, sousDossier("prets") + "/" + ajoute("prets", PRET), PRET);
+            case "voir les postes vacants" -> mvc.perform(get("/api/rh/postes/vacants").with(en(u)));
+            case "voir le tableau des postes" -> mvc.perform(get("/api/rh/postes").with(en(u)));
+            case "ajouter un poste prévu" -> envoyer(u, "/api/rh/postes", posteAPrevoir());
+            case "modifier un poste prévu" -> remplacer(u, "/api/rh/postes/" + poste(), posteAPrevoir());
+            case "supprimer un poste prévu" -> mvc.perform(delete("/api/rh/postes/" + poste()).with(en(u)).with(csrf()));
+            case "demander un poste" -> envoyer(u, "/api/rh/demandes-poste", creationDemandee());
+            case "vérifier une demande de poste" -> verifierPoste(u, demandePoste());
+            case "décider d'une demande de poste" -> {
+                long id = demandePoste();
+                verifierPoste(gestionnaire, id);
+                yield envoyer(u, "/api/rh/demandes-poste/" + id + "/decision", Map.of("accorder", true));
+            }
             case "voir les prêts internes à décider" -> mvc.perform(get("/api/rh/demandes-pret").with(en(u)));
             case "voir les décisions du DGA sur les prêts" -> mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(u)));
             case "retirer un prêt" -> mvc.perform(delete(sousDossier("prets") + "/" + ajoute("prets", PRET))
