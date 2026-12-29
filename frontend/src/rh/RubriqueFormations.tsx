@@ -5,6 +5,7 @@ import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { ActionsLigne, ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import type { FormationVue } from './disciplineProtection.ts'
 import type { DroitsDossier } from './familleCarriere.ts'
+import { trimestre, type FormationAVenir } from './planFormation.ts'
 
 /** Formations suivies par l'agent, de la plus récente à la plus ancienne. */
 export default function RubriqueFormations({
@@ -18,6 +19,7 @@ export default function RubriqueFormations({
 }) {
   const url = `/api/rh/agents/${agentId}/formations`
   const { donnees: formations, erreur, recharger } = useDonnees<FormationVue[]>(url)
+  const { donnees: aVenir } = useDonnees<FormationAVenir[]>(`/api/rh/agents/${agentId}/formations-a-venir`)
   const [ouvert, setOuvert] = useState<FormationVue | 'nouveau' | null>(null)
   const [aRetirer, setARetirer] = useState<FormationVue | null>(null)
   const certificats = formations?.filter((f) => f.certificatObtenu).length ?? 0
@@ -41,6 +43,25 @@ export default function RubriqueFormations({
         )}
       </div>
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
+      {aVenir && aVenir.length > 0 && (
+        <div className="encart-teinte formations-a-venir">
+          <strong>À venir, au plan de formation</strong>
+          <ul>
+            {aVenir.map((f) => (
+              <li key={f.id}>
+                {f.intitule}
+                <span className="discret">
+                  {' · '}
+                  {f.dateDebut
+                    ? `du ${dateFr(f.dateDebut)} au ${dateFr(f.dateFin)}`
+                    : `de ${trimestre(f.trimestre)} (exercice ${f.exercice}), dates à fixer`}
+                  {(f.organisme || f.lieu) && ` · ${[f.organisme, f.lieu].filter(Boolean).join(', ')}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {formations?.length === 0 && (
         <div className="etat-vide">
           <strong>Aucune formation saisie</strong>

@@ -84,6 +84,13 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("demander un poste", "DIRECTEUR DIRECTEUR_RH"),
             ligne("vérifier une demande de poste", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("décider d'une demande de poste", "DIRECTION_GENERALE DGA"),
+            // Plan de formation : la direction propose, la RH compose, le DG ou le DGA approuve
+            ligne("voir le plan de formation", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("proposer une formation", "DIRECTEUR CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("voir les besoins de formation relevés", "DIRECTEUR CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("retenir une formation", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("soumettre le plan de formation", "CHEF_SERVICE_RH DIRECTEUR_RH"),
+            ligne("approuver le plan de formation", "DIRECTION_GENERALE DGA"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -165,6 +172,24 @@ class DroitsParRoleRhTest extends TestRhBase {
     private ResultActions verifierPoste(Utilisateur u, long id) throws Exception {
         return envoyer(u, "/api/rh/demandes-poste/" + id + "/verification",
                 Map.of("accepter", true, "recrutement", "INTERNE", "budgetPrevu", true));
+    }
+
+    /** Plan de l'exercice en cours, vidé puis préparé avec une formation : retenue par le DRH ou proposée par le directeur. */
+    private long formation(boolean retenue) throws Exception {
+        jdbc.sql("DELETE FROM rh.formation_prevue").update();
+        jdbc.sql("DELETE FROM rh.plan_formation").update();
+        Utilisateur auteur = retenue ? gestionnaire : avecRole("fdir", "DIRECTEUR", da);
+        return identifiant(envoyer(auteur, planFormation() + "/formations", formationPrevue(comptabilite.getId())));
+    }
+
+    private String planFormation() {
+        LocalDate jour = LocalDate.now(horloge);
+        return "/api/rh/plans-formation/" + (jour.getMonthValue() >= 10 ? jour.getYear() : jour.getYear() - 1);
+    }
+
+    private static Map<String, Object> formationPrevue(Long directionId) {
+        return Map.of("directionId", directionId, "intitule", "Excel", "objectif", "Mieux tenir les comptes", "nature",
+                "PERFECTIONNEMENT", "etranger", false, "trimestre", 2, "nombre", 3, "cout", 45000);
     }
 
     private static long identifiant(ResultActions r) throws Exception {
@@ -299,6 +324,19 @@ class DroitsParRoleRhTest extends TestRhBase {
                 long id = demandePoste();
                 verifierPoste(gestionnaire, id);
                 yield envoyer(u, "/api/rh/demandes-poste/" + id + "/decision", Map.of("accorder", true));
+            }
+            case "voir le plan de formation" -> mvc.perform(get(planFormation()).with(en(u)));
+            case "proposer une formation" -> envoyer(u, planFormation() + "/formations", formationPrevue(comptabilite.getId()));
+            case "voir les besoins de formation relevés" -> mvc.perform(get(planFormation() + "/besoins").with(en(u)));
+            case "retenir une formation" -> envoyer(u, "/api/rh/formations-prevues/" + formation(false) + "/retenue", Map.of());
+            case "soumettre le plan de formation" -> {
+                formation(true);
+                yield envoyer(u, planFormation() + "/soumission", Map.of());
+            }
+            case "approuver le plan de formation" -> {
+                formation(true);
+                envoyer(gestionnaire, planFormation() + "/soumission", Map.of());
+                yield envoyer(u, planFormation() + "/decision", Map.of("approuver", true));
             }
             case "voir les prêts internes à décider" -> mvc.perform(get("/api/rh/demandes-pret").with(en(u)));
             case "voir les décisions du DGA sur les prêts" -> mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(u)));
