@@ -8,7 +8,9 @@ import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.StatutAgent;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.NotificationService;
+import ht.arca.plateforme.socle.service.OrganigrammeService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -37,9 +39,14 @@ public class AvisRhService {
     private final NotificationService notifications;
     private final JdbcClient jdbc;
     private final Clock horloge;
+    private final DroitsService droits;
+    private final OrganigrammeService organigramme;
 
     public AvisRhService(DemandeCongeDepot conges, AgentDepot agents, EcheancesRhService echeances,
-                         TitulairesRequetes titulaires, NotificationService notifications, JdbcClient jdbc, Clock horloge) {
+                         TitulairesRequetes titulaires, NotificationService notifications, JdbcClient jdbc, Clock horloge,
+                         DroitsService droits, OrganigrammeService organigramme) {
+        this.droits = droits;
+        this.organigramme = organigramme;
         this.conges = conges;
         this.agents = agents;
         this.echeances = echeances;
@@ -60,11 +67,15 @@ public class AvisRhService {
             if (a == null || a.getStatut() != StatutAgent.ACTIF || !noter("RETOUR_CONGE", d.getId(), jour)) {
                 continue;
             }
-            notifications.notifierTous(destinataires(a, jour), Module.RH, "RETOUR_CONGE",
-                    "Retour de congé : " + nom(a),
-                    nom(a) + " reprend le travail aujourd'hui (" + d.getType().getLibelle().toLowerCase(java.util.Locale.ROOT)
-                            + " du " + Textes.dateFr(d.getDateDebut()) + " au " + Textes.dateFr(d.getDateFin()) + ").",
-                    "/rh/personnel/" + a.getId());
+            String titre = "Retour de congé : " + nom(a);
+            String message = nom(a) + " reprend le travail aujourd'hui ("
+                    + d.getType().getLibelle().toLowerCase(java.util.Locale.ROOT)
+                    + " du " + Textes.dateFr(d.getDateDebut()) + " au " + Textes.dateFr(d.getDateFin()) + ").";
+            List<Long> rh = destinataires(a, jour);
+            notifications.notifierTous(rh, Module.RH, "RETOUR_CONGE", titre, message, "/rh/personnel/" + a.getId());
+            // Le supérieur n'ouvre pas le dossier du personnel : son avis mène à la demande de congé.
+            notifications.notifierTous(superieurs(a).stream().filter(id -> !rh.contains(id)).toList(),
+                    Module.RH, "RETOUR_CONGE", titre, message, "/rh/conges/" + d.getId());
             envoyes++;
         }
         List<Agent> enActivite = agents.enActivite(true, List.of(-1L));
@@ -121,6 +132,21 @@ public class AvisRhService {
     private List<Long> destinataires(Agent a, LocalDate jour) {
         return titulaires.titulaires(PermissionsRh.DOSSIER_LIRE, a.getDirectionId(), jour).stream()
                 .filter(id -> !id.equals(a.getUtilisateurId())).toList();
+    }
+
+    /**
+     * Supérieur à prévenir d'un retour de congé (Orelus, 28 déc.) : le chef de service de l'agent, ou son directeur
+     * s'il n'a pas de chef de service ou s'il l'est lui-même. Ce sont ceux qui donnent leur avis sur ses congés.
+     * Pour un directeur, personne d'autre que la RH.
+     */
+    private List<Long> superieurs(Agent a) {
+        List<Long> chefs = droits.titulaires(PermissionsRh.CONGE_AVIS_SERVICE, a.getDirectionId());
+        if (!chefs.isEmpty() && !chefs.contains(a.getUtilisateurId())) {
+            return chefs;
+        }
+        List<Long> directeurs = organigramme.entiteDeRangDirection(a.getDirectionId())
+                .map(d -> droits.titulaires(PermissionsRh.CONGE_AVIS_DIRECTION, d.getId())).orElse(List.of());
+        return directeurs.contains(a.getUtilisateurId()) ? List.of() : directeurs;
     }
 
     private boolean noter(String nature, Long objetId, LocalDate jour) {

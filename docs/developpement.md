@@ -399,7 +399,9 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   « Retour de congé » pour chaque congé accordé dont la reprise tombe ce jour, « Anniversaire » pour
   chaque agent actif né ce jour (29 février fêté le 28 les années ordinaires). Destinataires : titulaires
   de `RH_DOSSIER_LIRE` dont la portée couvre l'affectation de l'agent, sauf l'agent lui-même ; un avis
-  par objet et par jour (`rh.avis_envoye`, V6_09).
+  par objet et par jour (`rh.avis_envoye`, V6_09). Le retour de congé prévient aussi le chef de service de l'agent
+  (`RH_CONGE_AVIS_SERVICE`), ou son directeur (`RH_CONGE_AVIS_DIRECTION`) s'il n'a pas de chef de service ou s'il l'est
+  lui-même (Orelus, 28 déc.) ; leur avis mène à la demande de congé, pas au dossier.
 - **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
   contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
   de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
