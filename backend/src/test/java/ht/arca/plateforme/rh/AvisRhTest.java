@@ -56,6 +56,56 @@ class AvisRhTest extends TestRhBase {
     }
 
     @Test
+    void le_chef_de_service_ou_a_defaut_le_directeur_est_prevenu_du_retour_de_conge() throws Exception {
+        Utilisateur large = avecRole("rhretour", "DIRECTEUR_RH", null);
+        Utilisateur directeur = avecRole("dirretour", "DIRECTEUR", da);
+        Utilisateur autreDirecteur = avecRole("dirailleurs", "DIRECTEUR", autreDirection);
+        long agentId = creer(large, saisieAgent(comptabilite));
+
+        // Service sans chef : le directeur est prévenu.
+        long premiere = retourAujourdhui(agentId, large);
+        avis.aviser();
+        avis.aviser();
+        assertThat(liens(directeur)).containsExactly("/rh/conges/" + premiere);
+        mvc.perform(get("/api/rh/conges/" + premiere).with(en(directeur))).andExpect(status().isOk());
+        assertThat(liens(autreDirecteur)).isEmpty();
+
+        // Avec un chef de service : c'est lui, et plus le directeur.
+        Utilisateur chef = avecRole("chefretour", "CHEF_SERVICE", comptabilite);
+        long deuxieme = retourAujourdhui(creer(large, saisieAgent(comptabilite)), large);
+        avis.aviser();
+        assertThat(liens(chef)).containsExactly("/rh/conges/" + deuxieme);
+        mvc.perform(get("/api/rh/conges/" + deuxieme).with(en(chef))).andExpect(status().isOk());
+        assertThat(liens(directeur)).hasSize(1);
+
+        // Le chef de service revient lui-même : son directeur est prévenu, pas lui.
+        long dossierChef = creer(large, saisieAgent(comptabilite));
+        jdbc.sql("UPDATE rh.agent SET utilisateur_id = ? WHERE id = ?").params(chef.getId(), dossierChef).update();
+        long troisieme = retourAujourdhui(dossierChef, large);
+        avis.aviser();
+        assertThat(liens(directeur)).containsExactlyInAnyOrder("/rh/conges/" + premiere, "/rh/conges/" + troisieme);
+        assertThat(liens(chef)).hasSize(1);
+    }
+
+    /** Congé accordé dont la reprise tombe aujourd'hui. */
+    private long retourAujourdhui(long agentId, Utilisateur saisiePar) {
+        LocalDate jour = LocalDate.now(horloge);
+        return jdbc.sql("""
+                INSERT INTO rh.demande_conge (agent_id, direction_id, type_conge_id, exercice, date_debut, date_fin,
+                    date_reprise, jours_ouvrables, statut, saisie_par, soumise_le)
+                SELECT ?, ?, id, ?, ?, ?, ?, 5, 'ACCORDEE', ?, now() FROM rh.type_conge WHERE code = 'ANNUEL'
+                RETURNING id""")
+                .params(agentId, comptabilite.getId(), jour.getYear(), jour.minusDays(9), jour.minusDays(3), jour,
+                        saisiePar.getId())
+                .query(Long.class).single();
+    }
+
+    private List<String> liens(Utilisateur u) {
+        return jdbc.sql("SELECT lien FROM socle.notification WHERE destinataire_id = ? AND type = 'RETOUR_CONGE'")
+                .params(u.getId()).query(String.class).list();
+    }
+
+    @Test
     void la_rh_est_avisee_d_une_fin_de_contrat_puis_de_la_nouvelle_date_apres_renouvellement() throws Exception {
         LocalDate jour = LocalDate.now(horloge);
         Utilisateur drhU = avecRole("rhechd", "DIRECTEUR_RH", null);

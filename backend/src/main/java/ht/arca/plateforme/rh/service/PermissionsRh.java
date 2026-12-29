@@ -10,6 +10,9 @@ public final class PermissionsRh {
     public static final String MODIFICATION_PROPOSER = "RH_MODIFICATION_PROPOSER";
     public static final String MODIFICATION_VALIDER = "RH_MODIFICATION_VALIDER";
     public static final String CONGE_SAISIR_POUR_AUTRUI = "RH_CONGE_SAISIR_POUR_AUTRUI";
+    /** Avis du supérieur immédiat (chef de service) et avis du directeur, dans le circuit des congés. */
+    public static final String CONGE_AVIS_SERVICE = "RH_CONGE_AVIS_SERVICE";
+    public static final String CONGE_AVIS_DIRECTION = "RH_CONGE_AVIS_DIRECTION";
     public static final String CONGE_CONTROLER = "RH_CONGE_CONTROLER";
     public static final String CONGE_DECIDER = "RH_CONGE_DECIDER";
     public static final String CONGE_PARAMETRER = "RH_CONGE_PARAMETRER";
