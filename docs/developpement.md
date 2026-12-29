@@ -519,6 +519,10 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   pas (agent rattaché à une direction), si le demandeur en est titulaire, ou si personne ne l'est ; le
   contrôle et la décision ne se passent jamais. Nul ne traite sa propre demande. Historique en ajout
   seul (`rh.etape_demande_conge`, déclencheur).
+- **Calendrier des absences** (Orelus, 28 déc., `AbsencesService`, art. 108) : `GET /api/rh/conges/calendrier?mois=AAAA-MM`
+  (`directionId` facultatif) donne les congés accordés et les demandes en cours des entités dont la personne connectée
+  traite les demandes, quelle que soit l'étape (chef de service, directeur, DGA, DRH, DG). `GET .../conges/{id}/absences` :
+  collègues de la même entité absents pendant la demande, affichés à celui qui doit la traiter. Rien ne bloque l'avis.
 - **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = échelle
   `rh.droit_conge` selon le statut d'emploi et les années de service accomplies au début de l'exercice
   (décret du 17 mai 2005, art. 110 : 15 jours ouvrables les 5 premières années, 20 de la 6e à la 10e,

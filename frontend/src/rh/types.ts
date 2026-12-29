@@ -134,6 +134,26 @@ export const LIBELLES_HISTORIQUE: Record<string, string> = {
   REVISION: 'Révision par la Direction générale',
 }
 
+/** Un congé accordé, ou une demande encore en circuit. */
+export interface Absence {
+  demandeId: number
+  agentId: number
+  agent: string
+  directionId: number
+  type: string
+  du: string
+  au: string
+  accordee: boolean
+}
+
+export interface Absences {
+  du: string
+  au: string
+  effectif: number
+  joursNonOuvrables: string[]
+  absences: Absence[]
+}
+
 export interface EntiteVue {
   id: number
   code: string

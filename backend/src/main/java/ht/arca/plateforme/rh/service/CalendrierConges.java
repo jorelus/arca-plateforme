@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -84,6 +85,12 @@ public class CalendrierConges {
             }
         }
         return n;
+    }
+
+    /** Week-ends et jours fériés de la période, dates incluses. */
+    public List<LocalDate> joursNonOuvrables(LocalDate debut, LocalDate fin) {
+        Set<LocalDate> f = feries(debut, fin);
+        return debut.datesUntil(fin.plusDays(1)).filter(d -> !ouvrable(d, f)).toList();
     }
 
     /** Premier jour ouvrable après la fin du congé. */

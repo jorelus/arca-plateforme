@@ -155,7 +155,7 @@ public class DossierControleur {
     /** Entités actives de l'organigramme, pour choisir une affectation ou filtrer une liste. */
     @GetMapping("/entites")
     @PreAuthorize("hasAnyAuthority('RH_DOSSIER_LIRE', 'RH_PRESENCE_CONSULTER', 'RH_PRESENCE_SAISIR', "
-            + "'RH_CONGE_SAISIR_POUR_AUTRUI')")
+            + "'RH_CONGE_SAISIR_POUR_AUTRUI', 'RH_CONGE_AVIS_DGA', 'RH_CONGE_DECIDER')")
     public List<EntiteVue> entites() {
         return directions.findAll().stream().filter(Direction::isActif)
                 .filter(d -> d.getType().accueilleDesComptes())  // pas le Conseil d'administration (D-55)
