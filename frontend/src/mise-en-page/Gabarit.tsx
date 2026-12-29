@@ -115,11 +115,13 @@ export default function Gabarit() {
     { lien: '/stock/articles', libelle: 'Catalogue', permissions: ACCES_STOCK.catalogue },
     { lien: '/stock/pieces-maintenance', libelle: 'Pièces de maintenance', permissions: ACCES_PATRIMOINE.pieces },
   ].filter((e) => uneDes(e.permissions))
-  // « Mon dossier » et « Congés » sont ouverts à tous les agents ; le serveur filtre le reste.
+  // « Mon dossier », « Congés » et « Postes » sont ouverts à tous les agents ; le serveur filtre le reste.
   const rh = [
     { lien: '/rh/mon-dossier', libelle: 'Mon dossier', permissions: null },
     { lien: '/rh/conges', libelle: 'Congés', permissions: null },
     { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
+    // Tout le personnel voit les postes vacants (décret du 17 mai 2005, art. 34) ; le reste suit les droits.
+    { lien: '/rh/postes', libelle: 'Postes', permissions: null },
     { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
     { lien: '/rh/modifications', libelle: 'Modifications à valider', permissions: ACCES_RH.validation },
     { lien: '/rh/demandes-pret', libelle: 'Prêts à décider', permissions: ACCES_RH.prets },

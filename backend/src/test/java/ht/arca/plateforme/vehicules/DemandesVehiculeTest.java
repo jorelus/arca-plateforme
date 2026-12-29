@@ -180,8 +180,8 @@ class DemandesVehiculeTest extends TestVehiculesBase {
         refuse(envoyer(directeurDj, "/api/vehicules/demandes/" + d + "/annulation", Map.of()), "ANNULATION_IMPOSSIBLE");
         refuse(attribuer(d, creerVehicule(10), null), "MISSION_COMMENCEE");
         envoyer(agent("x", autreDirection), url, Map.of("kilometrage", 1200)).andExpect(status().isNotFound());
-        refuse(envoyer(chauffeur, url, Map.of("kilometrage", 900)), "COMPTEUR_RECULE");
-        envoyer(chauffeur, url, Map.of("kilometrage", 1230, "probleme", "Frein qui grince")).andExpect(status().isOk())
+        refuse(envoyer(chauffeur, url, Map.of("kilometrage", 900, "controle", controle(Map.of()))), "COMPTEUR_RECULE");
+        envoyer(chauffeur, url, Map.of("kilometrage", 1230, "probleme", "Frein qui grince", "controle", controle(Map.of()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.statut").value("CLOTUREE"))
                 .andExpect(jsonPath("$.kilometrageDepart").value(1000)).andExpect(jsonPath("$.kilometrageRetour").value(1230));
         assertThat(notifications(parc, "PROBLEME_VEHICULE")).isEqualTo(1);

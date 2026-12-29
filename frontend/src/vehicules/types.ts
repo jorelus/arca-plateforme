@@ -91,6 +91,7 @@ export const LIBELLES_ETAPE: Record<string, string> = {
   VALIDATION_FINALE: 'Validation finale',
   REFUS: 'Refusée',
   ATTRIBUTION: 'Véhicule attribué',
+  CONTROLE_DEPART: 'Véhicule contrôlé avant le départ',
   RETOUR: 'Retour de mission',
   ANNULATION: 'Annulée',
 }
@@ -470,6 +471,8 @@ export interface FicheDemande {
     valider: boolean
     refuser: boolean
     attribuer: boolean
+    /** Absent tant que le serveur n'est pas à jour. */
+    controler?: boolean
     retour: boolean
   }
   version: number
@@ -528,7 +531,7 @@ export interface TableauVehicules {
 }
 
 export interface MesVehicules {
-  missions: { demande: LigneDemande; retour: boolean; kilometrage: number; vehiculeId?: number }[]
+  missions: { demande: LigneDemande; controler?: boolean; retour: boolean; kilometrage: number; vehiculeId?: number }[]
   vehicules: { id: number; libelle: string; kilometrage: number; depuis: string; dernierReleve: string | null }[]
 }
 

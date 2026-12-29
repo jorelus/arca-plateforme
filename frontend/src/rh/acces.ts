@@ -9,6 +9,8 @@ export const ACCES_RH = {
   validation: ['RH_MODIFICATION_VALIDER'],
   /** Prêts internes : la DRH, puis le DG ou le DGA. */
   prets: ['RH_PRET_VISER', 'RH_PRET_DECIDER'],
+  /** Tableau des postes prévus et demandes de poste ; la liste des postes vacants est ouverte à tous. */
+  postes: ['RH_POSTE_CONSULTER'],
   /** Ceux qui traitent des demandes de congé (avis, contrôle, décision). */
   traitement: [
     'RH_CONGE_AVIS_SERVICE',
