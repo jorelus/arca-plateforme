@@ -8,7 +8,6 @@ import { FormulaireRubrique } from './DialogueDossier.tsx'
 import {
   corpsOrganisation,
   organisationDe,
-  trimestre as libelleTrimestre,
   TRIMESTRES,
   type AgentFormation,
   type BesoinReleve,
@@ -208,9 +207,9 @@ export default function FormulaireFormation({
         </span>
         <select required value={trimestre} onChange={(e) => setTrimestre(e.target.value)}>
           <option value="">— Choisir —</option>
-          {TRIMESTRES.map((_, i) => (
-            <option key={i} value={i + 1}>
-              {libelleTrimestre(i + 1)}
+          {TRIMESTRES.map((mois, i) => (
+            <option key={mois} value={i + 1}>
+              {mois}
             </option>
           ))}
         </select>

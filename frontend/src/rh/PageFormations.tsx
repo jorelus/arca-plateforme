@@ -11,8 +11,8 @@ import {
   ecartee,
   LIBELLES_ETAT_FORMATION,
   LIBELLES_ETAT_PLAN,
+  periode,
   totauxPlan,
-  trimestre,
   type BesoinReleve,
   type EtatFormation,
   type EtatPlan,
@@ -80,7 +80,7 @@ export default function PageFormations() {
   return (
     <section>
       <div className="titre-page">
-        <h1>Plan de formation{plan && ` ${plan.libelle}`}</h1>
+        <h1>Plan de formation</h1>
         <div className="barre-actions">
           <select
             aria-label="Exercice"
@@ -110,7 +110,7 @@ export default function PageFormations() {
         Formations à venir pour les besoins du service. La direction propose, la RH compose le plan, le DG ou le DGA
         l'approuve. Une formation à titre personnel passe par une mise en disponibilité (décret du 17 mai 2005, art. 119).
       </p>
-      {message && <p className="alerte alerte-succes">{message}</p>}
+      {message && <p className="alerte alerte-succes masque-impression">{message}</p>}
       {panne && (
         <p className="alerte alerte-erreur" role="alert">
           {panne}
@@ -307,7 +307,7 @@ function LigneFormation({
         <div className="texte-multiligne">{f.objectif}</div>
       </td>
       <td>
-        {f.dateDebut ? `Du ${dateFr(f.dateDebut)} au ${dateFr(f.dateFin)}` : `De ${trimestre(f.trimestre)}`}
+        {f.dateDebut ? `Du ${dateFr(f.dateDebut)} au ${dateFr(f.dateFin)}` : `Prévue ${periode(f.trimestre)}`}
         <div className="discret">
           {[f.organisme, f.lieu, f.etranger && "à l'étranger"].filter(Boolean).join(' · ') || 'Organisme à choisir'}
         </div>

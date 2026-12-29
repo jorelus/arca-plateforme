@@ -70,7 +70,8 @@ describe('Plan de formation', () => {
       formation({}, { id: 5, intitule: 'Anglais', etat: 'ANNULEE', motif: 'Organisme fermé' }),
     ])))
     afficher()
-    expect(await screen.findByRole('heading', { name: 'Plan de formation 2026-2027' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Plan 2026-2027/ })).toBeInTheDocument()
+    expect(screen.getAllByText('Prévue de janvier à mars')).toHaveLength(2)
     expect(screen.getByText('Archivage')).toBeInTheDocument()
     expect(screen.queryByText('Anglais')).not.toBeInTheDocument()
     const total = screen.getByText(/Total du plan/).closest('tr')!

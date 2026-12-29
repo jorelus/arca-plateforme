@@ -115,7 +115,8 @@ export const LIBELLES_ETAT_PLAN: Record<EtatPlan, string> = {
 /** Trimestres de l'exercice fiscal, du 1er octobre au 30 septembre. */
 export const TRIMESTRES = ['octobre à décembre', 'janvier à mars', 'avril à juin', 'juillet à septembre']
 
-export const trimestre = (n: number) => TRIMESTRES[n - 1]
+/** « d'avril à juin », « de janvier à mars ». */
+export const periode = (n: number) => (/^[ao]/.test(TRIMESTRES[n - 1]) ? "d'" : 'de ') + TRIMESTRES[n - 1]
 
 /** Formations qui comptent dans le plan : ni simples propositions, ni écartées, ni annulées. */
 export const auPlan = (f: FormationPrevue) => f.etat === 'RETENUE' || f.etat === 'APPROUVEE' || f.etat === 'REALISEE'

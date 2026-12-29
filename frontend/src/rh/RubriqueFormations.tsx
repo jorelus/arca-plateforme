@@ -5,7 +5,7 @@ import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import { ActionsLigne, ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import type { FormationVue } from './disciplineProtection.ts'
 import type { DroitsDossier } from './familleCarriere.ts'
-import { trimestre, type FormationAVenir } from './planFormation.ts'
+import { periode, type FormationAVenir } from './planFormation.ts'
 
 /** Formations suivies par l'agent, de la plus récente à la plus ancienne. */
 export default function RubriqueFormations({
@@ -54,7 +54,7 @@ export default function RubriqueFormations({
                   {' · '}
                   {f.dateDebut
                     ? `du ${dateFr(f.dateDebut)} au ${dateFr(f.dateFin)}`
-                    : `de ${trimestre(f.trimestre)} (exercice ${f.exercice}), dates à fixer`}
+                    : `${periode(f.trimestre)} (exercice ${f.exercice}), dates à fixer`}
                   {(f.organisme || f.lieu) && ` · ${[f.organisme, f.lieu].filter(Boolean).join(', ')}`}
                 </span>
               </li>
