@@ -142,6 +142,7 @@ input, select, textarea {
   letter-spacing: 0.06em; color: var(--menu-discret);
 }
 .titre-page { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 16px; }
+.titre-page > button { flex-shrink: 0; white-space: nowrap; }
 .titre-page h1, .titre-page h2 { margin: 0; }
 .discret { color: var(--texte-discret); font-size: 0.9rem; }
 .retiree { opacity: 0.55; }
