@@ -51,11 +51,14 @@ public class CompteService {
     private final Clock horloge;
 
     private final List<FicheTenueAilleurs> fichesTenuesAilleurs;
+    private final PorteEntreeAgents porteEntree;
 
     public CompteService(UtilisateurDepot utilisateurs, DirectionDepot directions, RoleDepot roles,
                          AttributionRoleDepot attributions, PasswordEncoder encodeur, PolitiqueMotDePasse politique,
                          CloisonnementService cloisonnement, DroitsService droits, JournalAudit audit,
-                         NotificationService notifications, Clock horloge, List<FicheTenueAilleurs> fichesTenuesAilleurs) {
+                         NotificationService notifications, Clock horloge, List<FicheTenueAilleurs> fichesTenuesAilleurs,
+                         PorteEntreeAgents porteEntree) {
+        this.porteEntree = porteEntree;
         this.fichesTenuesAilleurs = fichesTenuesAilleurs;
         this.utilisateurs = utilisateurs;
         this.directions = directions;
@@ -130,9 +133,23 @@ public class CompteService {
 
     // ---- Création et modification -------------------------------------------------------------
 
-    /** RG-01 : seul un administrateur crée un compte, avec un mot de passe provisoire (SOC-02). */
+    /**
+     * Compte saisi à la main, sans dossier du personnel : possible seulement à la mise en service, pour ouvrir le
+     * premier compte de la RH (Orelus, 28 déc. : le dossier est la porte d'entrée de tout agent).
+     */
     @Transactional
     public CompteCree creer(Fiche f, List<SaisieAttribution> rolesInitiaux) {
+        return creer(f, rolesInitiaux, false);
+    }
+
+    /** Compte ouvert depuis un dossier du personnel ; l'appelant relie ensuite le dossier au compte. */
+    @Transactional
+    public CompteCree creerDepuisDossier(Fiche f) {
+        return creer(f, List.of(), true);
+    }
+
+    /** RG-01 : seul un administrateur crée un compte, avec un mot de passe provisoire (SOC-02). */
+    private CompteCree creer(Fiche f, List<SaisieAttribution> rolesInitiaux, boolean depuisDossier) {
         String identifiant = f.identifiant() == null ? "" : f.identifiant().trim();
         if (!identifiant.matches("[A-Za-z0-9._-]{2,50}")) {
             throw new ErreurMetier("IDENTIFIANT_INVALIDE",
@@ -144,6 +161,9 @@ public class CompteService {
         cloisonnement.exigerAcces(Permissions.UTILISATEUR_GERER, f.directionId());
         Utilisateur u = new Utilisateur(identifiant, f.nom().trim(), f.prenom().trim());
         appliquerFiche(u, f);
+        if (!depuisDossier) {
+            porteEntree.exigerOuvertureDepuisDossier();
+        }
         String provisoire = politique.genererProvisoire();
         u.setMotDePasseHash(encodeur.encode(provisoire));
         u.setDoitChangerMotDePasse(true);
@@ -393,6 +413,7 @@ public class CompteService {
                         + "choisissez la Direction générale ou une autre entité.");
             }
         }
+        porteEntree.exigerDossier(u);
         LocalDate debut = s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut();
         if (s.dateFin() != null && s.dateFin().isBefore(debut)) {
             throw new ErreurMetier("DATES", "La date de fin ne peut pas précéder la date de début.");

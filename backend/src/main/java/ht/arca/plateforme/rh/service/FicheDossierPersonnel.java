@@ -1,16 +1,20 @@
 package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.rh.depot.AgentDepot;
+import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.FicheTenueAilleurs;
 import ht.arca.plateforme.socle.service.JournalAudit;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 /** Le dossier du personnel tient la fiche du compte qui lui est relié (saisie unique, Orelus 14 déc.). */
@@ -18,16 +22,31 @@ import org.springframework.stereotype.Component;
 public class FicheDossierPersonnel implements FicheTenueAilleurs {
 
     private final AgentDepot agents;
+    private final TitulairesRequetes titulaires;
     private final JournalAudit audit;
+    private final Clock horloge;
 
-    public FicheDossierPersonnel(AgentDepot agents, JournalAudit audit) {
+    public FicheDossierPersonnel(AgentDepot agents, TitulairesRequetes titulaires, JournalAudit audit, Clock horloge) {
         this.agents = agents;
+        this.titulaires = titulaires;
         this.audit = audit;
+        this.horloge = horloge;
     }
 
     @Override
     public Optional<String> referenceDe(Long utilisateurId) {
         return utilisateurId == null ? Optional.empty() : agents.findByUtilisateurId(utilisateurId).map(Agent::getMatricule);
+    }
+
+    @Override
+    public Set<Long> comptesTenus() {
+        return agents.comptesRelies();
+    }
+
+    @Override
+    public boolean enService() {
+        return agents.count() > 0
+                || titulaires.existe(PermissionsRh.DOSSIER_GERER, LocalDate.now(horloge));
     }
 
     /**

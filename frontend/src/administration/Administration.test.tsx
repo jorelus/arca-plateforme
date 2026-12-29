@@ -157,6 +157,7 @@ describe('Administration', () => {
       }),
       'GET /api/directions': () => ({ corps: DIRECTIONS }),
       'GET /api/utilisateurs?page=0&taille=25&statut=ACTIF': () => ({ corps: { elements: [], total: 0, page: 0, pages: 0 } }),
+      'GET /api/utilisateurs/mise-en-service': () => ({ corps: { sansDossierPermis: true } }),
       'POST /api/utilisateurs': () => ({
         statut: 201,
         corps: { utilisateur: { id: 9, identifiant: 'mjoseph' }, motDePasseProvisoire: 'Kp7mQ2xR9tLw' },
@@ -165,7 +166,7 @@ describe('Administration', () => {
     afficher('/administration/comptes')
     await userEvent.click(await screen.findByRole('button', { name: 'Nouveau compte' }))
     const dialogue = screen.getByRole('dialog', { name: 'Nouveau compte' })
-    await userEvent.click(within(dialogue).getByLabelText(/Compte sans dossier du personnel/))
+    await userEvent.click(await within(dialogue).findByLabelText(/Premier compte de la RH/))
     await userEvent.type(within(dialogue).getByLabelText('Nom'), 'Joseph')
     await userEvent.type(within(dialogue).getByLabelText('Prénom'), 'Marie')
     await userEvent.type(within(dialogue).getByLabelText('Identifiant de connexion'), 'mjoseph')

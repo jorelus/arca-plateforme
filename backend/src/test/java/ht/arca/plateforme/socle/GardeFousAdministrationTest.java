@@ -71,6 +71,7 @@ class GardeFousAdministrationTest extends TestSocleBase {
         assertThat(attributions.historique(admin.getId())).extracting(a -> a.getRole().getCode())
                 .containsExactly("ADMIN_PLATEFORME");
 
+        avecDossier(admin);
         // Un autre administrateur le peut (et l'opération est alors visible du contrôle).
         envoyer(post("/api/utilisateurs/" + admin.getId() + "/roles"), autreAdmin,
                 Map.of("roleId", idRole("AUDITEUR_INTERNE")))
@@ -127,11 +128,11 @@ class GardeFousAdministrationTest extends TestSocleBase {
     @Test
     void laCreationDUnCompteEtSesRolesPreviennentLaDGEtLAuditeur() throws Exception {
         String identifiant = identifiantUnique("mpierre");
-        envoyer(post("/api/utilisateurs"), admin, Map.of("identifiant", identifiant, "nom", "Pierre", "prenom", "Marie",
-                "directionId", daf.getId(),
-                "roles", List.of(Map.of("roleId", idRole("CHEF_SERVICE"), "directionId", daf.getId()))))
-                .andExpect(status().isCreated());
+        envoyer(post("/api/rh/comptes/agents/" + dossierSansCompte("Pierre", "Marie", daf)), admin,
+                Map.of("identifiant", identifiant)).andExpect(status().isCreated());
         long id = utilisateurs.trouverParIdentifiant(identifiant).orElseThrow().getId();
+        envoyer(post("/api/utilisateurs/" + id + "/roles"), admin,
+                Map.of("roleId", idRole("CHEF_SERVICE"), "directionId", daf.getId())).andExpect(status().isCreated());
 
         for (Utilisateur controle : List.of(dgCompte, auditeur)) {
             List<Map<String, Object>> creation = notifications(controle, "CONTROLE_COMPTE_CREE");
@@ -154,7 +155,7 @@ class GardeFousAdministrationTest extends TestSocleBase {
 
     @Test
     void lAttributionEtLaProlongationDUnRolePreviennentLaDGEtLAuditeur() throws Exception {
-        Utilisateur agent = creerUtilisateur(identifiantUnique("agent"), "MotDePasse-2026", false);
+        Utilisateur agent = avecDossier(creerUtilisateur(identifiantUnique("agent"), "MotDePasse-2026", false));
         String corps = envoyer(post("/api/utilisateurs/" + agent.getId() + "/roles"), admin,
                 Map.of("roleId", idRole("DIRECTEUR"), "directionId", daf.getId(),
                         "dateFin", LocalDate.now().plusDays(10).toString(), "motif", "Intérim"))
@@ -177,7 +178,7 @@ class GardeFousAdministrationTest extends TestSocleBase {
     @Test
     void unDGOuUnAuditeurSuspenduNEstPasPrevenu() throws Exception {
         jdbc.sql("UPDATE socle.utilisateur SET statut = 'SUSPENDU' WHERE id = ?").param(auditeur.getId()).update();
-        Utilisateur agent = creerUtilisateur(identifiantUnique("agent"), "MotDePasse-2026", false);
+        Utilisateur agent = avecDossier(creerUtilisateur(identifiantUnique("agent"), "MotDePasse-2026", false));
         envoyer(post("/api/utilisateurs/" + agent.getId() + "/roles"), admin,
                 Map.of("roleId", idRole("DEMANDEUR_FOURNITURES"), "directionId", daf.getId()))
                 .andExpect(status().isCreated());

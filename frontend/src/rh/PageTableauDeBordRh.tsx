@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth.ts'
 import { useDonnees } from '../composants/outils.ts'
@@ -23,11 +24,12 @@ export interface TableauDeBordRh {
   departs: Liste
   dossiersACompleter: Liste
   anniversaires: Liste
+  comptesSansDossier?: Liste
 }
 
-function Bloc({ titre, liste, vide }: { titre: string; liste: Liste; vide: string }) {
+function Bloc({ titre, liste, vide, pied }: { titre: string; liste: Liste; vide: string; pied?: ReactNode }) {
   return (
-    <BlocTdb titre={titre} liste={liste} vide={vide} lien={(l) => (l.agentId ? `/rh/personnel/${l.agentId}` : null)} />
+    <BlocTdb titre={titre} liste={liste} vide={vide} lien={(l) => (l.agentId ? `/rh/personnel/${l.agentId}` : null)} pied={pied} />
   )
 }
 
@@ -61,6 +63,20 @@ export default function PageTableauDeBordRh() {
         <Bloc titre="En congé aujourd'hui" liste={t.enCongeAujourdhui} vide="Personne n'est en congé aujourd'hui." />
         <Bloc titre="Congés des 14 prochains jours" liste={t.congesAVenir} vide="Aucun départ en congé prévu." />
         <Bloc titre="Dossiers à compléter" liste={t.dossiersACompleter} vide="Tous les dossiers sont complets." />
+        {t.comptesSansDossier && (
+          <Bloc
+            titre="Comptes sans dossier du personnel"
+            liste={t.comptesSansDossier}
+            vide="Chaque compte est relié à un dossier."
+            pied={
+              t.comptesSansDossier.total > 0 && (
+                <p className="tdb-pied discret">
+                  Enregistrez le dossier de l'agent, puis reliez-le à son compte depuis ce dossier.
+                </p>
+              )
+            }
+          />
+        )}
         <Bloc titre="Départs en cours" liste={t.departs} vide="Aucun départ en cours." />
         <Barres titre="Effectif par statut d'emploi" lignes={statuts} total={t.effectif} />
         <Barres titre="Effectif par entité" lignes={t.parEntite} total={t.effectif} />

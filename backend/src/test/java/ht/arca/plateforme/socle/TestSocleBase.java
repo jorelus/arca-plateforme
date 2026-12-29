@@ -73,6 +73,28 @@ public abstract class TestSocleBase {
         return utilisateurs.save(u);
     }
 
+    /** Dossier du personnel relié à ce compte : la porte d'entrée d'un agent (rôle, responsabilité). */
+    protected Utilisateur avecDossier(Utilisateur u) {
+        insererDossier(u.getNom(), u.getPrenom(), u.getDirection(), u.getId());
+        return u;
+    }
+
+    /** Dossier d'un agent qui n'a pas encore de compte. */
+    protected long dossierSansCompte(String nom, String prenom, Direction affectation) {
+        return insererDossier(nom, prenom, affectation, null);
+    }
+
+    private long insererDossier(String nom, String prenom, Direction affectation, Long utilisateurId) {
+        return jdbc.sql("""
+                INSERT INTO rh.agent (matricule, nom, prenom, poste, direction_id, statut_emploi, date_entree, utilisateur_id)
+                VALUES (:matricule, :nom, :prenom, 'Comptable', :direction, 'FONCTIONNAIRE', DATE '2024-10-01', :compte)
+                RETURNING id""")
+                .param("matricule", "T-" + UUID.randomUUID().toString().substring(0, 12))
+                .param("nom", nom).param("prenom", prenom)
+                .param("direction", affectation.getId()).param("compte", utilisateurId, java.sql.Types.BIGINT)
+                .query(Long.class).single();
+    }
+
     protected AttributionRole attribuer(Utilisateur u, String codeRole, Direction direction,
                                         LocalDate debut, LocalDate fin) {
         AttributionRole a = new AttributionRole(u, roles.findByCode(codeRole).orElseThrow(), direction, debut);

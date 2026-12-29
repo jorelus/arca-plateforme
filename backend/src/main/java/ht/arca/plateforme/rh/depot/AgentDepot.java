@@ -14,6 +14,10 @@ public interface AgentDepot extends JpaRepository<Agent, Long> {
 
     Optional<Agent> findByUtilisateurId(Long utilisateurId);
 
+    /** Comptes de la plateforme reliés à un dossier. */
+    @Query("select a.utilisateurId from Agent a where a.utilisateurId is not null")
+    java.util.Set<Long> comptesRelies();
+
     /** Vrai si un autre dossier que {@code saufId} porte ce matricule, sans tenir compte des majuscules. */
     @Query("select count(a) > 0 from Agent a where lower(a.matricule) = lower(?1) and (?2 is null or a.id <> ?2)")
     boolean matriculePris(String matricule, Long saufId);

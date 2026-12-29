@@ -46,4 +46,22 @@ public class TitulairesRequetes {
                 .param("jour", jour)
                 .query(Long.class).list();
     }
+
+    /** Vrai si au moins un compte actif détient la permission ce jour-là, quelle que soit sa portée. */
+    public boolean existe(String permission, LocalDate jour) {
+        return jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM socle.utilisateur_role ur
+                    JOIN socle.role r ON r.id = ur.role_id AND r.actif
+                    JOIN socle.role_permission rp ON rp.role_id = r.id
+                    JOIN socle.permission p ON p.id = rp.permission_id AND p.code = :permission
+                    JOIN socle.utilisateur u ON u.id = ur.utilisateur_id AND u.statut = 'ACTIF'
+                    WHERE ur.retiree_le IS NULL
+                      AND ur.date_debut <= :jour
+                      AND (ur.date_fin IS NULL OR ur.date_fin >= :jour))""")
+                .param("permission", permission)
+                .param("jour", jour)
+                .query(Boolean.class).single();
+    }
 }

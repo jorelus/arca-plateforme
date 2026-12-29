@@ -31,13 +31,15 @@ public class OrganigrammeService {
     private final UtilisateurDepot utilisateurs;
     private final JournalAudit audit;
     private final DroitsService droits;
+    private final PorteEntreeAgents porteEntree;
 
     public OrganigrammeService(DirectionDepot directions, UtilisateurDepot utilisateurs, JournalAudit audit,
-                               DroitsService droits) {
+                               DroitsService droits, PorteEntreeAgents porteEntree) {
         this.directions = directions;
         this.utilisateurs = utilisateurs;
         this.audit = audit;
         this.droits = droits;
+        this.porteEntree = porteEntree;
     }
 
     public record Saisie(String code, String libelle, String sigle, TypeDirection type, Long parentId,
@@ -74,8 +76,8 @@ public class OrganigrammeService {
         d.setSigle(vide(s.sigle()));
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
-        d.setResponsableId(responsableValide(s.type(), s.responsableId()));
-        d.setAdjointId(adjointValide(s.type(), s.adjointId(), d.getResponsableId()));
+        d.setResponsableId(responsableValide(s.type(), s.responsableId(), null));
+        d.setAdjointId(adjointValide(s.type(), s.adjointId(), d.getResponsableId(), null));
         d.setDateDebut(s.dateDebut() == null ? droits.aujourdhui() : s.dateDebut());
         directions.save(d);
         audit.enregistrer(EvenementAudit.de(Module.SOCLE, ActionAudit.CREATION,
@@ -132,8 +134,8 @@ public class OrganigrammeService {
         d.setSigle(vide(s.sigle()));
         d.setDepartement(s.departement());
         d.setLocalite(vide(s.localite()));
-        d.setResponsableId(responsableValide(type, s.responsableId()));
-        d.setAdjointId(adjointValide(type, s.adjointId(), d.getResponsableId()));
+        d.setResponsableId(responsableValide(type, s.responsableId(), d.getResponsableId()));
+        d.setAdjointId(adjointValide(type, s.adjointId(), d.getResponsableId(), d.getAdjointId()));
         d.setType(type);
         d.setParent(nouveauParent);
         for (Direction enfant : descendants) {
@@ -278,20 +280,24 @@ public class OrganigrammeService {
         return d.getId();
     }
 
-    /** Vérifie que le responsable existe et que ce niveau peut en avoir un (pas le Conseil d'administration). */
-    private Long responsableValide(TypeDirection type, Long responsableId) {
+    /**
+     * Vérifie que le responsable existe et que ce niveau peut en avoir un (pas le Conseil d'administration). Un responsable
+     * nouvellement désigné doit avoir un dossier du personnel ; celui déjà en place n'est pas remis en cause.
+     */
+    private Long responsableValide(TypeDirection type, Long responsableId, Long enPlace) {
         if (responsableId != null && type != null && !type.accueilleDesComptes()) {
             throw new ErreurMetier("SANS_COMPTE",
                     "Les membres du Conseil d'administration n'ont pas de compte : pas de responsable à désigner.");
         }
-        if (responsableId != null && !utilisateurs.existsById(responsableId)) {
-            throw new ErreurMetier("RESPONSABLE_INCONNU", "Responsable introuvable.");
+        if (responsableId != null && !responsableId.equals(enPlace)) {
+            porteEntree.exigerDossier(utilisateurs.findById(responsableId)
+                    .orElseThrow(() -> new ErreurMetier("RESPONSABLE_INCONNU", "Responsable introuvable.")));
         }
         return responsableId;
     }
 
     /** Le DGA (choix d'Orelus, 15 déc. 2026) : un adjoint, sans niveau propre, seulement à la DG. */
-    private Long adjointValide(TypeDirection type, Long adjointId, Long responsableId) {
+    private Long adjointValide(TypeDirection type, Long adjointId, Long responsableId, Long enPlace) {
         if (adjointId == null) {
             return null;
         }
@@ -302,8 +308,9 @@ public class OrganigrammeService {
         if (adjointId.equals(responsableId)) {
             throw new ErreurMetier("ADJOINT_RESPONSABLE", "Le directeur général adjoint doit être une autre personne que le DG.");
         }
-        if (!utilisateurs.existsById(adjointId)) {
-            throw new ErreurMetier("ADJOINT_INCONNU", "Directeur général adjoint introuvable.");
+        if (!adjointId.equals(enPlace)) {
+            porteEntree.exigerDossier(utilisateurs.findById(adjointId)
+                    .orElseThrow(() -> new ErreurMetier("ADJOINT_INCONNU", "Directeur général adjoint introuvable.")));
         }
         return adjointId;
     }

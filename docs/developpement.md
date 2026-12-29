@@ -184,6 +184,14 @@ direction de rattachement des agents.
   `403 SOI_MEME`), ni les permissions d'un rôle qu'il détient. Un administrateur qui a besoin d'un
   rôle le demande à un autre administrateur. L'administrateur ne reçoit aucun rôle métier : on crée
   un compte dédié.
+- **Porte d'entrée de l'agent** (Orelus, 28 déc.) : rien ne se fait pour un agent sans dossier du personnel enregistré
+  par la RH. `PorteEntreeAgents` refuse (`DOSSIER_REQUIS`) d'ouvrir un compte à la main (`POST /api/utilisateurs`),
+  de donner un rôle à un compte sans dossier et de le nommer responsable ou adjoint dans l'organigramme. Les comptes
+  plus anciens gardent leur accès, leurs rôles et leurs responsabilités ; ils sont listés sur les accueils de
+  l'administrateur (`sansDossier`) et de la RH (`comptesSansDossier`), qui les relie à un dossier. Exceptions : le
+  premier administrateur, les comptes `demo.*`, et la mise en service (aucun dossier et aucun titulaire de
+  `RH_DOSSIER_GERER`, `GET /api/utilisateurs/mise-en-service`), pour ouvrir le premier compte de la RH, qui
+  enregistre ensuite son propre dossier et le relie. Les autres modules désignent un agent par son dossier (`rh.agent`).
 - **Voir comme cet agent** (aperçu) : `POST /api/utilisateurs/{id}/apercu` (`SOCLE_UTILISATEUR_GERER`,
   compte actif, pas soi-même, dans le périmètre) remplace les droits de la session par ceux de l'agent,
   sans son mot de passe ; `POST /api/apercu/fin` rend ceux de l'administrateur. Pendant l'aperçu,

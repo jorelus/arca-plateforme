@@ -52,7 +52,7 @@ class NotificationsTest extends TestSocleBase {
     @Test
     void lAgentEstPrevenuDUnNouveauRoleEtLeVoitDansSonProfil() throws Exception {
         Utilisateur admin = administrateur();
-        Utilisateur agent = creerUtilisateur(identifiantUnique("promu"), "MotDePasse-2026", false);
+        Utilisateur agent = avecDossier(creerUtilisateur(identifiantUnique("promu"), "MotDePasse-2026", false));
         long roleId = roles.findByCode("AUDITEUR_INTERNE").map(Role::getId).orElseThrow();
         LocalDate fin = LocalDate.now().plusDays(30);
         mvc.perform(post("/api/utilisateurs/" + agent.getId() + "/roles").with(en(admin)).with(csrf())

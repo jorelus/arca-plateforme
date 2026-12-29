@@ -26,6 +26,7 @@ export interface TableauDeBordAdministration {
   dormants: Liste
   sansRole: Liste
   rolesAEcheance: Liste
+  sansDossier?: Liste
   administrateurs: Administrateur[]
   titulairesParRole: Repartition[]
   parSource: Repartition[]
@@ -187,6 +188,19 @@ export default function PageTableauDeBordAdministration() {
           lien={fiche}
         />
         {gerer && <AgentsSansCompte />}
+        {t.sansDossier && (
+          <Bloc
+            titre="Comptes sans dossier du personnel"
+            liste={t.sansDossier}
+            vide="Chaque compte est relié à un dossier du personnel."
+            lien={fiche}
+            pied={
+              t.sansDossier.total > 0 && (
+                <p className="tdb-pied discret">À relier par la RH ; d'ici là, aucun nouveau rôle ne peut leur être donné.</p>
+              )
+            }
+          />
+        )}
         <Bloc titre="Comptes actifs sans rôle" liste={t.sansRole} vide="Chaque compte actif a au moins un rôle." lien={fiche} />
         <Bloc titre="Jamais connectés" liste={t.jamaisConnectes} vide="Tous les comptes actifs ont servi." lien={fiche} />
         <Bloc

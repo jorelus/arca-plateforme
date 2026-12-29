@@ -113,7 +113,7 @@ class OrganigrammeTest extends TestSocleBase {
     /** Le DGA est désigné à la Direction générale, sans niveau propre (choix d'Orelus, 15 déc. 2026). */
     @Test
     void leDirecteurGeneralAdjointSeDesigneALaDirectionGenerale() throws Exception {
-        Utilisateur dga = creerUtilisateur(identifiantUnique("dga"), "MotDePasse-2026", false);
+        Utilisateur dga = avecDossier(creerUtilisateur(identifiantUnique("dga"), "MotDePasse-2026", false));
         try {
             modifierAdjoint(dg(), dga.getId()).andExpect(status().isOk())
                     .andExpect(jsonPath("$.adjointId").value(dga.getId().intValue()))
