@@ -20,9 +20,10 @@ import {
   type TypeConge,
 } from './types.ts'
 import ChampSignature from './ChampSignature.tsx'
+import CalendrierAbsences from './CalendrierAbsences.tsx'
 import ExtraitDecret from './ExtraitDecret.tsx'
 
-type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES'
+type Vue = 'MES_DEMANDES' | 'A_TRAITER' | 'TOUTES' | 'CALENDRIER'
 
 /** Demandes de congé (RH-02) : les miennes, celles que je dois traiter, toutes celles que je vois. */
 export default function PageConges() {
@@ -36,10 +37,13 @@ export default function PageConges() {
     { vue: 'MES_DEMANDES', libelle: 'Mes demandes', visible: true },
     { vue: 'A_TRAITER', libelle: 'À traiter', visible: traite },
     { vue: 'TOUTES', libelle: 'Toutes', visible: traite || aPermission('RH_CONGE_SAISIR_POUR_AUTRUI') },
+    { vue: 'CALENDRIER', libelle: 'Calendrier des absences', visible: traite },
   ]
   const visibles = onglets.filter((o) => o.visible)
   const vue = visibles.find((o) => o.vue === params.get('vue'))?.vue ?? visibles[0].vue
-  const { donnees, erreur } = useDonnees<DemandeResume[]>(`/api/rh/conges?vue=${vue}`)
+  const { donnees, erreur } = useDonnees<DemandeResume[]>(
+    vue === 'CALENDRIER' ? null : `/api/rh/conges?vue=${vue}`,
+  )
   const [recherche, setRecherche] = useState('')
   // « Mes demandes » ne montre qu'un agent : la recherche ne sert que dans les autres vues.
   const cherche = vue === 'MES_DEMANDES' ? '' : recherche.trim()
@@ -66,16 +70,17 @@ export default function PageConges() {
           ))}
         </div>
       )}
+      {vue === 'CALENDRIER' && <CalendrierAbsences />}
       {erreur && <p className="alerte alerte-erreur">{erreur}</p>}
-      {vue !== 'MES_DEMANDES' && donnees && donnees.length > 0 && (
+      {vue !== 'CALENDRIER' && vue !== 'MES_DEMANDES' && donnees && donnees.length > 0 && (
         <div className="filtres">
           <RechercheAgent valeur={recherche} onChange={setRecherche} />
         </div>
       )}
-      {donnees && demandes.length === 0 && (
+      {vue !== 'CALENDRIER' && donnees && demandes.length === 0 && (
         <p className="discret">{cherche && donnees.length > 0 ? `Aucune demande pour « ${cherche} ».` : 'Aucune demande.'}</p>
       )}
-      {demandes.length > 0 && (
+      {vue !== 'CALENDRIER' && demandes.length > 0 && (
         <table className="tableau">
           <thead>
             <tr>

@@ -6,6 +6,7 @@ import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composant
 import { Intro } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { useAuth } from '../auth/useAuth.ts'
+import { AbsentsEnMemeTemps } from './CalendrierAbsences.tsx'
 import ChampSignature from './ChampSignature.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { texteChevauchement } from './chevauchement.ts'
@@ -173,6 +174,7 @@ export default function PageConge() {
           )}
           {d.derogation && <Ligne libelle="Dérogation au solde">{d.derogation}</Ligne>}
         </CarteFiche>
+        {d.actions.traiter && <AbsentsEnMemeTemps demandeId={r.id} />}
         {solde && (
           <CarteFiche titre="Solde de l'exercice" icone="plage" teinte="vert" sousTitre={`Exercice ${r.exercice}`} libre>
             <div className="solde-restant">

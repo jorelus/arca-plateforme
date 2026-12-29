@@ -13,6 +13,7 @@ import ht.arca.plateforme.rh.domaine.PorteeEtape;
 import ht.arca.plateforme.rh.domaine.StatutConge;
 import ht.arca.plateforme.rh.domaine.StatutEmploi;
 import ht.arca.plateforme.rh.domaine.TypeConge;
+import ht.arca.plateforme.rh.service.AbsencesService;
 import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.CalendrierConges;
 import ht.arca.plateforme.rh.service.CongeService;
@@ -32,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class CongeControleur {
 
     private final CongeService conges;
+    private final AbsencesService absences;
     private final SoldeService soldes;
     private final ParametresCongeService parametres;
     private final CalendrierConges calendrier;
@@ -66,11 +69,13 @@ public class CongeControleur {
     private final DirectionDepot directions;
     private final ConnexionService connexion;
 
-    public CongeControleur(CongeService conges, SoldeService soldes, ParametresCongeService parametres,
+    public CongeControleur(CongeService conges, AbsencesService absences, SoldeService soldes,
+                           ParametresCongeService parametres,
                            CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions,
                            ConnexionService connexion) {
         this.connexion = connexion;
         this.conges = conges;
+        this.absences = absences;
         this.soldes = soldes;
         this.parametres = parametres;
         this.calendrier = calendrier;
@@ -108,6 +113,19 @@ public class CongeControleur {
     public DemandeDetail soumettre(@Valid @RequestBody SaisieDemande s) {
         signer(s.signature());
         return detail(conges.soumettre(s.versService()));
+    }
+
+    /** Calendrier des absences d'un mois (AAAA-MM), pour ceux qui traitent les demandes. */
+    @GetMapping("/conges/calendrier")
+    public AbsencesService.Absences calendrier(@RequestParam YearMonth mois,
+                                               @RequestParam(required = false) Long directionId) {
+        return absences.duMois(mois, directionId);
+    }
+
+    /** Collègues de la même entité absents pendant cette demande. */
+    @GetMapping("/conges/{id}/absences")
+    public AbsencesService.Absences absencesPendant(@PathVariable Long id) {
+        return absences.pendant(id);
     }
 
     @GetMapping("/conges/{id}")

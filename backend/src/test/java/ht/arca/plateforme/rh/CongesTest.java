@@ -110,6 +110,37 @@ class CongesTest extends TestRhBase {
     }
 
     @Test
+    void celui_qui_traite_une_demande_voit_les_absents_de_la_meme_periode() throws Exception {
+        long mien = id(demander(employe, null, "2027-01-11", "2027-01-15").andExpect(status().isCreated()));
+        Utilisateur collegue = agent("collegue", comptabilite);
+        dossierRelie(collegue);
+        long autre = id(demander(collegue, null, "2027-01-14", "2027-01-20").andExpect(status().isCreated()));
+
+        mvc.perform(get("/api/rh/conges/" + mien + "/absences").with(en(chef))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.effectif").value(2))
+                .andExpect(jsonPath("$.absences.length()").value(1))
+                .andExpect(jsonPath("$.absences[0].demandeId").value(autre))
+                .andExpect(jsonPath("$.absences[0].accordee").value(false));
+
+        // Calendrier du mois : les deux demandes, puis plus rien le mois suivant.
+        jdbc.sql("UPDATE rh.demande_conge SET statut = 'ACCORDEE', etape_ordre = NULL WHERE id = ?").param(autre).update();
+        mvc.perform(get("/api/rh/conges/calendrier").param("mois", "2027-01").with(en(directeur))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.absences.length()").value(2))
+                .andExpect(jsonPath("$.absences[?(@.demandeId == " + autre + ")].accordee").value(true))
+                .andExpect(jsonPath("$.joursNonOuvrables[0]").value("2027-01-01"));
+        mvc.perform(get("/api/rh/conges/calendrier").param("mois", "2027-02").with(en(directeur)))
+                .andExpect(jsonPath("$.absences.length()").value(0));
+
+        // Un responsable d'une autre direction ne voit rien ; l'agent n'a pas le calendrier.
+        Utilisateur ailleurs = avecRole("dirj", "DIRECTEUR", autreDirection);
+        mvc.perform(get("/api/rh/conges/calendrier").param("mois", "2027-01").with(en(ailleurs))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.absences.length()").value(0));
+        mvc.perform(get("/api/rh/conges/" + mien + "/absences").with(en(ailleurs))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/rh/conges/" + mien + "/absences").with(en(employe))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/rh/conges/calendrier").param("mois", "2027-01").with(en(employe))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void les_jours_feries_et_les_fins_de_semaine_ne_comptent_pas() throws Exception {
         // Du lundi 28 décembre 2026 au lundi 4 janvier 2027 : le 1er janvier est férié, le 2 tombe un samedi.
         envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2026-12-28", "dateFin", "2027-01-04"))

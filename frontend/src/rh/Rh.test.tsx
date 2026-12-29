@@ -5,6 +5,7 @@ import App from '../App.tsx'
 import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
 import { serveurFactice } from '../test/serveurFactice.ts'
 import { DemandesDuDossier } from './DemandesModification.tsx'
+import { moisCourant } from './outils.ts'
 import type { DemandeDetail, FeuilleConge, LignePresence, Simulation, TypeConge } from './types.ts'
 
 /** Session simulée, avec les permissions voulues. */
@@ -507,6 +508,29 @@ describe('Module RH', () => {
     expect(screen.getByText('Échéances à suivre')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Rose Michel' })).toHaveAttribute('href', '/rh/personnel/9')
     expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
+  })
+  it('montre le calendrier des absences à ceux qui traitent les congés', async () => {
+    serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_AVIS_SERVICE']) }),
+      'GET /api/rh/entites': () => ({ corps: [] }),
+      [`GET /api/rh/conges/calendrier?mois=${moisCourant()}`]: () => ({
+        corps: {
+          du: '2027-01-01',
+          au: '2027-01-31',
+          effectif: 6,
+          joursNonOuvrables: ['2027-01-01', '2027-01-02', '2027-01-03'],
+          absences: [
+            { demandeId: 3, agentId: 5, agent: 'Marie Pierre', directionId: 4, type: 'Congé annuel', du: '2027-01-11', au: '2027-01-15', accordee: true },
+            { demandeId: 4, agentId: 6, agent: 'Paul Joseph', directionId: 4, type: 'Congé annuel', du: '2027-01-14', au: '2027-01-20', accordee: false },
+          ],
+        },
+      }),
+    })
+    afficher('/rh/conges?vue=CALENDRIER')
+    expect(await screen.findByRole('link', { name: /du 14\/01\/2027 au 20\/01\/2027 \(en cours\)/ })).toHaveAttribute('href', '/rh/conges/4')
+    const total = screen.getByRole('row', { name: /Absents sur 6/ })
+    expect(within(total).getAllByText('1')).toHaveLength(5)
+    expect(screen.queryByText('Aucune demande.')).not.toBeInTheDocument()
   })
   it('modifie une ligne des droits et un jour férié depuis les paramètres', async () => {
     const annee = new Date().getFullYear()
