@@ -110,12 +110,12 @@ arca:
     rattrapage-conges: ${ARCA_RH_RATTRAPAGE_CONGES:0 */15 * * * *}
     # Combien de jours à l'avance la RH est prévenue (Orelus, 28 déc. 2026). La position (détachement,
     # disponibilité) laisse un mois avant la demande que l'agent doit faire deux mois d'avance (art. 141).
-    # Heure d'envoi de ces avis, heure d'Haïti : 10 h (Orelus, 29 déc. 2026).
-    echeances-planification: ${ARCA_RH_ECHEANCES_PLANIFICATION:0 0 10 * * *}
     alerte-contrat-jours: ${ARCA_RH_ALERTE_CONTRAT_JOURS:60}
     alerte-stage-jours: ${ARCA_RH_ALERTE_STAGE_JOURS:30}
     alerte-position-jours: ${ARCA_RH_ALERTE_POSITION_JOURS:90}
     alerte-retraite-jours: ${ARCA_RH_ALERTE_RETRAITE_JOURS:180}
+    # Heure d'envoi de ces avis, heure d'Haïti : 10 h (Orelus, 29 déc. 2026).
+    echeances-planification: ${ARCA_RH_ECHEANCES_PLANIFICATION:0 0 10 * * *}
   evaluation:
     # Résultat « négatif » (décret du 17 mai 2005, art. 75) : note moyenne sur 5 inférieure à ce seuil.
     seuil-negatif: ${ARCA_EVALUATION_SEUIL_NEGATIF:2.5}
