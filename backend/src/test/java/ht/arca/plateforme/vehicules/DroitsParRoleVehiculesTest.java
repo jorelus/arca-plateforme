@@ -94,6 +94,8 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             ligne("régler l'écart accepté dans la réserve", DA),
             ligne("voir les demandes à attribuer", PARC),
             ligne("attribuer un véhicule", PARC),
+            ligne("contrôler un véhicule au départ", PARC),
+            ligne("voir les contrôles d'un véhicule", LECTEURS),
             ligne("servir une pièce", "GESTIONNAIRE_STOCK"),
             ligne("demander un véhicule", "CHEF_SERVICE DIRECTEUR_ADJOINT " + DA + " " + AUTRE + " " + PARC),
             ligne("valider pour sa direction", AUTRE),
@@ -227,6 +229,12 @@ class DroitsParRoleVehiculesTest extends TestVehiculesBase {
             case "voir les demandes à attribuer" -> lire(u, "/api/vehicules/demandes?vue=A_ATTRIBUER");
             case "attribuer un véhicule" -> envoyer(u, "/api/vehicules/demandes/" + demandeValidee(j1, j2) + "/attribution",
                     Map.of("vehiculeId", vehicule));
+            case "contrôler un véhicule au départ" -> {
+                long d = demandeValidee(Duration.ofHours(2), j2);
+                attribuer(d, vehicule, null);
+                yield envoyer(u, "/api/vehicules/demandes/" + d + "/controle-depart", controle(Map.of()));
+            }
+            case "voir les contrôles d'un véhicule" -> lire(u, fiche + "/controles");
             case "demander un véhicule" -> envoyer(u, "/api/vehicules/demandes", saisieDemande(j1, j2));
             case "valider pour sa direction" -> envoyer(u, "/api/vehicules/demandes/" + demander(chef, j1, j2) + "/validation", Map.of());
             case "valider en dernier" -> envoyer(u, "/api/vehicules/demandes/" + demander(directeurDj, j1, j2) + "/validation", Map.of());

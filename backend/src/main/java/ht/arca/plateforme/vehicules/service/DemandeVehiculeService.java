@@ -23,6 +23,7 @@ import ht.arca.plateforme.vehicules.depot.VehiculeDepot;
 import ht.arca.plateforme.vehicules.domaine.DemandeVehicule;
 import ht.arca.plateforme.vehicules.domaine.DocumentVehicule;
 import ht.arca.plateforme.vehicules.domaine.EntretienVehicule;
+import ht.arca.plateforme.vehicules.domaine.MomentControle;
 import ht.arca.plateforme.vehicules.domaine.NatureEtapeVehicule;
 import ht.arca.plateforme.vehicules.domaine.OrigineReleve;
 import ht.arca.plateforme.vehicules.domaine.StatutDemandeVehicule;
@@ -32,6 +33,7 @@ import ht.arca.plateforme.vehicules.domaine.TypeDocument;
 import ht.arca.plateforme.vehicules.domaine.TypeSignalement;
 import ht.arca.plateforme.vehicules.domaine.Vehicule;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,13 +56,15 @@ import org.springframework.transaction.annotation.Transactional;
  * Demandes de véhicule pour une mission (VEH-09). Un chef de service, un directeur ou son adjoint
  * demande (D-51), ou le gestionnaire du parc pour lui-même ou au nom d'une entité (Orelus, 28 déc. 2026) ; le directeur valide, d'office pour lui-même et son adjoint ; le directeur dont relève
  * le parc valide en dernier ; le gestionnaire du parc attribue un véhicule libre (D-52, RG-29) ; au
- * retour, le kilométrage est relevé (D-48).
+ * retour, le kilométrage est relevé (D-48). L'état du véhicule se contrôle au départ et au retour (Orelus, 29 déc. 2026).
  */
 @Service
 public class DemandeVehiculeService {
 
     private static final DateTimeFormatter DATE_HEURE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Set<Long> AUCUNE = Set.of(-1L);
+    /** Le contrôle avant le départ se fait au plus tôt la veille : après, il ne dirait plus l'état au départ. */
+    private static final Duration AVANT_DEPART = Duration.ofHours(24);
 
     private final DemandeVehiculeDepot depot;
     private final VehiculeDepot vehicules;
@@ -69,6 +73,7 @@ public class DemandeVehiculeService {
     private final DocumentVehiculeDepot documents;
     private final VehiculeService parcVehicules;
     private final SignalementService signalements;
+    private final ControlesMission controles;
     private final ParcService parc;
     private final AgentDepot agents;
     private final DemandeCongeDepot conges;
@@ -83,7 +88,7 @@ public class DemandeVehiculeService {
 
     public DemandeVehiculeService(DemandeVehiculeDepot depot, VehiculeDepot vehicules, AffectationVehiculeDepot affectations,
                                   EntretienVehiculeDepot entretiens, DocumentVehiculeDepot documents,
-                                  VehiculeService parcVehicules, SignalementService signalements, ParcService parc, AgentDepot agents,
+                                  VehiculeService parcVehicules, SignalementService signalements, ControlesMission controles, ParcService parc, AgentDepot agents,
                                   DemandeCongeDepot conges, DirectionDepot directions, CloisonnementService cloisonnement,
                                   DroitsService droits, NomsVehicules noms, NotificationService notifications,
                                   JournalAudit audit, Clock horloge, @Value("${arca.fuseau-affichage}") String fuseau) {
@@ -94,6 +99,7 @@ public class DemandeVehiculeService {
         this.documents = documents;
         this.parcVehicules = parcVehicules;
         this.signalements = signalements;
+        this.controles = controles;
         this.parc = parc;
         this.agents = agents;
         this.conges = conges;
@@ -118,7 +124,7 @@ public class DemandeVehiculeService {
 
     /** Ce que l'agent connecté peut faire de la demande maintenant. */
     public record Actions(boolean modifier, boolean annuler, boolean valider, boolean refuser, boolean attribuer,
-                          boolean retour) {
+                          boolean controler, boolean retour) {
     }
 
     // Lecture ------------------------------------------------------------------------------------
@@ -177,6 +183,7 @@ public class DemandeVehiculeService {
                         || (d.getStatut() == StatutDemandeVehicule.ATTRIBUEE && !partie)),
                 valide, valide || (gere && d.getStatut() == StatutDemandeVehicule.VALIDEE),
                 gere && d.getStatut().attribuable() && !partie,
+                controleOuvert(d, maintenant) && (demandeur || gere || conducteur(d)) && !controles.departFait(d),
                 partie && (demandeur || gere || conducteur(d)));
     }
 
@@ -462,15 +469,44 @@ public class DemandeVehiculeService {
         }
     }
 
-    // Retour (D-48) ------------------------------------------------------------------------------
+    // Départ et retour (D-48) --------------------------------------------------------------------
 
-    /** Enregistre le retour : compteur, date et problème éventuel. La mission est alors terminée. */
+    /** État du véhicule avant de partir, par le chauffeur, le demandeur ou la logistique. */
     @Transactional
-    public DemandeVehicule enregistrerRetour(Long id, Integer kilometrage, LocalDateTime retour, String probleme) {
+    public DemandeVehicule controlerDepart(Long id, SaisieControle controle) {
         DemandeVehicule d = verrouiller(id);
+        exigerParticipant(d);
+        Instant maintenant = horloge.instant();
+        if (!controleOuvert(d, maintenant)) {
+            throw new ErreurMetier("CONTROLE_FERME", d.getStatut() == StatutDemandeVehicule.ATTRIBUEE
+                    ? "Le contrôle se fait dans les 24 heures avant le départ." : "Cette mission n'attend pas de contrôle au départ.");
+        }
+        if (controles.departFait(d)) {
+            throw new ErreurMetier("CONTROLE_DEJA_FAIT", "L'état du véhicule au départ est déjà enregistré.");
+        }
+        Vehicule v = parcVehicules.verrouiller(d.getVehiculeId());
+        controles.enregistrer(d, v, MomentControle.DEPART, controle, maintenant);
+        d.etape(NatureEtapeVehicule.CONTROLE_DEPART, moi(), maintenant, null);
+        tracer(d, ActionAudit.MODIFICATION, "Contrôle avant le départ du véhicule " + v.getLibelle());
+        return depot.saveAndFlush(d);
+    }
+
+    private static boolean controleOuvert(DemandeVehicule d, Instant maintenant) {
+        return d.getStatut() == StatutDemandeVehicule.ATTRIBUEE && !d.getDepart().minus(AVANT_DEPART).isAfter(maintenant);
+    }
+
+    /** Le demandeur, le chauffeur et la logistique suivent la mission sur place ; pour les autres, elle est introuvable. */
+    private void exigerParticipant(DemandeVehicule d) {
         if (!d.getDemandeurId().equals(moi()) && !conducteur(d) && !parc.peutGerer()) {
             throw introuvable();
         }
+    }
+
+    /** Enregistre le retour : compteur, date, état du véhicule et autre problème éventuel. La mission est alors terminée. */
+    @Transactional
+    public DemandeVehicule enregistrerRetour(Long id, Integer kilometrage, LocalDateTime retour, String probleme, SaisieControle controle) {
+        DemandeVehicule d = verrouiller(id);
+        exigerParticipant(d);
         Instant maintenant = horloge.instant();
         if (!d.enMission(maintenant)) {
             throw new ErreurMetier("PAS_EN_MISSION", d.getStatut() == StatutDemandeVehicule.ATTRIBUEE
@@ -483,6 +519,7 @@ public class DemandeVehiculeService {
         Vehicule v = parcVehicules.verrouiller(d.getVehiculeId());
         int depart = v.getKilometrage();
         parcVehicules.avancer(v, kilometrage, jour(effectif), OrigineReleve.MISSION);
+        controles.enregistrer(d, v, MomentControle.RETOUR, controle, maintenant);
         String p = Saisies.texte(probleme, 1000, "Problème constaté");
         d.cloturer(depart, v.getKilometrage(), effectif, p);
         d.etape(NatureEtapeVehicule.RETOUR, moi(), maintenant, (v.getKilometrage() - depart) + " km parcourus");

@@ -58,7 +58,7 @@ public abstract class TestSocleBase {
 
     /** La base sert à toutes les classes de test : une autorisation du DGA ne doit pas déborder sur la suivante. */
     @AfterEach
-    void retirerLesPouvoirsDuDga() {
+    protected void retirerLesPouvoirsDuDga() {
         jdbc.sql("DELETE FROM socle.autorisation_dga").update();
     }
 

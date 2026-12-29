@@ -8,11 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import ht.arca.plateforme.patrimoine.TestPatrimoineBase;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import ht.arca.plateforme.vehicules.domaine.PointControle;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -142,6 +144,14 @@ abstract class TestVehiculesBase extends TestPatrimoineBase {
         m.put("vehiculeId", vehicule);
         m.put("conducteurId", conducteur);
         return envoyer(parc, "/api/vehicules/demandes/" + demande + "/attribution", m);
+    }
+
+    /** Contrôle complet de l'état du véhicule : tout est bon, sauf les points donnés avec leur remarque. */
+    protected static Map<String, Object> controle(Map<String, String> problemes) {
+        return Map.of("jauge", 3, "points", Arrays.stream(PointControle.values()).map(p -> {
+            String remarque = problemes.get(p.name());
+            return remarque == null ? Map.of("point", p, "etat", "BON") : Map.of("point", p, "etat", "A_SIGNALER", "remarque", remarque);
+        }).toList());
     }
 
     /** Réparation demandée par la logistique, accordée par le directeur administratif et commencée. */
