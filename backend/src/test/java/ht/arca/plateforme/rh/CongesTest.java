@@ -142,11 +142,11 @@ class CongesTest extends TestRhBase {
 
     @Test
     void les_jours_feries_et_les_fins_de_semaine_ne_comptent_pas() throws Exception {
-        // Du lundi 28 décembre 2026 au lundi 4 janvier 2027 : le 1er janvier est férié, le 2 tombe un samedi.
-        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2026-12-28", "dateFin", "2027-01-04"))
+        // Du lundi 17 au lundi 24 mai 2027 : le mardi 18 est férié (fête du Drapeau), puis une fin de semaine.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-05-17", "dateFin", "2027-05-24"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.joursOuvrables").value(5))
-                .andExpect(jsonPath("$.dateReprise").value("2027-01-05"))
+                .andExpect(jsonPath("$.dateReprise").value("2027-05-25"))
                 .andExpect(jsonPath("$.solde.acquis").value(15));
     }
 

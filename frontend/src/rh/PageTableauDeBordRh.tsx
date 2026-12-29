@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { useDonnees } from '../composants/outils.ts'
 import { Barres, Bloc as BlocTdb, Chiffre, type LigneTdb, type ListeTdb, type Repartition } from '../composants/TableauDeBord.tsx'
 import { ACCES_RH } from './acces.ts'
+import { totaux, type TableauPostes } from './postes.ts'
 import { LIBELLES_STATUT_EMPLOI, type StatutEmploi } from './types.ts'
 
 interface Ligne extends LigneTdb {
@@ -38,6 +39,7 @@ function Bloc({ titre, liste, vide, pied }: { titre: string; liste: Liste; vide:
 export default function PageTableauDeBordRh() {
   const { aPermission } = useAuth()
   const { donnees: t, erreur } = useDonnees<TableauDeBordRh>('/api/rh/tableau-de-bord')
+  const { donnees: postes } = useDonnees<TableauPostes>(aPermission('RH_POSTE_CONSULTER') ? '/api/rh/postes' : null)
   if (erreur) return <p className="alerte alerte-erreur">{erreur}</p>
   if (!t) return <p>Chargement…</p>
   const presences = ACCES_RH.presences.some((p) => aPermission(p))
@@ -58,6 +60,7 @@ export default function PageTableauDeBordRh() {
         />
         <Chiffre valeur={t.demandesEnCours} libelle="demandes de congé en cours" lien="/rh/conges" />
         <Chiffre valeur={t.departsEnCours} libelle="départs en cours" />
+        {postes && <Chiffre valeur={totaux(postes.lignes).vacants} libelle="places vacantes" lien="/rh/postes" />}
         <Chiffre valeur={t.dossiersACompleter.total} libelle="dossiers à compléter" />
       </div>
       <div className="tdb-grille">
