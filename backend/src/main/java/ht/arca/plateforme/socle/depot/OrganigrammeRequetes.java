@@ -55,6 +55,7 @@ public class OrganigrammeRequetes {
                 JOIN socle.role r ON r.id = ur.role_id AND r.actif
                 JOIN socle.role_permission rp ON rp.role_id = r.id
                 JOIN socle.permission p ON p.id = rp.permission_id AND p.code = :permission
+                    AND socle.role_exerce(r.code, p.id, :jour)
                 JOIN socle.utilisateur u ON u.id = ur.utilisateur_id AND u.statut = 'ACTIF'
                 JOIN ascendantes a ON a.id = ur.direction_id AND (a.profondeur = 0 OR ur.inclut_sous_directions)
                 WHERE ur.retiree_le IS NULL

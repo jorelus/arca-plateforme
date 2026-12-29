@@ -28,6 +28,10 @@ public class Permission {
     @Column(nullable = false)
     private boolean sensible;
 
+    /** Nom du pouvoir montré au DG ; rempli : le DGA ne l'exerce que si le DG l'autorise. */
+    @Column(name = "autorisation_dg", length = 120)
+    private String autorisationDg;
+
     protected Permission() {
     }
 
@@ -36,4 +40,5 @@ public class Permission {
     public Module getModule() { return module; }
     public String getLibelle() { return libelle; }
     public boolean isSensible() { return sensible; }
+    public String getAutorisationDg() { return autorisationDg; }
 }
