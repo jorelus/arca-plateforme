@@ -402,6 +402,12 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   chaque agent actif né ce jour (29 février fêté le 28 les années ordinaires). Destinataires : titulaires
   de `RH_DOSSIER_LIRE` dont la portée couvre l'affectation de l'agent, sauf l'agent lui-même ; un avis
   par objet et par jour (`rh.avis_envoye`, V6_09).
+- **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
+  contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
+  de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
+  prévenue le matin une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
+  une date repoussée est annoncée de nouveau. L'accueil RH les liste (« Échéances à suivre ») jusqu'à la mise à jour du
+  dossier. Une suite déjà enregistrée (renouvellement, réintégration, titularisation) ou un départ en cours arrête l'alerte.
 - **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL
   supprime (`RH_DOSSIER_SUPPRIMER` : retrait d'une période, d'une photo, d'une pièce, annulation d'un
   départ, droits et jours fériés) ; « Chef de service RH » (`CHEF_SERVICE_RH`) crée et modifie

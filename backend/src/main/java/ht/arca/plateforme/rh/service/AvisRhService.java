@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Avis du matin à la RH (Orelus, 12 déc.) : agents qui reprennent le travail après un congé, et
- * anniversaires du jour. Les destinataires sont les gestionnaires RH dont la portée couvre
- * l'affectation de l'agent ; chaque avis part une seule fois par jour.
+ * Avis du matin à la RH (Orelus, 12 déc.) : agents qui reprennent le travail après un congé,
+ * anniversaires du jour et, depuis le 28 déc., échéances du personnel (contrat, stage, retraite…). Les destinataires sont les gestionnaires RH dont la portée couvre
+ * l'affectation de l'agent ; chaque avis part une seule fois.
  */
 @Service
 public class AvisRhService {
@@ -32,22 +32,24 @@ public class AvisRhService {
 
     private final DemandeCongeDepot conges;
     private final AgentDepot agents;
+    private final EcheancesRhService echeances;
     private final TitulairesRequetes titulaires;
     private final NotificationService notifications;
     private final JdbcClient jdbc;
     private final Clock horloge;
 
-    public AvisRhService(DemandeCongeDepot conges, AgentDepot agents, TitulairesRequetes titulaires,
-                         NotificationService notifications, JdbcClient jdbc, Clock horloge) {
+    public AvisRhService(DemandeCongeDepot conges, AgentDepot agents, EcheancesRhService echeances,
+                         TitulairesRequetes titulaires, NotificationService notifications, JdbcClient jdbc, Clock horloge) {
         this.conges = conges;
         this.agents = agents;
+        this.echeances = echeances;
         this.titulaires = titulaires;
         this.notifications = notifications;
         this.jdbc = jdbc;
         this.horloge = horloge;
     }
 
-    /** Envoie les avis du jour (retours de congé et anniversaires), chacun une seule fois, et renvoie leur nombre. */
+    /** Envoie les avis du jour (retours de congé, anniversaires et échéances), chacun une seule fois, et renvoie leur nombre. */
     @Scheduled(cron = "${arca.rh.avis-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int aviser() {
@@ -65,7 +67,8 @@ public class AvisRhService {
                     "/rh/personnel/" + a.getId());
             envoyes++;
         }
-        for (Agent a : agents.enActivite(true, List.of(-1L))) {
+        List<Agent> enActivite = agents.enActivite(true, List.of(-1L));
+        for (Agent a : enActivite) {
             if (a.getStatut() != StatutAgent.ACTIF || !estSonAnniversaire(a.getDateNaissance(), jour)
                     || !noter("ANNIVERSAIRE", a.getId(), jour)) {
                 continue;
@@ -76,10 +79,31 @@ public class AvisRhService {
                     "/rh/personnel/" + a.getId());
             envoyes++;
         }
+        for (EcheancesRhService.Echeance e : echeances.aSuivre(enActivite, jour)) {
+            envoyes += aviser(e, jour) ? 1 : 0;
+        }
         if (envoyes > 0) {
             LOG.info("RH : {} avis du jour envoyé(s).", envoyes);
         }
         return envoyes;
+    }
+
+    /**
+     * Un avis à l'approche, un autre une fois la date passée. La date de l'échéance sert de clé : si la RH la
+     * repousse (contrat renouvelé), la nouvelle date sera annoncée à son tour.
+     */
+    private boolean aviser(EcheancesRhService.Echeance e, LocalDate jour) {
+        boolean depassee = e.depassee(jour);
+        String type = e.nature().name() + (depassee ? "_DEPASSEE" : "");
+        if (!noter(type, e.objetId(), e.date())) {
+            return false;
+        }
+        Agent a = e.agent();
+        notifications.notifierTous(destinataires(a, jour), Module.RH, type,
+                e.nature().libelle() + (depassee ? " dépassée : " : " : ") + nom(a),
+                "Échéance " + (depassee ? "dépassée depuis le " : "le ") + Textes.dateFr(e.date()) + ". " + e.conseil(),
+                "/rh/personnel/" + a.getId());
+        return true;
     }
 
     /** Né un 29 février : fêté le 28 les années non bissextiles. */

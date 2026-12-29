@@ -43,6 +43,7 @@ type Saisie = Record<
   | 'diplome'
   | 'congeAnnuelContrat'
   | 'dateContrat'
+  | 'dateFinContrat'
   | 'banqueCode'
   | 'numeroCompte'
   | 'modePaiement'
@@ -73,6 +74,7 @@ function initiale(a?: AgentDetail): Saisie {
     diplome: a?.diplome ?? '',
     congeAnnuelContrat: a?.congeAnnuelContrat == null ? '' : String(a.congeAnnuelContrat),
     dateContrat: a?.dateContrat ?? '',
+    dateFinContrat: a?.dateFinContrat ?? '',
     banqueCode: a?.banqueCode ?? '',
     numeroCompte: a?.numeroCompte ?? '',
     modePaiement: a?.modePaiement ?? '',
@@ -343,6 +345,12 @@ export default function FormulaireAgent({
                 Le contractuel a droit au congé annuel dès le troisième mois après cette date. Vide : la date d'entrée
                 sert de point de départ. À mettre à jour à chaque renouvellement du contrat.
               </p>
+            </div>
+          )}
+          {(statutEmploi === 'CONTRACTUEL' || statutEmploi === 'CONSULTANT') && (
+            <div className="pleine-largeur">
+              {champ('dateFinContrat', 'Fin du contrat en cours', 'date')}
+              <p className="aide">SIGA prévient la RH avant cette date. À mettre à jour à chaque renouvellement.</p>
             </div>
           )}
           {statutEmploi === 'CONSULTANT' && (

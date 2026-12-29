@@ -495,6 +495,7 @@ describe('Module RH', () => {
           departs: { total: 1, lignes: [{ agentId: 6, nom: 'Paul Joseph', detail: 'départ le 31/12/2026' }] },
           dossiersACompleter: { total: 1, lignes: [{ agentId: 7, nom: 'Luc Jean', detail: 'manque : photo, NINU' }] },
           anniversaires: { total: 0, lignes: [] },
+          echeances: { total: 1, lignes: [{ agentId: 9, nom: 'Rose Michel', detail: 'Fin de contrat le 31/01/2027' }] },
         },
       }),
     })
@@ -503,6 +504,8 @@ describe('Module RH', () => {
     expect(screen.getByText('présences du jour non saisies').previousSibling).toHaveTextContent('2')
     expect(screen.getByRole('link', { name: 'Luc Jean' })).toHaveAttribute('href', '/rh/personnel/7')
     expect(screen.getByText('– manque : photo, NINU')).toBeInTheDocument()
+    expect(screen.getByText('Échéances à suivre')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Rose Michel' })).toHaveAttribute('href', '/rh/personnel/9')
     expect(screen.getByText('Fonctionnaire')).toBeInTheDocument()
   })
   it('modifie une ligne des droits et un jour férié depuis les paramètres', async () => {
