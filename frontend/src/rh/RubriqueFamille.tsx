@@ -5,7 +5,7 @@ import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, useDonnees } from '../composants/outils.ts'
 import ChampTelephone from './ChampTelephone.tsx'
 import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
-import { LIBELLES_LIEN, age, type DroitsDossier, type LienProche, type ProcheVue } from './familleCarriere.ts'
+import { LIBELLES_LIEN, LIENS_PENSION, age, type DroitsDossier, type LienProche, type ProcheVue } from './familleCarriere.ts'
 
 /** Famille de l'agent : conjoint, enfants et autres proches. Le contact d'urgence est dans les coordonnées. */
 export default function RubriqueFamille({
@@ -147,7 +147,9 @@ export function FormulaireProche({
   const [telephone, setTelephone] = useState(proche?.telephone ?? '')
   const [aCharge, setACharge] = useState(proche?.aCharge ?? false)
   const [beneficiairePension, setBeneficiaire] = useState(beneficiaire || (proche?.beneficiairePension ?? false))
+  const [incapacite, setIncapacite] = useState(proche?.incapacite ?? false)
   const [observations, setObservations] = useState(proche?.observations ?? '')
+  const ayantDroit = LIENS_PENSION.includes(lien)
 
   // Envoie le proche, ou une demande de modification si l'agent connecté ne peut pas modifier lui-même.
   const envoyer = async (motif: string | null) => {
@@ -159,7 +161,8 @@ export function FormulaireProche({
       dateNaissance: dateNaissance || null,
       telephone: telephone || null,
       aCharge,
-      beneficiairePension,
+      beneficiairePension: ayantDroit && beneficiairePension,
+      incapacite: lien === 'ENFANT' && incapacite,
       observations: observations || null,
     }
     if (proche && demande) await api.post(`${url}/${proche.id}/demandes-modification`, { saisie, motif })
@@ -187,7 +190,9 @@ export function FormulaireProche({
       <label>
         Lien avec l'agent
         <select value={lien} onChange={(e) => setLien(e.target.value as LienProche)}>
-          {Object.entries(LIBELLES_LIEN).map(([v, l]) => (
+          {Object.entries(LIBELLES_LIEN)
+            .filter(([v]) => !beneficiaire || v === lien || LIENS_PENSION.includes(v as LienProche))
+            .map(([v, l]) => (
             <option key={v} value={v}>
               {l}
             </option>
@@ -222,10 +227,22 @@ export function FormulaireProche({
       <label className="case">
         <input type="checkbox" checked={aCharge} onChange={(e) => setACharge(e.target.checked)} />À la charge de l'agent
       </label>
-      <label className="case">
-        <input type="checkbox" checked={beneficiairePension} onChange={(e) => setBeneficiaire(e.target.checked)} />
-        Reçoit la pension en cas de décès de l'agent
-      </label>
+      {lien === 'ENFANT' && (
+        <label className="case">
+          <input type="checkbox" checked={incapacite} onChange={(e) => setIncapacite(e.target.checked)} />
+          Majeur en incapacité absolue de travailler (certificat médical)
+        </label>
+      )}
+      {ayantDroit ? (
+        <label className="case">
+          <input type="checkbox" checked={beneficiairePension} onChange={(e) => setBeneficiaire(e.target.checked)} />
+          Reçoit la pension en cas de décès de l'agent
+        </label>
+      ) : (
+        <p className="discret petit">
+          La pension ne peut aller qu'au conjoint marié et aux enfants (décret du 9 octobre 2015, art. 12).
+        </p>
+      )}
       <label>
         Observations
         <input maxLength={300} value={observations} onChange={(e) => setObservations(e.target.value)} />

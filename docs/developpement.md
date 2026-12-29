@@ -414,7 +414,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   lui-même (Orelus, 28 déc.) ; leur avis mène à la demande de congé, pas au dossier.
 - **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
   contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
-  de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
+  de disponibilité, et retraite (date fixée par la RH, sinon 58 ans et 60 mois cotisés). La RH est
   prévenue à 9 h une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
   une date repoussée est annoncée de nouveau. L'accueil RH les liste (« Échéances à suivre ») jusqu'à la mise à jour du
   dossier. Une suite déjà enregistrée (renouvellement, réintégration, titularisation) ou un départ en cours arrête l'alerte.
@@ -434,6 +434,8 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   (`personne_a_prevenir`, `telephone_urgence`) : un seul endroit (Orelus, 22 déc.). Le journal ne garde jamais le nom d'un proche.
   Les bénéficiaires de la pension en cas de décès sont des proches cochés (`beneficiaire_pension`, V6_22), rappelés dans
   « Paie et retraite », où le bouton « Ajouter » désigne un proche déjà saisi ou une nouvelle personne ; seulement les noms, une autre direction décide du partage (Orelus, 22 déc.).
+  Seuls le conjoint marié et les enfants (moins de 25 ans, ou en incapacité de travailler) peuvent l'être
+  (`BENEFICIAIRE_NON_PREVU`, décret de 2015, art. 12).
 - **Événements de carrière** (Orelus, 22 déc., V6_18, table `rh.evenement_carriere`, `/carriere`) : prolongation de
   stage, titularisation, promotion, détachement, disponibilité, réintégration. `ReglesCarriere` applique le
   décret de 2005 : détachement deux ans au plus (art. 130) ; disponibilité pour convenances personnelles un an,
@@ -452,9 +454,14 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Formations suivies** (V6_19, table `rh.formation_suivie`, `/formations`) : un certificat suppose une date de
   fin passée (`FORMATION_EN_COURS`).
 - **Assurance et retraite** (V6_19, table `rh.protection_sociale`, une fiche par agent, `/protection`) : `POST` la
-  première fois, `PUT` ensuite. `ReglesRetraite` calcule les échéances du décret du 9 octobre 2015 sur la pension
-  civile (Le Moniteur n° 205) : 58 ans et cinq ans cotisés (art. 4), départ anticipé dès 55 ans (art. 19). La RH
-  peut fixer une autre date ; elle ne se saisit que si elle diffère.
+  première fois, `PUT` ensuite. `ReglesRetraite` applique le décret du 9 octobre 2015 sur la pension civile
+  (Le Moniteur n° 205 ; Orelus, 29 déc., V6_26) : 58 ans ET 60 mois cotisés (art. 4), la plus tardive des deux dates,
+  pour les fonctionnaires et les contractuels seulement (art. 2 et 5). Les mois sont présumés depuis l'entrée, moins les
+  disponibilités (décret de 2005, art. 135) ; la RH saisit ceux d'une autre institution et ceux sans cotisation. De 55 à
+  58 ans, une date de retraite ou un départ « Retraite » demande la date de la demande de l'agent (art. 2, 12), sinon
+  `DEMANDE_AGENT_OBLIGATOIRE` ; plus tôt, `RETRAITE_TROP_TOT`. L'incapacité permanente (`INCAPACITE`) est un motif de
+  départ sans condition d'âge (art. 20 à 22). La fiche liste les pièces de la demande (art. 8). À 58 ans, SIGA alerte et ne
+  bloque rien ; aucun montant n'est calculé (Orelus, 29 déc.).
   Ces trois rubriques suivent les droits par niveau (natures de demande `SANCTION`, `FORMATION`, `PROTECTION`).
   Discipline et assurance sont masquées en « Voir comme cet agent ».
 - **Prêts** (Orelus, 22 déc., V6_19, table `rh.pret`, `/prets`) : à une banque de la liste BRH, ou interne (accordé

@@ -22,6 +22,8 @@ export interface ProcheVue {
   aCharge: boolean
   /** Reçoit la pension au décès de l'agent. */
   beneficiairePension?: boolean
+  /** Enfant majeur frappé d'une incapacité absolue de travailler. */
+  incapacite?: boolean
   observations: string | null
   version: number
 }
@@ -114,4 +116,22 @@ export function plusMois(iso: string, n: number): string {
   const [a, m, j] = iso.split('-').map(Number)
   const dernier = new Date(Date.UTC(a, m - 1 + n + 1, 0)).getUTCDate()
   return new Date(Date.UTC(a, m - 1 + n, Math.min(j, dernier))).toISOString().slice(0, 10)
+}
+
+/** Liens qui ouvrent droit à la pension de l'agent décédé (décret du 9 octobre 2015, art. 12). */
+export const LIENS_PENSION: LienProche[] = ['CONJOINT', 'ENFANT']
+
+/** Condition du décret du 9 octobre 2015 (art. 11, 12 et 14) pour ce bénéficiaire, à ce jour. */
+export function conditionPension(p: ProcheVue, etatCivil: string | null, jour: string): string {
+  if (p.lien === 'CONJOINT') {
+    return etatCivil && etatCivil !== 'MARIE'
+      ? "N'y a pas droit : seul le conjoint marié est prévu"
+      : "Tant qu'il ou elle ne se remarie pas"
+  }
+  if (p.lien !== 'ENFANT') return "N'y a pas droit : le décret prévoit le conjoint marié et les enfants"
+  if (p.incapacite) return 'Incapacité de travailler : certificat médical à fournir'
+  if (!p.dateNaissance) return 'Date de naissance à compléter'
+  const ans = age(p.dateNaissance, jour)
+  if (ans < 18) return "Jusqu'à 18 ans, ou 25 ans avec une attestation scolaire"
+  return ans < 25 ? "Jusqu'à 25 ans, avec une attestation scolaire" : "N'y a plus droit depuis ses 25 ans"
 }
