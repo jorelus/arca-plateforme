@@ -413,7 +413,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
   contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
   de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
-  prévenue le matin une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
+  prévenue à 10 h, heure d'Haïti (Orelus, 29 déc., `arca.rh.echeances-planification`), une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
   une date repoussée est annoncée de nouveau. L'accueil RH les liste (« Échéances à suivre ») jusqu'à la mise à jour du
   dossier. Une suite déjà enregistrée (renouvellement, réintégration, titularisation) ou un départ en cours arrête l'alerte.
 - **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL
