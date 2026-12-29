@@ -1055,3 +1055,14 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 .constats-controle { margin: 0; padding-left: 18px; }
 /* Départ et retour côte à côte, pour comparer. */
 .paire-controles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: inherit; }
+
+/* Plan de formation */
+.tableau-formations td:first-child { min-width: 240px; }
+.tableau-formations td.nombre { white-space: nowrap; }
+.actions-formation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin-top: 8px; }
+.agents-designes { list-style: none; margin: 0 0 12px; padding: 0; }
+.agents-designes li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #eef1f4; }
+.agents-designes li label.case { margin: 0; }
+.besoin-note { display: block; }
+.formations-a-venir { margin-bottom: 14px; }
+.formations-a-venir ul { margin: 4px 0 0; padding-left: 18px; }
