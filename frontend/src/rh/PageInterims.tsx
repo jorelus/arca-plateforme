@@ -11,8 +11,8 @@ import { LIBELLES_ETAT_INTERIM, type CandidatInterim, type InterimVue } from './
 type Fenetre = { action: 'designer' | 'sans' | 'activer' | 'terminer'; interim: InterimVue }
 
 /**
- * Responsables en congé ou bientôt : SIGA propose un remplaçant, le DG ou le DGA le désigne, l'administrateur ouvre ses
- * accès pour la période.
+ * Responsables en congé ou bientôt : le responsable propose son remplaçant, l'accord du DG ou du DGA sur le congé le
+ * retient, l'administrateur ouvre ses accès pour la période.
  */
 export default function PageInterims() {
   const { donnees, erreur, recharger } = useDonnees<InterimVue[]>('/api/rh/interims')
@@ -31,8 +31,8 @@ export default function PageInterims() {
         <div>
           <h1>Intérims</h1>
           <p className="discret sous-titre">
-            Responsables en congé ou bientôt. Le DG ou le DGA désigne le remplaçant, puis l'administrateur ouvre ses accès
-            jusqu'à la veille du retour.
+            Responsables en congé ou bientôt. Le remplaçant proposé est retenu quand le congé est accordé, puis
+            l'administrateur ouvre ses accès jusqu'à la veille du retour.
           </p>
         </div>
         {enAttente > 0 && <span className="pastille pastille-attente">{enAttente} à régler</span>}
@@ -76,6 +76,17 @@ function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (ac
         {i.du <= aujourdhuiIso() ? 'En congé depuis le' : 'En congé à partir du'} <strong>{dateFr(i.du)}</strong>, retour le{' '}
         <strong>{dateFr(i.reprise)}</strong>.
       </p>
+      {i.etat === null && (
+        <p>
+          {i.propose ? (
+            <>
+              Remplaçant proposé : <strong>{i.propose}</strong>, à confirmer.
+            </>
+          ) : (
+            "Le responsable n'a proposé personne."
+          )}
+        </p>
+      )}
       {(i.etat === 'DESIGNE' || i.etat === 'ACTIF') && (
         <p>
           Intérim assuré par <strong>{i.remplacant}</strong>, du {dateFr(i.du)} au {dateFr(i.au)}
@@ -107,7 +118,7 @@ function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (ac
         )}
         {i.peutDesigner && (
           <button className={i.etat === 'DESIGNE' ? 'secondaire' : undefined} onClick={() => ouvrir('designer')}>
-            {i.etat === 'DESIGNE' ? 'Changer de remplaçant' : 'Désigner le remplaçant'}
+            {i.etat === 'DESIGNE' ? 'Changer de remplaçant' : i.propose ? 'Confirmer le remplaçant' : 'Désigner le remplaçant'}
           </button>
         )}
         {i.peutActiver && <button onClick={() => ouvrir('activer')}>Ouvrir les accès</button>}
@@ -122,7 +133,7 @@ interface PropsFenetre {
   onFait: (message: string) => void
 }
 
-/** Choix du remplaçant ; la première proposition de SIGA est déjà choisie. */
+/** Choix du remplaçant ; la personne proposée par le responsable est déjà choisie. */
 function Designation(props: PropsFenetre) {
   const { interim: i, onFermer } = props
   const { donnees, erreur } = useDonnees<CandidatInterim[]>(`/api/rh/interims/${i.demandeId}/candidats`)
@@ -142,7 +153,7 @@ function Designation(props: PropsFenetre) {
 }
 
 function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats }: PropsFenetre & { candidats: CandidatInterim[] }) {
-  const proposition = candidats.find((c) => c.propose) ?? null
+  const proposition = candidats.find((c) => c.propose && !c.empechement) ?? null
   const [choisi, setChoisi] = useState<number | null>(proposition?.utilisateurId ?? null)
   const [motif, setMotif] = useState('')
   const candidat = candidats.find((c) => c.utilisateurId === choisi)
@@ -160,8 +171,10 @@ function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats }: PropsFen
     >
       <Intro icone="utilisateurs" teinte="bleu" titre={`Du ${dateFr(i.du)} au ${dateFr(i.au)}`}>
         {proposition
-          ? `SIGA propose ${proposition.nom}, de même rang et présent à ces dates. Vous pouvez choisir une autre personne.`
-          : "SIGA n'a trouvé personne de même rang présent à ces dates. Choisissez parmi les autres agents."}
+          ? `${i.absent} propose ${proposition.nom}. Vous pouvez choisir une autre personne.`
+          : i.propose
+            ? `${i.absent} propose ${i.propose}, qui ne peut pas être choisi à ces dates. Choisissez une autre personne.`
+            : `${i.absent} n'a proposé personne. Les responsables de même rang sont en tête de liste.`}
       </Intro>
       <ChoixListe
         libelle="Remplaçant"

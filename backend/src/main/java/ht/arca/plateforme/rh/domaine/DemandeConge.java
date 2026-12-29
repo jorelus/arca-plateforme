@@ -96,6 +96,10 @@ public class DemandeConge extends EntiteSuivie {
     @Column(name = "decision_titre", length = 3)
     private String decisionTitre;
 
+    /** Compte que le responsable propose pour son intérim ; le DG ou le DGA désigne ensuite. */
+    @Column(name = "remplacant_propose_id")
+    private Long remplacantProposeId;
+
     @OneToMany(mappedBy = "demande", cascade = CascadeType.ALL)
     @OrderBy("date, id")
     private List<HistoriqueConge> historique = new ArrayList<>();
@@ -182,6 +186,8 @@ public class DemandeConge extends EntiteSuivie {
     public Instant getSoumiseLe() { return soumiseLe; }
     public Instant getDecideeLe() { return decideeLe; }
     public List<HistoriqueConge> getHistorique() { return historique; }
+    public Long getRemplacantProposeId() { return remplacantProposeId; }
+    public void setRemplacantProposeId(Long remplacantProposeId) { this.remplacantProposeId = remplacantProposeId; }
     public Long getReserveePar() { return reserveePar; }
     public void setReserveePar(Long reserveePar) { this.reserveePar = reserveePar; }
     public String getDecisionTitre() { return decisionTitre; }

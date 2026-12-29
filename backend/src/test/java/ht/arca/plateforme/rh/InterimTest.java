@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** Intérim d'un responsable en congé : proposé par SIGA, décidé par le DG ou le DGA, activé par l'administrateur. */
+/** Intérim d'un responsable en congé : proposé par le responsable, décidé par le DG ou le DGA, activé par l'administrateur. */
 class InterimTest extends TestRhBase {
 
     @Autowired InterimService interims;
@@ -52,14 +52,28 @@ class InterimTest extends TestRhBase {
     }
 
     private long demander(Utilisateur u, String debut, String fin) throws Exception {
-        String r = envoyer(u, "/api/rh/conges", Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin,
-                "signature", "MotDePasse-2026")).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return demander(u, debut, fin, null);
+    }
+
+    private ResultActions deposer(Utilisateur u, String debut, String fin, Utilisateur propose) throws Exception {
+        Map<String, Object> m = new HashMap<>(Map.of("typeId", annuel, "dateDebut", debut, "dateFin", fin,
+                "signature", "MotDePasse-2026"));
+        m.put("remplacantId", propose == null ? null : propose.getId());
+        return envoyer(u, "/api/rh/conges", m);
+    }
+
+    private long demander(Utilisateur u, String debut, String fin, Utilisateur propose) throws Exception {
+        String r = deposer(u, debut, fin, propose).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(r, "$.demande.id")).longValue();
     }
 
     /** Congé d'un directeur, du lundi au vendredi, accordé par la Direction générale. Reprise le lundi 18. */
     private long congeAccorde(Utilisateur u, Utilisateur decideur) throws Exception {
-        long id = demander(u, "2027-01-11", "2027-01-15");
+        return congeAccorde(u, decideur, null);
+    }
+
+    private long congeAccorde(Utilisateur u, Utilisateur decideur, Utilisateur propose) throws Exception {
+        long id = demander(u, "2027-01-11", "2027-01-15", propose);
         if (!u.equals(directeur) && !u.equals(autreDirecteur)) { // le DG et le DGA passent par le contrôle de la DRH
             envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"))
                     .andExpect(status().isOk());
@@ -93,21 +107,16 @@ class InterimTest extends TestRhBase {
     }
 
     @Test
-    void propose_designe_active_puis_s_arrete_a_la_reprise() throws Exception {
-        long conge = congeAccorde(directeur, dg);
-        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
-        assertThat(notifications(dga, "INTERIM_A_DESIGNER")).isEqualTo(1);
-
-        String propositions = mvc.perform(get("/api/rh/interims/" + conge + "/candidats").with(en(dg)))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<Boolean>>read(propositions, "$[?(@.utilisateurId == " + autreDirecteur.getId() + ")].propose"))
-                .containsExactly(true);
-        assertThat(JsonPath.<List<Boolean>>read(propositions, "$[?(@.utilisateurId == " + employe.getId() + ")].propose"))
-                .containsExactly(false);
-        assertThat(JsonPath.<List<Object>>read(propositions, "$[?(@.utilisateurId == " + directeur.getId() + ")]")).isEmpty();
-
-        designer(dga, conge, autreDirecteur, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.etat").value("DESIGNE")).andExpect(jsonPath("$.au").value("2027-01-17"));
+    void l_accord_du_conge_retient_le_remplacant_propose_jusqu_a_la_reprise() throws Exception {
+        long conge = congeAccorde(directeur, dga, autreDirecteur);
+        mvc.perform(get("/api/rh/interims").with(en(dg))).andExpect(status().isOk());
+        assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].etat")).containsExactly("DESIGNE");
+        assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].au")).containsExactly("2027-01-17");
+        assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].decidePar"))
+                .containsExactly(dga.getNomComplet());
+        // Rien à désigner : le DG et le DGA ont vu le nom avec la demande.
+        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isZero();
+        assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isZero();
         assertThat(notifications(admin, "INTERIM_A_ACTIVER")).isEqualTo(1);
         assertThat(notifications(autreDirecteur, "INTERIM_DESIGNE")).isEqualTo(1);
         assertThat(notifications(directeur, "INTERIM_DESIGNE")).isEqualTo(1);
@@ -125,6 +134,48 @@ class InterimTest extends TestRhBase {
     }
 
     @Test
+    void le_responsable_propose_quelqu_un_de_meme_rang_present_a_ces_dates() throws Exception {
+        String possibles = mvc.perform(get("/api/rh/conges/remplacants?du=2027-01-11&au=2027-01-15").with(en(directeur)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.responsable").value(true)).andReturn().getResponse()
+                .getContentAsString();
+        List<Number> ids = JsonPath.read(possibles, "$.candidats[*].utilisateurId");
+        assertThat(ids).extracting(Number::longValue).contains(autreDirecteur.getId())
+                .doesNotContain(employe.getId(), directeur.getId());
+        mvc.perform(get("/api/rh/conges/remplacants?du=2027-01-11&au=2027-01-15").with(en(employe)))
+                .andExpect(jsonPath("$.responsable").value(false)).andExpect(jsonPath("$.candidats").isEmpty());
+
+        deposer(directeur, "2027-01-11", "2027-01-15", employe).andExpect(jsonPath("$.code").value("REMPLACANT_INCONNU"));
+        deposer(employe, "2027-01-11", "2027-01-15", directeur).andExpect(jsonPath("$.code").value("PAS_RESPONSABLE"));
+        congeAccorde(autreDirecteur, dg);
+        deposer(directeur, "2027-01-11", "2027-01-15", autreDirecteur).andExpect(jsonPath("$.code").value("REMPLACANT_ABSENT"));
+    }
+
+    @Test
+    void sans_proposition_le_responsable_est_invite_a_la_faire_jusqu_a_la_designation() throws Exception {
+        long conge = congeAccorde(directeur, dg);
+        assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isEqualTo(1);
+        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
+        assertThat(notifications(dga, "INTERIM_A_DESIGNER")).isEqualTo(1);
+        mvc.perform(get("/api/rh/conges/" + conge).with(en(directeur))).andExpect(jsonPath("$.interim.modifiable").value(true));
+        mvc.perform(get("/api/rh/conges/" + conge).with(en(dg))).andExpect(jsonPath("$.interim.modifiable").value(false));
+        proposer(dg, conge, autreDirecteur).andExpect(status().isForbidden());
+        proposer(directeur, conge, autreDirecteur).andExpect(status().isOk())
+                .andExpect(jsonPath("$.interim.remplacantId").value(autreDirecteur.getId()));
+        assertThat(notifications(dg, "INTERIM_PROPOSE")).isEqualTo(1);
+        String choix = mvc.perform(get("/api/rh/interims/" + conge + "/candidats").with(en(dg))).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(JsonPath.<List<Number>>read(choix, "$[?(@.propose == true)].utilisateurId")).extracting(Number::longValue)
+                .containsExactly(autreDirecteur.getId());
+        // La Direction générale garde le choix ; ensuite la proposition ne bouge plus.
+        designer(dg, conge, employe, "Autre choix").andExpect(status().isOk());
+        proposer(directeur, conge, autreDirecteur).andExpect(jsonPath("$.code").value("INTERIM_FERME"));
+    }
+
+    private ResultActions proposer(Utilisateur par, long conge, Utilisateur remplacant) throws Exception {
+        return remplacer(par, "/api/rh/conges/" + conge + "/remplacant", Map.of("remplacantId", remplacant.getId()));
+    }
+
+    @Test
     void le_conge_annule_emporte_l_interim_et_ses_roles() throws Exception {
         long conge = congeAccorde(directeur, dg);
         designer(dg, conge, autreDirecteur, null).andExpect(status().isOk());
@@ -135,6 +186,16 @@ class InterimTest extends TestRhBase {
         assertThat(attributions.historique(autreDirecteur.getId())).filteredOn(a -> !a.estRetiree()).hasSize(1);
         assertThat(notifications(autreDirecteur, "INTERIM_RETIRE")).isEqualTo(1);
         assertThat(ligne(dg, conge)).isEmpty();
+    }
+
+    @Test
+    void un_remplacant_parti_en_conge_entre_temps_n_est_pas_retenu() throws Exception {
+        long conge = demander(directeur, "2027-01-11", "2027-01-15", autreDirecteur);
+        congeAccorde(autreDirecteur, dg);
+        envoyer(dg, "/api/rh/conges/" + conge + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
+                "derogation", "Accordé")).andExpect(status().isOk());
+        assertThat(ligne(dg, conge)).isEmpty();
+        assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isEqualTo(1);
     }
 
     @Test
@@ -178,6 +239,14 @@ class InterimTest extends TestRhBase {
             long congeDg = congeAccorde(dg, dga);
             designer(dga, congeDg, dga, null).andExpect(jsonPath("$.code").value("REMPLACANT_INCONNU"));
             designer(dg, congeDg, dga, null).andExpect(status().isOk());
+            // Le nom proposé par le DG vaut désignation, même si c'est le DGA qui accorde le congé.
+            envoyer(dg, "/api/rh/conges/" + congeDg + "/annulation", Map.of("texte", "Reporté"));
+            long autre = demander(dg, "2027-02-08", "2027-02-10", dga);
+            envoyer(rh, "/api/rh/conges/" + autre + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"));
+            envoyer(dga, "/api/rh/conges/" + autre + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
+                    "derogation", "Accordé")).andExpect(status().isOk());
+            assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + autre + ")].decidePar"))
+                    .containsExactly(dg.getNomComplet());
             long congeDga = congeAccorde(dga, dg);
             designer(dga, congeDga, directeur, "Motif").andExpect(status().isForbidden());
         } finally {

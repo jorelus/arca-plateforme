@@ -17,6 +17,8 @@ export interface InterimVue {
   /** Veille de la reprise. */
   au: string
   reprise: string
+  /** Remplaçant proposé par le responsable avec sa demande. */
+  propose: string | null
   /** Vide : personne n'est encore désigné. */
   etat: EtatInterim | null
   remplacant: string | null
@@ -34,8 +36,15 @@ export interface CandidatInterim {
   nom: string
   detail: string
   memeRang: boolean
+  /** Choisi par le responsable absent. */
   propose: boolean
   empechement: string | null
+}
+
+/** Qui l'agent connecté peut proposer pendant son congé. */
+export interface RemplacantsPossibles {
+  responsable: boolean
+  candidats: CandidatInterim[]
 }
 
 export const LIBELLES_ETAT_INTERIM: Record<EtatInterim | 'A_DESIGNER', string> = {

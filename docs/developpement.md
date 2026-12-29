@@ -537,16 +537,21 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   collègues de la même entité absents pendant la demande, affichés à celui qui doit la traiter. Rien ne bloque l'avis.
 - **Intérim d'un responsable en congé** (Orelus, 29 déc., `InterimService`, V6_32, `/api/rh/interims`). Texte suivi : décret
   du 17 mai 2005 portant organisation de l'administration centrale de l'État, art. 172 (remplaçant de même rang, mêmes
-  pouvoirs, jusqu'au retour) ; le décret du même jour sur la fonction publique n'en parle pas. Quand un congé est accordé à
-  un responsable (tête d'entité ou adjoint dans l'organigramme, ou rôle de responsable au jour du départ), le DG et le DGA
-  sont prévenus. `GET .../{demandeId}/candidats` propose d'abord les responsables de même rang présents à ces dates ; le DG
-  ou le DGA désigne (`/designation`, motif obligatoire pour un autre rang) ou écarte l'intérim (`/sans-interim`). Personne
-  ne désigne pour sa propre absence ni soi-même, sauf le DG pour son propre congé. L'administrateur, seul à donner des
+  pouvoirs, jusqu'au retour) ; le décret du même jour sur la fonction publique n'en parle pas. Un responsable
+  (tête d'entité ou adjoint dans l'organigramme, ou rôle de responsable au jour du départ) propose son remplaçant dans sa
+  demande de congé, parmi ceux de même rang présents à ces dates (`GET /api/rh/conges/remplacants?du=&au=`, champ
+  `remplacantId`, colonne `demande_conge.remplacant_propose_id`). C'est une information pour le DG et le DGA, qui voient ce
+  nom avec la demande : comme l'art. 172 réserve la désignation au chef de l'administration, leur accord signé sur le congé
+  vaut désignation (`congeAccorde`). Sans nom, le congé suit son cours ; le responsable en propose un après coup
+  (`PUT /api/rh/conges/{id}/remplacant`) et le DG ou le DGA le confirme sur la page Intérims. Ils peuvent aussi y choisir
+  quelqu'un d'autre avant l'ouverture des accès (`/designation`, motif obligatoire pour un autre rang) ou écarter l'intérim
+  (`/sans-interim`). Ils ne désignent ni pour leur propre absence ni eux-mêmes, sauf le DG pour son propre congé : le nom
+  qu'il propose vaut désignation. L'administrateur, seul à donner des
   rôles (D-14), ouvre ensuite ceux du responsable (`/activation`) : attributions ordinaires, datées du départ à la veille
   de la reprise, jamais `ADMIN_PLATEFORME`. Il peut les arrêter avant (`/fin`, motif). Congé annulé ou refusé après coup :
   les rôles ouverts pour l'intérim sont retirés avec lui (`CompteService.retirerFinInterim`), les autres restent. Rappel
   unique à 9 h, à partir de trois jours avant le départ. Le type du congé n'est jamais montré (RG-20) ; l'organigramme ne
-  change pas. Seule la décision est en base (`rh.interim`) : ce qui reste à désigner se déduit des congés accordés.
+  change pas. La décision est en base (`rh.interim`) : ce qui reste à désigner se déduit des congés accordés.
 - **Soldes** : par exercice et par type « à solde » (congé annuel). Droit par défaut = échelle
   `rh.droit_conge` selon le statut d'emploi et les années de service accomplies au début de l'exercice
   (décret du 17 mai 2005, art. 110 : 15 jours ouvrables les 5 premières années, 20 de la 6e à la 10e,

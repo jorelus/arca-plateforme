@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -21,6 +21,7 @@ const interim = (plus: Partial<InterimVue>): InterimVue => ({
   du: '2027-01-11',
   au: '2027-01-17',
   reprise: '2027-01-18',
+  propose: 'Luc Jean',
   etat: null,
   remplacant: null,
   motif: null,
@@ -55,7 +56,7 @@ function afficher() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Intérims', () => {
-  it('propose au DG un remplaçant de même rang et demande un motif pour un autre rang', async () => {
+  it('montre au DG le remplaçant proposé par le responsable et demande un motif pour un autre rang', async () => {
     const appels = serveurFactice({
       'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_DECIDER']) }),
       'GET /api/rh/interims': () => ({ corps: [interim({ peutDesigner: true })] }),
@@ -63,7 +64,7 @@ describe('Intérims', () => {
       'POST /api/rh/interims/31/designation': () => ({ corps: interim({ etat: 'DESIGNE' }) }),
     })
     afficher()
-    await userEvent.click(await screen.findByRole('button', { name: 'Désigner le remplaçant' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer le remplaçant' }))
     const fenetre = within(await screen.findByRole('dialog', { name: 'Intérim de Marie Pierre' }))
     const champ = await fenetre.findByRole('combobox', { name: /Remplaçant/ })
     expect(champ).toHaveValue('Luc Jean')
@@ -101,6 +102,41 @@ describe('Intérims', () => {
     await userEvent.click(fenetre.getByRole('button', { name: 'Ouvrir les accès' }))
     await waitFor(() =>
       expect(appels).toContainEqual({ cle: 'POST /api/rh/interims/31/activation', corps: { attributionIds: [5] } }),
+    )
+  })
+
+  it('le responsable propose son remplaçant dans sa demande de congé', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session([]) }),
+      'GET /api/rh/conges?vue=MES_DEMANDES': () => ({ corps: [] }),
+      'GET /api/rh/conges/types': () => ({
+        corps: [{ id: 1, code: 'ANNUEL', libelle: 'Congé annuel', decompteSolde: true, joursParExercice: 15, justificatifRequis: false, actif: true, imputeSur: null, plafondJours: null, plafondParExercice: false }],
+      }),
+      'POST /api/rh/conges/simulation': () => ({
+        corps: { joursOuvrables: 5, dateReprise: '2099-01-12', exercice: 2098, libelleExercice: '2098-2099', solde: null, chevauchement: null },
+      }),
+      'GET /api/rh/conges/remplacants?du=2099-01-05&au=2099-01-09': () => ({
+        corps: { responsable: true, candidats: candidats.filter((c) => c.memeRang) },
+      }),
+      'POST /api/rh/conges': () => ({ statut: 422, corps: { code: 'X', message: 'Arrêt du test' } }),
+    })
+    render(
+      <MemoryRouter initialEntries={['/rh/conges?nouvelle=1']}>
+        <FournisseurAuth>
+          <App />
+        </FournisseurAuth>
+      </MemoryRouter>,
+    )
+    const f = within(await screen.findByRole('dialog', { name: 'Nouvelle demande de congé' }))
+    fireEvent.change(await f.findByLabelText('Du'), { target: { value: '2099-01-05' } })
+    fireEvent.change(f.getByLabelText('Au (inclus)'), { target: { value: '2099-01-09' } })
+    await userEvent.click(await f.findByRole('combobox', { name: 'Remplaçant proposé' }))
+    expect(f.getByRole('option', { name: /Anne Absente/ })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(f.getByRole('option', { name: /Luc Jean/ }))
+    await userEvent.type(f.getByLabelText(/mot de passe/i, { selector: 'input' }), 'secret')
+    await userEvent.click(f.getByRole('button', { name: 'Signer et soumettre' }))
+    await waitFor(() =>
+      expect(appels).toContainEqual({ cle: 'POST /api/rh/conges', corps: expect.objectContaining({ remplacantId: 2 }) }),
     )
   })
 })

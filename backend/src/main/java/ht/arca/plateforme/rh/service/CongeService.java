@@ -46,6 +46,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -134,9 +135,9 @@ public class CongeService {
         this.horloge = horloge;
     }
 
-    /** Une demande ; {@code agentId} vide = l'agent connecté. */
+    /** Une demande ; {@code agentId} vide = l'agent connecté ; {@code remplacantId} : proposé par un responsable. */
     public record Saisie(Long agentId, Long typeId, LocalDate dateDebut, LocalDate dateFin, String motif,
-                         Long pieceJointeId) {
+                         Long pieceJointeId, Long remplacantId) {
     }
 
     /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
@@ -235,6 +236,9 @@ public class CongeService {
                 .apres(Map.of("agent_id", a.getId(), "type", t.getCode(), "debut", s.dateDebut().toString(),
                         "fin", s.dateFin().toString(), "jours", jours))
                 .construire());
+        if (s.remplacantId() != null) {
+            interims.enregistrerProposition(d, a, s.remplacantId());
+        }
         avancer(d, a, Integer.MIN_VALUE);
         if (pourLeCompte && a.getUtilisateurId() != null) {
             notifications.notifierTous(List.of(a.getUtilisateurId()), Module.RH, "CONGE_SAISI_POUR_VOUS",
@@ -336,6 +340,9 @@ public class CongeService {
         exigerModifiable(d, a, moi, "modifiée");
         verifierDateDebut(s);
         String[] avantApres = appliquer(d, a, s, true, true);
+        if (DossierService.estLuiMeme(a, moi) && !Objects.equals(s.remplacantId(), d.getRemplacantProposeId())) {
+            interims.enregistrerProposition(d, a, s.remplacantId());
+        }
         String apres = avantApres[1];
         d.tracer(null, NatureHistorique.MODIFICATION, null, moi.id(), horloge.instant(),
                 "Avant : " + avantApres[0] + ". Après : " + apres + ".");

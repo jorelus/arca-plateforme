@@ -17,6 +17,7 @@ import ht.arca.plateforme.rh.service.AbsencesService;
 import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.CalendrierConges;
 import ht.arca.plateforme.rh.service.CongeService;
+import ht.arca.plateforme.rh.service.InterimService;
 import ht.arca.plateforme.rh.service.ParametresCongeService;
 import ht.arca.plateforme.rh.service.SoldeService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
@@ -69,12 +70,14 @@ public class CongeControleur {
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
     private final ConnexionService connexion;
+    private final InterimService interims;
     private final Clock horloge;
 
     public CongeControleur(CongeService conges, AbsencesService absences, SoldeService soldes,
                            ParametresCongeService parametres,
                            CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions,
-                           ConnexionService connexion, Clock horloge) {
+                           ConnexionService connexion, InterimService interims, Clock horloge) {
+        this.interims = interims;
         this.horloge = horloge;
         this.connexion = connexion;
         this.conges = conges;
@@ -176,6 +179,22 @@ public class CongeControleur {
         return detail(conges.retablir(id, s.motif(), s.derogation()));
     }
 
+    /** Le responsable propose ou change son remplaçant après coup, tant que personne n'est désigné. */
+    @PutMapping("/conges/{id}/remplacant")
+    public DemandeDetail proposerRemplacant(@PathVariable Long id, @Valid @RequestBody SaisieRemplacant s) {
+        interims.proposer(id, s.remplacantId());
+        return detail(conges.consulter(id));
+    }
+
+    /** Qui l'agent connecté peut proposer pour le remplacer du {@code du} au {@code au} inclus. */
+    @GetMapping("/conges/remplacants")
+    public InterimService.Remplacants remplacants(@RequestParam LocalDate du, @RequestParam LocalDate au) {
+        return interims.remplacantsPossibles(du, au);
+    }
+
+    public record SaisieRemplacant(@NotNull(message = "Choisissez votre remplaçant.") Long remplacantId) {
+    }
+
     public record Reservation(boolean reserver) {
     }
 
@@ -192,7 +211,7 @@ public class CongeControleur {
     @PutMapping("/conges/{id}/correction")
     public DemandeDetail corriger(@PathVariable Long id, @Valid @RequestBody SaisieCorrection c) {
         return detail(conges.corriger(id, new CongeService.Saisie(null, c.typeId(), c.dateDebut(), c.dateFin(), c.motif(),
-                null), c.raison()));
+                null, null), c.raison()));
     }
 
     public record SaisieCorrection(@NotNull(message = "Le type de congé est obligatoire.") Long typeId,
@@ -354,9 +373,10 @@ public class CongeControleur {
     public record SaisieDemande(Long agentId, @NotNull(message = "Le type de congé est obligatoire.") Long typeId,
                                 @NotNull(message = "La date de début est obligatoire.") LocalDate dateDebut,
                                 @NotNull(message = "La date de fin est obligatoire.") LocalDate dateFin,
-                                @Size(max = 500) String motif, Long pieceJointeId, String signature) {
+                                @Size(max = 500) String motif, Long pieceJointeId, String signature,
+                                Long remplacantId) {
         CongeService.Saisie versService() {
-            return new CongeService.Saisie(agentId, typeId, dateDebut, dateFin, motif, pieceJointeId);
+            return new CongeService.Saisie(agentId, typeId, dateDebut, dateFin, motif, pieceJointeId, remplacantId);
         }
     }
 
@@ -438,7 +458,8 @@ public class CongeControleur {
 
     public record DemandeDetail(DemandeResume demande, String motif, String derogation, Long pieceJointeId,
                                 String saisiePar, List<HistoriqueVue> historique, SoldeService.Solde solde,
-                                CongeService.Actions actions, String reserveePar, String decisionTitre) {
+                                CongeService.Actions actions, String reserveePar, String decisionTitre,
+                                InterimService.Proposition interim) {
     }
 
     /** Une ligne de la liste des demandes. */
@@ -472,6 +493,6 @@ public class CongeControleur {
                         h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
                         h.getCommentaire(), h.getSignataire(), h.getCodeVerification())).toList(),
                 solde, conges.actions(d), d.getReserveePar() == null ? null : noms.getOrDefault(d.getReserveePar(), "—"),
-                d.getDecisionTitre());
+                d.getDecisionTitre(), interims.proposition(d, a));
     }
 }

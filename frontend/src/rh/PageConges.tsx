@@ -19,6 +19,7 @@ import {
   type Simulation,
   type TypeConge,
 } from './types.ts'
+import { SectionRemplacant } from './ChampRemplacant.tsx'
 import ChampSignature from './ChampSignature.tsx'
 import CalendrierAbsences from './CalendrierAbsences.tsx'
 import ExtraitDecret from './ExtraitDecret.tsx'
@@ -151,6 +152,7 @@ export function FormulaireDemande({
   const [dateDebut, setDateDebut] = useState(e0?.dateDebut ?? '')
   const [dateFin, setDateFin] = useState(e0?.dateFin ?? '')
   const [motif, setMotif] = useState(existante?.motif ?? '')
+  const [remplacantId, setRemplacantId] = useState<number | null>(existante?.interim?.remplacantId ?? null)
   const [raison, setRaison] = useState('')
   const [signature, setSignature] = useState('')
   const [fichier, setFichier] = useState<File | null>(null)
@@ -160,7 +162,14 @@ export function FormulaireDemande({
 
   const actifs = types?.filter((t) => t.actif) ?? []
   const type = actifs.find((t) => t.id === typeId) ?? actifs[0]
-  const corps = { agentId, typeId: type?.id, dateDebut, dateFin, motif: motif || null }
+  const corps = {
+    agentId,
+    typeId: type?.id,
+    dateDebut,
+    dateFin,
+    motif: motif || null,
+    ...(remplacantId !== null && !agentId && { remplacantId }),
+  }
 
   useEffect(() => {
     if (!type || !dateDebut || !dateFin || dateFin < dateDebut) return
@@ -361,6 +370,10 @@ export function FormulaireDemande({
             <p className="aide">Choisissez les dates : la durée en jours ouvrables et la date de reprise s'affichent ici.</p>
           )}
         </Section>
+
+        {!correction && !agentId && (
+          <SectionRemplacant du={dateDebut} au={dateFin} valeur={remplacantId} onChange={setRemplacantId} />
+        )}
 
         {solde && (
           <Section titre="Votre solde" icone="argent" teinte={depasse ? 'brique' : 'ambre'}>
