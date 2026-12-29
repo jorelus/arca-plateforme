@@ -4,12 +4,13 @@ import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composant
 import { useDonnees } from '../composants/outils.ts'
 import DialogueAttribution from './DialogueAttribution.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
+import { ControlesDeLaMission, DialogueControleDepart } from './ControleVehicule.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
 import { dateHeure, km } from './formats.ts'
 import FormulaireDemande from './FormulaireDemande.tsx'
 import { LIBELLES_DEMANDE, LIBELLES_ETAPE, type FicheDemande, type StatutDemande } from './types.ts'
 
-type Fenetre = 'modifier' | 'valider' | 'refuser' | 'annuler' | 'attribuer' | 'retour' | null
+type Fenetre = 'modifier' | 'valider' | 'refuser' | 'annuler' | 'attribuer' | 'controler' | 'retour' | null
 
 /** Couleur de la fiche selon l'état de la demande. */
 const TEINTE: Record<StatutDemande, Teinte> = {
@@ -58,6 +59,11 @@ export default function PageDemandeVehicule() {
               {a.attribuer && (
                 <button className={d.vehiculeId ? 'secondaire' : ''} onClick={() => setFenetre('attribuer')}>
                   {d.vehiculeId ? 'Changer de véhicule ou de chauffeur' : 'Attribuer un véhicule'}
+                </button>
+              )}
+              {a.controler && (
+                <button className={a.retour ? 'secondaire' : ''} onClick={() => setFenetre('controler')}>
+                  Contrôler avant le départ
                 </button>
               )}
               {a.retour && <button onClick={() => setFenetre('retour')}>Enregistrer le retour</button>}
@@ -109,8 +115,11 @@ export default function PageDemandeVehicule() {
             <Ligne libelle="Compteur au départ">{km(d.kilometrageDepart)}</Ligne>
             <Ligne libelle="Compteur au retour">{km(d.kilometrageRetour)}</Ligne>
             <Ligne libelle="Distance">{km((d.kilometrageRetour ?? 0) - (d.kilometrageDepart ?? 0))}</Ligne>
-            <Ligne libelle="Problème constaté">{d.probleme ?? 'Aucun'}</Ligne>
+            <Ligne libelle="Autre problème">{d.probleme ?? 'Aucun'}</Ligne>
           </CarteFiche>
+        )}
+        {d.vehiculeId != null && (d.demande.statut === 'ATTRIBUEE' || d.demande.statut === 'CLOTUREE') && (
+          <ControlesDeLaMission key={d.version} demandeId={d.demande.id} vehiculeId={d.vehiculeId} terminee={d.demande.statut === 'CLOTUREE'} />
         )}
         <CarteFiche titre="Historique" icone="frise" teinte="bleu" libre>
           <ol className="tdb-liste">
@@ -127,6 +136,7 @@ export default function PageDemandeVehicule() {
         <FormulaireDemande demande={d} onFermer={suite.onFermer} onEnregistre={suite.onFait} />
       )}
       {fenetre === 'attribuer' && <DialogueAttribution demande={d} {...suite} />}
+      {fenetre === 'controler' && <DialogueControleDepart demandeId={d.demande.id} vehicule={d.demande.vehicule ?? ''} {...suite} />}
       {fenetre === 'retour' && (
         <DialogueRetour demandeId={d.demande.id} vehicule={d.demande.vehicule ?? ''} kilometrage={d.kilometrageVehicule ?? 0} {...suite} />
       )}

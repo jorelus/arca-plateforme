@@ -677,6 +677,14 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   direction ; la validation finale revient au directeur administratif, puis la logistique attribue un
   véhicule et un chauffeur. RG-29 : ni véhicule ni chauffeur réservé deux fois ; un véhicule affecté, au
   garage ou trop petit n'est pas proposé (`GET .../demandes/{id}/vehicules` donne la raison).
+- **Contrôle au départ et au retour** (Orelus, 29 déc. 2026, V4_20) : le chauffeur, le demandeur ou la logistique répond
+  « Bon », « À signaler » (remarque obligatoire) ou « Sans objet » pour dix points (`PointControle`), avec la jauge en
+  quarts et 10 photos au plus. `POST .../demandes/{id}/controle-depart`, au plus tôt 24 heures avant le départ ; il
+  n'empêche pas le retour s'il manque, mais la fiche dit que la comparaison est impossible. Le contrôle du retour est
+  obligatoire et part avec `POST .../demandes/{id}/retour` (`controle`). Un contrôle ne change plus ; son auteur ajoute ou
+  retire ses photos le jour même et, pour le départ, avant le retour. Ce qui est à signaler devient un signalement à la
+  logistique (`ControlesMission`), sauf s'il est déjà connu et pas encore traité. Un point bon au départ et à signaler au
+  retour ressort sur la mission et dans l'onglet Missions du véhicule (`GET .../parc/{id}/controles`).
 - **Mes missions** : `GET /api/vehicules/mes-vehicules`, ouvert à tous ; le chauffeur y enregistre le
   retour et l'agent y relève le compteur du véhicule qui lui est confié.
 - **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, vignette, plaque, vitres teintées, inspection) : chacun

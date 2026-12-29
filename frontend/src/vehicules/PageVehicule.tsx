@@ -7,6 +7,7 @@ import Icone, { type NomIcone } from '../composants/Icone.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { BonsDuVehicule } from './Bons.tsx'
 import { CoutsDuVehicule } from './Couts.tsx'
+import { ControlesDuVehicule } from './ControleVehicule.tsx'
 import { DialogueFrequences } from './ChampsFrequences.tsx'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
@@ -320,24 +321,27 @@ export default function PageVehicule() {
         )}
 
         {onglet === 'missions' && (
-          <Tableau colonnes={['Destination', 'Départ', 'Retour', 'Chauffeur', 'Distance', 'État']} vide="Aucune mission.">
-            {v.missions.map((m) => (
-              <tr key={m.id}>
-                <td>
-                  <Link to={`/vehicules/demandes/${m.id}`}>{m.destination}</Link>
-                  <div className="discret">{m.direction}</div>
-                </td>
-                <td>{dateHeure(m.depart)}</td>
-                <td>{dateHeure(m.retourEffectif ?? m.retour)}</td>
-                <td>{m.conducteur}</td>
-                <td>{m.kilometrageRetour != null && m.kilometrageDepart != null && km(m.kilometrageRetour - m.kilometrageDepart)}</td>
-                <td>
-                  <PastilleDemande statut={m.statut} />
-                  {m.probleme && <div className="discret">{m.probleme}</div>}
-                </td>
-              </tr>
-            ))}
-          </Tableau>
+          <>
+            <Tableau colonnes={['Destination', 'Départ', 'Retour', 'Chauffeur', 'Distance', 'État']} vide="Aucune mission.">
+              {v.missions.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <Link to={`/vehicules/demandes/${m.id}`}>{m.destination}</Link>
+                    <div className="discret">{m.direction}</div>
+                  </td>
+                  <td>{dateHeure(m.depart)}</td>
+                  <td>{dateHeure(m.retourEffectif ?? m.retour)}</td>
+                  <td>{m.conducteur}</td>
+                  <td>{m.kilometrageRetour != null && m.kilometrageDepart != null && km(m.kilometrageRetour - m.kilometrageDepart)}</td>
+                  <td>
+                    <PastilleDemande statut={m.statut} />
+                    {m.probleme && <div className="discret">{m.probleme}</div>}
+                  </td>
+                </tr>
+              ))}
+            </Tableau>
+            <ControlesDuVehicule vehiculeId={v.id} />
+          </>
         )}
 
         {onglet === 'affectations' && (
