@@ -118,6 +118,7 @@ class PostesTest extends TestRhBase {
         LocalDate jour = LocalDate.now(horloge);
         Map<String, Object> s = saisieAgent(comptabilite);
         s.put("dateNaissance", jour.minusYears(58).plusDays(60).toString());
+        s.put("dateEntree", jour.minusYears(10).toString()); // soixante mois cotisés, exigés pour la retraite
         envoyer(drhU, "/api/rh/agents", s).andExpect(status().isCreated());
 
         // Le directeur ne voit ni l'autre direction, ni la date de la retraite (elle donne l'âge), ni le lien du dossier.

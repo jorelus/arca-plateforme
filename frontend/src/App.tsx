@@ -56,6 +56,7 @@ import PageTableauDeBordRh from './rh/PageTableauDeBordRh.tsx'
 import PageBadge from './rh/PageBadge.tsx'
 import PageModifications from './rh/DemandesModification.tsx'
 import PageDemandesPret from './rh/PageDemandesPret.tsx'
+import PageFormations from './rh/PageFormations.tsx'
 import PagePostes from './rh/PagePostes.tsx'
 import { ACCES_STOCK } from './stock/acces.ts'
 import PageCatalogue from './stock/PageCatalogue.tsx'
@@ -152,6 +153,7 @@ export default function App() {
           <Route path="rh/modifications" element={<Reserve permission={ACCES_RH.validation}><PageModifications /></Reserve>} />
           <Route path="rh/demandes-pret" element={<Reserve permission={ACCES_RH.prets}><PageDemandesPret /></Reserve>} />
           <Route path="rh/postes" element={<PagePostes />} />
+          <Route path="rh/formations" element={<Reserve permission={ACCES_RH.formations}><PageFormations /></Reserve>} />
           <Route path="rh/mon-dossier" element={<PageMonDossier />} />
           <Route path="rh/conges" element={<PageConges />} />
           <Route
