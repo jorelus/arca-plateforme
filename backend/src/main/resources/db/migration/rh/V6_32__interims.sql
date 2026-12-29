@@ -1,6 +1,6 @@
 -- Intérim d'un responsable en congé (Orelus, 29 déc. 2026 ; décret du 17 mai 2005 portant organisation de
--- l'administration centrale de l'État, art. 172) : le responsable propose son remplaçant avec sa demande, le DG ou
--- le DGA désigne, l'administrateur ouvre les accès. Les intérims à organiser se déduisent des congés accordés.
+-- l'administration centrale de l'État, art. 172) : le responsable propose son remplaçant avec sa demande, le DG
+-- désigne, l'administrateur ouvre les accès. Les intérims à organiser se déduisent des congés accordés.
 ALTER TABLE rh.demande_conge ADD COLUMN remplacant_propose_id bigint REFERENCES socle.utilisateur (id);
 COMMENT ON COLUMN rh.demande_conge.remplacant_propose_id IS
     'Remplaçant que le responsable propose pour son absence ; la désignation est dans rh.interim.';

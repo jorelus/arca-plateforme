@@ -540,13 +540,14 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   pouvoirs, jusqu'au retour) ; le décret du même jour sur la fonction publique n'en parle pas. Un responsable
   (tête d'entité ou adjoint dans l'organigramme, ou rôle de responsable au jour du départ) propose son remplaçant dans sa
   demande de congé, parmi ceux de même rang présents à ces dates (`GET /api/rh/conges/remplacants?du=&au=`, champ
-  `remplacantId`, colonne `demande_conge.remplacant_propose_id`). C'est une information pour le DG et le DGA, qui voient ce
-  nom avec la demande : comme l'art. 172 réserve la désignation au chef de l'administration, leur accord signé sur le congé
-  vaut désignation (`congeAccorde`). Sans nom, le congé suit son cours ; le responsable en propose un après coup
-  (`PUT /api/rh/conges/{id}/remplacant`) et le DG ou le DGA le confirme sur la page Intérims. Ils peuvent aussi y choisir
+  `remplacantId`, colonne `demande_conge.remplacant_propose_id`). Le DG et le DGA voient ce nom avec la
+  demande. L'art. 172 réserve la désignation au chef de l'administration : l'accord signé du DG sur le congé vaut désignation
+  (`congeAccorde`). Si le DGA accorde le congé, le DG confirme le nom sur la page Intérims (le DGA n'a de pouvoir que si le DG
+  l'autorise, Orelus, 29 déc.). Sans nom, le congé suit son cours ; le responsable en propose un après coup
+  (`PUT /api/rh/conges/{id}/remplacant`) et le DG confirme de même. Il peut aussi choisir
   quelqu'un d'autre avant l'ouverture des accès (`/designation`, motif obligatoire pour un autre rang) ou écarter l'intérim
-  (`/sans-interim`). Ils ne désignent ni pour leur propre absence ni eux-mêmes, sauf le DG pour son propre congé : le nom
-  qu'il propose vaut désignation. L'administrateur, seul à donner des
+  (`/sans-interim`). Pour le congé du DG, le nom qu'il propose vaut désignation, même si le DGA
+  accorde le congé. L'administrateur, seul à donner des
   rôles (D-14), ouvre ensuite ceux du responsable (`/activation`) : attributions ordinaires, datées du départ à la veille
   de la reprise, jamais `ADMIN_PLATEFORME`. Il peut les arrêter avant (`/fin`, motif). Congé annulé ou refusé après coup :
   les rôles ouverts pour l'intérim sont retirés avec lui (`CompteService.retirerFinInterim`), les autres restent. Rappel

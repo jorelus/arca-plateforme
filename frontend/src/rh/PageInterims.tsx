@@ -11,8 +11,8 @@ import { LIBELLES_ETAT_INTERIM, type CandidatInterim, type InterimVue } from './
 type Fenetre = { action: 'designer' | 'sans' | 'activer' | 'terminer'; interim: InterimVue }
 
 /**
- * Responsables en congé ou bientôt : le responsable propose son remplaçant, l'accord du DG ou du DGA sur le congé le
- * retient, l'administrateur ouvre ses accès pour la période.
+ * Responsables en congé ou bientôt : le responsable propose son remplaçant, l'accord du DG sur le congé le
+ * désigne, l'administrateur ouvre ses accès pour la période.
  */
 export default function PageInterims() {
   const { donnees, erreur, recharger } = useDonnees<InterimVue[]>('/api/rh/interims')
@@ -31,7 +31,7 @@ export default function PageInterims() {
         <div>
           <h1>Intérims</h1>
           <p className="discret sous-titre">
-            Responsables en congé ou bientôt. Le remplaçant proposé est retenu quand le congé est accordé, puis
+            Responsables en congé ou bientôt. Le DG désigne le remplaçant en accordant le congé, puis
             l'administrateur ouvre ses accès jusqu'à la veille du retour.
           </p>
         </div>
@@ -80,7 +80,7 @@ function CarteInterim({ interim: i, ouvrir }: { interim: InterimVue; ouvrir: (ac
         <p>
           {i.propose ? (
             <>
-              Remplaçant proposé : <strong>{i.propose}</strong>, à confirmer.
+              Remplaçant proposé : <strong>{i.propose}</strong>, à confirmer par le DG.
             </>
           ) : (
             "Le responsable n'a proposé personne."
@@ -203,7 +203,7 @@ function ChoixDuRemplacant({ interim: i, onFermer, onFait, candidats }: PropsFen
   )
 }
 
-/** Le DG ou le DGA juge qu'aucun remplaçant n'est nécessaire. */
+/** Le DG juge qu'aucun remplaçant n'est nécessaire. */
 function SansInterim({ interim: i, onFermer, onFait }: PropsFenetre) {
   const [motif, setMotif] = useState('')
   return (
@@ -281,7 +281,7 @@ function Arret({ interim: i, onFermer, onFait }: PropsFenetre) {
       }}
     >
       <Intro icone="alerte" teinte="brique" titre={`${i.remplacant} perd tout de suite les accès de l'intérim`}>
-        Le DG et le DGA sont prévenus et peuvent désigner une autre personne.
+        Le DG est prévenu et peut désigner une autre personne.
       </Intro>
       <label>
         <span>
@@ -293,7 +293,7 @@ function Arret({ interim: i, onFermer, onFait }: PropsFenetre) {
   )
 }
 
-/** Sur la demande de congé accordée d'un responsable : rappelle au DG et au DGA l'intérim à prévoir. */
+/** Sur la demande de congé accordée d'un responsable : rappelle à la Direction générale l'intérim à prévoir. */
 export function InterimDuConge({ demandeId }: { demandeId: number }) {
   const decide = useAuth().aPermission('RH_CONGE_DECIDER')
   const { donnees } = useDonnees<InterimVue[]>(decide ? '/api/rh/interims' : null)
@@ -306,7 +306,7 @@ export function InterimDuConge({ demandeId }: { demandeId: number }) {
         : i.remplacant
           ? `Intérim assuré par ${i.remplacant}. `
           : `Intérim : ${LIBELLES_ETAT_INTERIM[i.etat].toLowerCase()}. `}
-      <Link to="/rh/interims">{i.etat === null ? 'Désigner le remplaçant' : 'Voir les intérims'}</Link>
+      <Link to="/rh/interims">{i.peutDesigner && i.etat === null ? 'Désigner le remplaçant' : 'Voir les intérims'}</Link>
     </p>
   )
 }

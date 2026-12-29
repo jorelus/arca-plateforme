@@ -128,7 +128,7 @@ function ComptesADesactiver() {
   )
 }
 
-/** Intérims décidés par le DG ou le DGA, dont les accès restent à ouvrir. */
+/** Intérims décidés par le DG, dont les accès restent à ouvrir. */
 function InterimsAActiver() {
   const { donnees } = useDonnees<InterimVue[]>('/api/rh/interims')
   if (!donnees) return null
