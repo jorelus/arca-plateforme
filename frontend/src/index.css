@@ -1040,3 +1040,18 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
   .details-demande-poste { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .details-demande-poste dd { margin-bottom: 8px; }
 }
+
+/* Contrôle du véhicule au départ et au retour : de grands boutons, à toucher d'un doigt autour du véhicule. */
+.point-controle { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.point-controle legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.reponses-controle { display: flex; gap: 6px; }
+.reponses-controle label { position: relative; flex: 1 1 0; margin: 0; }
+.reponses-controle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.reponses-controle span { display: grid; place-items: center; min-height: 44px; padding: 4px 6px; text-align: center; font-weight: 400; font-size: 0.92rem; background: #fff; border: 1px solid var(--bordure-champ); border-radius: 8px; }
+.reponses-controle input:checked + span { background: #e3f1e6; border-color: #24613a; color: #24613a; font-weight: 700; }
+.reponses-controle .reponse-alerte input:checked + span { background: #fbe9e6; border-color: #a8382c; color: #a8382c; }
+.reponses-controle input:focus-visible + span { outline: 3px solid var(--arca-bleu); outline-offset: 1px; }
+.remarque-controle { margin: 0 0 14px; }
+.constats-controle { margin: 0; padding-left: 18px; }
+/* Départ et retour côte à côte, pour comparer. */
+.paire-controles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: inherit; }

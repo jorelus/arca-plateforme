@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { dateFr, useDonnees } from '../composants/outils.ts'
 import { useAccesVehicules } from './acces.ts'
 import { DialogueSignalement } from './DialogueSignalement.tsx'
+import { DialogueControleDepart } from './ControleVehicule.tsx'
 import DialogueRetour from './DialogueRetour.tsx'
 import { DialogueIncident, TableauIncidents } from './Incidents.tsx'
 import { DialogueDemandeReparation } from './DialoguesReparation.tsx'
@@ -16,6 +17,7 @@ export default function PageMesMissions() {
   const { donnees, erreur, recharger } = useDonnees<MesVehicules>('/api/vehicules/mes-vehicules')
   // La logistique et son directeur choisissent le chauffeur ; pour les autres, c'est celui qui déclare.
   const { gerer, declarer = gerer } = useAccesVehicules()
+  const [controle, setControle] = useState<MesVehicules['missions'][number] | null>(null)
   const [retour, setRetour] = useState<MesVehicules['missions'][number] | null>(null)
   const [releve, setReleve] = useState<MesVehicules['vehicules'][number] | null>(null)
   const [probleme, setProbleme] = useState<{ id: number; libelle: string } | null>(null)
@@ -28,6 +30,7 @@ export default function PageMesMissions() {
     setIncident(null)
     rechargerDeclares()
     setProbleme(null)
+    setControle(null)
     setRetour(null)
     setReleve(null)
     recharger()
@@ -65,6 +68,11 @@ export default function PageMesMissions() {
                 <td>{dateHeure(m.demande.retour)}</td>
                 <td>{m.demande.vehicule}</td>
                 <td>
+                  {m.controler && (
+                    <button className={m.retour ? 'secondaire' : ''} onClick={() => setControle(m)}>
+                      Contrôler avant le départ
+                    </button>
+                  )}{' '}
                   {m.retour && <button onClick={() => setRetour(m)}>Enregistrer le retour</button>}{' '}
                   {m.vehiculeId != null && (
                     <>
@@ -131,6 +139,14 @@ export default function PageMesMissions() {
       )}
       {reparation && <DialogueDemandeReparation vehicules={[reparation]} onFermer={() => setReparation(null)} />}
       {incident && <DialogueIncident vehicules={[incident]} toutLeParc={declarer} onFermer={() => setIncident(null)} onFait={fait} />}
+      {controle && (
+        <DialogueControleDepart
+          demandeId={controle.demande.id}
+          vehicule={controle.demande.vehicule ?? ''}
+          onFermer={() => setControle(null)}
+          onFait={fait}
+        />
+      )}
       {retour && (
         <DialogueRetour
           demandeId={retour.demande.id}
