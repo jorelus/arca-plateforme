@@ -123,10 +123,10 @@ arca:
   patrimoine:
     # INF-04 : alerte des gestionnaires quand une garantie ou une licence arrive à moins de N jours.
     alerte-jours: ${ARCA_PATRIMOINE_ALERTE_JOURS:30}
-    alerte-planification: ${ARCA_PATRIMOINE_ALERTE_PLANIFICATION:0 0 7 * * *}
+    alerte-planification: ${ARCA_PATRIMOINE_ALERTE_PLANIFICATION:0 0 9 * * *}
   vehicules:
-    # VEH-06, D-49 : rappel des entretiens, documents et compteurs, chaque matin (heure d'Haïti).
-    alerte-planification: ${ARCA_VEHICULES_ALERTE_PLANIFICATION:0 0 7 * * *}
+    # VEH-06, D-49 : rappel des entretiens, documents et compteurs, chaque matin à 9 h, heure d'Haïti (Orelus, 29 déc.).
+    alerte-planification: ${ARCA_VEHICULES_ALERTE_PLANIFICATION:0 0 9 * * *}
   fichiers:
     # Volume des pièces jointes (dossiers RH, puis scans d'archives), hors base (section 8.2).
     repertoire: ${ARCA_FICHIERS_REPERTOIRE:./donnees/fichiers}

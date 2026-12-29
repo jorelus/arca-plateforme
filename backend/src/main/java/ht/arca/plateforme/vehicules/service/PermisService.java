@@ -140,8 +140,8 @@ public class PermisService {
                 + agents.findById(p.getAgentId()).map(Agent::getNomComplet).orElse("un agent"), p, etat(p), null);
     }
 
-    /** Chaque matin à 7 h, comme les échéances des véhicules : une alerte avant l'expiration, une autre après. */
-    @Scheduled(cron = "${arca.vehicules.alerte-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    /** Chaque matin à 9 h, comme les échéances des véhicules : une alerte avant l'expiration, une autre après. */
+    @Scheduled(cron = "${arca.vehicules.alerte-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public void alerter() {
         Set<Long> gestionnaires = parc.gestionnaires();

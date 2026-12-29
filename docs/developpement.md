@@ -44,7 +44,9 @@ Variables d'environnement lues par le backend :
 | `ARCA_SITE_URL` | Adresse du site web qui reçoit la liste des noms chaque nuit (CER-10) ; vide : liste préparée, pas envoyée | vide |
 | `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
 | `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
-| `ARCA_VEHICULES_ALERTE_PLANIFICATION` | Heure des rappels d'échéances des véhicules (cron Spring, heure d'Haïti) ; `-` les désactive | `0 0 7 * * *` |
+| `ARCA_VEHICULES_ALERTE_PLANIFICATION` | Heure des rappels d'échéances des véhicules (cron Spring, heure d'Haïti) ; `-` les désactive | `0 0 9 * * *` |
+| `ARCA_PATRIMOINE_ALERTE_PLANIFICATION` | Heure des alertes de garanties et de licences (même format) ; `-` les désactive | `0 0 9 * * *` |
+| `ARCA_RH_AVIS_PLANIFICATION` | Heure des avis RH du matin (même format) ; `-` les désactive | `0 0 9 * * *` |
 | `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_EVALUATION_SEUIL_NEGATIF` | Note moyenne (sur 5) sous laquelle un résultat d'évaluation est négatif (alerte après trois exercices de suite) | `2.5` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
@@ -609,7 +611,7 @@ informatique » élargi à tous les biens durables (D-20).
   pas les postes sous l'usage (`POSTES_INSUFFISANTS`). La clé d'activation n'est pas gardée, seulement
   une référence (contrat, facture).
 - **Échéances** (INF-04) : `GET /api/patrimoine/echeances?jours=` liste les fins de garantie des biens en
-  usage et les expirations de licences, échues comprises. Chaque matin à 7 h
+  usage et les expirations de licences, échues comprises. Chaque matin à 9 h
   (`ARCA_PATRIMOINE_ALERTE_PLANIFICATION`), les gestionnaires concernés reçoivent une notification par
   échéance à moins de `ARCA_PATRIMOINE_ALERTE_JOURS` jours (30 par défaut), une seule fois par échéance
   (`patrimoine.alerte_echeance`).
