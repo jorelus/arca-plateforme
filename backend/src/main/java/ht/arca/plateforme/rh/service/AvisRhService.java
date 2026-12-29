@@ -23,9 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Avis du matin à la RH (Orelus, 12 déc.) : agents qui reprennent le travail après un congé,
- * anniversaires du jour et, depuis le 28 déc., échéances du personnel (contrat, stage, retraite…). Les destinataires sont les gestionnaires RH dont la portée couvre
- * l'affectation de l'agent ; chaque avis part une seule fois.
+ * Avis du matin à la RH, à 9 h, heure d'Haïti (Orelus, 29 déc.) : agents qui reprennent le travail après un congé,
+ * anniversaires du jour (12 déc.) et échéances du personnel (28 déc. : contrat, stage, position, retraite). Les
+ * destinataires sont les gestionnaires RH dont la portée couvre l'affectation de l'agent ; chaque avis part une
+ * seule fois.
  */
 @Service
 public class AvisRhService {
@@ -57,7 +58,7 @@ public class AvisRhService {
     }
 
     /** Envoie les avis du jour (retours de congé, anniversaires et échéances), chacun une seule fois, et renvoie leur nombre. */
-    @Scheduled(cron = "${arca.rh.avis-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    @Scheduled(cron = "${arca.rh.avis-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int aviser() {
         LocalDate jour = LocalDate.now(horloge);

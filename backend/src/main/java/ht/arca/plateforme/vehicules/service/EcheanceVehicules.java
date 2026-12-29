@@ -117,8 +117,8 @@ public class EcheanceVehicules {
         return trier(calculer(v, parc.parametres(), droits.aujourdhui()));
     }
 
-    /** Chaque matin à 7 h : une notification par échéance proche, puis une autre si elle est dépassée. */
-    @Scheduled(cron = "${arca.vehicules.alerte-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    /** Chaque matin à 9 h : une notification par échéance proche, puis une autre si elle est dépassée. */
+    @Scheduled(cron = "${arca.vehicules.alerte-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public void alerter() {
         LocalDate jour = droits.aujourdhui();
