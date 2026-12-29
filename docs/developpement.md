@@ -22,6 +22,8 @@ Une seule application Spring Boot, une seule base PostgreSQL, une interface Reac
   `V5_xx` patrimoine, `V6_xx` rh, `V7_xx` archives, `V8_xx` evaluation.
 - Une migration publiée ne se modifie jamais : on en ajoute une nouvelle.
 - Dates en `timestamptz`, stockées en UTC et affichées à l'heure d'Haïti (ENF-07).
+- Le jour courant se lit avec `LocalDate.now(horloge)` : l'horloge de l'application est à l'heure d'Haïti,
+  alors que le serveur est en UTC. Jamais `LocalDate.now()` seul.
 - Nommage en français, en snake_case.
 
 ## Configuration

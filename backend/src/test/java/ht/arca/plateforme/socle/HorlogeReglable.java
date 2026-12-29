@@ -4,10 +4,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 
 /** Horloge réglable pour les tests (intérims, verrouillage, codes à 6 chiffres). */
 public class HorlogeReglable extends Clock {
+
+    /** Le fuseau de l'horloge réelle de l'application. */
+    private static final ZoneId HAITI = ZoneId.of("America/Port-au-Prince");
 
     private Instant maintenant = Instant.now();
 
@@ -15,7 +17,7 @@ public class HorlogeReglable extends Clock {
     public void regler(Instant instant) { maintenant = instant; }
     public void reinitialiser() { maintenant = Instant.now(); }
 
-    @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+    @Override public ZoneId getZone() { return HAITI; }
     @Override public Clock withZone(ZoneId zone) { return Clock.fixed(maintenant, zone); }
     @Override public Instant instant() { return maintenant; }
 }

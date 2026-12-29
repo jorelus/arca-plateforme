@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,8 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class JournalControleur {
 
     private final ConsultationJournal consultation;
+    private final Clock horloge;
 
-    public JournalControleur(ConsultationJournal consultation) {
+    public JournalControleur(ConsultationJournal consultation, Clock horloge) {
+        this.horloge = horloge;
         this.consultation = consultation;
     }
 
@@ -65,7 +68,7 @@ public class JournalControleur {
                 new ConsultationJournal.Criteres(identifiant, module, action, entiteType, entiteId, du, au, echecs), tampon);
         reponse.setContentType("text/csv; charset=UTF-8");
         reponse.setHeader("Content-Disposition",
-                "attachment; filename=\"journal-audit-" + LocalDate.now() + ".csv\"");
+                "attachment; filename=\"journal-audit-" + LocalDate.now(horloge) + ".csv\"");
         try (Writer w = new OutputStreamWriter(reponse.getOutputStream(), StandardCharsets.UTF_8)) {
             w.write(tampon.toString());
         }

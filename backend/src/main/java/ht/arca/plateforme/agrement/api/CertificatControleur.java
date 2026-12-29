@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,8 +50,10 @@ public class CertificatControleur {
 
     private final CertificatService service;
     private final RegistreExport export;
+    private final Clock horloge;
 
-    public CertificatControleur(CertificatService service, RegistreExport export) {
+    public CertificatControleur(CertificatService service, RegistreExport export, Clock horloge) {
+        this.horloge = horloge;
         this.service = service;
         this.export = export;
     }
@@ -102,7 +105,7 @@ public class CertificatControleur {
         String csv = export.exporter(new CertificatService.Criteres(q, compagnieId, typeId, statut, du, au));
         reponse.setContentType("text/csv; charset=UTF-8");
         reponse.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"registre-certificats-" + LocalDate.now() + ".csv\"");
+                "attachment; filename=\"registre-certificats-" + LocalDate.now(horloge) + ".csv\"");
         try (Writer w = new OutputStreamWriter(reponse.getOutputStream(), StandardCharsets.UTF_8)) {
             w.write(csv);
         }
