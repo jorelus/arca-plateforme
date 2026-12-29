@@ -9,6 +9,8 @@ export const ACCES_RH = {
   validation: ['RH_MODIFICATION_VALIDER'],
   /** Prêts internes : la DRH, puis le DG ou le DGA. */
   prets: ['RH_PRET_VISER', 'RH_PRET_DECIDER'],
+  /** Intérims : le DG et le DGA désignent, l'administrateur ouvre les accès. */
+  interims: ['RH_CONGE_DECIDER', 'SOCLE_ROLE_ATTRIBUER'],
   /** Ceux qui traitent des demandes de congé (avis, contrôle, décision). */
   traitement: [
     'RH_CONGE_AVIS_SERVICE',

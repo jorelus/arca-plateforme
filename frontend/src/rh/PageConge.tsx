@@ -8,6 +8,7 @@ import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/ou
 import { useAuth } from '../auth/useAuth.ts'
 import { AbsentsEnMemeTemps } from './CalendrierAbsences.tsx'
 import ChampSignature from './ChampSignature.tsx'
+import { InterimDuConge } from './PageInterims.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { texteChevauchement } from './chevauchement.ts'
 import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
@@ -144,6 +145,7 @@ export default function PageConge() {
           {erreurReserve}
         </p>
       )}
+      {r.statut === 'ACCORDEE' && <InterimDuConge demandeId={r.id} />}
       <div className="grille-cartes">
         <CarteFiche titre="Agent" icone="personne" teinte="bleu" sousTitre="Qui part en congé">
           <Ligne libelle="Nom">{r.agent}</Ligne>

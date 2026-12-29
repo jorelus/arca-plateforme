@@ -96,6 +96,7 @@ public class CongeService {
     private final UtilisateurDepot utilisateurs;
     private final DecisionDirectionGenerale fileDg;
     private final AttributionRoleDepot attributions;
+    private final InterimService interims;
     private static final String ROLE_DIRECTEUR = "DIRECTEUR";
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -109,7 +110,8 @@ public class CongeService {
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
                         PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg,
-                        AttributionRoleDepot attributions) {
+                        AttributionRoleDepot attributions, InterimService interims) {
+        this.interims = interims;
         this.fileDg = fileDg;
         this.attributions = attributions;
         this.periodes = periodes;
@@ -567,6 +569,7 @@ public class CongeService {
         }
         d.tracer(null, NatureHistorique.ANNULATION, null, moi.id(), horloge.instant(), m);
         d.clore(StatutConge.ANNULEE, horloge.instant());
+        interims.congeRetire(d, a);
         audit.enregistrer(EvenementAudit.de(Module.RH, ActionAudit.ANNULATION, "Annulation de la demande de congé n° " + d.getId())
                 .entite("demande_conge", d.getId()).construire());
         if (a.getUtilisateurId() != null && !a.getUtilisateurId().equals(moi.id())) {
@@ -752,6 +755,11 @@ public class CongeService {
                 "Demande de congé n° " + d.getId() + " " + fin + " par le DG",
                 "Le DG revient sur la décision du DGA : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au "
                         + d.getDateFin() + " désormais " + fin + ". Motif : " + m, lien(d));
+        if (nouveau == StatutConge.ACCORDEE) {
+            interims.congeAccorde(d, a);
+        } else {
+            interims.congeRetire(d, a);
+        }
         return charge(d);
     }
 
@@ -787,6 +795,7 @@ public class CongeService {
                     d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                             + " de nouveau accordé par la Direction générale. Motif : " + m, lien(d));
         }
+        interims.congeAccorde(d, a);
         return charge(d);
     }
 
@@ -885,6 +894,9 @@ public class CongeService {
                 "Demande de congé n° " + d.getId() + (statut == StatutConge.ACCORDEE ? " accordée" : " refusée"),
                 d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin() + " : " + fin
                         + (statut == StatutConge.ACCORDEE ? " Reprise le " + d.getDateReprise() + "." : ""), lien(d));
+        if (statut == StatutConge.ACCORDEE) {
+            interims.congeAccorde(d, a);
+        }
     }
 
     /** Vrai si l'agent connecté peut traiter l'étape : il en a la permission et ce n'est pas sa propre demande. */

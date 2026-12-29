@@ -1,0 +1,106 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App.tsx'
+import { FournisseurAuth } from '../auth/ContexteAuth.tsx'
+import { serveurFactice } from '../test/serveurFactice.ts'
+import type { CandidatInterim, InterimVue } from './interims.ts'
+
+const session = (permissions: string[]) => ({
+  connecte: true,
+  etape: null,
+  utilisateur: { id: 7, identifiant: 'agent', nomComplet: 'Agent ARCA', directionId: 4, roles: [], permissions },
+  dureeInactiviteMax: 1800,
+})
+
+const interim = (plus: Partial<InterimVue>): InterimVue => ({
+  demandeId: 31,
+  absent: 'Marie Pierre',
+  fonction: 'Directrice',
+  entites: ['Direction administrative'],
+  du: '2027-01-11',
+  au: '2027-01-17',
+  reprise: '2027-01-18',
+  etat: null,
+  remplacant: null,
+  motif: null,
+  decidePar: null,
+  decideLe: null,
+  roles: [
+    { attributionId: 5, libelle: 'Directeur', portee: 'Direction administrative', dejaDetenu: false },
+    { attributionId: 6, libelle: 'Demandeur', portee: "toute l'ARCA", dejaDetenu: true },
+  ],
+  peutDesigner: false,
+  peutActiver: false,
+  peutTerminer: false,
+  ...plus,
+})
+
+const candidats: CandidatInterim[] = [
+  { utilisateurId: 1, nom: 'Anne Absente', detail: 'Direction juridique', memeRang: true, propose: false, empechement: 'en congé du 11/01/2027 au 15/01/2027' },
+  { utilisateurId: 2, nom: 'Luc Jean', detail: 'Direction technique', memeRang: true, propose: true, empechement: null },
+  { utilisateurId: 3, nom: 'Paul Simple', detail: 'Comptabilité', memeRang: false, propose: false, empechement: null },
+]
+
+function afficher() {
+  render(
+    <MemoryRouter initialEntries={['/rh/interims']}>
+      <FournisseurAuth>
+        <App />
+      </FournisseurAuth>
+    </MemoryRouter>,
+  )
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Intérims', () => {
+  it('propose au DG un remplaçant de même rang et demande un motif pour un autre rang', async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['RH_CONGE_DECIDER']) }),
+      'GET /api/rh/interims': () => ({ corps: [interim({ peutDesigner: true })] }),
+      'GET /api/rh/interims/31/candidats': () => ({ corps: candidats }),
+      'POST /api/rh/interims/31/designation': () => ({ corps: interim({ etat: 'DESIGNE' }) }),
+    })
+    afficher()
+    await userEvent.click(await screen.findByRole('button', { name: 'Désigner le remplaçant' }))
+    const fenetre = within(await screen.findByRole('dialog', { name: 'Intérim de Marie Pierre' }))
+    const champ = await fenetre.findByRole('combobox', { name: /Remplaçant/ })
+    expect(champ).toHaveValue('Luc Jean')
+    expect(fenetre.getByRole('textbox', { name: /Motif/ })).not.toBeRequired()
+    await userEvent.click(champ)
+    expect(fenetre.getByRole('option', { name: /Anne Absente/ })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(fenetre.getByRole('option', { name: /Paul Simple/ }))
+    const motif = fenetre.getByRole('textbox', { name: /Motif/ })
+    expect(motif).toBeRequired()
+    await userEvent.type(motif, 'Connaît les dossiers')
+    await userEvent.click(fenetre.getByRole('button', { name: 'Désigner' }))
+    await waitFor(() =>
+      expect(appels).toContainEqual({
+        cle: 'POST /api/rh/interims/31/designation',
+        corps: { remplacantId: 3, motif: 'Connaît les dossiers' },
+      }),
+    )
+    expect(await screen.findByText(/Paul Simple assure l'intérim de Marie Pierre/)).toBeInTheDocument()
+  })
+
+  it("l'administrateur ouvre les rôles que le remplaçant n'a pas", async () => {
+    const appels = serveurFactice({
+      'GET /api/auth/session': () => ({ corps: session(['SOCLE_ROLE_ATTRIBUER']) }),
+      'GET /api/rh/interims': () => ({
+        corps: [interim({ etat: 'DESIGNE', remplacant: 'Luc Jean', decidePar: 'Le DG', decideLe: '2027-01-05T14:00:00Z', peutActiver: true })],
+      }),
+      'POST /api/rh/interims/31/activation': () => ({ corps: interim({ etat: 'ACTIF' }) }),
+    })
+    afficher()
+    expect(await screen.findAllByRole('link', { name: 'Intérims' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /remplaçant/ })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ouvrir les accès' }))
+    const fenetre = within(screen.getByRole('dialog'))
+    expect(fenetre.getByRole('checkbox', { name: /Demandeur/ })).toBeDisabled()
+    await userEvent.click(fenetre.getByRole('button', { name: 'Ouvrir les accès' }))
+    await waitFor(() =>
+      expect(appels).toContainEqual({ cle: 'POST /api/rh/interims/31/activation', corps: { attributionIds: [5] } }),
+    )
+  })
+})
