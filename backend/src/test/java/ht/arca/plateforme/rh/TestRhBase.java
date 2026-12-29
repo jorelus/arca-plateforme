@@ -14,6 +14,7 @@ import ht.arca.plateforme.socle.domaine.Utilisateur;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HashMap;
@@ -39,6 +40,14 @@ public abstract class TestRhBase extends TestSocleBase {
     protected Direction comptabilite;
     protected Direction autreDirection;
 
+    /**
+     * Fixe la date des tests au 21 décembre 2026, 9 h en Haïti : leurs congés ont des dates écrites en dur, et un
+     * congé ne commence pas dans le passé. L'horloge est remise à l'heure après chaque test.
+     */
+    protected void fixerLeJourDesConges() {
+        horloge.regler(Instant.parse("2026-12-21T14:00:00Z"));
+    }
+
     protected void organigramme() {
         drh = creerDirection("DRH", TypeDirection.DIRECTION, dg());
         da = creerDirection("DA", TypeDirection.DIRECTION, dg());
@@ -55,7 +64,7 @@ public abstract class TestRhBase extends TestSocleBase {
     /** Agent qui a le rôle donné ; portée vide = toute l'ARCA. */
     protected Utilisateur avecRole(String prefixe, String role, Direction portee) {
         Utilisateur u = agent(prefixe, portee == null ? drh : portee);
-        attribuer(u, role, portee, LocalDate.now().minusDays(1), null);
+        attribuer(u, role, portee, LocalDate.now(horloge).minusDays(1), null);
         return u;
     }
 

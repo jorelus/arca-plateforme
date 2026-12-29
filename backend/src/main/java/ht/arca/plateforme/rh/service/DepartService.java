@@ -150,7 +150,7 @@ public class DepartService {
      * Chaque matin : agents dont la date de départ est passée sans que le dossier soit clôturé (biens à rendre, par
      * exemple) et dont le compte est encore ouvert. Un seul avis par départ et par date.
      */
-    @Scheduled(cron = "${arca.rh.avis-planification:0 0 7 * * *}", zone = "America/Port-au-Prince")
+    @Scheduled(cron = "${arca.rh.avis-planification:0 0 9 * * *}", zone = "America/Port-au-Prince")
     @Transactional
     public int rappelerComptesOuverts() {
         int envoyes = 0;
