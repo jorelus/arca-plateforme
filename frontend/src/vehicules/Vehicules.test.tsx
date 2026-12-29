@@ -7,6 +7,7 @@ import { DialogueDocument, DialogueRemplacement } from './DialoguesVehicule.tsx'
 import { TableauCouts } from './Couts.tsx'
 import { aujourdhuiIso } from '../composants/outils.ts'
 import { serveurFactice } from '../test/serveurFactice.ts'
+import type { Controle } from './controles.ts'
 import type { Bon, FicheDemande, FicheVehicule, LigneDemande } from './types.ts'
 
 /** Session simulée, avec les permissions voulues. */
@@ -226,8 +227,75 @@ test('le chauffeur enregistre le kilométrage au retour de sa mission', async ()
   await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer le retour' }))
   const dialogue = screen.getByRole('dialog')
   await userEvent.type(within(dialogue).getByLabelText(/Kilométrage au retour/), '42310')
+  await toutEstBon(dialogue)
   await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le retour' }))
-  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/retour')?.corps).toMatchObject({ kilometrage: 42310, probleme: null })
+  expect(appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/retour')?.corps).toMatchObject({
+    kilometrage: 42310,
+    probleme: null,
+    controle: { jauge: 2, points: expect.arrayContaining([{ point: 'PNEUS', etat: 'BON', remarque: null }]) },
+  })
+})
+
+/** Répond « Bon » à chaque point et la moitié à la jauge. */
+async function toutEstBon(dialogue: HTMLElement) {
+  await userEvent.click(within(dialogue).getByRole('radio', { name: '1/2' }))
+  for (const r of within(dialogue).getAllByRole('radio', { name: 'Bon' })) await userEvent.click(r)
+}
+
+/** Contrôle d'essai avec un problème de carrosserie. */
+const controle = (moment: 'DEPART' | 'RETOUR', nouveau: boolean): Controle => ({
+  id: moment === 'DEPART' ? 1 : 2,
+  demandeId: 5,
+  destination: 'Les Cayes',
+  vehiculeId: 3,
+  moment,
+  faitLe: '2027-01-11T11:00:00Z',
+  auteur: 'Paul Jean',
+  jauge: 4,
+  apresDepart: false,
+  photosOuvertes: false,
+  points: [{ point: 'CARROSSERIE', etat: 'A_SIGNALER', remarque: 'Portière rayée', nouveau }],
+  photos: [],
+})
+
+test('le chauffeur contrôle le véhicule avant de partir et décrit ce qui ne va pas', async () => {
+  const appels = serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/mes-vehicules': () => ({
+      corps: {
+        missions: [{ demande: { ...ligne, statut: 'ATTRIBUEE', vehicule: 'AA-1 Toyota Hilux' }, controler: true, retour: false, kilometrage: 42000 }],
+        vehicules: [],
+      },
+    }),
+    'POST /api/vehicules/demandes/5/controle-depart': () => ({ statut: 201, corps: [controle('DEPART', false)] }),
+  })
+  afficher('/vehicules/mes-missions')
+  await userEvent.click(await screen.findByRole('button', { name: 'Contrôler avant le départ' }))
+  const dialogue = screen.getByRole('dialog')
+  await toutEstBon(dialogue)
+  await userEvent.click(within(within(dialogue).getByRole('group', { name: /Pneus/ })).getByRole('radio', { name: 'À signaler' }))
+  const remarque = within(dialogue).getByLabelText(/Pneus : ce qui ne va pas/)
+  expect(remarque).toBeRequired()
+  await userEvent.type(remarque, 'Pneu avant lisse')
+  await userEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer le contrôle' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  const corps = appels.find((a) => a.cle === 'POST /api/vehicules/demandes/5/controle-depart')?.corps as { points: unknown[] }
+  expect(corps.points).toHaveLength(10)
+  expect(corps.points).toContainEqual({ point: 'PNEUS', etat: 'A_SIGNALER', remarque: 'Pneu avant lisse' })
+})
+
+test('la fiche de la mission montre ce qui était bon au départ', async () => {
+  serveurFactice({
+    'GET /api/auth/session': () => ({ corps: session([]) }),
+    'GET /api/vehicules/demandes/5': () => ({
+      corps: { ...demande, vehiculeId: 3, demande: { ...ligne, statut: 'CLOTUREE' }, actions: { ...demande.actions, attribuer: false } },
+    }),
+    'GET /api/vehicules/demandes/5/controles': () => ({ corps: [{ ...controle('DEPART', false), points: [] }, controle('RETOUR', true)] }),
+  })
+  afficher('/vehicules/demandes/5')
+  expect(await screen.findByText('Bon au départ')).toBeInTheDocument()
+  expect(screen.queryByText(/la comparaison est impossible/)).not.toBeInTheDocument()
+  expect(screen.getByText('Tout est bon')).toBeInTheDocument()
 })
 
 test("la logistique enregistre un plein payé à la station avec sa facture", async () => {
