@@ -22,6 +22,7 @@ class DroitsCongesTest extends TestRhBase {
 
     @BeforeEach
     void preparer() throws Exception {
+        fixerLeJourDesConges();
         organigramme();
         rh = avecRole("rh", "DIRECTEUR_RH", null);
     }
