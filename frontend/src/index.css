@@ -592,6 +592,7 @@ input:disabled, select:disabled, textarea:disabled { background: #f4f6f9; color:
 }
 .intro-formulaire strong { color: var(--teinte); display: block; }
 .intro-texte { font-size: 0.9rem; color: #33414f; }
+.intro-texte button { margin-top: 8px; }
 .intro-texte p { margin: 0; }
 .champs-colonnes > fieldset.champ-telephone, .champs-colonnes > fieldset.lieu-naissance { background: none; }
 .section-description { margin: 0 0 12px; }
@@ -1007,4 +1008,3 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 .comparaison-signature figure { flex: 1 1 220px; }
 .comparaison-signature figure img { width: 100%; background: #fff; border: 1px solid var(--bordure); border-radius: 8px; }
 .comparaison-photo { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--bordure); }
-.intro-texte button { margin-top: 8px; }
