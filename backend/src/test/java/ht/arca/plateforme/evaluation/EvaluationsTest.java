@@ -2,6 +2,7 @@ package ht.arca.plateforme.evaluation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** Campagne, circuit d'une évaluation et confidentialité (décret du 17 mai 2005, art. 71 à 75). */
 class EvaluationsTest extends TestEvaluationBase {
@@ -60,6 +62,34 @@ class EvaluationsTest extends TestEvaluationBase {
         campagneOuverte();
         assertThat(jdbc.sql("SELECT count(*) FROM evaluation.evaluation WHERE agent_id = ?")
                 .params(dossierEmploye.getId()).query(Long.class).single()).isZero();
+    }
+
+    /** Art. 73 : les besoins notés dans une évaluation rendue servent au plan de formation, avec les mêmes limites de lecture. */
+    @Test
+    void lesBesoinsDeFormationServentAuPlan() throws Exception {
+        campagneOuverte();
+        long e = evaluationDe(dossierEmploye);
+        repondre(employe, e, true).andExpect(status().isOk());
+        Map<String, Object> s = saisieEvaluation(e, 4, false);
+        s.put("besoinsFormation", "Excel avancé");
+        remplacer(chef, "/api/evaluations/" + e + "/evaluation", s).andExpect(status().isOk());
+        besoins(responsableRh).andExpect(jsonPath("$", hasSize(0)));
+
+        s = saisieEvaluation(e, 4, true);
+        s.put("besoinsFormation", "Excel avancé");
+        remplacer(chef, "/api/evaluations/" + e + "/evaluation", s).andExpect(status().isOk());
+        besoins(responsableRh).andExpect(jsonPath("$[0].besoin").value("Excel avancé"))
+                .andExpect(jsonPath("$[0].agentId").value(dossierEmploye.getId()));
+        assertThat(jdbc.sql("SELECT count(*) FROM socle.journal_audit WHERE action = 'CONSULTATION_SENSIBLE' "
+                + "AND entite_type = 'evaluation' AND entite_id = ? AND utilisateur_id = ?")
+                .params(String.valueOf(e), responsableRh.getId()).query(Long.class).single()).isEqualTo(1);
+        // Le directeur propose des formations, mais ne lit pas l'évaluation menée par son chef de service.
+        besoins(directeur).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    private ResultActions besoins(Utilisateur u) throws Exception {
+        int exercice = droits.aujourdhui().getMonthValue() >= 10 ? droits.aujourdhui().getYear() : droits.aujourdhui().getYear() - 1;
+        return mvc.perform(get("/api/rh/plans-formation/" + exercice + "/besoins").with(en(u))).andExpect(status().isOk());
     }
 
     @Test

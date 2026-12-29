@@ -3,6 +3,7 @@ package ht.arca.plateforme.evaluation.depot;
 import ht.arca.plateforme.evaluation.domaine.Evaluation;
 import ht.arca.plateforme.evaluation.domaine.StatutEvaluation;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -18,6 +19,9 @@ public interface EvaluationDepot extends JpaRepository<Evaluation, Long> {
     List<Evaluation> findByAgentIdOrderByExerciceDesc(Long agentId);
 
     List<Evaluation> findByEvaluateurIdOrderByExerciceDesc(Long evaluateurId);
+
+    /** Évaluations où le supérieur a noté un besoin de formation. */
+    List<Evaluation> findByExerciceInAndBesoinsFormationIsNotNull(Collection<Integer> exercices);
 
     /** Agents qui ont déjà une évaluation pour cet exercice. */
     @Query("select e.agentId from Evaluation e where e.exercice = ?1")

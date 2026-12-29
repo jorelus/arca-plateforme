@@ -123,6 +123,7 @@ export default function Gabarit() {
     { lien: '/rh/personnel', libelle: 'Personnel', permissions: ACCES_RH.dossiers },
     // Tout le personnel voit les postes vacants (décret du 17 mai 2005, art. 34) ; le reste suit les droits.
     { lien: '/rh/postes', libelle: 'Postes', permissions: null },
+    { lien: '/rh/formations', libelle: 'Plan de formation', permissions: ACCES_RH.formations },
     { lien: '/rh/presences', libelle: 'Présences', permissions: ACCES_RH.presences },
     { lien: '/rh/modifications', libelle: 'Modifications à valider', permissions: ACCES_RH.validation },
     { lien: '/rh/demandes-pret', libelle: 'Prêts à décider', permissions: ACCES_RH.prets },

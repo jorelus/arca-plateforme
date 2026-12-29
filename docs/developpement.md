@@ -598,6 +598,19 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   personne retenue, dont le dossier doit porter ce poste (`AGENT_PAS_AU_POSTE`). Pour un recrutement externe, la date
   d'envoi du besoin à l'OMRH est exigée avant (`OMRH_OBLIGATOIRE`, art. 55 ; arrêté du 2 avril 2013, art. 14).
   Écran `/rh/postes` (`PagePostes.tsx`), `?vue=demandes`, `?demander=<poste>`.
+- **Plan de formation** (Orelus, 29 déc., V6_30, `/api/rh/plans-formation/{exercice}` et `/api/rh/formations-prevues`,
+  `PlanFormationService`) : formations à venir, un plan par exercice fiscal (décret du 17 mai 2005, art. 42 et 45) ; les
+  formations suivies restent dans `rh.formation_suivie`. 1. le directeur propose pour l'exercice en cours ou le suivant
+  (`RH_FORMATION_PROPOSER`), à partir s'il le veut des besoins notés dans les évaluations (art. 73 ; interface
+  `BesoinsFormation`, fournie par le module Évaluation avec ses propres limites de lecture) ; 2. la RH retient ou écarte
+  avec un motif (`RH_FORMATION_GERER`) ; ce qu'elle ajoute est retenu d'office ; 3. elle soumet le plan, alors figé ; le
+  coût est exigé (`COUT_MANQUANT`) ; 4. le DG ou le DGA approuve ou renvoie avec un motif (`RH_FORMATION_DECIDER`, file
+  commune `DecisionDirectionGenerale`) ; 5. la RH fixe les dates, puis note les présents : la formation s'ajoute à leur
+  dossier. Une formation retenue après l'approbation remet le plan en préparation sans toucher aux formations déjà
+  approuvées. La RH n'annule jamais une formation approuvée : le DG le fait, ou le DGA s'il l'a approuvée. Moins de deux
+  ans de service (art. 115) : signalé, pas bloqué. Date d'envoi à l'OMRH notée, sans bloquer (art. 45). Rappel unique à
+  9 h quand une formation finie n'est pas enregistrée. L'agent voit ses formations approuvées dans son dossier. Une
+  formation à titre personnel reste une disponibilité (art. 116 à 119). Écran `/rh/formations` (`PageFormations.tsx`).
 - **Écrans** (`frontend/src/rh`), menu « Ressources humaines » : « Mon dossier » et « Congés » pour tous
   les agents ; « Personnel » (`RH_DOSSIER_LIRE`, gestion avec `RH_DOSSIER_GERER`), « Présences »
   (`RH_PRESENCE_*`) et « Paramètres des congés » (`RH_CONGE_PARAMETRER`) selon les droits.

@@ -26,6 +26,11 @@ public final class PermissionsRh {
     public static final String POSTE_DEMANDER = "RH_POSTE_DEMANDER";
     public static final String POSTE_VERIFIER = "RH_POSTE_VERIFIER";
     public static final String POSTE_DECIDER = "RH_POSTE_DECIDER";
+    /** Plan de formation (V6_30). */
+    public static final String FORMATION_CONSULTER = "RH_FORMATION_CONSULTER";
+    public static final String FORMATION_PROPOSER = "RH_FORMATION_PROPOSER";
+    public static final String FORMATION_GERER = "RH_FORMATION_GERER";
+    public static final String FORMATION_DECIDER = "RH_FORMATION_DECIDER";
 
     private PermissionsRh() {
     }

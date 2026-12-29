@@ -13,6 +13,8 @@ export const ACCES_RH = {
   interims: ['RH_CONGE_DECIDER', 'SOCLE_ROLE_ATTRIBUER'],
   /** Tableau des postes prévus et demandes de poste ; la liste des postes vacants est ouverte à tous. */
   postes: ['RH_POSTE_CONSULTER'],
+  /** Plan de formation ; chaque agent voit les siennes dans son dossier. */
+  formations: ['RH_FORMATION_CONSULTER'],
   /** Ceux qui traitent des demandes de congé (avis, contrôle, décision). */
   traitement: [
     'RH_CONGE_AVIS_SERVICE',
