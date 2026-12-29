@@ -44,7 +44,9 @@ Variables d'environnement lues par le backend :
 | `ARCA_SITE_URL` | Adresse du site web qui reçoit la liste des noms chaque nuit (CER-10) ; vide : liste préparée, pas envoyée | vide |
 | `ARCA_SITE_JETON` | Secret partagé avec le site (en-tête Bearer et signature HMAC-SHA256) | vide |
 | `ARCA_SITE_PLANIFICATION` | Heure de l'envoi au site (cron Spring, heure d'Haïti) ; `-` le désactive | `0 0 3 * * *` |
-| `ARCA_VEHICULES_ALERTE_PLANIFICATION` | Heure des rappels d'échéances des véhicules (cron Spring, heure d'Haïti) ; `-` les désactive | `0 0 7 * * *` |
+| `ARCA_VEHICULES_ALERTE_PLANIFICATION` | Heure des rappels d'échéances des véhicules (cron Spring, heure d'Haïti) ; `-` les désactive | `0 0 9 * * *` |
+| `ARCA_PATRIMOINE_ALERTE_PLANIFICATION` | Heure des alertes de garanties et de licences (même format) ; `-` les désactive | `0 0 9 * * *` |
+| `ARCA_RH_AVIS_PLANIFICATION` | Heure des avis RH du matin (même format) ; `-` les désactive | `0 0 9 * * *` |
 | `ARCA_FICHIERS_REPERTOIRE` | Volume des pièces jointes (dossiers RH), hors base | `./donnees/fichiers` |
 | `ARCA_EVALUATION_SEUIL_NEGATIF` | Note moyenne (sur 5) sous laquelle un résultat d'évaluation est négatif (alerte après trois exercices de suite) | `2.5` |
 | `ARCA_COOKIE_SECURE` | Cookie de session réservé à HTTPS | `true` (profil `dev` : `false`) |
@@ -403,7 +405,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
   l'agent passe par `JournalAudit.tracerConsultation`. Une mise à jour inscrit au journal la liste des
   champs modifiés, jamais leurs valeurs. `GET /api/rh/mon-dossier` : le dossier de l'agent connecté
   (204 s'il n'en a pas), sans trace.
-- **Avis du matin à la RH** (Orelus, 12 déc., `AvisRhService`, 7 h, `arca.rh.avis-planification`) :
+- **Avis du matin à la RH** (Orelus, 12 déc., `AvisRhService`, 9 h depuis le 29 déc., heure d'Haïti, `arca.rh.avis-planification`) :
   « Retour de congé » pour chaque congé accordé dont la reprise tombe ce jour, « Anniversaire » pour
   chaque agent actif né ce jour (29 février fêté le 28 les années ordinaires). Destinataires : titulaires
   de `RH_DOSSIER_LIRE` dont la portée couvre l'affectation de l'agent, sauf l'agent lui-même ; un avis
@@ -413,7 +415,7 @@ Schéma `rh`, migrations `V6_xx`, paquetage `ht.arca.plateforme.rh`.
 - **Échéances du personnel** (Orelus, 28 déc., `EcheancesRhService`, V6_25) : fin de contrat (`date_fin_contrat`,
   contractuel ou consultant), de stage (six mois après l'entrée, ou fin de la dernière prolongation), de détachement ou
   de disponibilité, et retraite (date fixée par la RH, sinon 58 ans pour un fonctionnaire ou un contractuel). La RH est
-  prévenue le matin une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
+  prévenue à 9 h une fois à l'approche (60, 30, 90 et 180 jours, `arca.rh.alerte-*-jours`) et une fois la date passée ;
   une date repoussée est annoncée de nouveau. L'accueil RH les liste (« Échéances à suivre ») jusqu'à la mise à jour du
   dossier. Une suite déjà enregistrée (renouvellement, réintégration, titularisation) ou un départ en cours arrête l'alerte.
 - **Droits par niveau** (Orelus, 11 déc., V6_08) : « Directeur RH » (`DIRECTEUR_RH`) a tout et SEUL
@@ -641,7 +643,7 @@ informatique » élargi à tous les biens durables (D-20).
   pas les postes sous l'usage (`POSTES_INSUFFISANTS`). La clé d'activation n'est pas gardée, seulement
   une référence (contrat, facture).
 - **Échéances** (INF-04) : `GET /api/patrimoine/echeances?jours=` liste les fins de garantie des biens en
-  usage et les expirations de licences, échues comprises. Chaque matin à 7 h
+  usage et les expirations de licences, échues comprises. Chaque matin à 9 h
   (`ARCA_PATRIMOINE_ALERTE_PLANIFICATION`), les gestionnaires concernés reçoivent une notification par
   échéance à moins de `ARCA_PATRIMOINE_ALERTE_JOURS` jours (30 par défaut), une seule fois par échéance
   (`patrimoine.alerte_echeance`).
@@ -707,6 +709,14 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   direction ; la validation finale revient au directeur administratif, puis la logistique attribue un
   véhicule et un chauffeur. RG-29 : ni véhicule ni chauffeur réservé deux fois ; un véhicule affecté, au
   garage ou trop petit n'est pas proposé (`GET .../demandes/{id}/vehicules` donne la raison).
+- **Contrôle au départ et au retour** (Orelus, 29 déc. 2026, V4_20) : le chauffeur, le demandeur ou la logistique répond
+  « Bon », « À signaler » (remarque obligatoire) ou « Sans objet » pour dix points (`PointControle`), avec la jauge en
+  quarts et 10 photos au plus. `POST .../demandes/{id}/controle-depart`, au plus tôt 24 heures avant le départ ; il
+  n'empêche pas le retour s'il manque, mais la fiche dit que la comparaison est impossible. Le contrôle du retour est
+  obligatoire et part avec `POST .../demandes/{id}/retour` (`controle`). Un contrôle ne change plus ; son auteur ajoute ou
+  retire ses photos le jour même et, pour le départ, avant le retour. Ce qui est à signaler devient un signalement à la
+  logistique (`ControlesMission`), sauf s'il est déjà connu et pas encore traité. Un point bon au départ et à signaler au
+  retour ressort sur la mission et dans l'onglet Missions du véhicule (`GET .../parc/{id}/controles`).
 - **Mes missions** : `GET /api/vehicules/mes-vehicules`, ouvert à tous ; le chauffeur y enregistre le
   retour et l'agent y relève le compteur du véhicule qui lui est confié.
 - **Entretiens** (D-45), **pièces changées** (D-46), **documents** (assurance, vignette, plaque, vitres teintées, inspection) : chacun

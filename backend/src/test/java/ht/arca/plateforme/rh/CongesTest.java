@@ -26,6 +26,7 @@ class CongesTest extends TestRhBase {
 
     @BeforeEach
     void preparer() throws Exception {
+        fixerLeJourDesConges();
         organigramme();
         rh = avecRole("rh", "DIRECTEUR_RH", null);
         chef = avecRole("chef", "CHEF_SERVICE", comptabilite);
@@ -142,11 +143,11 @@ class CongesTest extends TestRhBase {
 
     @Test
     void les_jours_feries_et_les_fins_de_semaine_ne_comptent_pas() throws Exception {
-        // Du lundi 17 au lundi 24 mai 2027 : le mardi 18 est férié (fête du Drapeau), puis une fin de semaine.
-        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-05-17", "dateFin", "2027-05-24"))
+        // Du lundi 28 décembre 2026 au lundi 4 janvier 2027 : le 1er janvier est férié, le 2 tombe un samedi.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2026-12-28", "dateFin", "2027-01-04"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.joursOuvrables").value(5))
-                .andExpect(jsonPath("$.dateReprise").value("2027-05-25"))
+                .andExpect(jsonPath("$.dateReprise").value("2027-01-05"))
                 .andExpect(jsonPath("$.solde.acquis").value(15));
     }
 
@@ -228,7 +229,7 @@ class CongesTest extends TestRhBase {
         long id = id(demander(nouveau, null, "2027-05-24", "2027-05-25"));
         traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Contrôle et approbation de la DRH"));
-        attribuer(nouveau, "DIRECTEUR", autreDirection, java.time.LocalDate.now().minusDays(1), null);
+        attribuer(nouveau, "DIRECTEUR", autreDirection, java.time.LocalDate.now(horloge).minusDays(1), null);
         conges.passerEtapesDesactivees();
         mvc.perform(get("/api/rh/conges/" + id).with(en(dg)))
                 .andExpect(jsonPath("$.demande.etapeEnAttente").value("Décision de la Direction générale"))
