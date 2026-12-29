@@ -155,6 +155,7 @@ class AvisRhTest extends TestRhBase {
 
         Map<String, Object> senior = saisieAgent(comptabilite);
         senior.put("dateNaissance", jour.minusYears(58).plusDays(100).toString());
+        senior.put("dateEntree", jour.minusYears(8).toString());
         creer(drhU, senior);
 
         avis.aviser();

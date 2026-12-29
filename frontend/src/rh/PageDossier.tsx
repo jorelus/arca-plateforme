@@ -679,6 +679,17 @@ function Depart({
                 </option>
               ))}
             </select>
+            {motif === 'RETRAITE' && (
+              <span className="discret petit">
+                58 ans et 60 mois cotisés ; dès 55 ans si l'agent l'a demandé (à noter dans « Paie et retraite »).
+              </span>
+            )}
+            {motif === 'INCAPACITE' && (
+              <span className="discret petit">
+                Après le congé de longue durée, attestée par trois médecins, dont un désigné par la Direction de la
+                Pension (décret du 9 octobre 2015, art. 20 et 21).
+              </span>
+            )}
           </label>
           <label>
             Observations

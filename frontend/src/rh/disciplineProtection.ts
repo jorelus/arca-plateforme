@@ -56,6 +56,10 @@ export interface FicheProtection {
   assuranceFin: string | null
   numeroPension: string | null
   dateRetraitePrevue: string | null
+  moisCotisesAilleurs: number | null
+  moisSansCotisation: number | null
+  /** La rente anticipée est le choix de l'agent : date de sa demande. */
+  retraiteAnticipeeDemandeeLe: string | null
   observations: string | null
   version: number
 }
@@ -63,10 +67,14 @@ export interface FicheProtection {
 export interface ProtectionVue {
   masquee: boolean
   fiche: FicheProtection | null
-  /** 55 ans, 58 ans et cinq ans de service à l'ARCA : calculés d'après le dossier. */
+  /** false : stagiaire ou consultant, que le décret ne vise pas ; aucune date n'est donnée. */
+  pensionConcernee: boolean
+  /** 55 ou 58 ans ET 60 mois cotisés : la plus tardive des deux dates, calculée d'après le dossier. */
   retraiteAnticipeeLe: string | null
   retraiteNormaleLe: string | null
-  cinqAnsLe: string
+  age58Le: string | null
+  soixanteMoisLe: string | null
+  moisCotises: number
 }
 
 export const LIBELLES_SANCTION: Record<TypeSanction, string> = {

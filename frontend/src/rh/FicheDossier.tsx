@@ -323,7 +323,13 @@ export default function FicheDossier({
             </Carte>
           </div>
           <RubriquePrets agentId={a.id} droits={droits} onDemande={onDemande} />
-          <RubriqueProtection agentId={a.id} droits={droits} onDemande={onDemande} />
+          <RubriqueProtection
+            agentId={a.id}
+            etatCivil={a.etatCivil}
+            pieces={pieces ?? null}
+            droits={droits}
+            onDemande={onDemande}
+          />
         </div>
       )}
 

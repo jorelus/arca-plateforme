@@ -37,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class DepartService {
 
     private final DossierService dossiers;
+    private final ProtectionService protection;
     private final List<BiensAffectes> sources;
     private final DroitsService droits;
     private final AttributionRoleDepot attributions;
@@ -48,7 +49,7 @@ public class DepartService {
     private final CloisonnementService cloisonnement;
     private final JdbcClient jdbc;
 
-    public DepartService(DossierService dossiers, List<BiensAffectes> sources, DroitsService droits,
+    public DepartService(DossierService dossiers, ProtectionService protection, List<BiensAffectes> sources, DroitsService droits,
                          AttributionRoleDepot attributions, NotificationService notifications, JournalAudit audit, Clock horloge,
                          AgentDepot agents, CompteService comptes, CloisonnementService cloisonnement, JdbcClient jdbc) {
         this.agents = agents;
@@ -56,6 +57,7 @@ public class DepartService {
         this.cloisonnement = cloisonnement;
         this.jdbc = jdbc;
         this.dossiers = dossiers;
+        this.protection = protection;
         this.sources = sources;
         this.droits = droits;
         this.attributions = attributions;
@@ -76,6 +78,9 @@ public class DepartService {
         }
         if (date.isBefore(a.getDateEntree())) {
             throw new ErreurMetier("DATES_INCOHERENTES", "Le départ ne peut pas précéder la date d'entrée.");
+        }
+        if (motif == MotifDepart.RETRAITE) {
+            protection.verifierDepart(a, date);
         }
         a.setStatut(StatutAgent.DEPART_EN_COURS);
         a.setDateDepart(date);

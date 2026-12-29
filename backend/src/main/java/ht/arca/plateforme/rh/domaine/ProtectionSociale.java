@@ -39,6 +39,18 @@ public class ProtectionSociale extends EntiteSuivie {
     @Column(name = "date_retraite_prevue")
     private LocalDate dateRetraitePrevue;
 
+    /** Mois cotisés au fonds de pension dans une autre institution publique. */
+    @Column(name = "mois_cotises_ailleurs")
+    private Integer moisCotisesAilleurs;
+
+    /** Mois à l'ARCA sans cotisation versée, hors disponibilités. */
+    @Column(name = "mois_sans_cotisation")
+    private Integer moisSansCotisation;
+
+    /** L'agent a demandé la rente anticipée ce jour-là. */
+    @Column(name = "retraite_anticipee_demandee_le")
+    private LocalDate retraiteAnticipeeDemandeeLe;
+
     @Column(length = 500)
     private String observations;
 
@@ -63,6 +75,12 @@ public class ProtectionSociale extends EntiteSuivie {
     public void setNumeroPension(String numeroPension) { this.numeroPension = numeroPension; }
     public LocalDate getDateRetraitePrevue() { return dateRetraitePrevue; }
     public void setDateRetraitePrevue(LocalDate dateRetraitePrevue) { this.dateRetraitePrevue = dateRetraitePrevue; }
+    public Integer getMoisCotisesAilleurs() { return moisCotisesAilleurs; }
+    public void setMoisCotisesAilleurs(Integer mois) { this.moisCotisesAilleurs = mois; }
+    public Integer getMoisSansCotisation() { return moisSansCotisation; }
+    public void setMoisSansCotisation(Integer mois) { this.moisSansCotisation = mois; }
+    public LocalDate getRetraiteAnticipeeDemandeeLe() { return retraiteAnticipeeDemandeeLe; }
+    public void setRetraiteAnticipeeDemandeeLe(LocalDate date) { this.retraiteAnticipeeDemandeeLe = date; }
     public String getObservations() { return observations; }
     public void setObservations(String observations) { this.observations = observations; }
 }

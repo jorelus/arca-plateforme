@@ -24,7 +24,10 @@ const blame = {
   dateFin: null, joursRetenus: null, autorite: 'Chef de service', acte: 'DEC-14', recours: null,
   effacementPrevu: '2102-01-10', version: 0,
 }
-const echeances = { retraiteAnticipeeLe: '2040-04-12', retraiteNormaleLe: '2043-04-12', cinqAnsLe: '2029-10-01' }
+const echeances = {
+  pensionConcernee: true, retraiteAnticipeeLe: '2040-04-12', retraiteNormaleLe: '2043-04-12', age58Le: '2043-04-12',
+  soixanteMoisLe: '2029-10-01', moisCotises: 27,
+}
 /** Carrière d'essai, avec une disponibilité de nature disciplinaire. */
 const carriere = {
   evenements: [
@@ -117,6 +120,41 @@ describe('Discipline, formations, assurance et retraite du dossier', () => {
     expect(appels.find((a) => a.cle === 'POST /api/rh/agents/5/proches')?.corps).toMatchObject({
       lien: 'ENFANT', prenom: 'Anna', beneficiairePension: true,
     })
+  })
+
+  it('suit le décret de 2015 : mois cotisés, pièces à réunir et ayants droit', async () => {
+    const mere = { id: 1, lien: 'MERE', nom: 'Pierre', prenom: 'Rose', sexe: null, dateNaissance: null, telephone: null,
+      aCharge: true, beneficiairePension: true, observations: null, version: 0 }
+    serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/proches': () => ({ corps: [mere] }),
+      'GET /api/rh/agents/5/protection': () => ({
+        corps: { masquee: false, fiche: null, ...echeances, retraiteNormaleLe: '2045-10-01', retraiteAnticipeeLe: '2045-10-01', soixanteMoisLe: '2045-10-01' },
+      }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    expect(await screen.findByText('27 sur 60 demandés, atteints le 01/10/2045')).toBeInTheDocument()
+    expect(screen.getByText('12/04/2043')).toBeInTheDocument()
+    // Les 60 mois arrivent après 58 ans : aucun départ anticipé possible.
+    expect(screen.queryByText('Départ anticipé')).toBeNull()
+    expect(await screen.findByText(/N'y a pas droit/)).toBeInTheDocument()
+  })
+
+  it('ne donne aucune date de pension à un consultant', async () => {
+    serveurFactice({
+      ...lecture,
+      'GET /api/rh/agents/5/protection': () => ({
+        corps: { masquee: false, fiche: null, pensionConcernee: false, retraiteAnticipeeLe: null, retraiteNormaleLe: null,
+          age58Le: null, soixanteMoisLe: null, moisCotises: 0 },
+      }),
+    })
+    const u = userEvent.setup()
+    render(<FicheDossier dossier={dossier} />)
+    await u.click(screen.getByRole('tab', { name: 'Paie et retraite' }))
+    expect(await screen.findByText(/vise les fonctionnaires et les contractuels/)).toBeInTheDocument()
+    expect(screen.queryByText('Mois cotisés')).toBeNull()
   })
 
   it("montre les sanctions et la mise en disponibilité d'office saisie dans la carrière", async () => {
