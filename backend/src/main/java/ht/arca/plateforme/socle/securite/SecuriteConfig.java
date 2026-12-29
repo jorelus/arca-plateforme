@@ -3,7 +3,9 @@ package ht.arca.plateforme.socle.securite;
 import ht.arca.plateforme.commun.securite.Chiffreur;
 import ht.arca.plateforme.socle.service.ParametresSecurite;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -95,9 +97,14 @@ public class SecuriteConfig {
         return new Chiffreur(parametres.cleChiffrement());
     }
 
+    /**
+     * L'horloge de toute l'application, réglée sur l'heure d'Haïti même quand le serveur est en UTC.
+     * Sans cela, entre 19 h et minuit à Port-au-Prince, « aujourd'hui » serait déjà le lendemain.
+     * Les instants enregistrés en base ne changent pas : seul le calcul du jour dépend du fuseau.
+     */
     @Bean
-    Clock horloge() {
-        return Clock.systemUTC();
+    Clock horloge(@Value("${arca.fuseau-affichage}") String fuseau) {
+        return Clock.system(ZoneId.of(fuseau));
     }
 
     /** Remplit cree_par / modifie_par avec l'utilisateur connecté. */

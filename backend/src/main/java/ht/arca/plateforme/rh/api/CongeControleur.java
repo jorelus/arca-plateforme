@@ -30,6 +30,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -65,10 +66,12 @@ public class CongeControleur {
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
     private final ConnexionService connexion;
+    private final Clock horloge;
 
     public CongeControleur(CongeService conges, SoldeService soldes, ParametresCongeService parametres,
                            CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions,
-                           ConnexionService connexion) {
+                           ConnexionService connexion, Clock horloge) {
+        this.horloge = horloge;
         this.connexion = connexion;
         this.conges = conges;
         this.soldes = soldes;
@@ -293,7 +296,7 @@ public class CongeControleur {
 
     @GetMapping("/conges/jours-feries")
     public List<FerieVue> feries(@RequestParam(required = false) Integer annee) {
-        int a = annee != null ? annee : LocalDate.now().getYear();
+        int a = annee != null ? annee : LocalDate.now(horloge).getYear();
         return parametres.feries(a).stream().map(FerieVue::de).toList();
     }
 

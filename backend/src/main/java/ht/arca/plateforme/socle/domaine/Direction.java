@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /** Une entité de l'organigramme : Direction générale, direction, unité, service ou section (annexe A.2). */
 @Entity
@@ -58,7 +59,7 @@ public class Direction extends EntiteSuivie {
     private boolean actif = true;
 
     @Column(name = "date_debut", nullable = false)
-    private LocalDate dateDebut = LocalDate.now();
+    private LocalDate dateDebut = LocalDate.now(ZoneId.of("America/Port-au-Prince"));
 
     @Column(name = "date_fin")
     private LocalDate dateFin;

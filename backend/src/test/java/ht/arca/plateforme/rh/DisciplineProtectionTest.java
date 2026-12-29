@@ -186,7 +186,7 @@ class DisciplineProtectionTest extends TestRhBase {
     @Test
     void le_solde_d_un_pret_baisse_chaque_mois() throws Exception {
         String url = base + "/prets";
-        // Le jour de l'application (horloge en UTC) : après 19 h en Haïti, il est déjà au lendemain.
+        // Le jour de l'application, à l'heure d'Haïti.
         LocalDate jour = LocalDate.now(horloge);
         Map<String, Object> p = new HashMap<>(Map.of("type", "INTERNE", "montant", 60000, "mensualite", 70000));
         refuse(envoyer(gestionnaire, url, p), "MENSUALITE_INVALIDE");
