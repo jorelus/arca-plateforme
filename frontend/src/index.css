@@ -1026,3 +1026,28 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 .legende-absences i { width: 18px; height: 14px; border-radius: 3px; }
 .liste-absents { margin: 0; padding-left: 18px; }
 @media (max-width: 640px) { .tableau-absences tr > th:first-child { min-width: 150px; max-width: 150px; } }
+
+/* Postes prévus, occupés et vacants */
+.tableau-postes .nombre { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableau-postes .groupe-postes th { background: var(--arca-bleu-clair); color: var(--texte); font-size: 0.9rem; }
+.tableau-postes button.lien { display: block; }
+.liste-occupants { list-style: none; margin: 0; padding: 0; }
+.actions-postes { justify-content: flex-start; margin-bottom: 14px; }
+.details-demande-poste { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 16px; margin: 0 0 12px; }
+.details-demande-poste dt { color: var(--texte-discret); }
+.details-demande-poste dd { margin: 0; }
+@media (max-width: 640px) {
+  .details-demande-poste { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .details-demande-poste dd { margin-bottom: 8px; }
+}
+
+/* Plan de formation */
+.tableau-formations td:first-child { min-width: 240px; }
+.tableau-formations td.nombre { white-space: nowrap; }
+.actions-formation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin-top: 8px; }
+.agents-designes { list-style: none; margin: 0 0 12px; padding: 0; }
+.agents-designes li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid #eef1f4; }
+.agents-designes li label.case { margin: 0; }
+.besoin-note { display: block; }
+.formations-a-venir { margin-bottom: 14px; }
+.formations-a-venir ul { margin: 4px 0 0; padding-left: 18px; }
