@@ -1,7 +1,9 @@
 package ht.arca.plateforme.vehicules.service;
 
 import ht.arca.plateforme.commun.erreur.ErreurMetier;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.service.DecisionDirectionGenerale;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.rh.service.DecisionDirectionGenerale.Titre;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
@@ -73,12 +75,15 @@ public class ReparationService {
     private final ConservationFactures factures;
     private final JournalAudit audit;
     private final Clock horloge;
+    private final DecisionPapierService papiers;
 
     public ReparationService(DemandeReparationDepot depot, FichierReparationDepot pieces, FichiersJoints fichiers,
                              IncidentVehiculeDepot incidents, SignalementVehiculeDepot problemes, SignalementService signalements,
                              EntretienVehiculeService entretiens, VehiculeService vehicules, VehiculeDepot parVehicule, ParcService parc,
                              DecisionDirectionGenerale directionGenerale, DroitsService droits, NotificationService notifications,
-                             ConservationFactures factures, JournalAudit audit, Clock horloge) {
+                             ConservationFactures factures, JournalAudit audit, Clock horloge,
+                             DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.depot = depot;
         this.pieces = pieces;
         this.fichiers = fichiers;
@@ -115,7 +120,7 @@ public class ReparationService {
     /** Ce que l'agent connecté peut faire de la demande maintenant. */
     public record Actions(boolean modifier, boolean annuler, boolean chiffrer, boolean valider, boolean refuser, boolean reserver,
                           boolean leverReserve, boolean reviser, boolean demarrer, boolean terminer,
-                          List<CategorieFichierReparation> joindre) {
+                          List<CategorieFichierReparation> joindre, DecisionPapierService.Interimaire papier) {
 
         public boolean decider() {
             return chiffrer || valider;
@@ -179,7 +184,8 @@ public class ReparationService {
                 finale && directionGenerale.peutReserver(u, PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), d.getReserveePar()),
                 finale && directionGenerale.peutLeverReserve(u, d.getDemandeurId(), d.getReserveePar()),
                 peutReviser(d), gere && s == StatutReparation.VALIDEE, gere && s == StatutReparation.EN_REPARATION,
-                Stream.of(CategorieFichierReparation.values()).filter(c -> peutJoindre(d, c)).toList());
+                Stream.of(CategorieFichierReparation.values()).filter(c -> peutJoindre(d, c)).toList(),
+                finale && gere ? papiers.interimaire(PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), d.getDate()).orElse(null) : null);
     }
 
     /** Véhicules pour lesquels l'agent connecté peut demander une réparation. */
@@ -289,9 +295,7 @@ public class ReparationService {
         String c = Saisies.texte(commentaire, 1000, "Commentaire");
         Vehicule v = vehicules.trouver(d.getVehiculeId());
         if (d.getStatut() == StatutReparation.A_VALIDER_DG) {
-            d.setDecideeA(titre().name());
-            accorder(d, v, NatureEtapeReparation.ACCORD_DG, c);
-            annoncerLaDecision(d, v, "accordée");
+            trancher(d, v, true, c, titre());
         } else if (d.exigeLaDirectionGenerale()) {
             d.etape(NatureEtapeReparation.ACCORD_DAB, moi(), horloge.instant(), c);
             transmettreALaDirectionGenerale(d, v);
@@ -315,14 +319,44 @@ public class ReparationService {
         Vehicule v = vehicules.trouver(d.getVehiculeId());
         boolean finale = d.getStatut() == StatutReparation.A_VALIDER_DG;
         if (finale) {
-            d.setDecideeA(titre().name());
-        }
-        refuser(d, v, NatureEtapeReparation.REFUS, m);
-        if (finale) {
-            annoncerLaDecision(d, v, "refusée");
+            trancher(d, v, false, m, titre());
+        } else {
+            refuser(d, v, NatureEtapeReparation.REFUS, m);
         }
         tracer(d, v, ActionAudit.MODIFICATION, "Refus, demande de réparation");
         return depot.saveAndFlush(d);
+    }
+
+    /** La logistique enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026). */
+    @Transactional
+    public DemandeReparation enregistrerDecisionPapier(Long id, boolean accorder, String motif, DecisionPapierService.Document document) {
+        DemandeReparation d = verrouiller(id);
+        if (actions(d).papier() == null) {
+            throw DecisionPapierService.impossible();
+        }
+        String m = accorder ? Saisies.texte(motif, 1000, "Commentaire") : Saisies.obligatoire(motif, 1000, "Motif du refus");
+        papiers.enregistrer(Module.VEHICULES, DecisionPapier.Objet.REPARATION, id, d.getDate(), document);
+        Vehicule v = vehicules.trouver(d.getVehiculeId());
+        trancher(d, v, accorder, m, Titre.INTERIM);
+        tracer(d, v, ActionAudit.MODIFICATION, (accorder ? "Accord" : "Refus") + " de l'intérimaire du DG, demande de réparation");
+        return depot.saveAndFlush(d);
+    }
+
+    /** Le document signé, pour qui voit la demande. */
+    @Transactional(readOnly = true)
+    public DecisionPapierService.Fichier decisionPapier(Long id) {
+        return papiers.ouvrir(DecisionPapier.Objet.REPARATION, id, visible(id).getDecideeA());
+    }
+
+    /** Applique la décision finale, celle du DG ou de qui signe à sa place. */
+    private void trancher(DemandeReparation d, Vehicule v, boolean accorder, String texte, Titre titre) {
+        d.setDecideeA(titre.name());
+        if (accorder) {
+            accorder(d, v, NatureEtapeReparation.ACCORD_DG, texte);
+        } else {
+            refuser(d, v, NatureEtapeReparation.REFUS, texte);
+        }
+        annoncerLaDecision(d, v, accorder ? "accordée" : "refusée");
     }
 
     /** Le DG se réserve la décision, ou laisse aussi signer le DGA qui a sa délégation. */
@@ -544,7 +578,7 @@ public class ReparationService {
     /** Le DG et le DGA savent l'un ce que l'autre a décidé. */
     private void annoncerLaDecision(DemandeReparation d, Vehicule v, String mot) {
         avertir(directionGenerale.autresDecideurs(PermissionsVehicules.REPARATION_DECIDER, d.getDemandeurId(), moi()), "REPARATION_DECIDEE", "Réparation " + mot + " : " + v.getLibelle(),
-                "Décision prise par le " + d.getDecideeA() + ".", d);
+                Titre.decisionPrise(d.getDecideeA()) + ".", d);
     }
 
     private void clore(DemandeReparation d, StatutReparation statut, NatureEtapeReparation nature, String commentaire) {

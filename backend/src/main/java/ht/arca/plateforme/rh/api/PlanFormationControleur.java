@@ -2,6 +2,7 @@ package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.EtatFormationPrevue;
 import ht.arca.plateforme.rh.domaine.EtatPlanFormation;
 import ht.arca.plateforme.rh.domaine.FormationPrevue;
@@ -10,12 +11,14 @@ import ht.arca.plateforme.rh.domaine.ParticipantFormation;
 import ht.arca.plateforme.rh.domaine.PlanFormation;
 import ht.arca.plateforme.rh.service.BesoinsFormation;
 import ht.arca.plateforme.rh.service.CalendrierConges;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.rh.service.PlanFormationService;
 import ht.arca.plateforme.rh.service.PlanFormationService.Contenu;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,10 +28,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -47,9 +54,12 @@ public class PlanFormationControleur {
     private final AgentDepot agents;
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
+    private final DecisionPapierService papiers;
 
     public PlanFormationControleur(PlanFormationService plans, CalendrierConges calendrier, AgentDepot agents,
-                                   UtilisateurDepot utilisateurs, DirectionDepot directions) {
+                                   UtilisateurDepot utilisateurs, DirectionDepot directions,
+                                   DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.plans = plans;
         this.calendrier = calendrier;
         this.agents = agents;
@@ -63,7 +73,8 @@ public class PlanFormationControleur {
     public record PlanVue(int exercice, String libelle, LocalDate debut, LocalDate fin, EtatPlanFormation etat,
                           String soumisPar, Instant soumisLe, String reservePar, String decidePar, Instant decideLe,
                           String decideA, String motifRenvoi, LocalDate omrhLe, String omrhReference,
-                          List<FormationVue> formations, PlanFormationService.ActionsPlan actions, Integer version) {
+                          List<FormationVue> formations, PlanFormationService.ActionsPlan actions, Integer version,
+                          DecisionPapierService.Vue papier) {
     }
 
     /** @param recent entré en service il y a moins de deux ans (décret, art. 115) */
@@ -136,7 +147,8 @@ public class PlanFormationControleur {
                 nom(p.getReservePar()), nom(p.getDecidePar()), p.getDecideLe(), p.getDecideA(), p.getMotifRenvoi(),
                 p.getOmrhLe(), p.getOmrhReference(),
                 c.formations().stream().map(f -> vue(p, f, entites, parId)).toList(), plans.actions(c),
-                c.plan().map(PlanFormation::getVersion).orElse(null));
+                c.plan().map(PlanFormation::getVersion).orElse(null),
+                papiers.vue(DecisionPapier.Objet.PLAN_FORMATION, p.getId(), p.getDecideA()));
     }
 
     /** Besoins de formation notés dans les évaluations (art. 73). */
@@ -158,6 +170,20 @@ public class PlanFormationControleur {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decider(@PathVariable int exercice, @RequestBody Decision d) {
         plans.decider(exercice, d.approuver(), d.motif(), d.version());
+    }
+
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    @PostMapping(path = "/plans-formation/{exercice}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('RH_FORMATION_GERER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void enregistrerDecisionPapier(@PathVariable int exercice, @ModelAttribute SaisieDecisionPapier s) throws IOException {
+        plans.enregistrerDecisionPapier(exercice, s.accorder(), s.motif(), s.version(), s.document());
+    }
+
+    @GetMapping("/plans-formation/{exercice}/decision-papier")
+    @PreAuthorize("hasAuthority('RH_FORMATION_CONSULTER')")
+    public ResponseEntity<Resource> decisionPapier(@PathVariable int exercice) {
+        return SaisieDecisionPapier.afficher(plans.decisionPapier(exercice));
     }
 
     @PostMapping("/plans-formation/{exercice}/reserve")

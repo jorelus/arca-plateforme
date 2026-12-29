@@ -1,5 +1,8 @@
 package ht.arca.plateforme.vehicules.api;
 
+import ht.arca.plateforme.rh.api.SaisieDecisionPapier;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.vehicules.api.CarburantControleur.Texte;
 import ht.arca.plateforme.vehicules.api.ReponseFichier.FichierVue;
 import ht.arca.plateforme.vehicules.depot.EntretienVehiculeDepot;
@@ -30,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -51,9 +55,12 @@ public class ReparationControleur {
     private final EntretienVehiculeDepot entretiens;
     private final ConservationFactures conservation;
     private final NomsVehicules noms;
+    private final DecisionPapierService papiers;
 
     public ReparationControleur(ReparationService service, VehiculeDepot vehicules, EntretienVehiculeDepot entretiens,
-                                ConservationFactures conservation, NomsVehicules noms) {
+                                ConservationFactures conservation, NomsVehicules noms,
+                                DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.service = service;
         this.vehicules = vehicules;
         this.entretiens = entretiens;
@@ -156,6 +163,18 @@ public class ReparationControleur {
         }
     }
 
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    @PostMapping(path = "/reparations/{id}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public FicheReparation enregistrerDecisionPapier(@PathVariable Long id, @ModelAttribute SaisieDecisionPapier s) throws IOException {
+        service.enregistrerDecisionPapier(id, s.accorder(), s.motif(), s.document());
+        return fiche(id);
+    }
+
+    @GetMapping("/reparations/{id}/decision-papier")
+    public ResponseEntity<Resource> decisionPapier(@PathVariable Long id) {
+        return SaisieDecisionPapier.afficher(service.decisionPapier(id));
+    }
+
     @GetMapping("/reparations/{id}/fichiers/{fichierId}")
     public ResponseEntity<Resource> ouvrir(@PathVariable Long id, @PathVariable Long fichierId) {
         ReparationService.Fichier f = service.ouvrir(id, fichierId);
@@ -181,7 +200,7 @@ public class ReparationControleur {
                 pieces.getOrDefault(CategorieFichierReparation.PHOTO, List.of()), pieces.getOrDefault(CategorieFichierReparation.DEVIS, List.of()),
                 pieces.getOrDefault(CategorieFichierReparation.FACTURE, List.of()),
                 d.getEtapes().stream().map(x -> new Etape(x.getNature(), noms.compte(x.getAuteurId()), x.getDate(), x.getCommentaire())).toList(),
-                service.actions(d), d.getVersion());
+                service.actions(d), d.getVersion(), papiers.vue(DecisionPapier.Objet.REPARATION, id, d.getDecideeA()));
     }
 
     /** Seules les factures sont protégées contre un retrait tardif. */
@@ -209,6 +228,7 @@ public class ReparationControleur {
     public record FicheReparation(Long id, Long vehiculeId, String vehicule, StatutVehicule statutVehicule, int kilometrage, LocalDate date,
                                   String probleme, boolean immobilise, String demandeur, StatutReparation statut, String garage, String travaux,
                                   BigDecimal devis, boolean reservee, boolean signeeParDelegation, Garage auGarage, List<FichierVue> photos, List<FichierVue> scansDevis,
-                                  List<FichierVue> factures, List<Etape> etapes, ReparationService.Actions actions, int version) {
+                                  List<FichierVue> factures, List<Etape> etapes, ReparationService.Actions actions, int version,
+                                  DecisionPapierService.Vue papier) {
     }
 }

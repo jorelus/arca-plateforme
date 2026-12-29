@@ -1,3 +1,5 @@
+import type { Interimaire, PapierSigne, TitreDecision } from './decisionPapier.ts'
+
 /** Agent en poste ; la date et la raison d'une libération ne sont données que selon les droits. */
 export interface OccupantPoste {
   agentId: number | null
@@ -63,7 +65,9 @@ export interface DemandePoste {
   reserveePar: string | null
   decidePar: string | null
   decideLe: string | null
-  decideA: 'DG' | 'DGA' | null
+  decideA: TitreDecision | null
+  /** Décision signée sur papier par l'intérimaire extérieur du DG. */
+  papier?: PapierSigne | null
   motifRefus: string | null
   motifRevision: string | null
   omrhLe: string | null
@@ -79,6 +83,7 @@ export interface DemandePoste {
     reviser: boolean
     transmettre: boolean
     pourvoir: boolean
+    papier?: Interimaire | null
   }
   version: number
 }

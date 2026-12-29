@@ -143,6 +143,29 @@ class ReparationsTest extends TestVehiculesBase {
         envoyer(dg, d + "/revision", Map.of("texte", "Encore")).andExpect(status().isForbidden());
     }
 
+    /** Orelus, 29 déc. 2026 : l'intérimaire extérieur signe sur papier, la logistique enregistre avec le document. */
+    @Test
+    void laLogistiqueEnregistreLaDecisionDeLInterimaireExterieur() throws Exception {
+        remplacer(directeurDa, MONTANTS, Map.of("limiteDab", 0)).andExpect(status().isOk());
+        String d = demande(parc, Map.of("probleme", "Moteur"));
+        interimaireExterieur(rh, aujourdhui().minusDays(1), aujourdhui().plusDays(3));
+        Map<String, String> accord = Map.of("accorder", "true", "signeeLe", aujourdhui().toString());
+        decisionPapier(parc, d, true, accord).andExpect(status().isForbidden()); // pas encore chez le DG
+        remplacer(parc, d + "/devis", devis(200_000));
+        envoyer(directeurDa, d + "/validation", Map.of());
+        lire(dg, d).andExpect(jsonPath("$.actions.papier").isEmpty());
+        lire(parc, d).andExpect(jsonPath("$.actions.papier.nom").value("Paul Michel"));
+        decisionPapier(dga, d, true, accord).andExpect(status().isForbidden());
+        refuse(decisionPapier(parc, d, false, accord), "DOCUMENT_OBLIGATOIRE");
+        refuse(decisionPapier(parc, d, true, Map.of("accorder", "false", "signeeLe", aujourdhui().toString())), "CHAMP_OBLIGATOIRE");
+        decisionPapier(parc, d, true, accord).andExpect(status().isOk()).andExpect(jsonPath("$.statut").value("VALIDEE"))
+                .andExpect(jsonPath("$.papier.signataire").value("Paul Michel, Directeur général du Trésor, MEF"))
+                .andExpect(jsonPath("$.papier.enregistreePar").value(parc.getNomComplet()))
+                .andExpect(jsonPath("$.actions.annuler").value(false));
+        lire(parc, d + "/decision-papier").andExpect(status().isOk());
+        assertThat(notifications(dg, "REPARATION_DECIDEE")).isEqualTo(1);
+    }
+
     @Test
     void leDirecteurNeValidePasSaPropreDemande() throws Exception {
         envoyer(parc, fiche + "/affectation", Map.of("type", "DIRECTION", "directionId", da.getId())).andExpect(status().isOk());

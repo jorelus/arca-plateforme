@@ -47,7 +47,7 @@ public class HistoriqueConge {
     private String commentaire;
 
     /** Nom et fonction du signataire au moment de la signature électronique. */
-    @Column(length = 300)
+    @Column(length = 400)
     private String signataire;
 
     @Column(name = "code_verification", length = 9)
@@ -84,5 +84,10 @@ public class HistoriqueConge {
         }
         this.signataire = signataire;
         this.codeVerification = codeVerification;
+    }
+
+    /** Décision signée sur papier : le nom du signataire, sans code ; {@code auteurId} est la personne qui l'a enregistrée. */
+    public void signerSurPapier(String signataire) {
+        this.signataire = signataire;
     }
 }

@@ -45,7 +45,7 @@ public class PlanFormation extends EntiteSuivie {
     @Column(name = "decide_le")
     private Instant decideLe;
 
-    @Column(name = "decide_a", length = 3)
+    @Column(name = "decide_a", length = 7)
     private String decideA;
 
     @Column(name = "motif_renvoi", length = 500)

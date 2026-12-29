@@ -76,7 +76,7 @@ public class DemandeReparation extends EntiteSuivie {
     private Long reserveePar;
 
     /** Titre auquel la Direction générale a décidé : DG ou DGA. */
-    @Column(name = "decidee_a", length = 3)
+    @Column(name = "decidee_a", length = 7)
     private String decideeA;
 
     @Column(name = "entretien_id")

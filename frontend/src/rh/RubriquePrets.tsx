@@ -6,6 +6,8 @@ import { ActionsLigne, ConfirmationRetrait, FormulaireRubrique } from './Dialogu
 import type { DroitsDossier } from './familleCarriere.ts'
 import { montantGourdes } from './formats.ts'
 import type { Referentiels } from './types.ts'
+import { DecisionSurPapier } from './DecisionPapier.tsx'
+import type { PapierSigne, TitreDecision } from './decisionPapier.ts'
 
 type TypePret = 'BANQUE' | 'INTERNE'
 
@@ -16,7 +18,8 @@ interface PretVue {
   etat: 'DEMANDE' | 'VISE' | 'ACCORDE' | 'REFUSE'
   motifRefus: string | null
   /** Décision finale d'un prêt interne : à quel titre, par qui, et motif si le DG est revenu dessus. */
-  decideA?: 'DG' | 'DGA' | null
+  decideA?: TitreDecision | null
+  papier?: PapierSigne | null
   decidePar?: string | null
   motifRevision?: string | null
   banqueCode: string | null
@@ -141,7 +144,12 @@ export default function RubriquePrets({
                     )}
                   </>
                 )}
-                {p.decideA && (
+                {p.papier && (
+                  <span className="discret petit">
+                    <DecisionSurPapier papier={p.papier} url={`/api/rh/demandes-pret/${p.id}`} />
+                  </span>
+                )}
+                {p.decideA && !p.papier && (
                   <span className="discret petit">
                     {p.etat === 'ACCORDE' ? 'Accordé' : 'Refusé'} par {p.decidePar} ({p.decideA})
                     {p.motifRevision && p.etat === 'ACCORDE' && `, après révision : ${p.motifRevision}`}

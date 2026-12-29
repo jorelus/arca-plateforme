@@ -2,22 +2,29 @@ package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.DemandePoste;
 import ht.arca.plateforme.rh.domaine.EtatDemandePoste;
 import ht.arca.plateforme.rh.domaine.NatureDemandePoste;
 import ht.arca.plateforme.rh.domaine.Recrutement;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.rh.service.DemandePosteService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Direction;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -35,9 +42,12 @@ public class DemandePosteControleur {
     private final AgentDepot agents;
     private final UtilisateurDepot utilisateurs;
     private final DirectionDepot directions;
+    private final DecisionPapierService papiers;
 
     public DemandePosteControleur(DemandePosteService demandes, AgentDepot agents, UtilisateurDepot utilisateurs,
-                                  DirectionDepot directions) {
+                                  DirectionDepot directions,
+                                  DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.demandes = demandes;
         this.agents = agents;
         this.utilisateurs = utilisateurs;
@@ -50,7 +60,8 @@ public class DemandePosteControleur {
                              Recrutement recrutement, Boolean budgetPrevu, String avisRh, String reserveePar,
                              String decidePar, Instant decideLe, String decideA, String motifRefus, String motifRevision,
                              LocalDate omrhLe, String omrhReference, Instant pourvueLe, List<String> retenus,
-                             DemandePosteService.Actions actions, int version) {
+                             DemandePosteService.Actions actions, int version,
+                             DecisionPapierService.Vue papier) {
     }
 
     public record SaisieDemande(NatureDemandePoste nature, Long postePrevuId, Long directionId, String intitule,
@@ -127,6 +138,20 @@ public class DemandePosteControleur {
         demandes.decider(id, d.accorder(), d.motifRefus());
     }
 
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    @PostMapping(path = "/{id}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('RH_POSTE_VERIFIER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void enregistrerDecisionPapier(@PathVariable Long id, @ModelAttribute SaisieDecisionPapier s) throws IOException {
+        demandes.enregistrerDecisionPapier(id, s.accorder(), s.motif(), s.document());
+    }
+
+    @GetMapping("/{id}/decision-papier")
+    @PreAuthorize("hasAuthority('RH_POSTE_CONSULTER')")
+    public ResponseEntity<Resource> decisionPapier(@PathVariable Long id) {
+        return SaisieDecisionPapier.afficher(demandes.decisionPapier(id));
+    }
+
     @PostMapping("/{id}/reserve")
     @PreAuthorize("hasAuthority('RH_POSTE_DECIDER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -170,7 +195,7 @@ public class DemandePosteControleur {
                 d.getBudgetPrevu(), d.getAvisRh(), nom(d.getReservePar()), nom(d.getDecidePar()), d.getDecideLe(),
                 d.getDecideA(), d.getMotifRefus(), d.getMotifRevision(), d.getOmrhLe(), d.getOmrhReference(),
                 d.getPourvueLe(), agents.findAllById(d.getAgents()).stream().map(Agent::getNomComplet).sorted().toList(),
-                demandes.actions(d), d.getVersion());
+                demandes.actions(d), d.getVersion(), papiers.vue(DecisionPapier.Objet.POSTE, d.getId(), d.getDecideA()));
     }
 
     private String nom(Long utilisateurId) {

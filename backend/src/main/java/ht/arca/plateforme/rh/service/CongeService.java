@@ -11,6 +11,7 @@ import ht.arca.plateforme.rh.depot.TypeCongeDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Avis;
 import ht.arca.plateforme.rh.domaine.CategoriePiece;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
 import ht.arca.plateforme.rh.domaine.NatureEtapeCircuit;
@@ -100,6 +101,7 @@ public class CongeService {
     private final AttributionRoleDepot attributions;
     private final InterimService interims;
     private final HierarchieService hierarchie;
+    private final DecisionPapierService papiers;
     private static final String ROLE_DIRECTEUR = "DIRECTEUR";
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -113,7 +115,9 @@ public class CongeService {
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
                         PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg,
-                        AttributionRoleDepot attributions, InterimService interims, HierarchieService hierarchie) {
+                        AttributionRoleDepot attributions, InterimService interims, HierarchieService hierarchie,
+                        DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.hierarchie = hierarchie;
         this.interims = interims;
         this.fileDg = fileDg;
@@ -143,9 +147,13 @@ public class CongeService {
                          Long pieceJointeId, Long remplacantId) {
     }
 
-    /** Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). */
+    /**
+     * Ce que l'agent connecté peut faire (pour l'interface ; le serveur revérifie). {@code papier} : l'intérimaire extérieur du
+     * DG dont il peut enregistrer la décision signée sur papier, ou vide.
+     */
     public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger,
-                          boolean reserver, boolean leverReserve, boolean reviser, boolean retablir) {
+                          boolean reserver, boolean leverReserve, boolean reviser, boolean retablir,
+                          DecisionPapierService.Interimaire papier) {
     }
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
@@ -285,10 +293,7 @@ public class CongeService {
         if (avis == null) {
             throw new ErreurMetier("AVIS_OBLIGATOIRE", "Indiquez votre avis : favorable ou défavorable.");
         }
-        String c = Textes.nettoyer(commentaire);
-        if (avis == Avis.DEFAVORABLE && c == null) {
-            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif est obligatoire pour un avis défavorable ou un refus.");
-        }
+        String c = commentaire(avis, commentaire);
         switch (e.getNature()) {
             case AVIS -> {
                 signer(d.tracer(e.getCode(), NatureHistorique.AVIS, avis, moi.id(), horloge.instant(), c), d, moi);
@@ -310,30 +315,82 @@ public class CongeService {
                     prevenirDemandeur(d, a, e, avis, c, moi.id());
                 }
             }
-            case DECISION -> {
-                fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
-                if (avis == Avis.FAVORABLE && etapesPour(d, a).stream()
-                        .noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
-                    // Sans contrôle de la DRH (demande d'un directeur), le DG vérifie le solde en accordant.
-                    verifierSolde(d, a, Textes.nettoyer(derogation));
-                }
-                signer(d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(),
-                        d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation())), d, moi);
-                if (avis == Avis.FAVORABLE && !derniereEtape(d, a, e)) {
-                    // Circuit où la décision précède encore une étape (paramétrage) : la demande continue.
-                    tracer(d, e.getLibelle() + " : favorable, transmise à la DRH");
-                    avancer(d, a, e.getOrdre());
-                    prevenirDemandeur(d, a, e, avis, c, moi.id());
-                } else if (avis == Avis.FAVORABLE) {
-                    cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
-                    prevenirAutresDecideurs(d, a, moi);
-                } else {
-                    cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée. Motif : " + c);
-                    prevenirAutresDecideurs(d, a, moi);
-                }
-            }
+            case DECISION -> decider(d, a, e, avis, c, derogation, moi, null);
         }
         return charge(d);
+    }
+
+    /**
+     * Enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026), par qui contrôle les
+     * congés de l'agent, jamais pour sa propre demande.
+     */
+    @Transactional
+    public DemandeConge enregistrerDecisionPapier(Long id, Avis avis, String commentaire, String derogation,
+                                                  DecisionPapierService.Document document) {
+        DemandeConge d = demandes.verrouiller(id).orElseThrow(CongeService::introuvable);
+        UtilisateurConnecte moi = connecte();
+        exigerVisible(d, moi);
+        Agent a = agents.findById(d.getAgentId()).orElseThrow();
+        if (!enAttenteDeDecision(d) || interimaire(d, a).isEmpty()) {
+            throw DecisionPapierService.impossible();
+        }
+        String c = commentaire(avis, commentaire);
+        DecisionPapier papier = papiers.enregistrer(Module.RH, DecisionPapier.Objet.CONGE, id, papiers.jour(d.getSoumiseLe()), document);
+        decider(d, a, etapeCourante(d), avis, c, derogation, moi, papier);
+        return charge(d);
+    }
+
+    /** Le document signé, pour qui voit la demande. */
+    @Transactional(readOnly = true)
+    public DecisionPapierService.Fichier decisionPapier(Long id) {
+        return papiers.ouvrir(DecisionPapier.Objet.CONGE, id, consulter(id).getDecisionTitre());
+    }
+
+    /** L'intérimaire dont l'agent connecté peut enregistrer la décision, quand la demande attend le DG. */
+    private Optional<DecisionPapierService.Interimaire> interimaire(DemandeConge d, Agent a) {
+        return cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId())
+                ? papiers.interimaire(PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getSoumiseLe()) : Optional.empty();
+    }
+
+    private static String commentaire(Avis avis, String saisi) {
+        String c = Textes.nettoyer(saisi);
+        if (avis == Avis.DEFAVORABLE && c == null) {
+            throw new ErreurMetier("MOTIF_OBLIGATOIRE", "Le motif est obligatoire pour un avis défavorable ou un refus.");
+        }
+        return c;
+    }
+
+    /** Applique la décision du DG, ou celle de son intérimaire quand {@code papier} est donné. */
+    private void decider(DemandeConge d, Agent a, EtapeCircuitConge e, Avis avis, String c, String derogation,
+                         UtilisateurConnecte moi, DecisionPapier papier) {
+        if (papier != null) {
+            d.setDecisionTitre(DecisionDirectionGenerale.Titre.INTERIM.name());
+        } else {
+            fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
+        }
+        if (avis == Avis.FAVORABLE && etapesPour(d, a).stream().noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
+            // Sans contrôle de la DRH (demande d'un directeur), le solde se vérifie en accordant.
+            verifierSolde(d, a, Textes.nettoyer(derogation));
+        }
+        HistoriqueConge ligne = d.tracer(e.getCode(), NatureHistorique.DECISION, avis, moi.id(), horloge.instant(),
+                d.getDerogation() == null ? c : join(c, "Dérogation au solde : " + d.getDerogation()));
+        if (papier != null) {
+            ligne.signerSurPapier(papier.getSignataire());
+        } else {
+            signer(ligne, d, moi);
+        }
+        if (avis == Avis.FAVORABLE && !derniereEtape(d, a, e)) {
+            // Circuit où la décision précède encore une étape (paramétrage) : la demande continue.
+            tracer(d, e.getLibelle() + " : favorable, transmise à la DRH");
+            avancer(d, a, e.getOrdre());
+            prevenirDemandeur(d, a, e, avis, c, moi.id());
+        } else if (avis == Avis.FAVORABLE) {
+            cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
+            prevenirAutresDecideurs(d, a, moi);
+        } else {
+            cloreEtPrevenir(d, a, StatutConge.REFUSEE, "refusée. Motif : " + c);
+            prevenirAutresDecideurs(d, a, moi);
+        }
     }
 
     /**
@@ -671,7 +728,7 @@ public class CongeService {
         return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi),
                 aDecider && fileDg.peutReserver(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar()),
                 aDecider && fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()),
-                peutReviser(d, a, moi), peutRetablir(d, a, moi));
+                peutReviser(d, a, moi), peutRetablir(d, a, moi), aDecider ? interimaire(d, a).orElse(null) : null);
     }
 
     @Transactional(readOnly = true)
@@ -843,9 +900,11 @@ public class CongeService {
 
     /** L'autre décideur de la file commune apprend que la demande est fermée, et par qui. */
     private void prevenirAutresDecideurs(DemandeConge d, Agent a, UtilisateurConnecte moi) {
-        String titre = d.getDecisionTitre() == null ? "" : " (" + d.getDecisionTitre() + ")";
+        String auteur = d.getDecisionTitre() == null ? moi.nomComplet()
+                : DecisionDirectionGenerale.Titre.INTERIM.name().equals(d.getDecisionTitre()) ? "l'intérimaire du DG"
+                : moi.nomComplet() + " (" + d.getDecisionTitre() + ")";
         notifications.notifierTous(fileDg.autresDecideurs(PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
-                "Demande de congé n° " + d.getId() + " décidée par " + moi.nomComplet() + titre,
+                "Demande de congé n° " + d.getId() + " décidée par " + auteur,
                 a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                         + (d.getStatut() == StatutConge.ACCORDEE ? " accordé." : " refusé.") + " Plus rien à décider.",
                 lien(d));

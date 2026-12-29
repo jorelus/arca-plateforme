@@ -5,6 +5,8 @@ import ChoixListe from '../composants/ChoixListe.tsx'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import ChoixEntite from './ChoixEntite.tsx'
+import { DecisionSurPapier, DialogueDecisionPapier } from './DecisionPapier.tsx'
+import { decisionDe } from './decisionPapier.ts'
 import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import {
   enCours,
@@ -25,7 +27,7 @@ const PASTILLES: Record<EtatDemandePoste, string> = {
   POURVUE: 'pastille-verte',
 }
 
-type Action = 'verifier' | 'refuserRh' | 'accorder' | 'refuser' | 'reviser' | 'omrh' | 'retenir' | 'retirer' | 'modifier'
+type Action = 'verifier' | 'refuserRh' | 'accorder' | 'refuser' | 'reviser' | 'omrh' | 'retenir' | 'retirer' | 'modifier' | 'papier'
 
 /** Demandes de poste : la direction demande, la RH vérifie, le DG décide, la RH pourvoit. */
 export default function DemandesPoste({
@@ -109,7 +111,16 @@ export default function DemandesPoste({
           }}
         />
       )}
-      {action && action.quoi !== 'modifier' && (
+      {action?.quoi === 'papier' && action.demande.actions.papier && (
+        <DialogueDecisionPapier
+          interimaire={action.demande.actions.papier}
+          url={`/api/rh/demandes-poste/${action.demande.id}`}
+          objet={`${action.demande.intitule}, ${action.demande.direction} : ${places(action.demande.nombre)}`}
+          onFermer={fermer}
+          onFait={() => fait('Décision enregistrée : la direction est prévenue.')}
+        />
+      )}
+      {action && action.quoi !== 'modifier' && action.quoi !== 'papier' && (
         <Etape key={action.quoi} demande={action.demande} quoi={action.quoi} onFermer={fermer} onFait={fait} />
       )}
     </>
@@ -169,12 +180,18 @@ function Carte({
         )}
         {(d.decideA || d.motifRefus) && (
           <>
-            <dt>{d.decideA ? `Décision du ${d.decideA}` : 'Réponse de la RH'}</dt>
+            <dt>{d.decideA ? decisionDe(d.decideA) : 'Réponse de la RH'}</dt>
             <dd>
               {d.motifRefus ? `Refusée : ${d.motifRefus}` : 'Accordée'}
               {d.motifRevision && !d.motifRefus && <div>Décision du DGA revue : {d.motifRevision}</div>}
               <div className="discret">
-                {d.decidePar ?? d.verifieePar}, le {dateHeureFr(d.decideLe ?? d.verifieeLe)}
+                {d.papier ? (
+                  <DecisionSurPapier papier={d.papier} url={`/api/rh/demandes-poste/${d.id}`} />
+                ) : (
+                  <>
+                    {d.decidePar ?? d.verifieePar}, le {dateHeureFr(d.decideLe ?? d.verifieeLe)}
+                  </>
+                )}
               </div>
             </dd>
           </>
@@ -238,6 +255,7 @@ function Carte({
             <button onClick={() => onAction('accorder')}>Accorder</button>
           </>
         )}
+        {a.papier && <button onClick={() => onAction('papier')}>Enregistrer la décision signée sur papier</button>}
         {a.reviser && (
           <button className="lien" onClick={() => onAction('reviser')}>
             {d.etat === 'ACCORDEE' ? 'Refuser finalement' : 'Accorder finalement'}
@@ -381,7 +399,7 @@ function Etape({
   onFait,
 }: {
   demande: DemandePoste
-  quoi: Exclude<Action, 'modifier'>
+  quoi: Exclude<Action, 'modifier' | 'papier'>
   onFermer: () => void
   onFait: (message: string) => void
 }) {

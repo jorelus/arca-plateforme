@@ -9,6 +9,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { AbsentsEnMemeTemps } from './CalendrierAbsences.tsx'
 import { ProposerRemplacant } from './ChampRemplacant.tsx'
 import ChampSignature from './ChampSignature.tsx'
+import { DecisionSurPapier, DialogueDecisionPapier } from './DecisionPapier.tsx'
 import { InterimDuConge } from './PageInterims.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { texteChevauchement } from './chevauchement.ts'
@@ -28,7 +29,7 @@ export default function PageConge() {
   const { id } = useParams()
   const { donnees: charge, erreur } = useDonnees<DemandeDetail>(`/api/rh/conges/${id}`)
   const [modifie, setModifie] = useState<DemandeDetail | null>(null)
-  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | 'retablir' | 'remplacant' | null>(null)
+  const [fenetre, setFenetre] = useState<'traiter' | 'annuler' | 'modifier' | 'supprimer' | 'corriger' | 'reviser' | 'retablir' | 'remplacant' | 'papier' | null>(null)
   const [erreurReserve, setErreurReserve] = useState<string | null>(null)
   const { aPermission } = useAuth()
   const d = modifie && String(modifie.demande.id) === id ? modifie : charge
@@ -75,7 +76,11 @@ export default function PageConge() {
             {d.reserveePar && <span className="pastille">Réservée par le DG : {d.reserveePar}</span>}
             {d.decisionTitre && r.statut !== 'EN_COURS' && (
               <span className="pastille">
-                {d.decisionTitre === 'DGA' ? 'Signée par le DGA, par délégation' : 'Décidée par le DG'}
+                {d.decisionTitre === 'DGA'
+                  ? 'Signée par le DGA, par délégation'
+                  : d.decisionTitre === 'INTERIM'
+                    ? "Signée sur papier par l'intérimaire du DG"
+                    : 'Décidée par le DG'}
               </span>
             )}
           </>
@@ -102,6 +107,7 @@ export default function PageConge() {
               </button>
             )}
             {d.actions.traiter && <button onClick={() => setFenetre('traiter')}>{TITRES_TRAITEMENT[d.actions.traiter]}</button>}
+            {d.actions.papier && <button onClick={() => setFenetre('papier')}>Enregistrer la décision signée sur papier</button>}
             {d.actions.reserver && (
               <button className="secondaire" onClick={() => reserver(true)}>
                 Me la réserver
@@ -184,6 +190,11 @@ export default function PageConge() {
             </Ligne>
           )}
           {d.derogation && <Ligne libelle="Dérogation au solde">{d.derogation}</Ligne>}
+          {d.papier && (
+            <Ligne libelle="Décision">
+              <DecisionSurPapier papier={d.papier} url={`/api/rh/conges/${r.id}`} />
+            </Ligne>
+          )}
         </CarteFiche>
         {d.actions.traiter && <AbsentsEnMemeTemps demandeId={r.id} />}
         {solde && (
@@ -230,6 +241,9 @@ export default function PageConge() {
                 {h.codeVerification && (
                   <span className="discret">Signé électroniquement, code {h.codeVerification}</span>
                 )}
+                {h.signataire && !h.codeVerification && (
+                  <span className="discret">Signé sur papier, enregistré par {h.auteur}</span>
+                )}
                 {h.commentaire && <span className="frise-commentaire">« {h.commentaire} »</span>}
               </span>
               <span>
@@ -267,6 +281,19 @@ export default function PageConge() {
         />
       )}
       {fenetre === 'remplacant' && <ProposerRemplacant demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
+      {fenetre === 'papier' && d.actions.papier && (
+        <DialogueDecisionPapier<DemandeDetail>
+          interimaire={d.actions.papier}
+          url={`/api/rh/conges/${r.id}`}
+          objet={`${r.type} de ${r.agent}, du ${dateFr(r.dateDebut)} au ${dateFr(r.dateFin)}`}
+          libelles={{ accorder: 'Congé accordé', refuser: 'Congé refusé' }}
+          derogation={
+            solde && !d.historique.some((h) => h.nature === 'CONTROLE') ? { requise: r.joursOuvrables > solde.restant } : undefined
+          }
+          onFermer={() => setFenetre(null)}
+          onFait={fait}
+        />
+      )}
       {fenetre === 'supprimer' && <Suppression demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
     </section>
   )

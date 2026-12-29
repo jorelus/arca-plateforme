@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client.ts'
 import { CarteFiche, EnteteFiche, Ligne, Tuile, type Teinte } from '../composants/Fiche.tsx'
 import { dateFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { DecisionSurPapier, DialogueDecisionPapier } from '../rh/DecisionPapier.tsx'
 import { useAccesVehicules } from './acces.ts'
 import DialogueConfirmation from './DialogueConfirmation.tsx'
 import { DialogueDevis, DialogueGarage, DialogueModification, DialogueRetourGarage } from './DialoguesReparation.tsx'
@@ -11,7 +12,7 @@ import { dateHeure, htg } from './formats.ts'
 import { PastilleReparation } from './Pastilles.tsx'
 import { LIBELLES_ETAPE_REPARATION, LIBELLES_STATUT, type FicheReparation, type StatutReparation } from './types.ts'
 
-type Fenetre = 'modifier' | 'devis' | 'garage' | 'retour' | 'valider' | 'refuser' | 'annuler' | 'reviser'
+type Fenetre = 'modifier' | 'devis' | 'garage' | 'retour' | 'valider' | 'refuser' | 'annuler' | 'reviser' | 'papier'
 
 /** Couleur de la fiche selon l'état de la demande. */
 const TEINTE: Record<StatutReparation, Teinte> = {
@@ -73,7 +74,7 @@ export default function PageReparation() {
         />
       </CarteFiche>
     )
-  const agit = Object.entries(a).some(([cle, v]) => cle !== 'joindre' && v === true)
+  const agit = Object.entries(a).some(([cle, v]) => cle !== 'joindre' && !!v)
   return (
     <section>
       <nav className="fil-entite fil-fiche" aria-label="Fil d'Ariane">
@@ -97,6 +98,7 @@ export default function PageReparation() {
           agit && (
             <>
               {a.valider && bouton('Accorder', 'valider', '')}
+              {a.papier && bouton('Enregistrer la décision signée sur papier', 'papier', '')}
               {a.chiffrer && bouton(r.devis == null ? 'Enregistrer le devis' : 'Modifier le devis', 'devis', r.devis == null ? '' : 'secondaire')}
               {a.demarrer && bouton('Entrée au garage', 'garage', '')}
               {a.terminer && bouton('Retour du garage', 'retour', '')}
@@ -143,6 +145,11 @@ export default function PageReparation() {
         <CarteFiche titre="Demande" icone="alerte" teinte="brique">
           <Ligne libelle="Problème">{r.probleme}</Ligne>
           <Ligne libelle="Le véhicule peut rouler">{r.immobilise ? 'Non' : 'Oui'}</Ligne>
+          {r.papier && (
+            <Ligne libelle="Décision">
+              <DecisionSurPapier papier={r.papier} url={url} />
+            </Ligne>
+          )}
           {consulter && (
             <Ligne libelle="Véhicule">
               <Link to={`/vehicules/parc/${r.vehiculeId}`}>Ouvrir sa fiche</Link>
@@ -185,6 +192,15 @@ export default function PageReparation() {
           bouton="Accorder"
           url={`${url}/validation`}
           motif="facultatif"
+          {...suite}
+        />
+      )}
+      {fenetre === 'papier' && a.papier && (
+        <DialogueDecisionPapier
+          interimaire={a.papier}
+          url={url}
+          objet={`${r.vehicule} : ${r.garage}, devis de ${htg(r.devis)}`}
+          libelles={{ accorder: 'Réparation accordée', refuser: 'Réparation refusée' }}
           {...suite}
         />
       )}

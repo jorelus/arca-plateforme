@@ -1,5 +1,6 @@
 package ht.arca.plateforme.rh.api;
 
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.depot.AgentDepot;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.EtatPret;
@@ -8,12 +9,17 @@ import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PretService;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -55,6 +61,22 @@ public class DemandesPretControleur {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void decider(@PathVariable Long pretId, @RequestBody DecisionPret d) {
         prets.decider(pretId, d.accorder(), d.motifRefus());
+    }
+
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    @PostMapping(path = "/{pretId}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('RH_PRET_VISER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void enregistrerDecisionPapier(@PathVariable Long pretId, @ModelAttribute SaisieDecisionPapier s) throws IOException {
+        prets.enregistrerDecisionPapier(pretId, s.accorder(), s.motif(), s.document());
+    }
+
+    @GetMapping("/{pretId}/decision-papier")
+    public ResponseEntity<Resource> decisionPapier(@PathVariable Long pretId) {
+        if (DossierService.remunerationMasquee()) {
+            throw ErreurMetier.introuvable("Demande introuvable.");
+        }
+        return SaisieDecisionPapier.afficher(prets.decisionPapier(pretId));
     }
 
     public record Reserve(boolean reserver) {

@@ -150,7 +150,7 @@ public class PieceService {
                 .orElseThrow(() -> ErreurMetier.introuvable("Pièce introuvable."));
     }
 
-    private static String nettoyerNom(String nom) {
+    static String nettoyerNom(String nom) {
         String n = nom.replaceAll("[\\\\/]", "_").replaceAll("[\\p{Cntrl}\"]", "");
         return n.length() > 255 ? n.substring(n.length() - 255) : n;
     }

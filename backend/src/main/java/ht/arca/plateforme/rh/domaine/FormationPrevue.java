@@ -88,7 +88,7 @@ public class FormationPrevue extends EntiteSuivie {
     @Column(name = "approuvee_le")
     private Instant approuveeLe;
 
-    @Column(name = "approuvee_a", length = 3)
+    @Column(name = "approuvee_a", length = 7)
     private String approuveeA;
 
     /** Chargés avec la formation, en une seule requête pour tout le plan. */

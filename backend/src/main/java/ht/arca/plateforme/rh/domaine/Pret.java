@@ -52,7 +52,7 @@ public class Pret extends EntiteSuivie {
     private Instant decideLe;
 
     /** Titre de la dernière décision (DG ou DGA) ; vide si la DRH a refusé avant. */
-    @Column(name = "decide_a", length = 3)
+    @Column(name = "decide_a", length = 7)
     private String decideA;
 
     /** Le DG s'est réservé la demande. */

@@ -7,24 +7,26 @@ import ht.arca.plateforme.rh.depot.PretDepot;
 import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Banque;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.EtatPret;
 import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
 import ht.arca.plateforme.rh.service.DecisionDirectionGenerale.Titre;
 import ht.arca.plateforme.socle.domaine.ActionAudit;
 import ht.arca.plateforme.socle.domaine.Module;
+import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.CloisonnementService;
-import ht.arca.plateforme.socle.service.HierarchieService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
+import ht.arca.plateforme.socle.service.HierarchieService;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.NotificationService;
-import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,11 +51,14 @@ public class PretService {
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
+    private final DecisionPapierService papiers;
 
     public PretService(PretDepot prets, BanqueDepot banques, DossierService dossiers, AgentDepot agents,
                        CloisonnementService cloisonnement, TitulairesRequetes titulaires,
                        DecisionDirectionGenerale directionGenerale, HierarchieService hierarchie, NotificationService notifications,
-                       JournalAudit audit, Clock horloge) {
+                       JournalAudit audit, Clock horloge,
+                       DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.directionGenerale = directionGenerale;
         this.hierarchie = hierarchie;
         this.agents = agents;
@@ -185,7 +190,7 @@ public class PretService {
     // Décision ------------------------------------------------------------------------------------
 
     /** Ce que l'utilisateur connecté peut faire de la demande ; le DGA voit une demande réservée sans pouvoir décider. */
-    public record Actions(boolean decider, boolean reserver, boolean leverReserve) {
+    public record Actions(boolean decider, boolean reserver, boolean leverReserve, DecisionPapierService.Interimaire papier) {
     }
 
     /** Ce que l'agent connecté peut faire sur ce prêt : l'interface n'affiche que ces boutons. */
@@ -197,14 +202,46 @@ public class PretService {
         boolean finale = p.getEtat() == EtatPret.VISE;
         return new Actions(peutDecider(a, p),
                 finale && directionGenerale.peutReserver(moi, PermissionsRh.PRET_DECIDER, demandeur, p.getReservePar()),
-                finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()));
+                finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()), interimaire(p, a).orElse(null));
     }
 
     /** Demandes de l'étape de l'utilisateur connecté ; jamais la sienne. */
     @Transactional(readOnly = true)
     public List<Pret> aDecider() {
         return prets.findByEtatInOrderById(EN_ATTENTE).stream()
-                .filter(p -> concerne(agents.getReferenceById(p.getAgentId()), p)).toList();
+                .filter(p -> {
+                    Agent a = agents.getReferenceById(p.getAgentId());
+                    return concerne(a, p) || interimaire(p, a).isPresent();
+                }).toList();
+    }
+
+    /** L'intérimaire extérieur du DG dont l'agent connecté (la DRH) peut enregistrer la décision signée sur papier. */
+    private Optional<DecisionPapierService.Interimaire> interimaire(Pret p, Agent a) {
+        return p.getEtat() == EtatPret.VISE && peut(PermissionsRh.PRET_VISER, a)
+                ? papiers.interimaire(PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getCreeLe()) : Optional.empty();
+    }
+
+    /** Enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026). */
+    @Transactional
+    public void enregistrerDecisionPapier(Long pretId, boolean accorder, String motifRefus, DecisionPapierService.Document document) {
+        Pret p = demande(pretId);
+        Agent a = agents.getReferenceById(p.getAgentId());
+        if (interimaire(p, a).isEmpty()) {
+            throw DecisionPapierService.impossible();
+        }
+        String refus = accorder ? null : motif(motifRefus, "Indiquez le motif du refus, en 500 caractères au plus.");
+        papiers.enregistrer(Module.RH, DecisionPapier.Objet.PRET, pretId, papiers.jour(p.getCreeLe()), document);
+        trancher(a, p, accorder, refus, Titre.INTERIM.name());
+    }
+
+    /** Le document signé, pour qui répond aux demandes et pour l'agent concerné. */
+    @Transactional(readOnly = true)
+    public DecisionPapierService.Fichier decisionPapier(Long pretId) {
+        Pret p = prets.findById(pretId).orElseThrow(() -> ErreurMetier.introuvable("Demande introuvable."));
+        if (!DossierService.estLuiMeme(agents.getReferenceById(p.getAgentId()), DossierService.connecte())) {
+            demande(pretId);
+        }
+        return papiers.ouvrir(DecisionPapier.Objet.PRET, pretId, p.getDecideA());
     }
 
     private boolean concerne(Agent a, Pret p) {
@@ -316,12 +353,17 @@ public class PretService {
             return;
         }
         String titre = etapeDrh ? null : directionGenerale.titre(moi, PermissionsRh.PRET_DECIDER).orElseThrow().name();
-        p.decider(moi.id(), horloge.instant(), refus, titre);
+        trancher(a, p, accorder, refus, titre);
+    }
+
+    /** Applique la décision ; {@code titre} vide : refus de la DRH. */
+    private void trancher(Agent a, Pret p, boolean accorder, String refus, String titre) {
+        p.decider(DossierService.connecte().id(), horloge.instant(), refus, titre);
         if (accorder) {
             p.setDatePret(LocalDate.now(horloge));
             verifierRetenue(a, p);
         }
-        conclure(a, p, "Décision " + (etapeDrh ? "de la DRH" : "du " + titre) + ", prêt interne ");
+        conclure(a, p, (titre == null ? "Décision de la DRH" : Titre.decisionPrise(titre)) + ", prêt interne ");
     }
 
     /** Trace la décision, l'annonce à l'agent et à l'autre décideur. */
@@ -339,7 +381,7 @@ public class PretService {
         if (p.getDecideA() != null) {
             notifications.notifierTous(directionGenerale.autresDecideurs(PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getDecidePar()),
                     Module.RH, "PRET_DECIDE", "Prêt interne " + mot + " : " + a.getNomComplet(),
-                    "Décision prise par le " + p.getDecideA() + ".", "/rh/demandes-pret");
+                    Titre.decisionPrise(p.getDecideA()) + ".", "/rh/demandes-pret");
         }
     }
 

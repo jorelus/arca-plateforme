@@ -27,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>personne ne décide de sa propre demande, sauf le DG pour une affaire de service, puisqu'il n'a personne au-dessus de
  *       lui dans SIGA ;</li>
  *   <li>un subalterne n'autorise pas un supérieur : aucune demande personnelle du DG (congé, prêt) n'est décidée ici, ni
- *       par le DGA, ni par un DG par intérim.</li>
+ *       par le DGA, ni par un DG par intérim ;</li>
+ *   <li>l'intérimaire venu d'une autre institution n'a pas de compte : il signe sur papier et le service concerné enregistre
+ *       sa décision ({@link DecisionPapierService}).</li>
  * </ol>
  * Qui reçoit le rôle Direction générale pour une période (intérim, art. 172) agit comme DG pour tout le reste.
  *
@@ -37,8 +39,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class DecisionDirectionGenerale {
 
-    /** À quel titre une décision est prise : DGA veut dire « par délégation de signature du DG ». */
-    public enum Titre { DG, DGA }
+    /**
+     * À quel titre une décision est prise : DGA veut dire « par délégation de signature du DG », INTERIM « sur papier, par
+     * l'intérimaire extérieur du DG ».
+     */
+    public enum Titre {
+        DG("le DG"), DGA("le DGA"), INTERIM("l'intérimaire du DG");
+
+        private final String libelle;
+
+        Titre(String libelle) {
+            this.libelle = libelle;
+        }
+
+        /** « Décision prise par le DG », pour les notifications ; {@code titre} : le nom gardé en base. */
+        public static String decisionPrise(String titre) {
+            return "Décision prise par " + valueOf(titre).libelle;
+        }
+    }
 
     /** Décisions qui portent sur la personne du demandeur, et non sur le service. */
     private static final Set<String> PERSONNELLES = Set.of(PermissionsRh.CONGE_DECIDER, PermissionsRh.PRET_DECIDER);
@@ -92,9 +110,14 @@ public class DecisionDirectionGenerale {
         return !moi.id().equals(demandeurId) && (t == Titre.DG || reserveePar == null);
     }
 
+    /** Vrai pour une décision qui porte sur la personne du demandeur (congé, prêt), et non sur le service. */
+    static boolean estPersonnelle(String pouvoir) {
+        return PERSONNELLES.contains(pouvoir);
+    }
+
     /** Demande personnelle du DG : aucun subalterne n'en décide, et SIGA ne connaît personne au-dessus de lui. */
     public boolean sansDecideur(String pouvoir, Long demandeurId) {
-        return PERSONNELLES.contains(pouvoir) && hierarchie.estLeDg(demandeurId);
+        return estPersonnelle(pouvoir) && hierarchie.estLeDg(demandeurId);
     }
 
     /**
