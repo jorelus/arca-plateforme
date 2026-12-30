@@ -1,17 +1,20 @@
 package ht.arca.plateforme.agrement.service;
 
+import static ht.arca.plateforme.commun.pdf.TextePdf.couper;
+import static ht.arca.plateforme.commun.pdf.TextePdf.ecrire;
+import static ht.arca.plateforme.commun.pdf.TextePdf.largeurTexte;
+import static ht.arca.plateforme.commun.pdf.TextePdf.propre;
+
 import ht.arca.plateforme.agrement.domaine.Certificat;
+import ht.arca.plateforme.commun.pdf.TextePdf;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
 import java.util.Locale;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
@@ -45,11 +48,7 @@ public class CertificatPdf {
 
     public CertificatPdf(@Value("${arca.fuseau-affichage}") String fuseau) {
         this.fuseau = ZoneId.of(fuseau);
-        try (InputStream in = CertificatPdf.class.getResourceAsStream("/agrement/logo-arca.png")) {
-            this.logo = in == null ? null : in.readAllBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        this.logo = TextePdf.logo();
     }
 
     /** Date en toutes lettres, comme sur le certificat : « 9 décembre 2026 ». */
@@ -166,58 +165,5 @@ public class CertificatPdf {
         String t = propre(texte, police);
         ecrire(cs, police, taille, t, (largeur - largeurTexte(police, taille, t)) / 2, y);
         return y - taille - 4;
-    }
-
-    /** Écrit un texte à une position donnée. */
-    private static void ecrire(PDPageContentStream cs, PDFont police, float taille, String texte, float x, float y)
-            throws IOException {
-        cs.beginText();
-        cs.setFont(police, taille);
-        cs.newLineAtOffset(x, y);
-        cs.showText(propre(texte, police));
-        cs.endText();
-    }
-
-    private static float largeurTexte(PDFont police, float taille, String texte) throws IOException {
-        return police.getStringWidth(propre(texte, police)) / 1000 * taille;
-    }
-
-    /** Coupe un texte en lignes qui tiennent dans la largeur ; un mot trop long reste seul sur sa ligne. */
-    static List<String> couper(String texte, PDFont police, float taille, float largeurMax) throws IOException {
-        List<String> lignes = new ArrayList<>();
-        StringBuilder ligne = new StringBuilder();
-        for (String mot : texte.trim().split("\\s+")) {
-            String essai = ligne.isEmpty() ? mot : ligne + " " + mot;
-            if (largeurTexte(police, taille, essai) <= largeurMax || ligne.isEmpty()) {
-                ligne.setLength(0);
-                ligne.append(essai);
-            } else {
-                lignes.add(ligne.toString());
-                ligne.setLength(0);
-                ligne.append(mot);
-            }
-        }
-        if (!ligne.isEmpty()) {
-            lignes.add(ligne.toString());
-        }
-        return lignes;
-    }
-
-    /** Remplace les caractères que la police standard ne sait pas écrire (hors Latin-1 étendu). */
-    static String propre(String texte, PDFont police) {
-        if (texte == null) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder(texte.length());
-        texte.codePoints().forEach(cp -> {
-            String c = new String(Character.toChars(cp));
-            try {
-                police.encode(c);
-                sb.append(c);
-            } catch (IOException | IllegalArgumentException e) {
-                sb.append(cp == '\t' ? " " : "?");
-            }
-        });
-        return sb.toString();
     }
 }

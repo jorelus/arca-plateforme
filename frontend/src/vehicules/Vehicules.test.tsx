@@ -578,6 +578,8 @@ test('le rapport donne gallons et montant, et signale les bons sans gallons', as
   await userEvent.selectOptions(screen.getByLabelText('Chauffeur'), 'Jean Testeur')
   expect(await screen.findByText('Chauffeur : Jean Testeur')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Télécharger en Excel' })).toHaveAttribute('href', '/api/vehicules/rapport/excel?du=2026-12-01&au=2026-12-23&direction=4&chauffeur=8')
+  expect(screen.getByRole('link', { name: 'PDF des véhicules' })).toHaveAttribute('href', '/api/vehicules/rapport/vehicules/pdf?du=2026-12-01&au=2026-12-23&direction=4&chauffeur=8')
+  expect(screen.getByRole('link', { name: 'PDF du carburant' })).toHaveAttribute('href', '/api/vehicules/rapport/carburant/pdf?du=2026-12-01&au=2026-12-23&direction=4&chauffeur=8')
 })
 
 test("le chauffeur signale un problème sur le véhicule qui lui est confié", async () => {
