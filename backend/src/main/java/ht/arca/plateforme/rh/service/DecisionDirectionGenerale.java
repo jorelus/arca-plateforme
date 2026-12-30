@@ -2,11 +2,9 @@ package ht.arca.plateforme.rh.service;
 
 import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
 import ht.arca.plateforme.socle.depot.DelegationSignatureDepot;
-import ht.arca.plateforme.socle.domaine.Module;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.HierarchieService;
-import ht.arca.plateforme.socle.service.NotificationService;
 import ht.arca.plateforme.socle.service.Permissions;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>personne ne décide de sa propre demande, sauf le DG pour une affaire de service, puisqu'il n'a personne au-dessus de
  *       lui dans SIGA ;</li>
  *   <li>un subalterne n'autorise pas un supérieur : aucune demande personnelle du DG (congé, prêt) n'est décidée ici, ni
- *       par le DGA, ni par un DG par intérim.</li>
+ *       par le DGA, ni par un DG par intérim ; son prêt revient au ministre, sur papier ;</li>
+ *   <li>l'intérimaire venu d'une autre institution n'a pas de compte : il signe sur papier et le service concerné enregistre
+ *       sa décision ({@link DecisionPapierService}).</li>
  * </ol>
  * Qui reçoit le rôle Direction générale pour une période (intérim, art. 172) agit comme DG pour tout le reste.
  *
@@ -37,8 +37,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class DecisionDirectionGenerale {
 
-    /** À quel titre une décision est prise : DGA veut dire « par délégation de signature du DG ». */
-    public enum Titre { DG, DGA }
+    /**
+     * À quel titre une décision est prise : DGA veut dire « par délégation de signature du DG », INTERIM « sur papier, par
+     * l'intérimaire extérieur du DG », MINISTRE « sur papier, par le ministre » (prêt du DG).
+     */
+    public enum Titre {
+        DG("le DG"), DGA("le DGA"), INTERIM("l'intérimaire du DG"), MINISTRE("le ministre");
+
+        private final String libelle;
+
+        Titre(String libelle) {
+            this.libelle = libelle;
+        }
+
+        /** « Décision prise par le DG », pour les notifications ; {@code titre} : le nom gardé en base. */
+        public static String decisionPrise(String titre) {
+            return "Décision prise par " + valueOf(titre).libelle;
+        }
+    }
 
     /** Décisions qui portent sur la personne du demandeur, et non sur le service. */
     private static final Set<String> PERSONNELLES = Set.of(PermissionsRh.CONGE_DECIDER, PermissionsRh.PRET_DECIDER);
@@ -47,15 +63,13 @@ public class DecisionDirectionGenerale {
     private final DelegationSignatureDepot delegations;
     private final DroitsService droits;
     private final HierarchieService hierarchie;
-    private final NotificationService notifications;
 
     public DecisionDirectionGenerale(AttributionRoleDepot attributions, DelegationSignatureDepot delegations, DroitsService droits,
-                                     HierarchieService hierarchie, NotificationService notifications) {
+                                     HierarchieService hierarchie) {
         this.attributions = attributions;
         this.delegations = delegations;
         this.hierarchie = hierarchie;
         this.droits = droits;
-        this.notifications = notifications;
     }
 
     /**
@@ -92,9 +106,14 @@ public class DecisionDirectionGenerale {
         return !moi.id().equals(demandeurId) && (t == Titre.DG || reserveePar == null);
     }
 
+    /** Vrai pour une décision qui porte sur la personne du demandeur (congé, prêt), et non sur le service. */
+    static boolean estPersonnelle(String pouvoir) {
+        return PERSONNELLES.contains(pouvoir);
+    }
+
     /** Demande personnelle du DG : aucun subalterne n'en décide, et SIGA ne connaît personne au-dessus de lui. */
     public boolean sansDecideur(String pouvoir, Long demandeurId) {
-        return PERSONNELLES.contains(pouvoir) && hierarchie.estLeDg(demandeurId);
+        return estPersonnelle(pouvoir) && hierarchie.estLeDg(demandeurId);
     }
 
     /**
@@ -142,15 +161,6 @@ public class DecisionDirectionGenerale {
     @Transactional(readOnly = true)
     public List<Long> autresDecideurs(String pouvoir, Long demandeurId, Long decideurId) {
         return decideurs(pouvoir, demandeurId).stream().filter(i -> !Objects.equals(i, decideurId)).toList();
-    }
-
-    /** Dit au demandeur que personne ne peut répondre dans SIGA, au lieu de laisser la demande attendre sans bruit. */
-    @Transactional
-    public void prevenirSansDecideur(Long demandeurId, String demande) {
-        if (demandeurId != null) {
-            notifications.notifier(demandeurId, Module.SOCLE, "SANS_DECIDEUR", "Aucune décision dans SIGA pour votre demande",
-                    "Un subalterne ne décide pas pour son supérieur : " + demande + " reste enregistrée, sans décision.", null);
-        }
     }
 
     private static boolean estDg(UtilisateurConnecte moi) {

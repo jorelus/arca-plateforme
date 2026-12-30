@@ -1,4 +1,5 @@
 import type { Chevauchement } from './chevauchement.ts'
+import type { SignatairePapier, PapierSigne, TitreDecision } from './decisionPapier.ts'
 export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'INCAPACITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
@@ -406,11 +407,15 @@ export interface DemandeDetail {
     leverReserve?: boolean
     reviser?: boolean
     retablir?: boolean
+    /** Intérimaire extérieur du DG dont on peut enregistrer la décision signée sur papier. */
+    papier?: SignatairePapier | null
   }
   /** Nom du DG qui s'est réservé la décision (file commune DG/DGA). */
   reserveePar?: string | null
-  /** Titre de la décision finale ; DGA : par délégation de signature du DG. */
-  decisionTitre?: 'DG' | 'DGA' | null
+  /** Titre de la décision finale. */
+  decisionTitre?: TitreDecision | null
+  /** Décision signée sur papier par l'intérimaire extérieur du DG. */
+  papier?: PapierSigne | null
   /** Remplaçant proposé, si l'agent est un responsable ; `modifiable` : la personne connectée peut encore le choisir ;
    * `accordDesigne` : son accord sur le congé désigne le remplaçant. */
   interim?: { remplacantId: number | null; remplacant: string | null; modifiable: boolean; accordDesigne: boolean } | null

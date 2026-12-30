@@ -5,6 +5,7 @@ import ht.arca.plateforme.rh.depot.DemandePosteDepot;
 import ht.arca.plateforme.rh.depot.PostePrevuDepot;
 import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.DemandePoste;
 import ht.arca.plateforme.rh.domaine.EtatDemandePoste;
 import ht.arca.plateforme.rh.domaine.NatureDemandePoste;
@@ -55,11 +56,14 @@ public class DemandePosteService {
     private final NotificationService notifications;
     private final JournalAudit audit;
     private final Clock horloge;
+    private final DecisionPapierService papiers;
 
     public DemandePosteService(DemandePosteDepot demandes, PostePrevuDepot postesPrevus, PostesService postes,
                                DirectionDepot directions, CloisonnementService cloisonnement, TitulairesRequetes titulaires,
                                DecisionDirectionGenerale directionGenerale, NotificationService notifications,
-                               JournalAudit audit, Clock horloge) {
+                               JournalAudit audit, Clock horloge,
+                               DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.demandes = demandes;
         this.postesPrevus = postesPrevus;
         this.postes = postes;
@@ -82,7 +86,8 @@ public class DemandePosteService {
 
     /** Ce que la personne connectée peut faire de la demande : l'interface n'affiche que ces boutons. */
     public record Actions(boolean modifier, boolean verifier, boolean decider, boolean reserver, boolean leverReserve,
-                          boolean reviser, boolean transmettre, boolean pourvoir) {
+                          boolean reviser, boolean transmettre, boolean pourvoir,
+                          DecisionPapierService.SignatairePapier papier) {
     }
 
     // Lecture -------------------------------------------------------------------------------------
@@ -109,7 +114,8 @@ public class DemandePosteService {
                 verifiee && dg && directionGenerale.peutLeverReserve(moi, d.getDemandeePar(), d.getReservePar()),
                 dg && revisable(d, moi),
                 accordee && rh,
-                accordee && rh && (d.getRecrutement() == Recrutement.INTERNE || d.getOmrhLe() != null));
+                accordee && rh && (d.getRecrutement() == Recrutement.INTERNE || d.getOmrhLe() != null),
+                verifiee && rh ? papiers.interimaire(PermissionsRh.POSTE_DECIDER, d.getDemandeePar(), d.getCreeLe()).orElse(null) : null);
     }
 
     /** Une décision du DGA se revoit tant que personne n'est encore retenu. */
@@ -307,9 +313,27 @@ public class DemandePosteService {
             throw ErreurMetier.interdit(d.getReservePar() != null ? "Le DG s'est réservé cette demande."
                     : "La décision revient au DG.");
         }
-        UtilisateurConnecte moi = DossierService.connecte();
-        d.decider(moi.id(), horloge.instant(), directionGenerale.titre(moi, PermissionsRh.POSTE_DECIDER).orElseThrow().name(),
-                accorder ? null : motif(motifRefus));
+        trancher(d, accorder, motifRefus, directionGenerale.titre(DossierService.connecte(), PermissionsRh.POSTE_DECIDER).orElseThrow());
+    }
+
+    /** La RH enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026). */
+    @Transactional
+    public void enregistrerDecisionPapier(Long id, boolean accorder, String motifRefus, DecisionPapierService.Document document) {
+        DemandePoste d = visible(id);
+        if (actions(d).papier() == null) {
+            throw DecisionPapierService.impossible();
+        }
+        papiers.enregistrer(Module.RH, DecisionPapier.Objet.POSTE, id, papiers.jour(d.getCreeLe()), document);
+        trancher(d, accorder, motifRefus, Titre.INTERIM);
+    }
+
+    @Transactional(readOnly = true)
+    public DecisionPapierService.Fichier decisionPapier(Long id) {
+        return papiers.ouvrir(DecisionPapier.Objet.POSTE, id, visible(id).getDecideA());
+    }
+
+    private void trancher(DemandePoste d, boolean accorder, String motifRefus, Titre titre) {
+        d.decider(DossierService.connecte().id(), horloge.instant(), titre.name(), accorder ? null : motif(motifRefus));
         appliquer(d);
         conclure(d);
     }
@@ -368,7 +392,7 @@ public class DemandePosteService {
         boolean accordee = d.getEtat() == EtatDemandePoste.ACCORDEE;
         String titre = "Demande de poste " + (accordee ? "accordée : " : "refusée : ");
         tracer(ActionAudit.MODIFICATION, titre, d);
-        String message = "Décision prise par le " + d.getDecideA() + "."
+        String message = Titre.decisionPrise(d.getDecideA()) + "."
                 + (accordee ? "" : " Motif : " + d.getMotifRefus());
         prevenirDemandeur(d, titre, message);
         notifications.notifierTous(rh(d), Module.RH, "POSTE_DECIDE", titre + d.getIntitule(),

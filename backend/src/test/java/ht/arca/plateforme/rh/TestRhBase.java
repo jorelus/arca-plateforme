@@ -129,6 +129,31 @@ public abstract class TestRhBase extends TestSocleBase {
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray());
     }
 
+    /** Congé du DG déjà accordé, pendant lequel une personne extérieure à l'ARCA le remplace ; le seul en cours de la base. */
+    protected void interimaireExterieur(Utilisateur gestionnaire, LocalDate du, LocalDate reprise) throws Exception {
+        jdbc.sql("UPDATE rh.interim SET etat = 'TERMINE' WHERE exterieur_nom IS NOT NULL").update();
+        jdbc.sql("""
+                WITH conge AS (
+                    INSERT INTO rh.demande_conge (agent_id, type_conge_id, date_debut, date_fin, date_reprise, jours_ouvrables,
+                        exercice, direction_id, statut, saisie_par, soumise_le)
+                    SELECT a.id, t.id, :du, CAST(:reprise AS date) - 1, :reprise, 3, 2026, a.direction_id, 'ACCORDEE', :par, now()
+                    FROM rh.agent a, rh.type_conge t WHERE a.id = :agent AND t.code = 'ANNUEL' RETURNING id)
+                INSERT INTO rh.interim (demande_conge_id, etat, exterieur_nom, exterieur_fonction, decide_par, decide_le)
+                SELECT id, 'ACTIF', 'Paul Michel', 'Directeur général du Trésor, MEF', :par, now() FROM conge""")
+                .param("du", du).param("reprise", reprise).param("par", gestionnaire.getId())
+                .param("agent", creerDossier(gestionnaire, da)).update();
+    }
+
+    /** Enregistre une décision signée sur papier ; {@code champs} : accorder, motif, signeeLe… */
+    protected ResultActions decisionPapier(Utilisateur u, String url, boolean avecDocument, Map<String, String> champs) throws Exception {
+        var requete = multipart(url + "/decision-papier");
+        if (avecDocument) {
+            requete.file(new MockMultipartFile("fichier", "decision signée.pdf", "application/pdf", "%PDF-1.4".getBytes()));
+        }
+        champs.forEach(requete::param);
+        return mvc.perform(requete.with(en(u)).with(csrf()));
+    }
+
     protected long consultations(long agentId) {
         return jdbc.sql("""
                 SELECT count(*) FROM socle.journal_audit

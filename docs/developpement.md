@@ -234,8 +234,26 @@ affaires courantes (art. 167). La délégation dit son objet et sa durée (art. 
   documents portent « par délégation de signature » (art. 170).
 - **Nouvelle permission sensible pour le DGA** : remplir `signature_deleguee` dans la même migration ;
   `DelegationSignatureTest` échoue sinon.
-- **Un subalterne n'autorise pas un supérieur** (`HierarchieService`) : personne ne décide du congé ou du prêt du DG, pas même
-  un DG par intérim ; la demande du DGA va droit au DG ; un agent de la RH ne contrôle pas la demande de son propre chef.
+- **Un subalterne n'autorise pas un supérieur** (`HierarchieService`) : personne dans SIGA ne décide du congé ou du prêt du DG, pas
+  même un DG par intérim (son prêt revient au ministre, ci-dessous) ; la demande du DGA va droit au DG ; un agent de la RH ne contrôle pas la demande de son propre chef.
+
+### Décisions signées sur papier par l'intérimaire extérieur ou le ministre
+
+L'intérimaire que le DG choisit hors de l'ARCA n'a aucun accès à SIGA. Il signe sur papier ; le service concerné enregistre sa
+décision, à son nom, avec le document signé (Orelus, 29 déc. 2026).
+
+- `DecisionPapierService` dit quel intérimaire a pu signer et garde le document (`rh.decision_papier`, V6_35, fichier hors base).
+  Chaque module garde ses contrôles et applique la décision par le même code que celle du DG, avec le titre `INTERIM`.
+- Qui enregistre : la DRH pour les congés, prêts, postes et le plan de formation ; la logistique pour les réparations. Personne
+  n'enregistre la décision de son propre congé ou prêt ; le congé du DG n'attend aucune décision.
+- **Prêt interne du DG** (Orelus, 30 déc. 2026) : seul le ministre peut le refuser, et il n'a pas de compte. La DRH enregistre son
+  accord ou son refus, à son nom, avec sa lettre signée ou le procès-verbal du Conseil d'administration, dont il est membre (`enregistrerMinistre`, titre `MINISTRE`, sans intérim).
+- La demande doit attendre le DG. La date de signature tombe pendant l'intérim ; l'enregistrement peut suivre le retour du DG,
+  si la demande existait avant la fin de l'intérim.
+- `POST …/{id}/decision-papier` (formulaire `SaisieDecisionPapier`) et `GET …/{id}/decision-papier` (le document, pour qui voit la
+  demande). `actions.papier` dit à l'écran s'il montre le bouton ; `papier` dit qui a signé et qui a enregistré.
+- **Nouvelle décision du DG dans un module** : ajouter un `Objet`, admettre `INTERIM` dans la contrainte du titre, et appeler
+  `interimaire` puis `enregistrer`.
 
 ## Notifications, profil et journal
 

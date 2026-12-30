@@ -93,7 +93,7 @@ public class DemandeConge extends EntiteSuivie {
     private Long reserveePar;
 
     /** À quel titre la décision finale a été prise : DG ou DGA. */
-    @Column(name = "decision_titre", length = 3)
+    @Column(name = "decision_titre", length = 7)
     private String decisionTitre;
 
     /** Compte que le responsable propose pour son intérim ; le DG désigne ensuite. */

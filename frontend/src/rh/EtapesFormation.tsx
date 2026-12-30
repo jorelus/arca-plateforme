@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api/client.ts'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { aujourdhuiIso, useDonnees } from '../composants/outils.ts'
+import { DialogueDecisionPapier } from './DecisionPapier.tsx'
 import { ConfirmationRetrait, FormulaireRubrique } from './DialogueDossier.tsx'
 import { AjoutAgent, ChampsOrganisation } from './FormulaireFormation.tsx'
 import { montantGourdes } from './formats.ts'
@@ -14,7 +15,7 @@ import {
   type PlanFormation,
 } from './planFormation.ts'
 
-export type EtapePlan = 'soumettre' | 'approuver' | 'renvoyer' | 'reviser' | 'omrh'
+export type EtapePlan = 'soumettre' | 'approuver' | 'renvoyer' | 'reviser' | 'omrh' | 'papier'
 export type EtapeFormation = 'ecarter' | 'annuler' | 'organiser' | 'realiser' | 'supprimer'
 
 function Motif({ valeur, onChange }: { valeur: string; onChange: (v: string) => void }) {
@@ -47,6 +48,19 @@ export function DialoguePlan({
   const aEtudier = plan.formations.filter((f) => f.etat === 'PROPOSEE').length
   const { cout, agents } = totauxPlan(attente)
   const resume = `${attente.length} formation${attente.length > 1 ? 's' : ''}, ${agents} agent${agents > 1 ? 's' : ''}, ${montantGourdes(cout)}`
+  if (quoi === 'papier') {
+    return plan.actions.papier ? (
+      <DialogueDecisionPapier
+        signataire={plan.actions.papier}
+        url={url}
+        objet={`Plan de formation ${plan.libelle} : ${resume}`}
+        libelles={{ accorder: 'Plan approuvé', refuser: 'Plan renvoyé à la RH' }}
+        version={plan.version}
+        onFermer={onFermer}
+        onFait={() => onFait('Décision enregistrée.')}
+      />
+    ) : null
+  }
   const etapes = {
     soumettre: {
       titre: 'Soumettre le plan ?',

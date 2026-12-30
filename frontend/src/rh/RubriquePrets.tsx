@@ -6,6 +6,8 @@ import { ActionsLigne, ConfirmationRetrait, FormulaireRubrique } from './Dialogu
 import type { DroitsDossier } from './familleCarriere.ts'
 import { montantGourdes } from './formats.ts'
 import type { Referentiels } from './types.ts'
+import { DecisionSurPapier } from './DecisionPapier.tsx'
+import type { PapierSigne, TitreDecisionPret } from './decisionPapier.ts'
 
 type TypePret = 'BANQUE' | 'INTERNE'
 
@@ -16,7 +18,8 @@ interface PretVue {
   etat: 'DEMANDE' | 'VISE' | 'ACCORDE' | 'REFUSE'
   motifRefus: string | null
   /** Décision finale d'un prêt interne : à quel titre, par qui, et motif si le DG est revenu dessus. */
-  decideA?: 'DG' | 'DGA' | null
+  decideA?: TitreDecisionPret | null
+  papier?: PapierSigne | null
   decidePar?: string | null
   motifRevision?: string | null
   banqueCode: string | null
@@ -39,6 +42,8 @@ interface PretsVue {
   masquee: boolean
   /** L'agent connecté est dans son propre dossier. */
   peutDemander: boolean
+  /** Dossier du DG : ses prêts internes reviennent au ministre. */
+  ministreDecide?: boolean
   /** Salaire mensuel hors primes et retenue du mois ; null si masqué. */
   retenue: { salaire: number | null; retenue: number; net: number | null } | null
   prets: PretVue[]
@@ -116,7 +121,9 @@ export default function RubriquePrets({
                 {p.etat === 'DEMANDE' ? (
                   <span className="pastille pastille-attente">Attend l'accord de la DRH, puis de la Direction générale</span>
                 ) : p.etat === 'VISE' ? (
-                  <span className="pastille pastille-attente">Attend l'accord de la Direction générale</span>
+                  <span className="pastille pastille-attente">
+                    {donnees.ministreDecide ? 'Attend la décision du ministre' : "Attend l'accord de la Direction générale"}
+                  </span>
                 ) : p.etat === 'REFUSE' ? (
                   <span className="discret">Motif du refus : {p.motifRefus}</span>
                 ) : p.rembourseLe ? (
@@ -141,7 +148,12 @@ export default function RubriquePrets({
                     )}
                   </>
                 )}
-                {p.decideA && (
+                {p.papier && (
+                  <span className="discret petit">
+                    <DecisionSurPapier papier={p.papier} url={`/api/rh/demandes-pret/${p.id}`} />
+                  </span>
+                )}
+                {p.decideA && !p.papier && (
                   <span className="discret petit">
                     {p.etat === 'ACCORDE' ? 'Accordé' : 'Refusé'} par {p.decidePar} ({p.decideA})
                     {p.motifRevision && p.etat === 'ACCORDE' && `, après révision : ${p.motifRevision}`}
@@ -190,6 +202,7 @@ export default function RubriquePrets({
         <FormulaireAgentPret
           url={url}
           salaire={donnees?.retenue?.net ?? null}
+          ministreDecide={donnees?.ministreDecide ?? false}
           onFermer={() => setSaisieAgent(false)}
           onFait={() => {
             setSaisieAgent(false)
@@ -233,12 +246,14 @@ export default function RubriquePrets({
 function FormulaireAgentPret({
   url,
   salaire,
+  ministreDecide,
   onFermer,
   onFait,
 }: {
   url: string
   /** Salaire après les retenues déjà en cours. */
   salaire: number | null
+  ministreDecide: boolean
   onFermer: () => void
   onFait: () => void
 }) {
@@ -273,7 +288,7 @@ function FormulaireAgentPret({
     >
       <Intro icone="banque" teinte="violet">
         {interne
-          ? "Prêt de l'ARCA, sans intérêt. La DRH, puis la Direction générale, répondent à la demande. Une fois le prêt accordé, la mensualité est retenue sur votre salaire."
+          ? `Prêt de l'ARCA, sans intérêt. ${ministreDecide ? 'Le ministre décide sur papier, et la DRH enregistre sa décision.' : 'La DRH, puis la Direction générale, répondent à la demande.'} Une fois le prêt accordé, la mensualité est retenue sur votre salaire.`
           : 'Vous payez vous-même votre banque, qui fixe les intérêts : rien n\'est retenu sur votre salaire. SIGA garde seulement ce que vous déclarez.'}
       </Intro>
       <label>

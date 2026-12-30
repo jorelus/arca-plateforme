@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -70,6 +70,46 @@ const routes = (permissions: string[], demandes: DemandePoste[] = []) => ({
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Postes', () => {
+  it("enregistre la décision signée sur papier par l'intérimaire du DG, avec le document", async () => {
+    const papier = { nom: 'Paul Michel', fonction: 'Directeur général du Trésor, MEF', du: '2027-01-11', au: '2027-01-15' }
+    const demandes = [
+      demande({ papier }, { etat: 'VERIFIEE' }),
+      demande({}, {
+        id: 13, etat: 'ACCORDEE', decideA: 'INTERIM', decidePar: 'Rose Michel', decideLe: '2027-01-13T14:00:00Z',
+        papier: { signataire: 'Paul Michel, MEF', signeeLe: '2027-01-12', enregistreePar: 'Rose Michel', enregistreeLe: '2027-01-13T14:00:00Z' },
+      }),
+    ]
+    const appels = serveurFactice({
+      ...routes(['RH_POSTE_CONSULTER', 'RH_POSTE_VERIFIER'], demandes),
+      'POST /api/rh/demandes-poste/12/decision-papier': () => ({ statut: 204 }),
+    })
+    const u = userEvent.setup()
+    afficher('/rh/postes?onglet=demandes')
+    if (!screen.queryByText("Décision de l'intérimaire du DG")) await u.click(await screen.findByRole('tab', { name: /Demandes/ }))
+    expect(await screen.findByText("Décision de l'intérimaire du DG")).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voir le document signé' })).toHaveAttribute('href', '/api/rh/demandes-poste/13/decision-papier')
+
+    await u.click(screen.getByRole('button', { name: 'Enregistrer la décision signée sur papier' }))
+    const dialogue = screen.getByRole('dialog')
+    const date = within(dialogue).getByLabelText(/Date de la signature/)
+    expect(date).toHaveAttribute('min', '2027-01-11')
+    expect(date).toHaveAttribute('max', '2027-01-15')
+    await u.click(within(dialogue).getByLabelText('Refusée'))
+    await u.type(within(dialogue).getByLabelText(/Motif/), 'Budget épuisé')
+    await u.type(date, '2027-01-12')
+    await u.click(within(dialogue).getByRole('button', { name: 'Enregistrer la décision' }))
+    expect(appels.some((a) => a.cle.startsWith('POST'))).toBe(false) // pas de décision sans document
+    await u.upload(within(dialogue).getByLabelText(/Document signé/), new File(['%PDF'], 'decision.pdf', { type: 'application/pdf' }))
+    // jsdom croit toujours vide un champ de fichier obligatoire : le formulaire est envoyé directement.
+    fireEvent.submit(dialogue.querySelector('form')!)
+    expect(await screen.findByText(/Décision enregistrée/)).toBeInTheDocument()
+    const corps = appels.find((a) => a.cle.startsWith('POST'))!.corps as FormData
+    expect(corps.get('accorder')).toBe('false')
+    expect(corps.get('signeeLe')).toBe('2027-01-12')
+    expect(corps.get('motif')).toBe('Budget épuisé')
+    expect(corps.get('fichier')).toBeInstanceOf(File)
+  })
+
   it('ne montre que les postes vacants à un agent sans droit', async () => {
     serveurFactice({
       'GET /api/auth/session': () => ({ corps: session([]) }),

@@ -1,7 +1,9 @@
 package ht.arca.plateforme.rh.api;
 
+import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.rh.domaine.Agent;
 import ht.arca.plateforme.rh.domaine.Avis;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.DemandeConge;
 import ht.arca.plateforme.rh.domaine.DroitConge;
 import ht.arca.plateforme.rh.domaine.EtapeCircuitConge;
@@ -17,13 +19,13 @@ import ht.arca.plateforme.rh.service.AbsencesService;
 import ht.arca.plateforme.rh.service.Anciennete;
 import ht.arca.plateforme.rh.service.CalendrierConges;
 import ht.arca.plateforme.rh.service.CongeService;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.rh.service.InterimService;
 import ht.arca.plateforme.rh.service.ParametresCongeService;
 import ht.arca.plateforme.rh.service.SoldeService;
 import ht.arca.plateforme.socle.depot.DirectionDepot;
 import ht.arca.plateforme.socle.depot.UtilisateurDepot;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
-import ht.arca.plateforme.commun.erreur.ErreurMetier;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.ConnexionService;
@@ -46,6 +48,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -72,11 +75,14 @@ public class CongeControleur {
     private final ConnexionService connexion;
     private final InterimService interims;
     private final Clock horloge;
+    private final DecisionPapierService papiers;
 
     public CongeControleur(CongeService conges, AbsencesService absences, SoldeService soldes,
                            ParametresCongeService parametres,
                            CalendrierConges calendrier, UtilisateurDepot utilisateurs, DirectionDepot directions,
-                           ConnexionService connexion, InterimService interims, Clock horloge) {
+                           ConnexionService connexion, InterimService interims, Clock horloge,
+                           DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.interims = interims;
         this.horloge = horloge;
         this.connexion = connexion;
@@ -157,6 +163,18 @@ public class CongeControleur {
     public DemandeDetail traiter(@PathVariable Long id, @Valid @RequestBody SaisieAvis s) {
         signer(s.signature());
         return detail(conges.traiter(id, s.avis(), s.commentaire(), s.derogation()));
+    }
+
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    @PostMapping(path = "/conges/{id}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public DemandeDetail enregistrerDecisionPapier(@PathVariable Long id, @ModelAttribute SaisieDecisionPapier s) throws IOException {
+        return detail(conges.enregistrerDecisionPapier(id, s.accorder() ? Avis.FAVORABLE : Avis.DEFAVORABLE, s.motif(),
+                s.derogation(), s.document()));
+    }
+
+    @GetMapping("/conges/{id}/decision-papier")
+    public ResponseEntity<Resource> decisionPapier(@PathVariable Long id) {
+        return SaisieDecisionPapier.afficher(conges.decisionPapier(id));
     }
 
     /** File commune DG/DGA : le DG se réserve la décision, ou la rend à la file commune. */
@@ -459,7 +477,7 @@ public class CongeControleur {
     public record DemandeDetail(DemandeResume demande, String motif, String derogation, Long pieceJointeId,
                                 String saisiePar, List<HistoriqueVue> historique, SoldeService.Solde solde,
                                 CongeService.Actions actions, String reserveePar, String decisionTitre,
-                                InterimService.Proposition interim) {
+                                InterimService.Proposition interim, DecisionPapierService.Vue papier) {
     }
 
     /** Une ligne de la liste des demandes. */
@@ -493,6 +511,7 @@ public class CongeControleur {
                         h.getNature(), h.getAvis(), noms.getOrDefault(h.getAuteurId(), "—"), h.getDate(),
                         h.getCommentaire(), h.getSignataire(), h.getCodeVerification())).toList(),
                 solde, conges.actions(d), d.getReserveePar() == null ? null : noms.getOrDefault(d.getReserveePar(), "—"),
-                d.getDecisionTitre(), interims.proposition(d, a));
+                d.getDecisionTitre(), interims.proposition(d, a),
+                papiers.vue(DecisionPapier.Objet.CONGE, d.getId(), d.getDecisionTitre()));
     }
 }

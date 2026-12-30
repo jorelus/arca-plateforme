@@ -715,8 +715,11 @@ public class InterimService {
         static final int MEME_RANG = 2;
         static final int AUTRE = 3;
 
-        /** Entités que ce compte dirige, ou dont il est l'adjoint, la plus haute d'abord. */
+        /** Entités que ce compte dirige, ou dont il est l'adjoint, la plus haute d'abord ; aucune pour un agent sans compte. */
         List<Direction> dirigees(Long utilisateurId) {
+            if (utilisateurId == null) {
+                return List.of();
+            }
             return actives.stream()
                     .filter(x -> utilisateurId.equals(x.getResponsableId()) || utilisateurId.equals(x.getAdjointId()))
                     .sorted(Comparator.comparing(Direction::getType).thenComparing(Direction::getLibelle)).toList();

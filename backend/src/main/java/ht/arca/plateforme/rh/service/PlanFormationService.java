@@ -6,6 +6,7 @@ import ht.arca.plateforme.rh.depot.FormationPrevueDepot;
 import ht.arca.plateforme.rh.depot.PlanFormationDepot;
 import ht.arca.plateforme.rh.depot.TitulairesRequetes;
 import ht.arca.plateforme.rh.domaine.Agent;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.EtatFormationPrevue;
 import ht.arca.plateforme.rh.domaine.EtatPlanFormation;
 import ht.arca.plateforme.rh.domaine.FormationPrevue;
@@ -74,13 +75,16 @@ public class PlanFormationService {
     private final JournalAudit audit;
     private final JdbcClient jdbc;
     private final Clock horloge;
+    private final DecisionPapierService papiers;
 
     public PlanFormationService(PlanFormationDepot plans, FormationPrevueDepot formations, AgentDepot agents,
                                 DirectionDepot directions, FormationService dossierFormations, DossierService dossiers,
                                 CalendrierConges calendrier, CloisonnementService cloisonnement,
                                 TitulairesRequetes titulaires, DecisionDirectionGenerale directionGenerale,
                                 NotificationService notifications, List<BesoinsFormation> besoins, JournalAudit audit,
-                                JdbcClient jdbc, Clock horloge) {
+                                JdbcClient jdbc, Clock horloge,
+                                DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.plans = plans;
         this.formations = formations;
         this.agents = agents;
@@ -116,7 +120,8 @@ public class PlanFormationService {
 
     /** Ce que la personne connectée peut faire du plan : l'interface n'affiche que ces boutons. */
     public record ActionsPlan(boolean proposer, boolean soumettre, boolean decider, boolean reserver,
-                              boolean leverReserve, boolean reviser, boolean transmettre) {
+                              boolean leverReserve, boolean reviser, boolean transmettre,
+                              DecisionPapierService.SignatairePapier papier) {
     }
 
     public record Actions(boolean modifier, boolean supprimer, boolean retenir, boolean ecarter, boolean organiser,
@@ -153,7 +158,7 @@ public class PlanFormationService {
     public ActionsPlan actions(Contenu c) {
         boolean proposer = ouvert(c.exercice()) && !cloisonnement.perimetre(PermissionsRh.FORMATION_PROPOSER).estVide();
         if (c.plan().isEmpty()) {
-            return new ActionsPlan(proposer, false, false, false, false, false, false);
+            return new ActionsPlan(proposer, false, false, false, false, false, false, null);
         }
         PlanFormation p = c.plan().get();
         UtilisateurConnecte moi = DossierService.connecte();
@@ -166,7 +171,8 @@ public class PlanFormationService {
                 soumis && dg && directionGenerale.peutDecider(moi, PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getReservePar()),
                 soumis && dg && directionGenerale.peutReserver(moi, PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getReservePar()),
                 soumis && dg && directionGenerale.peutLeverReserve(moi, p.getSoumisPar(), p.getReservePar()),
-                dg && revisable(p, moi), rh);
+                dg && revisable(p, moi), rh,
+                soumis && rh ? papiers.interimaire(PermissionsRh.FORMATION_DECIDER, p.getSoumisPar(), p.getSoumisLe()).orElse(null) : null);
     }
 
     /** Une approbation du DGA se retire tant qu'aucune formation approuvée à ce moment n'a eu lieu. */
@@ -419,24 +425,46 @@ public class PlanFormationService {
                 : p.getReservePar() != null ? "Le DG s'est réservé ce plan."
                 : "La décision revient au DG.");
         Textes.verifierVersion(PlanFormation.class, p.getVersion(), version);
-        UtilisateurConnecte moi = DossierService.connecte();
-        String titre = directionGenerale.titre(moi, PermissionsRh.FORMATION_DECIDER).orElseThrow().name();
+        trancher(p, approuver, motif, directionGenerale.titre(DossierService.connecte(), PermissionsRh.FORMATION_DECIDER).orElseThrow().name());
+    }
+
+    /** La RH enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026). */
+    @Transactional
+    public void enregistrerDecisionPapier(int exercice, boolean approuver, String motif, Integer version,
+                                          DecisionPapierService.Document document) {
+        Contenu c = contenuExistant(exercice);
+        PlanFormation p = c.plan().orElseThrow();
+        if (actions(c).papier() == null) {
+            throw DecisionPapierService.impossible();
+        }
+        Textes.verifierVersion(PlanFormation.class, p.getVersion(), version);
+        papiers.enregistrer(Module.RH, DecisionPapier.Objet.PLAN_FORMATION, p.getId(), papiers.jour(p.getSoumisLe()), document);
+        trancher(p, approuver, motif, Titre.INTERIM.name());
+    }
+
+    @Transactional(readOnly = true)
+    public DecisionPapierService.Fichier decisionPapier(int exercice) {
+        PlanFormation p = contenuExistant(exercice).plan().orElseThrow();
+        return papiers.ouvrir(DecisionPapier.Objet.PLAN_FORMATION, p.getId(), p.getDecideA());
+    }
+
+    private void trancher(PlanFormation p, boolean approuver, String motif, String titre) {
         Instant le = maintenant();
         List<FormationPrevue> soumises = toutes(p).stream().filter(f -> f.getEtat() == EtatFormationPrevue.RETENUE).toList();
-        p.decider(moi.id(), le, titre, approuver ? null : motif(motif));
+        p.decider(DossierService.connecte().id(), le, titre, approuver ? null : motif(motif));
         if (approuver) {
             soumises.forEach(f -> f.approuver(le, titre));
         }
         plans.flush();
-        String nom = "Plan de formation " + calendrier.libelleExercice(exercice);
+        String nom = "Plan de formation " + calendrier.libelleExercice(p.getExercice());
         tracer(approuver ? "Plan de formation approuvé : " : "Plan de formation renvoyé à la RH : ", p);
-        String message = "Décision prise par le " + titre + "." + (approuver ? "" : " Motif : " + p.getMotifRenvoi());
+        String message = Titre.decisionPrise(titre) + "." + (approuver ? "" : " Motif : " + p.getMotifRenvoi());
         prevenirRhEtDecideurs(p, "PLAN_FORMATION_DECIDE", nom + (approuver ? " approuvé" : " renvoyé"), message);
         if (approuver) {
             for (FormationPrevue f : soumises) {
                 prevenirProposant(f, "Formation approuvée : ", message, p);
                 prevenirParticipants(f, "Formation prévue pour vous : ", "Elle est inscrite au plan "
-                        + calendrier.libelleExercice(exercice) + ". La RH vous donnera les dates.");
+                        + calendrier.libelleExercice(p.getExercice()) + ". La RH vous donnera les dates.");
             }
         }
     }

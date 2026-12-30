@@ -2,9 +2,11 @@ package ht.arca.plateforme.rh.api;
 
 import ht.arca.plateforme.rh.depot.BanqueDepot;
 import ht.arca.plateforme.rh.domaine.Banque;
+import ht.arca.plateforme.rh.domaine.DecisionPapier;
 import ht.arca.plateforme.rh.domaine.EtatPret;
 import ht.arca.plateforme.rh.domaine.Pret;
 import ht.arca.plateforme.rh.domaine.TypePret;
+import ht.arca.plateforme.rh.service.DecisionPapierService;
 import ht.arca.plateforme.rh.service.DossierService;
 import ht.arca.plateforme.rh.service.PretService;
 import ht.arca.plateforme.rh.service.ReglesPret;
@@ -36,8 +38,11 @@ public class PretControleur {
     private final PretService prets;
     private final BanqueDepot banques;
     private final UtilisateurDepot utilisateurs;
+    private final DecisionPapierService papiers;
 
-    public PretControleur(PretService prets, BanqueDepot banques, UtilisateurDepot utilisateurs) {
+    public PretControleur(PretService prets, BanqueDepot banques, UtilisateurDepot utilisateurs,
+                          DecisionPapierService papiers) {
+        this.papiers = papiers;
         this.utilisateurs = utilisateurs;
         this.prets = prets;
         this.banques = banques;
@@ -59,14 +64,15 @@ public class PretControleur {
 
     /** {@code soldeRestant} et {@code finPrevue} sont calculés à ce jour ({@code ReglesPret}). */
     public record PretVue(Long id, TypePret type, EtatPret etat, String motifRefus, String decideA, String decidePar,
+                          DecisionPapierService.Vue papier,
                           Instant decideLe, String motifRevision, String banqueCode, String banque, BigDecimal montant,
                           LocalDate datePret, BigDecimal mensualite, LocalDate dateFin, BigDecimal soldeReleve,
                           LocalDate soldeAu, LocalDate rembourseLe, BigDecimal soldeRestant, LocalDate finPrevue,
                           int version) {
     }
 
-    /** {@code peutDemander} : l'agent dans son propre dossier. */
-    public record PretsVue(boolean masquee, boolean peutDemander, PretService.Retenue retenue, List<PretVue> prets) {
+    /** {@code peutDemander} : l'agent dans son propre dossier ; {@code ministreDecide} : dossier du DG. */
+    public record PretsVue(boolean masquee, boolean peutDemander, boolean ministreDecide, PretService.Retenue retenue, List<PretVue> prets) {
     }
 
     /** Les prêts d'un agent ; liste vide si la rémunération est masquée. */
@@ -75,9 +81,9 @@ public class PretControleur {
         List<Pret> tous = prets.lister(id);
         boolean masquee = DossierService.remunerationMasquee();
         if (masquee) {
-            return new PretsVue(true, false, null, List.of());
+            return new PretsVue(true, false, false, null, List.of());
         }
-        return new PretsVue(false, prets.peutDemander(id), prets.retenueDuMois(id),
+        return new PretsVue(false, prets.peutDemander(id), prets.ministreDecide(id), prets.retenueDuMois(id),
                 tous.stream().map(this::vue).toList());
     }
 
@@ -123,6 +129,7 @@ public class PretControleur {
         return new PretVue(p.getId(), p.getType(), p.getEtat(), p.getMotifRefus(), p.getDecideA(),
                 p.getDecidePar() == null ? null
                         : utilisateurs.findById(p.getDecidePar()).map(Utilisateur::getNomComplet).orElse(null),
+                papiers.vue(DecisionPapier.Objet.PRET, p.getId(), p.getDecideA()),
                 p.getDecideLe(), p.getMotifRevision(), p.getBanqueCode(), banque, p.getMontant(), p.getDatePret(),
                 p.getMensualite(), p.getDateFin(), p.getSoldeReleve(), p.getSoldeAu(), p.getRembourseLe(),
                 suivi.solde(), suivi.fin(), p.getVersion());

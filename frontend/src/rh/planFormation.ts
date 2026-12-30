@@ -1,3 +1,5 @@
+import type { SignatairePapier, PapierSigne, TitreDecision } from './decisionPapier.ts'
+
 export type EtatPlan = 'PREPARATION' | 'SOUMIS' | 'APPROUVE'
 export type EtatFormation = 'PROPOSEE' | 'RETENUE' | 'ECARTEE' | 'APPROUVEE' | 'REALISEE' | 'ANNULEE'
 
@@ -61,7 +63,9 @@ export interface PlanFormation {
   reservePar: string | null
   decidePar: string | null
   decideLe: string | null
-  decideA: 'DG' | 'DGA' | null
+  decideA: TitreDecision | null
+  /** Décision signée sur papier par l'intérimaire extérieur du DG. */
+  papier?: PapierSigne | null
   motifRenvoi: string | null
   omrhLe: string | null
   omrhReference: string | null
@@ -74,6 +78,7 @@ export interface PlanFormation {
     leverReserve: boolean
     reviser: boolean
     transmettre: boolean
+    papier?: SignatairePapier | null
   }
   version: number | null
 }

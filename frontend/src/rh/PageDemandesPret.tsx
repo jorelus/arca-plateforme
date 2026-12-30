@@ -3,6 +3,8 @@ import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { DialogueDecisionPapier } from './DecisionPapier.tsx'
+import type { SignatairePapier } from './decisionPapier.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
 import { montantGourdes } from './formats.ts'
 
@@ -20,7 +22,7 @@ interface DemandePretVue {
   retenue: { salaire: number | null; retenue: number; net: number | null } | null
   /** Le DG s'est réservé la demande. */
   reserveePar: string | null
-  actions: { decider: boolean; reserver: boolean; leverReserve: boolean }
+  actions: { decider: boolean; reserver: boolean; leverReserve: boolean; papier?: SignatairePapier | null }
   decideLe: string | null
   decidePar: string | null
 }
@@ -33,6 +35,7 @@ export default function PageDemandesPret() {
   const decideDg = useAuth().aPermission('RH_PRET_DECIDER')
   const { donnees, erreur, recharger } = useDonnees<DemandePretVue[]>('/api/rh/demandes-pret')
   const [reponse, setReponse] = useState<{ demande: DemandePretVue; accorder: boolean } | null>(null)
+  const [papier, setPapier] = useState<DemandePretVue | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [echec, setEchec] = useState<string | null>(null)
   // Changé après chaque décision : la liste des décisions du DGA se recharge avec la file.
@@ -123,6 +126,8 @@ export default function PageDemandesPret() {
                 </button>
                 <button onClick={() => setReponse({ demande: d, accorder: true })}>Accorder</button>
               </>
+            ) : d.actions.papier ? (
+              <button onClick={() => setPapier(d)}>Enregistrer la décision signée sur papier</button>
             ) : (
               <span className="discret">Le DG décidera de cette demande.</span>
             )}
@@ -130,6 +135,20 @@ export default function PageDemandesPret() {
         </article>
       ))}
       {decideDg && <DecisionsDuDga key={version} onFait={setMessage} />}
+      {papier?.actions.papier && (
+        <DialogueDecisionPapier
+          signataire={papier.actions.papier}
+          url={`/api/rh/demandes-pret/${papier.id}`}
+          objet={`Prêt de ${montantGourdes(papier.montant)} demandé par ${papier.agent}`}
+          libelles={{ accorder: 'Prêt accordé', refuser: 'Prêt refusé' }}
+          onFermer={() => setPapier(null)}
+          onFait={() => {
+            setMessage(`Décision enregistrée pour ${papier.agent}.`)
+            setPapier(null)
+            recharger()
+          }}
+        />
+      )}
       {reponse && (
         <Reponse
           {...reponse}

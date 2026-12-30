@@ -27,7 +27,7 @@ function Trace({ h }: { h: LigneHistorique | undefined }) {
     return <p className="feuille-trace">Sans objet : {h.commentaire}</p>
   }
   // Signé : le nom et la date figurent dans la ligne de signature ; reste le commentaire.
-  if (h.codeVerification) {
+  if (h.signataire) {
     return h.commentaire ? <p className="feuille-trace">« {h.commentaire} »</p> : null
   }
   return (
@@ -39,13 +39,30 @@ function Trace({ h }: { h: LigneHistorique | undefined }) {
 }
 
 /** Signature électronique (Orelus, 21 déc. 2026), ou ligne vide tant que l'étape n'est pas signée. */
-function Signature({ h, libelle = 'Signature' }: { h: LigneHistorique | undefined; libelle?: string }) {
+function Signature({
+  h,
+  libelle = 'Signature',
+  signeeLe,
+}: {
+  h: LigneHistorique | undefined
+  libelle?: string
+  /** Date écrite sur le document, pour une décision signée sur papier. */
+  signeeLe?: string
+}) {
   if (h?.nature === 'ETAPE_PASSEE') return null
   if (h?.codeVerification) {
     return (
       <p className="feuille-signature feuille-signee">
         Signé électroniquement par <strong>{h.signataire ?? h.auteur}</strong>, le {dateHeureFr(h.date)}. Code de
         vérification : <strong className="code-verification">{h.codeVerification}</strong>
+      </p>
+    )
+  }
+  if (h?.signataire) {
+    return (
+      <p className="feuille-signature feuille-signee">
+        Signé sur papier par <strong>{h.signataire}</strong>
+        {signeeLe && <>, le {dateFr(signeeLe)}</>}. Enregistré dans SIGA par {h.auteur}, le {dateHeureFr(h.date)}.
       </p>
     )
   }
@@ -207,8 +224,9 @@ export default function PageFeuilleConge() {
             <div>
               <p>{decision?.libelle ?? 'Direction générale'}</p>
               {d.decisionTitre === 'DGA' && <p>Pour le Directeur général, par délégation de signature</p>}
+              {d.decisionTitre === 'INTERIM' && <p>Pour le Directeur général, par intérim</p>}
               <Trace h={hDecision} />
-              <Signature h={hDecision} />
+              <Signature h={hDecision} signeeLe={d.papier?.signeeLe} />
             </div>
           </div>
         </div>}

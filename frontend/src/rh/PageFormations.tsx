@@ -4,6 +4,8 @@ import { api } from '../api/client.ts'
 import { useAuth } from '../auth/useAuth.ts'
 import Dialogue from '../composants/Dialogue.tsx'
 import { dateFr, dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
+import { DecisionSurPapier } from './DecisionPapier.tsx'
+import { decisionDe } from './decisionPapier.ts'
 import { DialogueFormation, DialoguePlan, type EtapeFormation, type EtapePlan } from './EtapesFormation.tsx'
 import { montantGourdes } from './formats.ts'
 import FormulaireFormation from './FormulaireFormation.tsx'
@@ -241,11 +243,17 @@ function EtatDuPlan({
         )}
         {p.decideLe && p.etat !== 'SOUMIS' && (
           <>
-            <dt>Décision du {p.decideA}</dt>
+            <dt>{p.decideA && decisionDe(p.decideA)}</dt>
             <dd>
               {p.motifRenvoi ? `Plan renvoyé à la RH : ${p.motifRenvoi}` : 'Plan approuvé'}
               <div className="discret">
-                {p.decidePar}, le {dateHeureFr(p.decideLe)}
+                {p.papier ? (
+                  <DecisionSurPapier papier={p.papier} url={`/api/rh/plans-formation/${p.exercice}`} />
+                ) : (
+                  <>
+                    {p.decidePar}, le {dateHeureFr(p.decideLe)}
+                  </>
+                )}
               </div>
             </dd>
           </>
@@ -273,6 +281,7 @@ function EtatDuPlan({
             <button onClick={() => onEtape('approuver')}>Approuver le plan</button>
           </>
         )}
+        {a.papier && <button onClick={() => onEtape('papier')}>Enregistrer la décision signée sur papier</button>}
         {a.reviser && (
           <button className="lien" onClick={() => onEtape('reviser')}>
             Revenir sur l'approbation du DGA
