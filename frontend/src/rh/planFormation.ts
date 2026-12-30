@@ -1,4 +1,4 @@
-import type { Interimaire, PapierSigne, TitreDecision } from './decisionPapier.ts'
+import type { SignatairePapier, PapierSigne, TitreDecision } from './decisionPapier.ts'
 
 export type EtatPlan = 'PREPARATION' | 'SOUMIS' | 'APPROUVE'
 export type EtatFormation = 'PROPOSEE' | 'RETENUE' | 'ECARTEE' | 'APPROUVEE' | 'REALISEE' | 'ANNULEE'
@@ -78,7 +78,7 @@ export interface PlanFormation {
     leverReserve: boolean
     reviser: boolean
     transmettre: boolean
-    papier?: Interimaire | null
+    papier?: SignatairePapier | null
   }
   version: number | null
 }

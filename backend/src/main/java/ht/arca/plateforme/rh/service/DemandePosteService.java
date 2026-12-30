@@ -87,7 +87,7 @@ public class DemandePosteService {
     /** Ce que la personne connectée peut faire de la demande : l'interface n'affiche que ces boutons. */
     public record Actions(boolean modifier, boolean verifier, boolean decider, boolean reserver, boolean leverReserve,
                           boolean reviser, boolean transmettre, boolean pourvoir,
-                          DecisionPapierService.Interimaire papier) {
+                          DecisionPapierService.SignatairePapier papier) {
     }
 
     // Lecture -------------------------------------------------------------------------------------

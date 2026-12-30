@@ -1,5 +1,5 @@
 import type { Chevauchement } from './chevauchement.ts'
-import type { Interimaire, PapierSigne, TitreDecision } from './decisionPapier.ts'
+import type { SignatairePapier, PapierSigne, TitreDecision } from './decisionPapier.ts'
 export type StatutEmploi = 'FONCTIONNAIRE' | 'CONTRACTUEL' | 'STAGIAIRE' | 'CONSULTANT' | 'AUTRE'
 export type StatutAgent = 'ACTIF' | 'DEPART_EN_COURS' | 'SORTI'
 export type MotifDepart = 'DEMISSION' | 'RETRAITE' | 'INCAPACITE' | 'FIN_CONTRAT' | 'REVOCATION' | 'DECES' | 'MUTATION_EXTERNE' | 'AUTRE'
@@ -408,7 +408,7 @@ export interface DemandeDetail {
     reviser?: boolean
     retablir?: boolean
     /** Intérimaire extérieur du DG dont on peut enregistrer la décision signée sur papier. */
-    papier?: Interimaire | null
+    papier?: SignatairePapier | null
   }
   /** Nom du DG qui s'est réservé la décision (file commune DG/DGA). */
   reserveePar?: string | null

@@ -1,4 +1,4 @@
-import type { Interimaire, PapierSigne, TitreDecision } from './decisionPapier.ts'
+import type { SignatairePapier, PapierSigne, TitreDecision } from './decisionPapier.ts'
 
 /** Agent en poste ; la date et la raison d'une libération ne sont données que selon les droits. */
 export interface OccupantPoste {
@@ -83,7 +83,7 @@ export interface DemandePoste {
     reviser: boolean
     transmettre: boolean
     pourvoir: boolean
-    papier?: Interimaire | null
+    papier?: SignatairePapier | null
   }
   version: number
 }

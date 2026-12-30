@@ -12,18 +12,20 @@ import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Formulaire commun à tous les modules pour enregistrer une décision signée sur papier par l'intérimaire extérieur du DG.
+ * Formulaire commun à tous les modules pour enregistrer une décision signée sur papier par l'intérimaire extérieur du DG ou par
+ * le ministre.
  *
  * @param motif commentaire d'un accord, ou motif d'un refus
+ * @param signataire nom du ministre, pour un prêt du DG seulement
  * @param derogation dérogation au solde, pour un congé seulement
  */
-public record SaisieDecisionPapier(boolean accorder, String motif, String derogation,
+public record SaisieDecisionPapier(boolean accorder, String motif, String signataire, String derogation,
                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate signeeLe, Integer version,
                                    MultipartFile fichier) {
 
     /** Le document envoyé ; vide si aucun fichier n'est joint, ce que le service refuse. */
     public DecisionPapierService.Document document() throws IOException {
-        return fichier == null || fichier.isEmpty() ? null : new DecisionPapierService.Document(signeeLe,
+        return fichier == null || fichier.isEmpty() ? null : new DecisionPapierService.Document(signataire, signeeLe,
                 fichier.getOriginalFilename(), fichier.getContentType(), fichier.getInputStream());
     }
 

@@ -120,7 +120,7 @@ public class ReparationService {
     /** Ce que l'agent connecté peut faire de la demande maintenant. */
     public record Actions(boolean modifier, boolean annuler, boolean chiffrer, boolean valider, boolean refuser, boolean reserver,
                           boolean leverReserve, boolean reviser, boolean demarrer, boolean terminer,
-                          List<CategorieFichierReparation> joindre, DecisionPapierService.Interimaire papier) {
+                          List<CategorieFichierReparation> joindre, DecisionPapierService.SignatairePapier papier) {
 
         public boolean decider() {
             return chiffrer || valider;

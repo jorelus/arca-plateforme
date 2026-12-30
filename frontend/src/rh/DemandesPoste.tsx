@@ -113,7 +113,7 @@ export default function DemandesPoste({
       )}
       {action?.quoi === 'papier' && action.demande.actions.papier && (
         <DialogueDecisionPapier
-          interimaire={action.demande.actions.papier}
+          signataire={action.demande.actions.papier}
           url={`/api/rh/demandes-poste/${action.demande.id}`}
           objet={`${action.demande.intitule}, ${action.demande.direction} : ${places(action.demande.nombre)}`}
           onFermer={fermer}

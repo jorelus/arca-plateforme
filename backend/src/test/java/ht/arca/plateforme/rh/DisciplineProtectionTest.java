@@ -379,9 +379,9 @@ class DisciplineProtectionTest extends TestRhBase {
         refuse(envoyer(dg, decision, Map.of("accorder", true)), "DEJA_TRANCHEE");
     }
 
-    /** Un subalterne n'autorise pas un supérieur : ni la DRH, ni le DGA, ni un DG par intérim (Orelus, 29 déc. 2026). */
+    /** Un subalterne n'autorise pas un supérieur : ni la DRH, ni le DGA, ni un DG par intérim ; le ministre décide sur papier. */
     @Test
-    void personne_ne_decide_du_pret_du_dg() throws Exception {
+    void aucun_compte_ne_decide_du_pret_du_dg() throws Exception {
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", dg.getId())).andExpect(status().isOk());
         long id = id(envoyer(dg, base + "/prets/demandes", Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
         Utilisateur interimaire = agent("dgint", comptabilite);
@@ -390,8 +390,8 @@ class DisciplineProtectionTest extends TestRhBase {
             envoyer(u, "/api/rh/demandes-pret/" + id + "/decision", Map.of("accorder", true)).andExpect(status().is4xxClientError());
         }
         mvc.perform(get("/api/rh/demandes-pret").with(en(interimaire))).andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
-        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'SANS_DECIDEUR'")
-                .params(dg.getId()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'PRET_A_DECIDER'")
+                .params(drhTitulaire.getId()).query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test

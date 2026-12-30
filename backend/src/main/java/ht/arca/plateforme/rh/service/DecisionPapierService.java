@@ -33,6 +33,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Décisions que l'intérimaire extérieur du DG signe sur papier. Il n'a aucun accès à SIGA : le service concerné enregistre sa
  * décision, à son nom, avec le document signé (Orelus, 29 déc. 2026). Celui qui enregistre ne décide pas.
  *
+ * <p>Le prêt interne du DG suit le même chemin : seul le ministre peut le refuser (Orelus, 30 déc. 2026), et il n'a pas de compte.
+ *
  * <p>Chaque module garde sa demande, ses contrôles et ses notifications ; cette classe dit quel intérimaire a pu signer et
  * garde le document.
  */
@@ -40,6 +42,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class DecisionPapierService {
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private static final String MINISTRE = "Ministre de l'Économie et des Finances";
+    private static final int NOM_MAX = 150;
 
     private final DecisionPapierDepot decisions;
     private final InterimDepot interims;
@@ -63,12 +68,20 @@ public class DecisionPapierService {
         this.horloge = horloge;
     }
 
-    /** L'intérimaire qui a pu signer, et les jours où il le pouvait (jamais après aujourd'hui). */
-    public record Interimaire(String nom, String fonction, LocalDate du, LocalDate au) {
+    /**
+     * Qui a pu signer, et les jours où il le pouvait (jamais après aujourd'hui).
+     *
+     * @param nom vide pour le ministre : celui qui enregistre l'écrit, comme sur le document
+     */
+    public record SignatairePapier(String nom, String fonction, LocalDate du, LocalDate au) {
     }
 
-    /** Le document signé et la date écrite dessus. */
-    public record Document(LocalDate signeeLe, String nom, String typeMime, InputStream contenu) {
+    /**
+     * Le document signé et la date écrite dessus.
+     *
+     * @param signataire nom du ministre ; ignoré pour l'intérimaire, déjà connu
+     */
+    public record Document(String signataire, LocalDate signeeLe, String nom, String typeMime, InputStream contenu) {
     }
 
     /** Ce que la fiche d'une demande montre de la décision. */
@@ -86,7 +99,7 @@ public class DecisionPapierService {
      * @param pouvoir permission de décider, comme pour {@link DecisionDirectionGenerale}
      */
     @Transactional(readOnly = true)
-    public Optional<Interimaire> interimaire(String pouvoir, Long demandeurId, LocalDate depuis) {
+    public Optional<SignatairePapier> interimaire(String pouvoir, Long demandeurId, LocalDate depuis) {
         if (directionGenerale.sansDecideur(pouvoir, demandeurId)
                 || DecisionDirectionGenerale.estPersonnelle(pouvoir) && DossierService.connecte().id().equals(demandeurId)) {
             return Optional.empty();
@@ -94,9 +107,23 @@ public class DecisionPapierService {
         return dernier(depuis).map(this::vue);
     }
 
+    /**
+     * Le ministre, seul à décider d'un prêt interne du DG ; vide pour toute autre demande, ou si le DG l'enregistrait lui-même.
+     * Il a pu signer depuis le jour de la demande.
+     */
+    @Transactional(readOnly = true)
+    public Optional<SignatairePapier> ministre(Long demandeurId, Instant depuis) {
+        return directionGenerale.sansDecideur(PermissionsRh.PRET_DECIDER, demandeurId) && !DossierService.connecte().id().equals(demandeurId)
+                ? Optional.of(ministre(jour(depuis))) : Optional.empty();
+    }
+
+    private SignatairePapier ministre(LocalDate depuis) {
+        return new SignatairePapier(null, MINISTRE, depuis, LocalDate.now(horloge));
+    }
+
     /** Comme ci-dessus, pour une demande datée à la seconde. */
     @Transactional(readOnly = true)
-    public Optional<Interimaire> interimaire(String pouvoir, Long demandeurId, Instant depuis) {
+    public Optional<SignatairePapier> interimaire(String pouvoir, Long demandeurId, Instant depuis) {
         return interimaire(pouvoir, demandeurId, jour(depuis));
     }
 
@@ -109,14 +136,43 @@ public class DecisionPapierService {
     @Transactional(propagation = Propagation.MANDATORY)
     public DecisionPapier enregistrer(Module module, Objet objet, Long objetId, LocalDate depuis, Document doc) {
         Interim interim = dernier(depuis).orElseThrow(DecisionPapierService::impossible);
-        Interimaire i = vue(interim);
-        if (doc == null || doc.contenu() == null) {
-            throw new ErreurMetier("DOCUMENT_OBLIGATOIRE", "Joignez le document signé par " + i.nom() + ".");
-        }
-        if (doc.signeeLe() == null || doc.signeeLe().isBefore(i.du()) || doc.signeeLe().isAfter(i.au())) {
+        SignatairePapier i = vue(interim);
+        exigerDocument(doc, i.nom());
+        if (horsPeriode(doc, i)) {
             throw new ErreurMetier("DATE_HORS_INTERIM", "La date de signature doit être comprise entre le " + JOUR.format(i.du())
                     + " et le " + JOUR.format(i.au()) + ", pendant l'intérim de " + i.nom() + ".");
         }
+        return garder(module, objet, objetId, interim, i.nom(), i.fonction(), doc);
+    }
+
+    /** Garde la décision du ministre sur un prêt du DG ; mêmes conditions que {@code enregistrer}, avec {@code ministre}. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public DecisionPapier enregistrerMinistre(Module module, Objet objet, Long objetId, LocalDate depuis, Document doc) {
+        exigerDocument(doc, "le ministre");
+        String nom = Textes.nettoyer(doc.signataire());
+        if (nom == null || nom.length() > NOM_MAX) {
+            throw new ErreurMetier("SIGNATAIRE_OBLIGATOIRE", "Indiquez le nom du ministre qui a signé, en " + NOM_MAX + " caractères au plus.");
+        }
+        SignatairePapier i = ministre(depuis);
+        if (horsPeriode(doc, i)) {
+            throw new ErreurMetier("DATE_SIGNATURE", "La date de signature se situe entre le " + JOUR.format(i.du())
+                    + ", jour de la demande, et aujourd'hui.");
+        }
+        return garder(module, objet, objetId, null, nom, i.fonction(), doc);
+    }
+
+    private static void exigerDocument(Document doc, String signataire) {
+        if (doc == null || doc.contenu() == null) {
+            throw new ErreurMetier("DOCUMENT_OBLIGATOIRE", "Joignez le document signé par " + signataire + ".");
+        }
+    }
+
+    private static boolean horsPeriode(Document doc, SignatairePapier i) {
+        return doc.signeeLe() == null || doc.signeeLe().isBefore(i.du()) || doc.signeeLe().isAfter(i.au());
+    }
+
+    /** Écrit le document et la décision, une fois le signataire et la date vérifiés. */
+    private DecisionPapier garder(Module module, Objet objet, Long objetId, Interim interim, String nom, String fonction, Document doc) {
         if (doc.typeMime() == null || !PieceService.TYPES_ACCEPTES.contains(doc.typeMime())) {
             throw new ErreurMetier("TYPE_REFUSE", "Format accepté : PDF, ou photo JPEG ou PNG.");
         }
@@ -133,7 +189,8 @@ public class DecisionPapierService {
         if (e.taille() == 0) {
             throw new ErreurMetier("FICHIER_VIDE", "Le fichier est vide.");
         }
-        DecisionPapier d = new DecisionPapier(objet, objetId, interim, doc.signeeLe(), DossierService.connecte().id(), horloge.instant());
+        DecisionPapier d = new DecisionPapier(objet, objetId, interim, nom, fonction, doc.signeeLe(), DossierService.connecte().id(),
+                horloge.instant());
         d.joindre(doc.nom() == null || doc.nom().isBlank() ? "decision" : PieceService.nettoyerNom(doc.nom()), doc.typeMime(),
                 e.taille(), e.empreinte(), e.chemin());
         decisions.save(d);
@@ -172,17 +229,18 @@ public class DecisionPapierService {
     }
 
     private Optional<DecisionPapier> trouver(Objet objet, Long objetId, String titre) {
-        return Titre.INTERIM.name().equals(titre) ? decisions.findFirstByObjetAndObjetIdOrderByIdDesc(objet, objetId) : Optional.empty();
+        return Titre.INTERIM.name().equals(titre) || Titre.MINISTRE.name().equals(titre)
+                ? decisions.findFirstByObjetAndObjetIdOrderByIdDesc(objet, objetId) : Optional.empty();
     }
 
     private Optional<Interim> dernier(LocalDate depuis) {
         return interims.exterieurs(LocalDate.now(horloge), depuis).stream().findFirst();
     }
 
-    private Interimaire vue(Interim i) {
+    private SignatairePapier vue(Interim i) {
         DemandeConge c = conges.findById(i.getDemandeCongeId()).orElseThrow();
         LocalDate fin = c.getDateReprise().minusDays(1);
         LocalDate aujourdhui = LocalDate.now(horloge);
-        return new Interimaire(i.getExterieurNom(), i.getExterieurFonction(), c.getDateDebut(), fin.isAfter(aujourdhui) ? aujourdhui : fin);
+        return new SignatairePapier(i.getExterieurNom(), i.getExterieurFonction(), c.getDateDebut(), fin.isAfter(aujourdhui) ? aujourdhui : fin);
     }
 }

@@ -283,7 +283,7 @@ export default function PageConge() {
       {fenetre === 'remplacant' && <ProposerRemplacant demande={d} onFermer={() => setFenetre(null)} onFait={fait} />}
       {fenetre === 'papier' && d.actions.papier && (
         <DialogueDecisionPapier<DemandeDetail>
-          interimaire={d.actions.papier}
+          signataire={d.actions.papier}
           url={`/api/rh/conges/${r.id}`}
           objet={`${r.type} de ${r.agent}, du ${dateFr(r.dateDebut)} au ${dateFr(r.dateFin)}`}
           libelles={{ accorder: 'Congé accordé', refuser: 'Congé refusé' }}

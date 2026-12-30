@@ -1,5 +1,5 @@
 import type { RecuReception } from '../composants/receptions.ts'
-import type { Interimaire, PapierSigne } from '../rh/decisionPapier.ts'
+import type { SignatairePapier, PapierSigne } from '../rh/decisionPapier.ts'
 
 export type StatutVehicule = 'EN_SERVICE' | 'EN_ENTRETIEN' | 'HORS_SERVICE' | 'REFORME'
 export type TypeVehicule = 'VOITURE' | 'TOUT_TERRAIN' | 'PICK_UP' | 'MINIBUS' | 'CAMION' | 'MOTO' | 'AUTRE'
@@ -915,7 +915,7 @@ export interface FicheReparation {
     demarrer: boolean
     terminer: boolean
     joindre: ('PHOTO' | 'DEVIS' | 'FACTURE')[]
-    papier?: Interimaire | null
+    papier?: SignatairePapier | null
   }
   /** Décision signée sur papier par l'intérimaire extérieur du DG. */
   papier?: PapierSigne | null

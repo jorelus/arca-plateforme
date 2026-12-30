@@ -51,7 +51,7 @@ export function DialoguePlan({
   if (quoi === 'papier') {
     return plan.actions.papier ? (
       <DialogueDecisionPapier
-        interimaire={plan.actions.papier}
+        signataire={plan.actions.papier}
         url={url}
         objet={`Plan de formation ${plan.libelle} : ${resume}`}
         libelles={{ accorder: 'Plan approuvé', refuser: 'Plan renvoyé à la RH' }}

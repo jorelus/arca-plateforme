@@ -63,7 +63,7 @@ public class DemandesPretControleur {
         prets.decider(pretId, d.accorder(), d.motifRefus());
     }
 
-    /** Décision signée sur papier par l'intérimaire extérieur du DG, avec le document. */
+    /** Décision signée sur papier par l'intérimaire extérieur du DG, ou par le ministre pour un prêt du DG, avec le document. */
     @PostMapping(path = "/{pretId}/decision-papier", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('RH_PRET_VISER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)

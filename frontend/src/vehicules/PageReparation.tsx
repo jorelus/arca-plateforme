@@ -197,7 +197,7 @@ export default function PageReparation() {
       )}
       {fenetre === 'papier' && a.papier && (
         <DialogueDecisionPapier
-          interimaire={a.papier}
+          signataire={a.papier}
           url={url}
           objet={`${r.vehicule} : ${r.garage}, devis de ${htg(r.devis)}`}
           libelles={{ accorder: 'Réparation accordée', refuser: 'Réparation refusée' }}

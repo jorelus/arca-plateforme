@@ -153,7 +153,7 @@ public class CongeService {
      */
     public record Actions(NatureEtapeCircuit traiter, boolean annuler, boolean modifier, boolean corriger,
                           boolean reserver, boolean leverReserve, boolean reviser, boolean retablir,
-                          DecisionPapierService.Interimaire papier) {
+                          DecisionPapierService.SignatairePapier papier) {
     }
 
     /** Simulation avant envoi : jours ouvrables, date de reprise, exercice et solde. */
@@ -347,7 +347,7 @@ public class CongeService {
     }
 
     /** L'intérimaire dont l'agent connecté peut enregistrer la décision, quand la demande attend le DG. */
-    private Optional<DecisionPapierService.Interimaire> interimaire(DemandeConge d, Agent a) {
+    private Optional<DecisionPapierService.SignatairePapier> interimaire(DemandeConge d, Agent a) {
         return cloisonnement.perimetre(PermissionsRh.CONGE_CONTROLER).couvre(d.getDirectionId())
                 ? papiers.interimaire(PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getSoumiseLe()) : Optional.empty();
     }

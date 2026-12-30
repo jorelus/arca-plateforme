@@ -4,7 +4,7 @@ import { useAuth } from '../auth/useAuth.ts'
 import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { dateHeureFr, messageErreur, useDonnees } from '../composants/outils.ts'
 import { DialogueDecisionPapier } from './DecisionPapier.tsx'
-import type { Interimaire } from './decisionPapier.ts'
+import type { SignatairePapier } from './decisionPapier.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
 import { montantGourdes } from './formats.ts'
 
@@ -22,7 +22,7 @@ interface DemandePretVue {
   retenue: { salaire: number | null; retenue: number; net: number | null } | null
   /** Le DG s'est réservé la demande. */
   reserveePar: string | null
-  actions: { decider: boolean; reserver: boolean; leverReserve: boolean; papier?: Interimaire | null }
+  actions: { decider: boolean; reserver: boolean; leverReserve: boolean; papier?: SignatairePapier | null }
   decideLe: string | null
   decidePar: string | null
 }
@@ -137,7 +137,7 @@ export default function PageDemandesPret() {
       {decideDg && <DecisionsDuDga key={version} onFait={setMessage} />}
       {papier?.actions.papier && (
         <DialogueDecisionPapier
-          interimaire={papier.actions.papier}
+          signataire={papier.actions.papier}
           url={`/api/rh/demandes-pret/${papier.id}`}
           objet={`Prêt de ${montantGourdes(papier.montant)} demandé par ${papier.agent}`}
           libelles={{ accorder: 'Prêt accordé', refuser: 'Prêt refusé' }}

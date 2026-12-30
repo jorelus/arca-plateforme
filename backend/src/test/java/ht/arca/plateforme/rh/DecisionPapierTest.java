@@ -131,6 +131,44 @@ class DecisionPapierTest extends TestRhBase {
         lire(directeur, url + "/decision-papier").andExpect(status().isNotFound());
     }
 
+    /** « Seul le ministre peut refuser le DG » (Orelus, 30 déc. 2026) : la DRH enregistre sa décision, avec sa lettre. */
+    @Test
+    void la_drh_enregistre_la_decision_du_ministre_sur_le_pret_du_dg() throws Exception {
+        horloge.reinitialiser(); // la demande porte l'heure réelle
+        LocalDate jour = LocalDate.now(horloge);
+        avecDossier(dg);
+        long agent = jdbc.sql("SELECT id FROM rh.agent WHERE utilisateur_id = ?").params(dg.getId()).query(Long.class).single();
+        // Un intérimaire extérieur remplace le DG : il ne décide pas pour autant de son prêt.
+        interimaireExterieur(rh, jour, jour.plusDays(3));
+        long id = id(envoyer(dg, "/api/rh/agents/" + agent + "/prets/demandes",
+                Map.of("type", "INTERNE", "montant", 60000, "mensualite", 5000)), "$.id");
+        assertThat(avis(rh, "PRET_A_DECIDER")).isEqualTo(1);
+        lire(dg, "/api/rh/agents/" + agent + "/prets").andExpect(jsonPath("$.ministreDecide").value(true));
+        String url = "/api/rh/demandes-pret/" + id;
+        String ligne = "$[?(@.id == " + id + ")].actions";
+        lire(rh, "/api/rh/demandes-pret").andExpect(jsonPath(ligne + ".papier.fonction").value("Ministre de l'Économie et des Finances"))
+                .andExpect(jsonPath(ligne + ".papier.nom").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())))
+                .andExpect(jsonPath(ligne + ".decider").value(false));
+        Map<String, String> accord = Map.of("accorder", "true", "signataire", "Marie Joseph", "signeeLe", jour.toString());
+        for (Utilisateur u : List.of(dg, dga, employe)) {
+            decisionPapier(u, url, true, accord).andExpect(status().isForbidden());
+        }
+        refuse(decisionPapier(rh, url, false, accord), "DOCUMENT_OBLIGATOIRE");
+        refuse(decisionPapier(rh, url, true, Map.of("accorder", "true", "signeeLe", jour.toString())), "SIGNATAIRE_OBLIGATOIRE");
+        refuse(decisionPapier(rh, url, true, Map.of("accorder", "true", "signataire", "Marie Joseph",
+                "signeeLe", jour.minusDays(1).toString())), "DATE_SIGNATURE");
+        refuse(decisionPapier(rh, url, true, Map.of("accorder", "false", "signataire", "Marie Joseph",
+                "signeeLe", jour.toString())), "MOTIF_OBLIGATOIRE");
+        decisionPapier(rh, url, true, accord).andExpect(status().isNoContent());
+        lire(dg, "/api/rh/agents/" + agent + "/prets").andExpect(jsonPath("$.prets[0].etat").value("ACCORDE"))
+                .andExpect(jsonPath("$.prets[0].decideA").value("MINISTRE"))
+                .andExpect(jsonPath("$.prets[0].papier.signataire").value("Marie Joseph, Ministre de l'Économie et des Finances"))
+                .andExpect(jsonPath("$.prets[0].papier.enregistreePar").value(rh.getNomComplet()));
+        assertThat(avis(dg, "PRET_ACCORDE")).isEqualTo(1);
+        lire(dg, url + "/decision-papier").andExpect(status().isOk());
+        decisionPapier(rh, url, true, accord).andExpect(status().isForbidden());
+    }
+
     @Test
     void la_rh_enregistre_la_decision_d_une_demande_de_poste() throws Exception {
         horloge.reinitialiser(); // la demande porte l'heure réelle

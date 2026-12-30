@@ -27,7 +27,7 @@ class DecisionDirectionGeneraleTest {
     private final DelegationSignatureDepot delegations = mock(DelegationSignatureDepot.class);
     private final HierarchieService hierarchie = mock(HierarchieService.class);
     private final DecisionDirectionGenerale regle =
-            new DecisionDirectionGenerale(null, delegations, mock(DroitsService.class), hierarchie, null);
+            new DecisionDirectionGenerale(null, delegations, mock(DroitsService.class), hierarchie);
 
     private static UtilisateurConnecte compte(long id, String... roles) {
         // Le DGA de ces cas a la signature du DG : ses droits contiennent alors le pouvoir (DroitsService).

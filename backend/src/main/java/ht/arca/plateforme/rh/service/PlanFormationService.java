@@ -121,7 +121,7 @@ public class PlanFormationService {
     /** Ce que la personne connectée peut faire du plan : l'interface n'affiche que ces boutons. */
     public record ActionsPlan(boolean proposer, boolean soumettre, boolean decider, boolean reserver,
                               boolean leverReserve, boolean reviser, boolean transmettre,
-                              DecisionPapierService.Interimaire papier) {
+                              DecisionPapierService.SignatairePapier papier) {
     }
 
     public record Actions(boolean modifier, boolean supprimer, boolean retenir, boolean ecarter, boolean organiser,

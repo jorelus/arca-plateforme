@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 /**
- * Décision signée sur papier par l'intérimaire extérieur du DG, enregistrée par le service concerné avec le document signé.
+ * Décision signée sur papier par l'intérimaire extérieur du DG, ou par le ministre pour un prêt du DG, enregistrée par le service concerné avec le document signé.
  * Elle ne se modifie pas.
  */
 @Entity
@@ -33,7 +33,8 @@ public class DecisionPapier {
     @Column(name = "objet_id", nullable = false, updatable = false)
     private Long objetId;
 
-    @Column(name = "interim_id", nullable = false, updatable = false)
+    /** Vide quand le ministre a signé. */
+    @Column(name = "interim_id", updatable = false)
     private Long interimId;
 
     @Column(name = "signataire_nom", nullable = false, updatable = false, length = 150)
@@ -69,12 +70,12 @@ public class DecisionPapier {
     protected DecisionPapier() {
     }
 
-    public DecisionPapier(Objet objet, Long objetId, Interim interim, LocalDate signeeLe, Long par, Instant le) {
+    public DecisionPapier(Objet objet, Long objetId, Interim interim, String nom, String fonction, LocalDate signeeLe, Long par, Instant le) {
         this.objet = objet;
         this.objetId = objetId;
-        this.interimId = interim.getId();
-        this.signataireNom = interim.getExterieurNom();
-        this.signataireFonction = interim.getExterieurFonction();
+        this.interimId = interim == null ? null : interim.getId();
+        this.signataireNom = nom;
+        this.signataireFonction = fonction;
         this.signeeLe = signeeLe;
         this.enregistreePar = par;
         this.enregistreeLe = le;
@@ -89,7 +90,7 @@ public class DecisionPapier {
         this.chemin = chemin;
     }
 
-    /** Nom et fonction de l'intérimaire. */
+    /** Nom et fonction de celui qui a signé. */
     public String getSignataire() { return signataireNom + ", " + signataireFonction; }
 
     public Long getId() { return id; }

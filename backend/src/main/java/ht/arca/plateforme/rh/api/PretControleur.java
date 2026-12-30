@@ -71,8 +71,8 @@ public class PretControleur {
                           int version) {
     }
 
-    /** {@code peutDemander} : l'agent dans son propre dossier. */
-    public record PretsVue(boolean masquee, boolean peutDemander, PretService.Retenue retenue, List<PretVue> prets) {
+    /** {@code peutDemander} : l'agent dans son propre dossier ; {@code ministreDecide} : dossier du DG. */
+    public record PretsVue(boolean masquee, boolean peutDemander, boolean ministreDecide, PretService.Retenue retenue, List<PretVue> prets) {
     }
 
     /** Les prêts d'un agent ; liste vide si la rémunération est masquée. */
@@ -81,9 +81,9 @@ public class PretControleur {
         List<Pret> tous = prets.lister(id);
         boolean masquee = DossierService.remunerationMasquee();
         if (masquee) {
-            return new PretsVue(true, false, null, List.of());
+            return new PretsVue(true, false, false, null, List.of());
         }
-        return new PretsVue(false, prets.peutDemander(id), prets.retenueDuMois(id),
+        return new PretsVue(false, prets.peutDemander(id), prets.ministreDecide(id), prets.retenueDuMois(id),
                 tous.stream().map(this::vue).toList());
     }
 

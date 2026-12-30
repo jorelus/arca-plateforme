@@ -190,7 +190,7 @@ public class PretService {
     // Décision ------------------------------------------------------------------------------------
 
     /** Ce que l'utilisateur connecté peut faire de la demande ; le DGA voit une demande réservée sans pouvoir décider. */
-    public record Actions(boolean decider, boolean reserver, boolean leverReserve, DecisionPapierService.Interimaire papier) {
+    public record Actions(boolean decider, boolean reserver, boolean leverReserve, DecisionPapierService.SignatairePapier papier) {
     }
 
     /** Ce que l'agent connecté peut faire sur ce prêt : l'interface n'affiche que ces boutons. */
@@ -202,7 +202,7 @@ public class PretService {
         boolean finale = p.getEtat() == EtatPret.VISE;
         return new Actions(peutDecider(a, p),
                 finale && directionGenerale.peutReserver(moi, PermissionsRh.PRET_DECIDER, demandeur, p.getReservePar()),
-                finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()), interimaire(p, a).orElse(null));
+                finale && directionGenerale.peutLeverReserve(moi, demandeur, p.getReservePar()), signataire(p, a).orElse(null));
     }
 
     /** Demandes de l'étape de l'utilisateur connecté ; jamais la sienne. */
@@ -211,27 +211,50 @@ public class PretService {
         return prets.findByEtatInOrderById(EN_ATTENTE).stream()
                 .filter(p -> {
                     Agent a = agents.getReferenceById(p.getAgentId());
-                    return concerne(a, p) || interimaire(p, a).isPresent();
+                    return concerne(a, p) || signataire(p, a).isPresent();
                 }).toList();
     }
 
-    /** L'intérimaire extérieur du DG dont l'agent connecté (la DRH) peut enregistrer la décision signée sur papier. */
-    private Optional<DecisionPapierService.Interimaire> interimaire(Pret p, Agent a) {
-        return p.getEtat() == EtatPret.VISE && peut(PermissionsRh.PRET_VISER, a)
-                ? papiers.interimaire(PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getCreeLe()) : Optional.empty();
+    /**
+     * Celui dont l'agent connecté (la DRH) peut enregistrer la décision signée sur papier : le ministre pour un prêt du DG,
+     * l'intérimaire extérieur du DG pour les autres.
+     */
+    private Optional<DecisionPapierService.SignatairePapier> signataire(Pret p, Agent a) {
+        if (p.getEtat() != EtatPret.VISE || !peut(PermissionsRh.PRET_VISER, a)) {
+            return Optional.empty();
+        }
+        return ministreDecide(a) ? papiers.ministre(a.getUtilisateurId(), p.getCreeLe())
+                : papiers.interimaire(PermissionsRh.PRET_DECIDER, a.getUtilisateurId(), p.getCreeLe());
     }
 
-    /** Enregistre la décision que l'intérimaire extérieur du DG a signée sur papier (Orelus, 29 déc. 2026). */
+    /** Prêt interne du DG : seul le ministre peut le refuser (Orelus, 30 déc. 2026). */
+    private boolean ministreDecide(Agent a) {
+        return directionGenerale.sansDecideur(PermissionsRh.PRET_DECIDER, a.getUtilisateurId());
+    }
+
+    /** Le dossier est celui du DG, dont les prêts internes reviennent au ministre. */
+    @Transactional(readOnly = true)
+    public boolean ministreDecide(Long agentId) {
+        return ministreDecide(dossiers.visible(agentId));
+    }
+
+    /** Enregistre la décision que l'intérimaire extérieur du DG ou le ministre a signée sur papier (Orelus, 29 et 30 déc. 2026). */
     @Transactional
     public void enregistrerDecisionPapier(Long pretId, boolean accorder, String motifRefus, DecisionPapierService.Document document) {
         Pret p = demande(pretId);
         Agent a = agents.getReferenceById(p.getAgentId());
-        if (interimaire(p, a).isEmpty()) {
+        if (signataire(p, a).isEmpty()) {
             throw DecisionPapierService.impossible();
         }
         String refus = accorder ? null : motif(motifRefus, "Indiquez le motif du refus, en 500 caractères au plus.");
-        papiers.enregistrer(Module.RH, DecisionPapier.Objet.PRET, pretId, papiers.jour(p.getCreeLe()), document);
-        trancher(a, p, accorder, refus, Titre.INTERIM.name());
+        LocalDate depuis = papiers.jour(p.getCreeLe());
+        boolean ministre = ministreDecide(a);
+        if (ministre) {
+            papiers.enregistrerMinistre(Module.RH, DecisionPapier.Objet.PRET, pretId, depuis, document);
+        } else {
+            papiers.enregistrer(Module.RH, DecisionPapier.Objet.PRET, pretId, depuis, document);
+        }
+        trancher(a, p, accorder, refus, (ministre ? Titre.MINISTRE : Titre.INTERIM).name());
     }
 
     /** Le document signé, pour qui répond aux demandes et pour l'agent concerné. */
@@ -246,7 +269,7 @@ public class PretService {
 
     private boolean concerne(Agent a, Pret p) {
         return !DossierService.estLuiMeme(a, DossierService.connecte()) && peut(permission(p), a)
-                && !directionGenerale.sansDecideur(PermissionsRh.PRET_DECIDER, a.getUtilisateurId());
+                && !ministreDecide(a);
     }
 
     private boolean peutDecider(Agent a, Pret p) {
@@ -387,16 +410,22 @@ public class PretService {
 
     /** Notifie ceux qui répondent à l'étape en cours. */
     private void prevenir(Agent a, Pret p) {
-        List<Long> destinataires = p.getEtat() == EtatPret.VISE ? directionGenerale.decideurs(PermissionsRh.PRET_DECIDER, a.getUtilisateurId())
-                : titulaires.titulaires(PermissionsRh.PRET_VISER, a.getDirectionId(), LocalDate.now(horloge)).stream()
-                        .filter(u -> !u.equals(a.getUtilisateurId())).toList();
-        if (p.getEtat() == EtatPret.VISE && destinataires.isEmpty()) {
-            directionGenerale.prevenirSansDecideur(a.getUtilisateurId(), "votre demande de prêt interne");
+        if (p.getEtat() == EtatPret.VISE && ministreDecide(a)) {
+            notifications.notifierTous(drh(a), Module.RH, "PRET_A_DECIDER", "Prêt interne demandé : " + a.getNomComplet(),
+                    "Le ministre décide sur papier. Enregistrez sa décision avec sa lettre signée ou le procès-verbal du Conseil.", "/rh/demandes-pret");
             return;
         }
+        List<Long> destinataires = p.getEtat() == EtatPret.VISE ? directionGenerale.decideurs(PermissionsRh.PRET_DECIDER, a.getUtilisateurId())
+                : drh(a);
         notifications.notifierTous(destinataires, Module.RH, "PRET_A_DECIDER",
                 "Prêt interne demandé : " + a.getNomComplet(),
                 "Une demande de prêt interne attend votre décision.", "/rh/demandes-pret");
+    }
+
+    /** Ceux qui répondent pour la DRH, sauf l'agent lui-même. */
+    private List<Long> drh(Agent a) {
+        return titulaires.titulaires(PermissionsRh.PRET_VISER, a.getDirectionId(), LocalDate.now(horloge)).stream()
+                .filter(u -> !u.equals(a.getUtilisateurId())).toList();
     }
 
     // Retenue sur le salaire ----------------------------------------------------------------------

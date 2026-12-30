@@ -4,14 +4,14 @@ import { Intro, Requis } from '../composants/Formulaire.tsx'
 import { dateFr, dateHeureFr } from '../composants/outils.ts'
 import { allegerImage } from '../composants/outilsPhoto.ts'
 import { FormulaireRubrique } from './DialogueDossier.tsx'
-import type { Interimaire, PapierSigne } from './decisionPapier.ts'
+import type { SignatairePapier, PapierSigne } from './decisionPapier.ts'
 
 /**
- * Enregistre une décision que l'intérimaire extérieur du DG a signée sur papier : il n'a aucun accès à SIGA (Orelus, 29 déc.
- * 2026). Le document signé est obligatoire. `url` : adresse de la demande ; `onFait` reçoit la réponse du serveur.
+ * Enregistre une décision signée sur papier par quelqu'un qui n'a aucun accès à SIGA : l'intérimaire extérieur du DG (Orelus,
+ * 29 déc. 2026), ou le ministre pour un prêt du DG (30 déc.). Le document signé est obligatoire. `url` : adresse de la demande ; `onFait` reçoit la réponse du serveur.
  */
 export function DialogueDecisionPapier<T = void>({
-  interimaire: i,
+  signataire: i,
   url,
   objet,
   libelles = { accorder: 'Accordée', refuser: 'Refusée' },
@@ -20,7 +20,7 @@ export function DialogueDecisionPapier<T = void>({
   onFermer,
   onFait,
 }: {
-  interimaire: Interimaire
+  signataire: SignatairePapier
   url: string
   /** Ce qui est décidé, en quelques mots. */
   objet: string
@@ -32,6 +32,7 @@ export function DialogueDecisionPapier<T = void>({
   onFait: (reponse: T) => void
 }) {
   const [accorder, setAccorder] = useState<boolean | null>(null)
+  const [nom, setNom] = useState('')
   const [signeeLe, setSigneeLe] = useState('')
   const [motif, setMotif] = useState('')
   const [motifDerogation, setMotifDerogation] = useState('')
@@ -46,6 +47,7 @@ export function DialogueDecisionPapier<T = void>({
         const corps = new FormData()
         corps.append('accorder', String(accorder))
         corps.append('signeeLe', signeeLe)
+        if (i.nom === null) corps.append('signataire', nom.trim())
         if (motif.trim()) corps.append('motif', motif.trim())
         if (accorder && motifDerogation.trim()) corps.append('derogation', motifDerogation.trim())
         if (version != null) corps.append('version', String(version))
@@ -54,7 +56,8 @@ export function DialogueDecisionPapier<T = void>({
       }}
     >
       <Intro icone="document" teinte="sarcelle" titre={objet}>
-        Recopiez ce que {i.nom} ({i.fonction}) a décidé et signé à la place du DG, puis joignez le document. La décision portera son
+        Recopiez ce que {i.nom === null ? 'le ministre' : `${i.nom} (${i.fonction})`} a décidé et signé
+        {i.nom !== null && ' à la place du DG'}, puis joignez le document. La décision portera son
         nom, et le vôtre comme personne qui l'a enregistrée.
       </Intro>
       <fieldset className="choix-avis pleine-largeur">
@@ -68,13 +71,22 @@ export function DialogueDecisionPapier<T = void>({
           </label>
         ))}
       </fieldset>
+      {i.nom === null && (
+        <label className="pleine-largeur">
+          <span>
+            Nom du ministre <Requis />
+          </span>
+          <input required maxLength={150} value={nom} onChange={(e) => setNom(e.target.value)} />
+          <span className="aide">{i.fonction}. Écrivez son nom comme sur le document.</span>
+        </label>
+      )}
       <label>
         <span>
           Date de la signature <Requis />
         </span>
         <input type="date" required min={i.du} max={i.au} value={signeeLe} onChange={(e) => setSigneeLe(e.target.value)} />
         <span className="aide">
-          Du {dateFr(i.du)} au {dateFr(i.au)}, pendant son intérim.
+          Du {dateFr(i.du)} au {dateFr(i.au)}{i.nom === null ? ', depuis la demande.' : ', pendant son intérim.'}
         </span>
       </label>
       {accorder === false && (
@@ -109,7 +121,9 @@ export function DialogueDecisionPapier<T = void>({
           accept="application/pdf,image/jpeg,image/png"
           onChange={(e) => setFichier(e.target.files?.[0] ?? null)}
         />
-        <span className="aide">PDF, ou photo JPEG ou PNG, 10 Mo au plus.</span>
+        <span className="aide">
+          {i.nom === null && "Lettre du ministre, ou procès-verbal du Conseil d'administration. "}PDF, ou photo JPEG ou PNG, 10 Mo au plus.
+        </span>
       </label>
     </FormulaireRubrique>
   )
