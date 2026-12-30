@@ -140,7 +140,7 @@ class DecisionPapierTest extends TestRhBase {
         long agent = jdbc.sql("SELECT id FROM rh.agent WHERE utilisateur_id = ?").params(dg.getId()).query(Long.class).single();
         // Un intérimaire extérieur remplace le DG : il ne décide pas pour autant de son prêt.
         interimaireExterieur(rh, jour, jour.plusDays(3));
-        lire(rh, "/api/rh/interims").andExpect(status().isOk()); // l'absent peut ne plus avoir de compte
+        lire(dg, "/api/rh/interims").andExpect(status().isOk()); // l'absent peut ne plus avoir de compte
         long id = id(envoyer(dg, "/api/rh/agents/" + agent + "/prets/demandes",
                 Map.of("type", "INTERNE", "montant", 60000, "mensualite", 5000)), "$.id");
         assertThat(avis(rh, "PRET_A_DECIDER")).isEqualTo(1);
