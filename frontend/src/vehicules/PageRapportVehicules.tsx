@@ -20,7 +20,7 @@ const ETATS: Record<EtatService, { libelle: string; teinte: string }> = {
 
 const FILTRES = ['direction', 'type', 'vehicule', 'chauffeur', 'carburant'] as const
 
-/** Filtres du rapport, gardés dans l'adresse : l'impression et le fichier Excel les suivent. */
+/** Filtres du rapport, gardés dans l'adresse : l'impression, les PDF et le fichier Excel les suivent. */
 function Filtres({ params, changer }: { params: URLSearchParams; changer: (valeurs: Record<string, string>) => void }) {
   const { donnees: entites } = useDonnees<EntiteVue[]>('/api/organigramme')
   const { donnees: vehicules } = useDonnees<LigneVehicule[]>('/api/vehicules/parc')
@@ -104,6 +104,12 @@ export default function PageRapportVehicules() {
           <button className="secondaire" onClick={() => window.print()}>
             Imprimer
           </button>
+          <a className="bouton" href={`/api/vehicules/rapport/vehicules/pdf?${periode}`} download>
+            PDF des véhicules
+          </a>
+          <a className="bouton" href={`/api/vehicules/rapport/carburant/pdf?${periode}`} download>
+            PDF du carburant
+          </a>
           <a className="bouton" href={`/api/vehicules/rapport/excel?${periode}`} download>
             Télécharger en Excel
           </a>
@@ -407,7 +413,8 @@ function Contenu({ rapport: r, lien }: { rapport: RapportParc; lien: (directionI
 function Tuile({ valeur, libelle, alerte = false }: { valeur: string; libelle: string; alerte?: boolean }) {
   return (
     <div className={`tdb-chiffre${alerte ? ' tdb-chiffre-alerte' : ''}`}>
-      <span className="tdb-valeur">{valeur}</span>
+      {/* L'unité peut passer à la ligne : un grand montant ne sort plus de sa case. */}
+      <span className="tdb-valeur">{valeur.replace('\u00a0', ' ')}</span>
       <span className="tdb-libelle">{libelle}</span>
     </div>
   )

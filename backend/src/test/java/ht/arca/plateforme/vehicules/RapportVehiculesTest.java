@@ -2,6 +2,7 @@ package ht.arca.plateforme.vehicules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +13,9 @@ import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -244,6 +248,44 @@ class RapportVehiculesTest extends TestVehiculesBase {
             assertThat(wb.getNumberOfSheets()).isEqualTo(13);
             assertThat(wb.getSheet("Résumé").getRow(3).getCell(0).getStringCellValue()).isEqualTo("Total");
             assertThat(wb.getSheet("Véhicules").getLastRowNum()).isPositive();
+        }
+    }
+
+    @Test
+    void lesDeuxRapportsSeTelechargentEnPdf() throws Exception {
+        long v = creerVehicule(500);
+        String libelle = texte(lire("&vehicule=" + v), "$.papiers[*].vehicule").getFirst();
+        String jour = aujourdhui().toString();
+        envoyer(parc, "/api/vehicules/bons", Map.of("vehiculeId", v, "date", jour, "carburant", "DIESEL", "coupures", Map.of("1000", 2),
+                "gallons", 3.5, "kilometrage", 620)).andExpect(status().isCreated());
+        envoyer(parc, "/api/vehicules/reserve/achats", Map.of("date", jour, "carburant", "DIESEL", "gallons", 100, "montant", 65_000,
+                "fournisseur", "Station\u202fNord")).andExpect(status().isCreated());
+
+        String vehicules = pdf("vehicules", "&vehicule=" + v);
+        assertThat(vehicules).contains("Rapport des véhicules", "Véhicule : ", libelle, "Papiers des véhicules", "120 km", "Non enregistrée", "Page 1 sur ");
+        String carburant = pdf("carburant", "&vehicule=" + v);
+        assertThat(carburant).contains("Rapport du carburant", libelle, "3,5 gal", "2 000 HTG", "Détail des bons et pleins");
+        // La réserve sert tout le parc : elle ne paraît que dans le rapport entier.
+        assertThat(carburant).doesNotContain("Réserve de carburant");
+        assertThat(pdf("carburant", "")).contains("Réserve de carburant", "Station Nord", "65 000");
+
+        for (String nom : List.of("vehicules", "carburant")) {
+            mvc.perform(get(adressePdf(nom)).with(en(directeurDa))).andExpect(status().isOk());
+            mvc.perform(get(adressePdf(nom)).with(en(chef))).andExpect(status().isForbidden());
+            refuse(mvc.perform(get("/api/vehicules/rapport/" + nom + "/pdf?du=2026-12-31&au=2026-12-01").with(en(parc))), "DATES_INVALIDES");
+        }
+    }
+
+    private String adressePdf(String nom) {
+        return url.replace("rapport?", "rapport/" + nom + "/pdf?");
+    }
+
+    /** Texte d'un rapport en PDF ; les espaces insécables deviennent des espaces simples. */
+    private String pdf(String nom, String filtres) throws Exception {
+        byte[] fichier = mvc.perform(get(adressePdf(nom) + filtres).with(en(parc))).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf")).andReturn().getResponse().getContentAsByteArray();
+        try (PDDocument doc = Loader.loadPDF(fichier)) {
+            return new PDFTextStripper().getText(doc).replace('\u00a0', ' ');
         }
     }
 

@@ -105,7 +105,7 @@ final class ClasseurRapport {
     }
 
     /** État d'un entretien, en clair. */
-    private static String etat(RapportVehicules.EtatService e) {
+    static String etat(RapportVehicules.EtatService e) {
         return switch (e) {
             case AU_GARAGE -> "Au garage";
             case SIGNALE -> "Signalé";

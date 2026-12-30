@@ -879,6 +879,10 @@ Schéma `vehicules`, migrations `V4_xx`, paquetage `ht.arca.plateforme.vehicules
   consultent le parc, sur 3 ans au plus : par véhicule, entité, personne, génératrice et mois, en gallons et en
   montant ; véhicules qui demandent un service (situation du jour) ; pièces changées, celles du Stock comprises.
   Les bons annulés ne comptent pas et chaque total dit combien de bons n'ont pas leurs gallons.
+- **Rapports en PDF** (Orelus, 30 déc. 2026), `RapportsPdfVehicules` : `.../rapport/vehicules/pdf` et
+  `.../rapport/carburant/pdf`, avec la même période et les mêmes filtres que l'écran. Celui du carburant ajoute les achats
+  et contrôles de la réserve, sauf si le rapport vise une direction ou certains véhicules. La mise en page (en-tête,
+  tableaux sur plusieurs pages, numéros) est dans `commun.pdf.RapportPdf`, à reprendre pour les autres modules.
 - **Factures** (Orelus, 28 déc. 2026 : garder les factures de tous les achats et réparations, chaque module gérant ses
   propres achats) : page « Factures », `FactureService`, table `vehicules.facture` (V4_13). Elle réunit l'achat des
   véhicules, les paquets de bons, les pleins payés sans bons, le carburant de la réserve, le carburant des génératrices, les entretiens, les pièces, les papiers payants, les
