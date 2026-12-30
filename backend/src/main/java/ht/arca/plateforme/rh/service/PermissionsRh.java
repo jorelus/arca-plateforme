@@ -15,6 +15,7 @@ public final class PermissionsRh {
     public static final String CONGE_AVIS_DIRECTION = "RH_CONGE_AVIS_DIRECTION";
     public static final String CONGE_CONTROLER = "RH_CONGE_CONTROLER";
     public static final String CONGE_DECIDER = "RH_CONGE_DECIDER";
+    public static final String INTERIM_DESIGNER = "RH_INTERIM_DESIGNER";
     public static final String CONGE_PARAMETRER = "RH_CONGE_PARAMETRER";
     public static final String PRET_VISER = "RH_PRET_VISER";
     public static final String PRET_DECIDER = "RH_PRET_DECIDER";

@@ -56,6 +56,25 @@ public abstract class TestSocleBase {
         horloge.reinitialiser();
     }
 
+    /** La base sert à toutes les classes de test : une délégation de signature ne doit pas déborder sur la suivante. */
+    @AfterEach
+    protected void retirerLaSignatureDuDga() {
+        jdbc.sql("DELETE FROM socle.delegation_signature").update();
+    }
+
+    /** Le DG délègue sa signature au DGA, d'hier à deux ans d'ici ; sans cela, le DGA ne décide rien. */
+    protected void deleguerLaSignature(Utilisateur dg, Utilisateur dga, String... affaires) {
+        LocalDate jour = LocalDate.now(horloge);
+        for (String affaire : affaires) {
+            jdbc.sql("""
+                    INSERT INTO socle.delegation_signature (permission_id, beneficiaire_id, date_debut, date_fin, absence, publication,
+                        accordee_par, accordee_le)
+                    SELECT id, :dga, :debut, :fin, 'Mission', 'Le Moniteur n° 1', :dg, now() FROM socle.permission WHERE code = :code""")
+                    .param("dga", dga.getId()).param("debut", jour.minusDays(1)).param("fin", jour.plusYears(2))
+                    .param("dg", dg.getId()).param("code", affaire).update();
+        }
+    }
+
     protected static String identifiantUnique(String prefixe) {
         return prefixe + "-" + UUID.randomUUID().toString().substring(0, 8);
     }

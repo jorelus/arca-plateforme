@@ -42,7 +42,7 @@ type Fenetre =
   | { quoi: 'plan'; etape: EtapePlan }
   | { quoi: 'formation'; etape: EtapeFormation; formation: FormationPrevue }
 
-/** Plan de formation d'un exercice : la direction propose, la RH compose, le DG ou le DGA approuve, la RH suit. */
+/** Plan de formation d'un exercice : la direction propose, la RH compose, le DG approuve, la RH suit. */
 export default function PageFormations() {
   const { aPermission } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -107,7 +107,7 @@ export default function PageFormations() {
         </div>
       </div>
       <p className="discret masque-impression">
-        Formations à venir pour les besoins du service. La direction propose, la RH compose le plan, le DG ou le DGA
+        Formations à venir pour les besoins du service. La direction propose, la RH compose le plan, la Direction générale
         l'approuve. Une formation à titre personnel passe par une mise en disponibilité (décret du 17 mai 2005, art. 119).
       </p>
       {message && <p className="alerte alerte-succes masque-impression">{message}</p>}
@@ -126,7 +126,7 @@ export default function PageFormations() {
               agir(
                 `/api/rh/plans-formation/${plan.exercice}/reserve`,
                 { reserver: oui },
-                oui ? 'Plan réservé : le DGA le voit, sans pouvoir décider.' : 'Plan rendu : le DGA peut aussi décider.',
+                oui ? 'Plan réservé.' : 'Plan rendu.',
               )
             }
           />
@@ -259,7 +259,7 @@ function EtatDuPlan({
             {p.omrhLe ? "Corriger l'envoi à l'OMRH" : "Noter l'envoi à l'OMRH"}
           </button>
         )}
-        {a.soumettre && <button onClick={() => onEtape('soumettre')}>Soumettre au DG et au DGA</button>}
+        {a.soumettre && <button onClick={() => onEtape('soumettre')}>Soumettre à la Direction générale</button>}
         {(a.reserver || a.leverReserve) && (
           <button className="lien" onClick={() => onReserver(a.reserver)}>
             {a.reserver ? 'Me réserver le plan' : 'Ne plus me le réserver'}

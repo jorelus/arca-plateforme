@@ -73,9 +73,9 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("ajouter un prêt", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("modifier un prêt", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retirer un prêt", "DIRECTEUR_RH"),
-            ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE DGA"),
-            ligne("voir les décisions du DGA sur les prêts", "DIRECTION_GENERALE DGA"),
-            // Postes prévus et demandes de poste : la direction demande, la RH vérifie, le DG ou le DGA décide
+            ligne("voir les prêts internes à décider", "DIRECTEUR_RH DIRECTION_GENERALE"),
+            ligne("voir les décisions du DGA sur les prêts", "DIRECTION_GENERALE"),
+            // Postes prévus et demandes de poste : la direction demande, la RH vérifie, le DG décide
             ligne("voir les postes vacants", TOUS),
             ligne("voir le tableau des postes", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("ajouter un poste prévu", "CHEF_SERVICE_RH DIRECTEUR_RH"),
@@ -83,14 +83,14 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("supprimer un poste prévu", "DIRECTEUR_RH"),
             ligne("demander un poste", "DIRECTEUR DIRECTEUR_RH"),
             ligne("vérifier une demande de poste", "CHEF_SERVICE_RH DIRECTEUR_RH"),
-            ligne("décider d'une demande de poste", "DIRECTION_GENERALE DGA"),
-            // Plan de formation : la direction propose, la RH compose, le DG ou le DGA approuve
+            ligne("décider d'une demande de poste", "DIRECTION_GENERALE"),
+            // Plan de formation : la direction propose, la RH compose, le DG approuve
             ligne("voir le plan de formation", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("proposer une formation", "DIRECTEUR CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("voir les besoins de formation relevés", "DIRECTEUR CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("retenir une formation", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("soumettre le plan de formation", "CHEF_SERVICE_RH DIRECTEUR_RH"),
-            ligne("approuver le plan de formation", "DIRECTION_GENERALE DGA"),
+            ligne("approuver le plan de formation", "DIRECTION_GENERALE"),
             ligne("voir les modifications à valider", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Congés (D-41 : la DRH contrôle et approuve, la DG décide en dernier)
             ligne("demander un congé pour soi", TOUS),
@@ -99,12 +99,12 @@ class DroitsParRoleRhTest extends TestRhBase {
             ligne("donner l'avis du directeur", "DIRECTEUR"),
             ligne("donner l'avis du DGA", "DGA"),
             ligne("contrôler et approuver un congé (DRH)", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
-            ligne("décider d'un congé (DG)", "DGA DIRECTION_GENERALE"),
+            ligne("décider d'un congé (DG)", "DIRECTION_GENERALE"),
             ligne("ajuster le droit à congé d'un agent", "CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("ajouter un jour férié", "DIRECTEUR_RH"),
             ligne("voir le calendrier des absences", "CHEF_SERVICE DIRECTEUR DGA DIRECTION_GENERALE GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             // Intérims (Orelus, 29 déc. 2026)
-            ligne("voir les intérims à organiser", "ADMIN_PLATEFORME DGA DIRECTION_GENERALE"),
+            ligne("voir les intérims à organiser", "ADMIN_PLATEFORME DIRECTION_GENERALE"),
             // Présences (RH-03)
             ligne("consulter la feuille de présence", "CHEF_SERVICE DIRECTEUR GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"),
             ligne("saisir les présences", "GESTIONNAIRE_RH CHEF_SERVICE_RH DIRECTEUR_RH"));

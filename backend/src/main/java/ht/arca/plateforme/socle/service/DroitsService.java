@@ -1,9 +1,11 @@
 package ht.arca.plateforme.socle.service;
 
 import ht.arca.plateforme.socle.depot.AttributionRoleDepot;
+import ht.arca.plateforme.socle.depot.DelegationSignatureDepot;
 import ht.arca.plateforme.socle.depot.OrganigrammeRequetes;
 import ht.arca.plateforme.socle.domaine.AttributionRole;
 import ht.arca.plateforme.socle.domaine.Permission;
+import ht.arca.plateforme.socle.domaine.Role;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import java.time.Clock;
@@ -12,6 +14,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,13 +24,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class DroitsService {
 
     private final AttributionRoleDepot attributions;
+    private final DelegationSignatureDepot delegations;
     private final OrganigrammeRequetes organigramme;
     private final Clock horloge;
     private final ZoneId fuseau;
 
-    public DroitsService(AttributionRoleDepot attributions, OrganigrammeRequetes organigramme, Clock horloge,
+    public DroitsService(AttributionRoleDepot attributions, DelegationSignatureDepot delegations,
+                         OrganigrammeRequetes organigramme, Clock horloge,
                          @Value("${arca.fuseau-affichage}") String fuseau) {
         this.attributions = attributions;
+        this.delegations = delegations;
         this.organigramme = organigramme;
         this.horloge = horloge;
         this.fuseau = ZoneId.of(fuseau);
@@ -56,19 +62,29 @@ public class DroitsService {
     public UtilisateurConnecte charger(Utilisateur u) {
         LocalDate jour = aujourdhui();
         List<AttributionRole> actives = attributions.trouverActives(u.getId(), jour);
-        Set<String> permissions = new TreeSet<>();
-        actives.forEach(a -> a.getRole().getPermissions().stream().map(Permission::getCode).forEach(permissions::add));
         List<UtilisateurConnecte.Portee> portees = actives.stream()
                 .map(a -> new UtilisateurConnecte.Portee(a.getRole().getCode(),
                         a.getDirection() == null ? null : a.getDirection().getId(),
                         a.isInclutSousDirections(),
-                        a.getRole().getPermissions().stream().map(Permission::getCode)
-                                .collect(java.util.stream.Collectors.toUnmodifiableSet())))
+                        permissionsExercees(a.getRole(), u.getId(), jour)))
                 .toList();
+        Set<String> permissions = new TreeSet<>();
+        portees.forEach(p -> permissions.addAll(p.permissions()));
         boolean exige2fa = actives.stream().anyMatch(a -> a.getRole().isExige2fa());
         return new UtilisateurConnecte(u.getId(), u.getIdentifiant(), u.getNomComplet(),
                 u.getDirection() == null ? null : u.getDirection().getId(),
                 portees, Set.copyOf(permissions), exige2fa, horloge.instant(), jour, null);
+    }
+
+    /**
+     * Permissions que le rôle exerce ce jour. Le DGA n'a celles que le DG peut lui faire signer que sous une
+     * délégation de signature en cours (V1_12) ; tout le reste de SIGA (menus, pages, circuits) suit donc de lui-même.
+     */
+    private Set<String> permissionsExercees(Role role, Long utilisateurId, LocalDate jour) {
+        Set<Long> deleguees = Permissions.ROLE_DGA.equals(role.getCode()) ? delegations.permissionsDeleguees(utilisateurId, jour) : null;
+        return role.getPermissions().stream()
+                .filter(p -> deleguees == null || p.getSignatureDeleguee() == null || deleguees.contains(p.getId()))
+                .map(Permission::getCode).collect(Collectors.toUnmodifiableSet());
     }
 
     /**

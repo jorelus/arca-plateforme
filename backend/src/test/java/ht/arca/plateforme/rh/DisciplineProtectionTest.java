@@ -366,7 +366,7 @@ class DisciplineProtectionTest extends TestRhBase {
     }
 
     @Test
-    void le_dga_decide_aussi_et_la_demande_de_la_drh_lui_va_directement() throws Exception {
+    void la_demande_de_la_drh_va_directement_au_dg_et_le_dga_ne_decide_pas() throws Exception {
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", drhTitulaire.getId())).andExpect(status().isOk());
         long id = id(envoyer(drhTitulaire, base + "/prets/demandes",
                 Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
@@ -374,12 +374,28 @@ class DisciplineProtectionTest extends TestRhBase {
         envoyer(drhTitulaire, decision, Map.of("accorder", true)).andExpect(status().isForbidden());
         mvc.perform(get("/api/rh/demandes-pret").with(en(drhTitulaire)))
                 .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
-        envoyer(avecRole("dgadp", "DGA", null), decision, Map.of("accorder", true)).andExpect(status().isNoContent());
+        envoyer(avecRole("dgadp", "DGA", null), decision, Map.of("accorder", true)).andExpect(status().is4xxClientError());
+        envoyer(dg, decision, Map.of("accorder", true)).andExpect(status().isNoContent());
         refuse(envoyer(dg, decision, Map.of("accorder", true)), "DEJA_TRANCHEE");
     }
 
+    /** Un subalterne n'autorise pas un supérieur : ni la DRH, ni le DGA, ni un DG par intérim (Orelus, 29 déc. 2026). */
     @Test
-    void le_dg_se_reserve_une_demande_et_revient_sur_une_decision_du_dga() throws Exception {
+    void personne_ne_decide_du_pret_du_dg() throws Exception {
+        remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", dg.getId())).andExpect(status().isOk());
+        long id = id(envoyer(dg, base + "/prets/demandes", Map.of("type", "INTERNE", "montant", 1000, "mensualite", 500)));
+        Utilisateur interimaire = agent("dgint", comptabilite);
+        attribuer(interimaire, "DIRECTION_GENERALE", null, LocalDate.now().minusDays(1), LocalDate.now().plusDays(5));
+        for (Utilisateur u : List.of(drhTitulaire, interimaire, avecRole("dgapr", "DGA", null), dg)) {
+            envoyer(u, "/api/rh/demandes-pret/" + id + "/decision", Map.of("accorder", true)).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(get("/api/rh/demandes-pret").with(en(interimaire))).andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'SANS_DECIDEUR'")
+                .params(dg.getId()).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void le_dg_revient_sur_une_ancienne_decision_du_dga() throws Exception {
         Utilisateur dga = avecRole("dgafc", "DGA", null);
         Utilisateur lui = agent("filec", comptabilite);
         remplacer(drhTitulaire, base + "/compte", Map.of("utilisateurId", lui.getId())).andExpect(status().isOk());
@@ -389,27 +405,20 @@ class DisciplineProtectionTest extends TestRhBase {
         String url = "/api/rh/demandes-pret/" + id;
         String ligne = "$[?(@.id == " + id + ")]";
         Map<String, Object> oui = Map.of("accorder", true);
-        envoyer(dg, url + "/reserve", Map.of("reserver", true)).andExpect(status().isForbidden());
         envoyer(drhTitulaire, url + "/decision", oui).andExpect(status().isNoContent());
-
-        // Réservée au DG : le DGA la voit, mais ne décide plus ; rendue, il décide.
-        envoyer(dga, url + "/reserve", Map.of("reserver", true)).andExpect(status().isForbidden());
-        envoyer(dg, url + "/reserve", Map.of("reserver", true)).andExpect(status().isNoContent());
-        mvc.perform(get("/api/rh/demandes-pret").with(en(dga))).andExpect(jsonPath(ligne + ".actions.decider").value(false))
-                .andExpect(jsonPath(ligne + ".reserveePar").value(dg.getNomComplet()));
-        envoyer(dga, url + "/decision", oui).andExpect(status().isForbidden());
-        envoyer(dg, url + "/reserve", Map.of("reserver", false)).andExpect(status().isNoContent());
-        envoyer(dga, url + "/decision", oui).andExpect(status().isNoContent());
+        // Le DG décide seul : rien à se réserver.
+        envoyer(dg, url + "/reserve", Map.of("reserver", true)).andExpect(status().isForbidden());
+        envoyer(dg, url + "/decision", oui).andExpect(status().isNoContent());
+        // Décision d'avant la règle du 29 décembre, prise par le DGA.
+        jdbc.sql("UPDATE rh.pret SET decide_a = 'DGA', decide_par = ? WHERE id = ?").params(dga.getId(), id).update();
         mvc.perform(get(base + "/prets").with(en(lui))).andExpect(jsonPath("$.prets[0].decideA").value("DGA"))
                 .andExpect(jsonPath("$.prets[0].decidePar").value(dga.getNomComplet()))
                 .andExpect(jsonPath("$.retenue.net").value(35000.0));
-        assertThat(jdbc.sql("SELECT count(*) FROM socle.notification WHERE destinataire_id = ? AND type = 'PRET_DECIDE'")
-                .params(dg.getId()).query(Integer.class).single()).isEqualTo(1);
 
         // Seul le DG revient sur la décision, avec un motif ; une fois.
-        mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(dga))).andExpect(jsonPath(ligne).isEmpty());
+        mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(dga))).andExpect(status().isForbidden());
         mvc.perform(get("/api/rh/demandes-pret/revisables").with(en(dg))).andExpect(jsonPath(ligne).isNotEmpty());
-        envoyer(dga, url + "/revision", Map.of("motif", "Non")).andExpect(status().isForbidden());
+        envoyer(dga, url + "/revision", Map.of("motif", "Non")).andExpect(status().is4xxClientError());
         refuse(envoyer(dg, url + "/revision", Map.of("motif", " ")), "MOTIF_OBLIGATOIRE");
         envoyer(dg, url + "/revision", Map.of("motif", "Budget épuisé")).andExpect(status().isNoContent());
         mvc.perform(get(base + "/prets").with(en(lui))).andExpect(jsonPath("$.prets[0].etat").value("REFUSE"))

@@ -28,7 +28,7 @@ interface DemandePretVue {
 /** Durée du remboursement, en mois, arrondie au mois supérieur. */
 const duree = (d: DemandePretVue) => `${Math.ceil(d.montant / d.mensualite)} mois`
 
-/** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG ou le DGA. */
+/** Prêts internes demandés par les agents : la DRH répond d'abord, puis le DG. */
 export default function PageDemandesPret() {
   const decideDg = useAuth().aPermission('RH_PRET_DECIDER')
   const { donnees, erreur, recharger } = useDonnees<DemandePretVue[]>('/api/rh/demandes-pret')
@@ -38,12 +38,12 @@ export default function PageDemandesPret() {
   // Changé après chaque décision : la liste des décisions du DGA se recharge avec la file.
   const [version, setVersion] = useState(0)
 
-  // Le DG se réserve la demande, ou la rend à la file commune avec le DGA.
+  // Le DG se réserve la demande, ou la rend.
   const reserver = async (d: DemandePretVue, oui: boolean) => {
     setEchec(null)
     try {
       await api.post(`/api/rh/demandes-pret/${d.id}/reserve`, { reserver: oui })
-      setMessage(oui ? 'Demande réservée : le DGA la voit, sans pouvoir décider.' : 'Demande rendue : le DGA peut aussi décider.')
+      setMessage(oui ? 'Demande réservée.' : 'Demande rendue.')
       recharger()
     } catch (ex) {
       setEchec(messageErreur(ex))
@@ -56,7 +56,7 @@ export default function PageDemandesPret() {
         <div>
           <h1>Prêts internes à décider</h1>
           <p className="discret sous-titre">
-            Prêts de l'ARCA, sans intérêt, remboursés par une retenue sur le salaire. La DRH répond, puis le DG ou le DGA.
+            Prêts de l'ARCA, sans intérêt, remboursés par une retenue sur le salaire. La DRH répond, puis la Direction générale.
           </p>
         </div>
         {donnees && donnees.length > 0 && <span className="pastille pastille-attente">{donnees.length} en attente</span>}
@@ -140,7 +140,7 @@ export default function PageDemandesPret() {
               !accorder
                 ? `Prêt refusé pour ${demande.agent}.`
                 : demande.etat === 'DEMANDE'
-                  ? `Accord donné pour ${demande.agent} : la demande passe au DG ou au DGA.`
+                  ? `Accord donné pour ${demande.agent} : la demande passe à la Direction générale.`
                   : `Prêt accordé à ${demande.agent}.`,
             )
             setReponse(null)
@@ -153,7 +153,7 @@ export default function PageDemandesPret() {
   )
 }
 
-/** Décisions du DGA que le DG peut revoir ; rien pour les autres. */
+/** Décisions prises par le DGA avant le 29 décembre 2026, que le DG peut encore revoir ; rien pour les autres. */
 function DecisionsDuDga({ onFait }: { onFait: (message: string) => void }) {
   const { donnees, recharger } = useDonnees<(Omit<DemandePretVue, 'etat'> & { etat: 'ACCORDE' | 'REFUSE' })[]>(
     '/api/rh/demandes-pret/revisables',
@@ -262,7 +262,7 @@ function Reponse({
         {!accorder
           ? "L'agent recevra ce motif dans sa notification."
           : demande.etat === 'DEMANDE'
-            ? 'La demande passera ensuite au DG ou au DGA, qui décide en dernier.'
+            ? 'La demande passera ensuite à la Direction générale, qui décide en dernier.'
             : `${montantGourdes(demande.mensualite)} seront retenus chaque mois sur le salaire, à partir du mois prochain.`}
       </Intro>
       {!accorder && (

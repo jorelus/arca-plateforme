@@ -26,6 +26,10 @@ export interface InterimVue {
   decidePar: string | null
   decideLe: string | null
   roles: RoleATransmettre[]
+  /** Référence de l'écrit qui désigne un intérimaire extérieur. */
+  acte: string | null
+  /** Le DG peut se faire remplacer par une personne extérieure à l'ARCA. */
+  congeDuDg: boolean
   peutDesigner: boolean
   peutActiver: boolean
   peutTerminer: boolean
@@ -44,6 +48,8 @@ export interface CandidatInterim {
 /** Qui l'agent connecté peut proposer pendant son congé. */
 export interface RemplacantsPossibles {
   responsable: boolean
+  /** Le DG informe de son congé et choisit seul son intérimaire. */
+  dg: boolean
   candidats: CandidatInterim[]
 }
 

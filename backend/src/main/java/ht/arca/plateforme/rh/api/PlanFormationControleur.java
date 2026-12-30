@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Plan de formation : la direction propose, la RH compose et soumet, le DG ou le DGA approuve, la RH suit. */
+/** Plan de formation : la direction propose, la RH compose et soumet, le DG approuve, la RH suit. */
 @RestController
 @RequestMapping("/api/rh")
 public class PlanFormationControleur {

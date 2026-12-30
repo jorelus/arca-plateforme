@@ -29,6 +29,7 @@ import Accueil from './pages/Accueil.tsx'
 import PageReception from './pages/PageReception.tsx'
 import PageIntrouvable from './pages/PageIntrouvable.tsx'
 import PageOrganigrammeArca from './organigramme/PageOrganigrammeArca.tsx'
+import PageDelegationSignature from './delegation/PageDelegationSignature.tsx'
 import PageProfil from './profil/PageProfil.tsx'
 import { ACCES_PATRIMOINE } from './patrimoine/acces.ts'
 import PageBien from './patrimoine/PageBien.tsx'
@@ -112,6 +113,7 @@ export default function App() {
         <Route element={<Gabarit />}>
           <Route index element={<Accueil />} />
           <Route path="organigramme" element={<PageOrganigrammeArca />} />
+          <Route path="delegation-signature" element={<Reserve permission="SOCLE_SIGNATURE_LIRE"><PageDelegationSignature /></Reserve>} />
           <Route
             path="administration/organigramme"
             element={<Reserve permission="SOCLE_ORGANIGRAMME_LIRE"><PageOrganigramme /></Reserve>}

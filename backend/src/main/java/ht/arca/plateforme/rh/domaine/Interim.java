@@ -37,6 +37,16 @@ public class Interim {
     @Column(name = "remplacant_id")
     private Long remplacantId;
 
+    /** Intérimaire du DG venu d'une autre institution : sans compte, donc sans accès à SIGA. */
+    @Column(name = "exterieur_nom", length = 150)
+    private String exterieurNom;
+
+    @Column(name = "exterieur_fonction", length = 200)
+    private String exterieurFonction;
+
+    @Column(name = "exterieur_acte", length = 200)
+    private String exterieurActe;
+
     @Column(length = 500)
     private String motif;
 
@@ -73,12 +83,24 @@ public class Interim {
     public void decider(Long remplacantId, String motif, Long par, Instant le) {
         this.etat = remplacantId == null ? EtatInterim.SANS_INTERIM : EtatInterim.DESIGNE;
         this.remplacantId = remplacantId;
+        this.exterieurNom = null;
+        this.exterieurFonction = null;
+        this.exterieurActe = null;
         this.motif = motif;
         this.decidePar = par;
         this.decideLe = le;
         this.activePar = null;
         this.activeLe = null;
         this.attributions.clear();
+    }
+
+    /** Le DG se fait remplacer par quelqu'un d'une autre institution : aucun accès à ouvrir, l'intérim est réglé. */
+    public void confierA(String nom, String fonction, String acte, Long par, Instant le) {
+        decider(null, null, par, le);
+        this.etat = EtatInterim.ACTIF;
+        this.exterieurNom = nom;
+        this.exterieurFonction = fonction;
+        this.exterieurActe = acte;
     }
 
     public void activer(Collection<Long> attributions, Long par, Instant le) {
@@ -97,6 +119,9 @@ public class Interim {
     public Long getDemandeCongeId() { return demandeCongeId; }
     public EtatInterim getEtat() { return etat; }
     public Long getRemplacantId() { return remplacantId; }
+    public String getExterieurNom() { return exterieurNom; }
+    public String getExterieurFonction() { return exterieurFonction; }
+    public String getExterieurActe() { return exterieurActe; }
     public String getMotif() { return motif; }
     public Long getDecidePar() { return decidePar; }
     public Instant getDecideLe() { return decideLe; }

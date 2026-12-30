@@ -2,7 +2,7 @@ package ht.arca.plateforme.rh.domaine;
 
 import java.util.List;
 
-/** Avancement d'une demande de poste : la direction demande, la RH vérifie, le DG ou le DGA décide, la RH pourvoit. */
+/** Avancement d'une demande de poste : la direction demande, la RH vérifie, le DG décide, la RH pourvoit. */
 public enum EtatDemandePoste {
     DEMANDEE, VERIFIEE, ACCORDEE, REFUSEE, POURVUE;
 

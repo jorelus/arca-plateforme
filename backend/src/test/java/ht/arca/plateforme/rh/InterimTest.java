@@ -74,10 +74,6 @@ class InterimTest extends TestRhBase {
 
     private long congeAccorde(Utilisateur u, Utilisateur decideur, Utilisateur propose) throws Exception {
         long id = demander(u, "2027-01-11", "2027-01-15", propose);
-        if (!u.equals(directeur) && !u.equals(autreDirecteur)) { // le DG et le DGA passent par le contrôle de la DRH
-            envoyer(rh, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"))
-                    .andExpect(status().isOk());
-        }
         envoyer(decideur, "/api/rh/conges/" + id + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
                 "derogation", "Accordé")).andExpect(status().isOk()).andExpect(jsonPath("$.demande.statut").value("ACCORDEE"));
         return id;
@@ -190,11 +186,13 @@ class InterimTest extends TestRhBase {
 
     @Test
     void le_dga_accorde_le_conge_mais_le_dg_confirme_le_remplacant() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
         long conge = congeAccorde(directeur, dga, autreDirecteur);
         assertThat(ligne(dg, conge)).isEmpty();
         assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
         assertThat(notifications(directeur, "INTERIM_A_PROPOSER")).isZero();
-        assertThat(JsonPath.<List<Boolean>>read(liste(dga), "$[?(@.demandeId == " + conge + ")].peutDesigner")).containsExactly(false);
+        // Il signe les congés, il ne désigne personne.
+        mvc.perform(get("/api/rh/interims").with(en(dga))).andExpect(status().isForbidden());
         designer(dga, conge, autreDirecteur, null).andExpect(status().isForbidden());
         envoyer(dga, "/api/rh/interims/" + conge + "/sans-interim", Map.of()).andExpect(status().isForbidden());
         designer(dg, conge, autreDirecteur, null).andExpect(status().isOk()).andExpect(jsonPath("$.etat").value("DESIGNE"));
@@ -237,8 +235,43 @@ class InterimTest extends TestRhBase {
         designer(dg, conge, employe, "Autre choix").andExpect(status().isOk());
     }
 
+    /** « Le DG décide de son intérim, dans les cas courants un homologue du MEF » (Orelus, 29 déc. 2026). */
     @Test
-    void le_dg_designe_son_propre_interim_mais_pas_le_dga_le_sien() throws Exception {
+    void le_dg_choisit_seul_son_interimaire_meme_hors_de_l_arca() throws Exception {
+        avecDossier(dg);
+        avecDossier(dga);
+        Utilisateur interimaire = agent("dgint", comptabilite);
+        attribuer(interimaire, "DIRECTION_GENERALE", null, LocalDate.now(horloge).minusDays(1), LocalDate.now(horloge).plusYears(1));
+        long conge = demander(dg, "2027-01-11", "2027-01-15");
+        assertThat(notifications(dg, "INTERIM_A_DESIGNER")).isEqualTo(1);
+        assertThat(notifications(dg, "INTERIM_A_PROPOSER")).isZero();
+        designer(interimaire, conge, directeur, "Motif").andExpect(status().isForbidden());
+
+        // Quelqu'un d'ici d'abord, puis un homologue du MEF : il n'a pas de compte, aucun accès n'est à ouvrir.
+        designer(dg, conge, dga, "Adjoint").andExpect(status().isOk());
+        exterieur(dg, conge, Map.of("nom", "Paul Michel")).andExpect(jsonPath("$.code").value("EXTERIEUR_INCOMPLET"));
+        Map<String, Object> homologue = Map.of("nom", "Paul Michel", "fonction", "Directeur général du Trésor, MEF", "acte", "Lettre DG-12");
+        exterieur(interimaire, conge, homologue).andExpect(status().isForbidden());
+        exterieur(dg, conge, homologue).andExpect(status().isOk()).andExpect(jsonPath("$.etat").value("ACTIF"))
+                .andExpect(jsonPath("$.remplacant").value("Paul Michel, Directeur général du Trésor, MEF"))
+                .andExpect(jsonPath("$.acte").value("Lettre DG-12")).andExpect(jsonPath("$.congeDuDg").value(true))
+                .andExpect(jsonPath("$.peutDesigner").value(true)).andExpect(jsonPath("$.roles").isEmpty());
+        assertThat(notifications(dga, "INTERIM_RETIRE")).isEqualTo(1);
+        activer(admin, conge, dg).andExpect(jsonPath("$.code").value("INTERIM_FERME"));
+
+        // Il peut changer d'avis ; le congé annulé emporte l'intérim.
+        designer(dg, conge, dga, "Adjoint").andExpect(status().isOk()).andExpect(jsonPath("$.acte").isEmpty());
+        exterieur(dg, conge, homologue).andExpect(status().isOk());
+        envoyer(dg, "/api/rh/conges/" + conge + "/annulation", Map.of("texte", "Reporté")).andExpect(status().isOk());
+        assertThat(ligne(dg, conge)).isEmpty();
+
+        // Réservé au DG : un directeur se fait remplacer par quelqu'un de l'ARCA.
+        long autre = congeAccorde(directeur, dg);
+        exterieur(dg, autre, homologue).andExpect(jsonPath("$.code").value("EXTERIEUR_DG_SEULEMENT"));
+    }
+
+    @Test
+    void le_nom_propose_par_le_dg_pour_lui_meme_vaut_designation() throws Exception {
         avecDossier(dg);
         avecDossier(dga);
         Direction siege = dg();
@@ -248,25 +281,19 @@ class InterimTest extends TestRhBase {
         siege.setAdjointId(dga.getId());
         directions.save(siege);
         try {
-            long congeDg = congeAccorde(dg, dga);
-            designer(dga, congeDg, dga, null).andExpect(status().isForbidden());
-            designer(dg, congeDg, dga, null).andExpect(status().isOk());
-            // Le nom proposé par le DG vaut désignation, même si c'est le DGA qui accorde le congé.
-            envoyer(dg, "/api/rh/conges/" + congeDg + "/annulation", Map.of("texte", "Reporté"));
-            long autre = demander(dg, "2027-02-08", "2027-02-10", dga);
-            envoyer(rh, "/api/rh/conges/" + autre + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026"));
-            envoyer(dga, "/api/rh/conges/" + autre + "/traitement", Map.of("avis", "FAVORABLE", "signature", "MotDePasse-2026",
-                    "derogation", "Accordé")).andExpect(status().isOk());
-            assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + autre + ")].decidePar"))
+            long conge = demander(dg, "2027-02-08", "2027-02-10", dga);
+            assertThat(JsonPath.<List<String>>read(liste(dg), "$[?(@.demandeId == " + conge + ")].decidePar"))
                     .containsExactly(dg.getNomComplet());
-            long congeDga = congeAccorde(dga, dg);
-            designer(dga, congeDga, directeur, "Motif").andExpect(status().isForbidden());
         } finally {
             Direction d = dg();
             d.setResponsableId(titulaire);
             d.setAdjointId(adjoint);
             directions.save(d);
         }
+    }
+
+    private ResultActions exterieur(Utilisateur par, long conge, Map<String, Object> m) throws Exception {
+        return envoyer(par, "/api/rh/interims/" + conge + "/exterieur", m);
     }
 
     @Test

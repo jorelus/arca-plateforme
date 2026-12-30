@@ -143,11 +143,11 @@ class CongesTest extends TestRhBase {
 
     @Test
     void les_jours_feries_et_les_fins_de_semaine_ne_comptent_pas() throws Exception {
-        // Du lundi 28 décembre 2026 au lundi 4 janvier 2027 : le 1er janvier est férié, le 2 tombe un samedi.
-        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2026-12-28", "dateFin", "2027-01-04"))
+        // Du lundi 17 au lundi 24 mai 2027 : le mardi 18 est férié (fête du Drapeau), puis une fin de semaine.
+        envoyer(employe, "/api/rh/conges/simulation", Map.of("typeId", annuel, "dateDebut", "2027-05-17", "dateFin", "2027-05-24"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.joursOuvrables").value(5))
-                .andExpect(jsonPath("$.dateReprise").value("2027-01-05"))
+                .andExpect(jsonPath("$.dateReprise").value("2027-05-25"))
                 .andExpect(jsonPath("$.solde.acquis").value(15));
     }
 
@@ -578,6 +578,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void file_commune_le_premier_du_dg_ou_du_dga_decide_et_l_autre_est_prevenu() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-07", "2027-06-08");
         // Même liste et même notification pour le DG et le DGA (Orelus, 22 déc. 2026).
         assertThat(notifications(dg, "CONGE_A_TRAITER")).isEqualTo(1);
@@ -597,6 +598,7 @@ class CongesTest extends TestRhBase {
 
     @Test
     void le_dg_se_reserve_une_demande_et_le_dga_ne_decide_plus() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-14", "2027-06-15");
         mvc.perform(get("/api/rh/conges/" + id).with(en(dga)))
                 .andExpect(jsonPath("$.actions.traiter").value("DECISION"))
@@ -616,20 +618,66 @@ class CongesTest extends TestRhBase {
 
     @Test
     void la_demande_du_dga_va_au_dg() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
         long dossierDga = creerDossier(rh, comptabilite);
         remplacer(rh, "/api/rh/agents/" + dossierDga + "/compte", Map.of("utilisateurId", dga.getId()));
+        // Ni avis ni contrôle : seul le DG est au-dessus du DGA.
         long id = id(demander(dga, null, "2027-06-21", "2027-06-22"));
-        traiter(chef, id, "FAVORABLE", null).andExpect(status().isOk());
-        traiter(directeur, id, "FAVORABLE", null).andExpect(status().isOk());
-        traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk());
+        traiter(rh, id, "FAVORABLE", null).andExpect(status().isForbidden());
         assertThat(notifications(dga, "CONGE_A_TRAITER")).isZero();
         traiter(dga, id, "FAVORABLE", null).andExpect(status().isForbidden());
         traiter(dg, id, "FAVORABLE", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.decisionTitre").value("DG"));
     }
 
+    /** « Le DG informe de son congé » (Orelus, 29 déc. 2026) : aucun subalterne ne l'accorde. */
+    @Test
+    void le_dg_informe_de_son_conge_sans_accord_a_demander() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
+        dossierRelie(dg);
+        long id = id(demander(dg, null, "2027-06-21", "2027-06-22").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.demande.statut").value("ACCORDEE")).andExpect(jsonPath("$.decisionTitre").isEmpty())
+                .andExpect(jsonPath("$.solde.pris").value(2)));
+        assertThat(notifications(rh, "CONGE_DU_DG")).isEqualTo(1);
+        assertThat(notifications(dga, "CONGE_A_TRAITER")).isZero();
+        for (Utilisateur u : List.of(rh, dga)) {
+            traiter(u, id, "DEFAVORABLE", "Non").andExpect(status().is4xxClientError());
+            envoyer(u, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Non")).andExpect(status().is4xxClientError());
+        }
+        // Lui seul y renonce avant son départ.
+        envoyer(dg, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Reporté")).andExpect(status().isOk());
+    }
+
+    @Test
+    void le_dga_qui_a_la_signature_n_annule_pas_un_conge() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
+        long id = demandeADecider("2027-06-23", "2027-06-24");
+        traiter(dga, id, "FAVORABLE", null).andExpect(status().isOk());
+        envoyer(dga, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Non")).andExpect(status().isForbidden());
+        envoyer(dg, "/api/rh/conges/" + id + "/annulation", Map.of("texte", "Urgence")).andExpect(status().isOk());
+    }
+
+    /** Le gestionnaire RH contrôle les demandes, sauf celle du chef de son propre service. */
+    @Test
+    void un_agent_de_la_rh_ne_controle_pas_la_demande_de_son_superieur() throws Exception {
+        Utilisateur gestionnaire = avecRole("gest", "GESTIONNAIRE_RH", comptabilite);
+        gestionnaire.setDirection(comptabilite);
+        utilisateurs.save(gestionnaire);
+        jdbc.sql("UPDATE socle.direction SET responsable_id = ? WHERE id = ?").params(employe.getId(), comptabilite.getId()).update();
+        try {
+            long id = id(demander(employe, null, "2027-06-23", "2027-06-24"));
+            traiter(chef, id, "FAVORABLE", null);
+            traiter(directeur, id, "FAVORABLE", null);
+            traiter(gestionnaire, id, "FAVORABLE", null).andExpect(status().isForbidden());
+            traiter(rh, id, "FAVORABLE", null).andExpect(status().isOk());
+        } finally {
+            jdbc.sql("UPDATE socle.direction SET responsable_id = NULL WHERE id = ?").params(comptabilite.getId()).update();
+        }
+    }
+
     @Test
     void seul_le_dg_revient_sur_la_decision_du_dga_avec_un_motif() throws Exception {
+        deleguerLaSignature(dg, dga, "RH_CONGE_DECIDER");
         long id = demandeADecider("2027-06-28", "2027-06-29");
         traiter(dga, id, "DEFAVORABLE", "Période chargée").andExpect(status().isOk())
                 .andExpect(jsonPath("$.demande.statut").value("REFUSEE"));

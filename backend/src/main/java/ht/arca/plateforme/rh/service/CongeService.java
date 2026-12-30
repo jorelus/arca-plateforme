@@ -34,6 +34,7 @@ import ht.arca.plateforme.socle.domaine.TypeDirection;
 import ht.arca.plateforme.socle.securite.UtilisateurConnecte;
 import ht.arca.plateforme.socle.service.CloisonnementService;
 import ht.arca.plateforme.socle.service.DroitsService;
+import ht.arca.plateforme.socle.service.HierarchieService;
 import ht.arca.plateforme.socle.service.EvenementAudit;
 import ht.arca.plateforme.socle.service.JournalAudit;
 import ht.arca.plateforme.socle.service.NotificationService;
@@ -98,6 +99,7 @@ public class CongeService {
     private final DecisionDirectionGenerale fileDg;
     private final AttributionRoleDepot attributions;
     private final InterimService interims;
+    private final HierarchieService hierarchie;
     private static final String ROLE_DIRECTEUR = "DIRECTEUR";
 
     private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -111,7 +113,8 @@ public class CongeService {
                         SoldeService soldes, CloisonnementService cloisonnement, DroitsService droits,
                         NotificationService notifications, JournalAudit audit, Clock horloge,
                         PeriodeServiceDepot periodes, UtilisateurDepot utilisateurs, DecisionDirectionGenerale fileDg,
-                        AttributionRoleDepot attributions, InterimService interims) {
+                        AttributionRoleDepot attributions, InterimService interims, HierarchieService hierarchie) {
+        this.hierarchie = hierarchie;
         this.interims = interims;
         this.fileDg = fileDg;
         this.attributions = attributions;
@@ -239,7 +242,11 @@ public class CongeService {
         if (s.remplacantId() != null) {
             interims.enregistrerProposition(d, a, s.remplacantId());
         }
-        avancer(d, a, Integer.MIN_VALUE);
+        if (hierarchie.estLeDg(a.getUtilisateurId())) {
+            enregistrerCongeDuDg(d, a);
+        } else {
+            avancer(d, a, Integer.MIN_VALUE);
+        }
         if (pourLeCompte && a.getUtilisateurId() != null) {
             notifications.notifierTous(List.of(a.getUtilisateurId()), Module.RH, "CONGE_SAISI_POUR_VOUS",
                     "Demande de congé n° " + d.getId() + " saisie pour vous",
@@ -271,6 +278,8 @@ public class CongeService {
             exigerVisible(d, moi);
             throw ErreurMetier.interdit(DossierService.estLuiMeme(a, moi)
                     ? "Vous ne pouvez pas traiter votre propre demande."
+                    : hierarchie.estSuperieurDe(a.getUtilisateurId(), moi.id())
+                    ? "Un subalterne ne décide pas de la demande de son supérieur."
                     : "Cette demande attend : " + e.getLibelle() + ".");
         }
         if (avis == null) {
@@ -302,7 +311,7 @@ public class CongeService {
                 }
             }
             case DECISION -> {
-                fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
+                fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
                 if (avis == Avis.FAVORABLE && etapesPour(d, a).stream()
                         .noneMatch(x -> x.getNature() == NatureEtapeCircuit.CONTROLE)) {
                     // Sans contrôle de la DRH (demande d'un directeur), le DG vérifie le solde en accordant.
@@ -660,7 +669,7 @@ public class CongeService {
         }
         boolean aDecider = enAttenteDeDecision(d);
         return new Actions(traiter, peutAnnuler(d, a, moi), peutModifier(d, a, moi), peutCorriger(d, a, moi),
-                aDecider && fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar()),
+                aDecider && fileDg.peutReserver(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar()),
                 aDecider && fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()),
                 peutReviser(d, a, moi), peutRetablir(d, a, moi));
     }
@@ -702,7 +711,7 @@ public class CongeService {
         UtilisateurConnecte moi = connecte();
         Agent a = agents.findById(d.getAgentId()).orElseThrow();
         boolean permis = enAttenteDeDecision(d) && (reserver
-                ? fileDg.peutReserver(moi, a.getUtilisateurId(), d.getReserveePar())
+                ? fileDg.peutReserver(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar())
                 : fileDg.peutLeverReserve(moi, a.getUtilisateurId(), d.getReserveePar()));
         if (!permis) {
             exigerVisible(d, moi);
@@ -712,7 +721,7 @@ public class CongeService {
         }
         d.setReserveePar(reserver ? moi.id() : null);
         d.tracer(etapeCourante(d).getCode(), NatureHistorique.RESERVATION, null, moi.id(), horloge.instant(),
-                reserver ? "Le DG se réserve la décision." : "Demande rendue à la file commune DG/DGA.");
+                reserver ? "Le DG se réserve la décision." : "Demande rendue : le DGA qui a la signature du DG peut aussi la traiter.");
         tracer(d, "Demande de congé n° " + d.getId() + (reserver ? " réservée par le DG" : " rendue à la file commune"));
         return charge(d);
     }
@@ -789,7 +798,7 @@ public class CongeService {
         }
         verifierSolde(d, a, Textes.nettoyer(derogation));
         d.reviser(StatutConge.ACCORDEE, horloge.instant());
-        fileDg.titre(moi).ifPresent(t -> d.setDecisionTitre(t.name()));
+        fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).ifPresent(t -> d.setDecisionTitre(t.name()));
         String etape = d.getHistorique().stream().filter(h -> h.getNature() == NatureHistorique.DECISION)
                 .reduce((x, y) -> y).map(HistoriqueConge::getEtapeCode).orElse(null);
         String texte = "Congé rétabli après son annulation. " + m;
@@ -808,10 +817,14 @@ public class CongeService {
 
     /** Vrai si la Direction générale peut rétablir ce congé : il a été annulé après avoir été accordé. */
     private boolean peutRetablir(DemandeConge d, Agent a, UtilisateurConnecte moi) {
-        return d.getStatut() == StatutConge.ANNULEE && fileDg.titre(moi).isPresent()
-                && !DossierService.estLuiMeme(a, moi)
+        return d.getStatut() == StatutConge.ANNULEE && estTitreDg(moi)
+                && !DossierService.estLuiMeme(a, moi) && !hierarchie.estLeDg(a.getUtilisateurId())
                 && d.getHistorique().stream().anyMatch(h -> h.getNature() == NatureHistorique.DECISION
                         && h.getAvis() == Avis.FAVORABLE);
+    }
+
+    private boolean estTitreDg(UtilisateurConnecte moi) {
+        return fileDg.titre(moi, PermissionsRh.CONGE_DECIDER).filter(t -> t == DecisionDirectionGenerale.Titre.DG).isPresent();
     }
 
     private boolean enAttenteDeDecision(DemandeConge d) {
@@ -831,7 +844,7 @@ public class CongeService {
     /** L'autre décideur de la file commune apprend que la demande est fermée, et par qui. */
     private void prevenirAutresDecideurs(DemandeConge d, Agent a, UtilisateurConnecte moi) {
         String titre = d.getDecisionTitre() == null ? "" : " (" + d.getDecisionTitre() + ")";
-        notifications.notifierTous(fileDg.autresDecideurs(a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
+        notifications.notifierTous(fileDg.autresDecideurs(PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), moi.id()), Module.RH, "CONGE_DECIDE",
                 "Demande de congé n° " + d.getId() + " décidée par " + moi.nomComplet() + titre,
                 a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
                         + (d.getStatut() == StatutConge.ACCORDEE ? " accordé." : " refusé.") + " Plus rien à décider.",
@@ -886,6 +899,21 @@ public class CongeService {
         cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "accordée.");
     }
 
+    /**
+     * « Le DG informe de son congé et décide de son intérim » (Orelus, 29 déc. 2026) : personne ne l'accorde ni ne le refuse.
+     * Il vaut dès son dépôt ; la RH l'apprend pour tenir le solde.
+     */
+    private void enregistrerCongeDuDg(DemandeConge d, Agent a) {
+        d.tracer(null, NatureHistorique.ETAPE_PASSEE, null, d.getSaisiePar(), horloge.instant(),
+                "Le Directeur général informe de son congé : aucun accord à demander.");
+        cloreEtPrevenir(d, a, StatutConge.ACCORDEE, "enregistré, sans accord à demander.");
+        notifications.notifierTous(titulaires.titulaires(PermissionsRh.CONGE_CONTROLER, d.getDirectionId(), droits.aujourdhui()).stream()
+                        .filter(i -> !i.equals(a.getUtilisateurId()) && !i.equals(d.getSaisiePar())).toList(),
+                Module.RH, "CONGE_DU_DG", "Le Directeur général informe de son congé",
+                a.getNomComplet() + " : " + d.getType().getLibelle() + " du " + d.getDateDebut() + " au " + d.getDateFin()
+                        + ". Aucune décision à prendre.", lien(d));
+    }
+
     /** Termine la demande et prévient l'agent concerné, ainsi que la personne qui l'a saisie pour lui. */
     private void cloreEtPrevenir(DemandeConge d, Agent a, StatutConge statut, String fin) {
         d.clore(statut, horloge.instant());
@@ -912,11 +940,12 @@ public class CongeService {
             return false;
         }
         if (e.getNature() == NatureEtapeCircuit.DECISION
-                && !fileDg.peutDecider(moi, a.getUtilisateurId(), d.getReserveePar())) {
+                && !fileDg.peutDecider(moi, PermissionsRh.CONGE_DECIDER, a.getUtilisateurId(), d.getReserveePar())) {
             // File commune DG/DGA : le DGA ne décide pas une demande que le DG s'est réservée.
             return false;
         }
-        return cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d));
+        return cloisonnement.perimetre(e.getPermission()).couvre(cible(e, d))
+                && !(e.getNature() != NatureEtapeCircuit.DECISION && hierarchie.estSuperieurDe(a.getUtilisateurId(), moi.id()));
     }
 
     /** Vrai si l'agent connecté peut annuler un congé déjà accordé. */
@@ -929,8 +958,12 @@ public class CongeService {
             return false;
         }
         // Un congé accordé est une décision de la Direction générale : seule elle l'annule, avant son début.
-        // « En aucun cas la DRH n'annule une décision déjà accordée par le DG » (Orelus, 23 déc. 2026).
-        return fileDg.titre(moi).isPresent() && !DossierService.estLuiMeme(a, moi);
+        // « En aucun cas la DRH n'annule une décision déjà accordée par le DG » (Orelus, 23 déc. 2026). Annuler n'est pas une
+        // affaire courante : le DGA ne le fait pas par délégation. Le DG annule lui-même son congé, et lui seul.
+        if (hierarchie.estLeDg(a.getUtilisateurId())) {
+            return DossierService.estLuiMeme(a, moi);
+        }
+        return estTitreDg(moi) && !DossierService.estLuiMeme(a, moi);
     }
 
     /** Demande d'un directeur (circuit sans contrôle de la DRH). */
@@ -954,6 +987,10 @@ public class CongeService {
             EtapeCircuitConge e = etapeCourante(d);
             Agent a = agents.findById(d.getAgentId()).orElse(null);
             if (a == null) {
+                continue;
+            }
+            if (hierarchie.estLeDg(a.getUtilisateurId())) {
+                enregistrerCongeDuDg(d, a);
                 continue;
             }
             List<EtapeCircuitConge> etapes = etapesPour(d, a);
@@ -1005,7 +1042,10 @@ public class CongeService {
      */
     private List<EtapeCircuitConge> etapesPour(DemandeConge d, Agent a) {
         List<EtapeCircuitConge> etapes = new ArrayList<>(circuit.findByActifTrueOrderByOrdreAsc());
-        if (estDirecteur(a, d, etapes)) {
+        if (hierarchie.estDgOuDga(a.getUtilisateurId())) {
+            // Personne d'autre que le DG n'est au-dessus du DGA : ni avis, ni contrôle.
+            etapes.removeIf(e -> e.getNature() != NatureEtapeCircuit.DECISION);
+        } else if (estDirecteur(a, d, etapes)) {
             etapes.removeIf(e -> e.getNature() == NatureEtapeCircuit.CONTROLE);
         }
         return etapes;
@@ -1091,8 +1131,14 @@ public class CongeService {
                 .contains(utilisateur);
     }
 
+    /** Qui peut traiter l'étape : jamais un subalterne du demandeur (Orelus, 29 déc. 2026). */
     private List<Long> titulairesDe(EtapeCircuitConge e, DemandeConge d) {
-        return titulaires.titulaires(e.getPermission(), cible(e, d), droits.aujourdhui());
+        List<Long> t = titulaires.titulaires(e.getPermission(), cible(e, d), droits.aujourdhui());
+        if (e.getNature() == NatureEtapeCircuit.DECISION) {
+            return t; // le DG, ou qui assure son intérim, décide pour tous
+        }
+        Long demandeur = agents.getReferenceById(d.getAgentId()).getUtilisateurId();
+        return t.stream().filter(i -> !hierarchie.estSuperieurDe(demandeur, i)).toList();
     }
 
     /** Entité que doit couvrir le titulaire : le service de l'agent, ou sa direction (D-44). */

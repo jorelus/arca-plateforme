@@ -89,7 +89,7 @@ profil `prod` ou `production` est actif. Le compte `admin` ne reçoit aucun rôl
 | `demo.rh` | RH | Gestionnaire RH | toute l'ARCA (rattaché à la Direction des ressources humaines (démo)) | crée les dossiers et ajoute les pièces ; ses modifications sont des demandes à valider ; contrôle et approbation des congés |
 | `demo.chef-rh` | RH | Chef de service RH | toute l'ARCA | crée et modifie les dossiers, valide les demandes de modification |
 | `demo.drh` | RH | Directeur des ressources humaines | toute l'ARCA | tout le module RH, seul à supprimer ; paramètres des congés, jours fériés |
-| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | avis sur les congés, après le directeur |
+| `demo.dga` | Congés | Directeur général adjoint | toute l'ARCA | ce que le DG absent lui délègue : congés et réparations (page Délégation de signature) |
 | `demo.informatique` | Patrimoine | Gestionnaire du parc informatique | Service informatique (démo) | matériel informatique : inventaire, affectations, réforme |
 | `demo.patrimoine` | Patrimoine | Gestionnaire du patrimoine | Service logistique (démo) | mobilier et équipements non informatiques : inventaire, affectations, réforme |
 | `demo.parc` | Véhicules | Gestionnaire du parc de véhicules | Service logistique (démo) | véhicules, demandes (pour lui ou un service), attribution aux missions, entretiens, dotations et bons de carburant |
@@ -101,7 +101,7 @@ base. Scénario Stock conseillé : `demo.magasinier` crée le magasin pour le Se
 (démo) et enregistre une entrée ; `demo.demandeur` fait une demande ; `demo.chef` puis
 `demo.directeur` la valident ; `demo.magasinier` la sert. Scénario Congés : `demo.rh` crée un
 dossier pour `demo.demandeur` et y relie son compte ; `demo.demandeur` demande un congé ;
-`demo.chef`, `demo.directeur` et `demo.dga` donnent leur avis ; `demo.rh` contrôle et approuve ;
+`demo.chef` et `demo.directeur` donnent leur avis ; `demo.rh` contrôle et approuve ;
 `demo.dg` accorde. Scénario Droits RH : `demo.rh` demande une modification d'un dossier ;
 `demo.chef-rh` ou `demo.drh` l'accepte ou la refuse dans « Modifications à valider ». Scénario Véhicules :
 `demo.parc` enregistre un véhicule (le parc est alors rattaché au Service logistique (démo)) ;

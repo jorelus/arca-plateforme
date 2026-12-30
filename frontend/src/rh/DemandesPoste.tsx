@@ -27,7 +27,7 @@ const PASTILLES: Record<EtatDemandePoste, string> = {
 
 type Action = 'verifier' | 'refuserRh' | 'accorder' | 'refuser' | 'reviser' | 'omrh' | 'retenir' | 'retirer' | 'modifier'
 
-/** Demandes de poste : la direction demande, la RH vérifie, le DG ou le DGA décide, la RH pourvoit. */
+/** Demandes de poste : la direction demande, la RH vérifie, le DG décide, la RH pourvoit. */
 export default function DemandesPoste({
   posteDemande,
   onFermerDemande,
@@ -58,7 +58,7 @@ export default function DemandesPoste({
   const reserver = async (d: DemandePoste, oui: boolean) => {
     try {
       await api.post(`/api/rh/demandes-poste/${d.id}/reserve`, { reserver: oui })
-      fait(oui ? 'Demande réservée : le DGA la voit, sans pouvoir décider.' : 'Demande rendue : le DGA peut aussi décider.')
+      fait(oui ? 'Demande réservée.' : 'Demande rendue.')
     } catch (ex) {
       setEchec(messageErreur(ex))
     }
@@ -69,7 +69,7 @@ export default function DemandesPoste({
     <>
       <p className="discret">
         La direction demande de pourvoir ou de créer un poste. La RH vérifie et propose un recrutement interne ou externe.
-        Le DG ou le DGA décide.
+        La Direction générale décide.
       </p>
       <div className="barre-actions">
         <button className={closes ? 'secondaire' : ''} aria-pressed={!closes} onClick={() => setCloses(false)}>
@@ -306,7 +306,7 @@ function FormulaireDemande({
         {(
           [
             ['POURVOIR', 'Pourvoir un poste', 'Le poste est prévu, et vacant ou bientôt libre.'],
-            ['CREER', 'Créer un poste', "Le poste s'ajoute aux postes prévus si le DG ou le DGA l'accorde."],
+            ['CREER', 'Créer un poste', "Le poste s'ajoute aux postes prévus si la Direction générale l'accorde."],
           ] as const
         ).map(([valeur, titre, aide]) => (
           <label key={valeur} className={`carte-choix${nature === valeur ? ' carte-choix-active' : ''}`}>
@@ -423,10 +423,10 @@ function Etape({
   const etapes = {
     verifier: {
       titre: 'Vérifier la demande',
-      libelle: 'Transmettre au DG et au DGA',
+      libelle: 'Transmettre à la Direction générale',
       intro:
         d.nature === 'CREER'
-          ? "Le poste n'est pas encore prévu : il le sera si le DG ou le DGA accorde la création."
+          ? "Le poste n'est pas encore prévu : il le sera si la Direction générale accorde la création."
           : 'SIGA a contrôlé que le poste est prévu, et vacant ou bientôt libre.',
       envoyer: async () => {
         await api.post(`${url}/verification`, {
@@ -435,7 +435,7 @@ function Etape({
           budgetPrevu: budget === 'oui',
           avis: texte.trim() || null,
         })
-        onFait('Demande vérifiée : le DG et le DGA sont prévenus.')
+        onFait('Demande vérifiée : la Direction générale est prévenue.')
       },
       champs: (
         <>

@@ -142,6 +142,7 @@ input, select, textarea {
   letter-spacing: 0.06em; color: var(--menu-discret);
 }
 .titre-page { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0 16px; }
+.titre-page > button { flex-shrink: 0; white-space: nowrap; }
 .titre-page h1, .titre-page h2 { margin: 0; }
 .discret { color: var(--texte-discret); font-size: 0.9rem; }
 .retiree { opacity: 0.55; }
@@ -1008,6 +1009,9 @@ fieldset.sans-cadre { border: 0; padding: 0; margin: 0; }
 .comparaison-signature figure { flex: 1 1 220px; }
 .comparaison-signature figure img { width: 100%; background: #fff; border: 1px solid var(--bordure); border-radius: 8px; }
 .comparaison-photo { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--bordure); }
+
+/* Tableau plus large que l'écran d'un téléphone : il défile seul, la page ne bouge pas. */
+.tableau-large { overflow-x: auto; }
 
 /* Calendrier des absences : le nom reste visible quand on fait défiler les jours. */
 .absences-defilement { overflow-x: auto; margin-bottom: 20px; border: 1px solid var(--bordure); border-radius: 12px; background: #fff; }

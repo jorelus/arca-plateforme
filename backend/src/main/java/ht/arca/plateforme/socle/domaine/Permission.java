@@ -28,6 +28,10 @@ public class Permission {
     @Column(nullable = false)
     private boolean sensible;
 
+    /** Nom montré au DG ; rempli : le DGA n'exerce cette permission que par délégation de signature du DG. */
+    @Column(name = "signature_deleguee", length = 120)
+    private String signatureDeleguee;
+
     protected Permission() {
     }
 
@@ -36,4 +40,5 @@ public class Permission {
     public Module getModule() { return module; }
     public String getLibelle() { return libelle; }
     public boolean isSensible() { return sensible; }
+    public String getSignatureDeleguee() { return signatureDeleguee; }
 }

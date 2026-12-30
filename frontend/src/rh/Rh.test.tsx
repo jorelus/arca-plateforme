@@ -339,7 +339,7 @@ describe('Module RH', () => {
     afficher('/rh/conges/31')
     await u.click(await screen.findByRole('button', { name: 'Me la réserver' }))
     expect(appels.find((a) => a.cle === 'POST /api/rh/conges/31/reservation')?.corps).toEqual({ reserver: true })
-    expect(await screen.findByText('Décidée par le DGA')).toBeInTheDocument()
+    expect(await screen.findByText('Signée par le DGA, par délégation')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Revenir sur la décision du DGA' }))
     await u.type(screen.getByLabelText(/Motif/), 'Congé déjà promis')
     // Le congé refusé redevient accordé : au-delà du solde, la dérogation est motivée.
@@ -644,7 +644,7 @@ describe('Module RH', () => {
     expect(carte.getByText(/après cette retenue/)).toHaveTextContent(/35\s000,00/)
     await u.click(carte.getByRole('button', { name: 'Accorder' }))
     await u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Accorder le prêt' }))
-    expect(await screen.findByText(/la demande passe au DG/)).toBeInTheDocument()
+    expect(await screen.findByText(/la demande passe à la Direction générale/)).toBeInTheDocument()
     expect(appels.find((a) => a.cle.startsWith('POST'))!.corps).toEqual({ accorder: true, motifRefus: null })
   })
 

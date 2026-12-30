@@ -34,6 +34,7 @@ class ReparationsTest extends TestVehiculesBase {
         fiche = "/api/vehicules/parc/" + v;
         dg = avecRole("dg", "DIRECTION_GENERALE", null);
         dga = avecRole("dga", "DGA", null);
+        deleguerLaSignature(dg, dga, "VEHICULES_REPARATION_DECIDER");
     }
 
     @Test
@@ -127,6 +128,11 @@ class ReparationsTest extends TestVehiculesBase {
         String d = demande(parc, Map.of("probleme", "Moteur"));
         remplacer(parc, d + "/devis", devis(200_000));
         envoyer(directeurDa, d + "/validation", Map.of());
+        // Sans la signature du DG, le DGA ne voit ni ne décide la demande.
+        retirerLaSignatureDuDga();
+        lire(dga, d).andExpect(status().isNotFound());
+        envoyer(dga, d + "/validation", Map.of()).andExpect(status().is4xxClientError());
+        deleguerLaSignature(dg, dga, "VEHICULES_REPARATION_DECIDER");
         lire(dga, d).andExpect(jsonPath("$.actions.valider").value(true)).andExpect(jsonPath("$.actions.reserver").value(false));
         envoyer(dg, d + "/reserve", Map.of()).andExpect(jsonPath("$.reservee").value(true));
         envoyer(dga, d + "/validation", Map.of()).andExpect(status().isForbidden());

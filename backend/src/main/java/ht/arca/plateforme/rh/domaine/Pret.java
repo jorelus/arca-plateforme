@@ -126,7 +126,7 @@ public class Pret extends EntiteSuivie {
 
     public String getMotifRefus() { return motifRefus; }
 
-    /** Accord de la DRH : la demande passe au DG ou au DGA. */
+    /** Accord de la DRH : la demande passe au DG. */
     public void viser(Long par, Instant quand) {
         this.etat = EtatPret.VISE;
         this.visePar = par;

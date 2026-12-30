@@ -108,7 +108,7 @@ export const LIBELLES_ETAT_FORMATION: Record<EtatFormation, string> = {
 
 export const LIBELLES_ETAT_PLAN: Record<EtatPlan, string> = {
   PREPARATION: 'En préparation',
-  SOUMIS: 'À approuver par le DG ou le DGA',
+  SOUMIS: 'À approuver par la Direction générale',
   APPROUVE: 'Approuvé',
 }
 

@@ -12,7 +12,7 @@ import ChampSignature from './ChampSignature.tsx'
 import { InterimDuConge } from './PageInterims.tsx'
 import { FormulaireDemande } from './PageConges.tsx'
 import { texteChevauchement } from './chevauchement.ts'
-import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
+import { LIBELLES_HISTORIQUE, LIBELLES_STATUT_CONGE, informationDuDg, type Avis, type DemandeDetail, type StatutConge } from './types.ts'
 
 /** Couleur de la demande selon son état. */
 const TEINTE_CONGE: Record<StatutConge, Teinte> = { EN_COURS: 'ambre', ACCORDEE: 'vert', REFUSEE: 'brique', ANNULEE: 'sarcelle' }
@@ -41,7 +41,7 @@ export default function PageConge() {
     setFenetre(null)
   }
 
-  // Le DG se réserve la demande, ou la rend à la file commune avec le DGA.
+  // Le DG se réserve la demande, ou laisse aussi signer le DGA qui a sa délégation.
   const reserver = async (oui: boolean) => {
     setErreurReserve(null)
     try {
@@ -69,12 +69,14 @@ export default function PageConge() {
           <>
             <span className="pastille">
               <span className="point" aria-hidden="true" />
-              {LIBELLES_STATUT_CONGE[r.statut]}
+              {informationDuDg(d) && r.statut === 'ACCORDEE' ? 'Enregistrée, sans accord à demander' : LIBELLES_STATUT_CONGE[r.statut]}
             </span>
             {r.etapeEnAttente && <span className="pastille">En attente de : {r.etapeEnAttente}</span>}
             {d.reserveePar && <span className="pastille">Réservée par le DG : {d.reserveePar}</span>}
             {d.decisionTitre && r.statut !== 'EN_COURS' && (
-              <span className="pastille">Décidée par le {d.decisionTitre}</span>
+              <span className="pastille">
+                {d.decisionTitre === 'DGA' ? 'Signée par le DGA, par délégation' : 'Décidée par le DG'}
+              </span>
             )}
           </>
         }
@@ -89,7 +91,7 @@ export default function PageConge() {
                 Supprimer
               </button>
             )}
-            {d.interim?.modifiable && !d.actions.modifier && (
+            {d.interim?.modifiable && !d.actions.modifier && !informationDuDg(d) && (
               <button className={d.interim.remplacant ? 'secondaire' : undefined} onClick={() => setFenetre('remplacant')}>
                 {d.interim.remplacant ? 'Changer de remplaçant' : 'Proposer mon remplaçant'}
               </button>
@@ -107,7 +109,7 @@ export default function PageConge() {
             )}
             {d.actions.leverReserve && (
               <button className="secondaire" onClick={() => reserver(false)}>
-                Rendre à la file DG/DGA
+                Laisser aussi le DGA signer
               </button>
             )}
             {d.actions.reviser && (
@@ -472,7 +474,7 @@ function Annulation({
     <Dialogue titre="Annuler la demande" onFermer={onFermer} agrandissable={false}>
       <form onSubmit={envoyer}>
         <Intro icone="alerte" teinte="brique" titre={`${demande.demande.type} de ${demande.demande.agent}`}>
-          {accordee ? "Le congé est déjà accordé : l'annulation doit être motivée." : 'La demande sera retirée du circuit.'}
+          {accordee && informationDuDg(demande) ? "Le congé est enregistré : indiquez pourquoi vous y renoncez." : accordee ? "Le congé est déjà accordé : l'annulation doit être motivée." : 'La demande sera retirée du circuit.'}
         </Intro>
         <label>
           Motif{accordee ? '' : ' (facultatif)'}

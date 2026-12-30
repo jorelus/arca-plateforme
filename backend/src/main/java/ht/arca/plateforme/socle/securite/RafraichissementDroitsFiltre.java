@@ -5,6 +5,7 @@ import ht.arca.plateforme.socle.domaine.StatutUtilisateur;
 import ht.arca.plateforme.socle.domaine.Utilisateur;
 import ht.arca.plateforme.socle.service.DroitsService;
 import ht.arca.plateforme.socle.service.ParametresSecurite;
+import ht.arca.plateforme.socle.service.Permissions;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,6 +76,8 @@ public class RafraichissementDroitsFiltre extends OncePerRequestFilter {
 
     private boolean aRafraichir(UtilisateurConnecte u) {
         return u.chargeLe().plus(parametres.intervalleDroits()).isBefore(horloge.instant())
-                || !u.jourDeCalcul().equals(droits.aujourdhui());
+                || !u.jourDeCalcul().equals(droits.aujourdhui())
+                // Une signature déléguée au DGA, ou retirée par le DG, vaut tout de suite, pas après quelques minutes.
+                || u.attributions().stream().anyMatch(p -> Permissions.ROLE_DGA.equals(p.roleCode()));
     }
 }

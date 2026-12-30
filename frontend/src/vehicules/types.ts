@@ -859,7 +859,7 @@ export const LIBELLES_ETAPE_REPARATION: Record<EtapeReparation, string> = {
   ACCORD_DAB: 'Accordée par le directeur administratif',
   ACCORD_DG: 'Accordée par la Direction générale',
   RESERVE: 'Décision réservée au DG',
-  FIN_RESERVE: 'Décision rendue au DG et au DGA',
+  FIN_RESERVE: 'Réserve du DG levée',
   REVISION: 'Décision du DGA revue',
   REFUS: 'Refusée',
   ENTREE_GARAGE: 'Entrée au garage',
@@ -895,6 +895,8 @@ export interface FicheReparation {
   devis: number | null
   /** Le DG s'est réservé la décision. */
   reservee: boolean
+  /** Décidée par le DGA, par délégation de signature du DG (décret du 17 mai 2005, art. 170). */
+  signeeParDelegation: boolean
   auGarage: { entree: string; sortiePrevue: string | null; sortie: string | null; travaux: string; cout: number | null } | null
   photos: FichierJoint[]
   scansDevis: FichierJoint[]
